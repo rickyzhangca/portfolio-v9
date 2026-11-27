@@ -170,4 +170,41 @@ describe("paper shadow sprites", () => {
       caster.remove();
     }
   });
+
+  it("skips layout, style and drawing while DeskShadowPlane owns the caster, then resumes on hand-back", () => {
+    const { canvas, caster, fill } = sprite();
+    const boundsSpy = vi.spyOn(caster, "getBoundingClientRect");
+    const styleSpy = vi.spyOn(window, "getComputedStyle");
+
+    // Simulate "early" phase marking the caster plane-owned before sprite runs.
+    setClaimedLampShadow(caster, null, true);
+    time += 16;
+    const planeWrites = [...lamp.listeners].map((listener) =>
+      listener({ x: 0, y: 0 }, time)
+    );
+    for (const write of planeWrites) {
+      write?.();
+    }
+    expect(boundsSpy).not.toHaveBeenCalled();
+    expect(styleSpy).not.toHaveBeenCalled();
+    expect(fill).not.toHaveBeenCalled();
+    expect(canvas.style.opacity).toBe("0");
+
+    // Flip planeOwned back to false (e.g. folder expands above DOF backdrop).
+    setClaimedLampShadow(caster, SHADOW, false);
+    time += 16;
+    const resumeWrites = [...lamp.listeners].map((listener) =>
+      listener({ x: 0, y: 0 }, time)
+    );
+    for (const write of resumeWrites) {
+      write?.();
+    }
+    expect(boundsSpy).toHaveBeenCalled();
+    expect(fill).toHaveBeenCalledTimes(1);
+    expect(getLampShadowClaim(caster)?.ready).toBe(true);
+
+    // Next frame displays the drawn sprite cleanly.
+    frame([caster]);
+    expect(Number(canvas.style.opacity)).toBeGreaterThan(0);
+  });
 });

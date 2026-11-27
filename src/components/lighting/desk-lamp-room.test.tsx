@@ -1,0 +1,202 @@
+import { cleanup, render } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_LAMP_CONFIG } from "@/lib/lamp-config";
+import { DeskLampRoom } from "./desk-lamp-room";
+import {
+  getDeskProxies,
+  setDeskProxies,
+  setDeskShadowPlaneReady,
+} from "./desk-proxies";
+import { createTransformCache, LAMP_SHADOW_ATTRIBUTE } from "./lamp-shadows";
+import { claimLampShadow, isClaimedPlaneOwned } from "./lit-shadow";
+
+type LampListener = (
+  lamp: { x: number; y: number },
+  time: number,
+  elapsed: number
+) => (() => void) | undefined;
+
+const lamp = vi.hoisted(() => ({
+  early: new Set<LampListener>(),
+  normal: new Set<LampListener>(),
+  wake: vi.fn(),
+}));
+
+vi.mock("./desk-lamp", () => ({
+  areLampShadowsHeld: () => false,
+  getFrameTransformCache: () => createTransformCache(),
+  getLampConfig: () => DEFAULT_LAMP_CONFIG,
+  getLampIntensity: () => 1,
+  getLampPointer: () => ({ x: 400, y: 200 }),
+  getLampResumeGeneration: () => 0,
+  isLampSceneHidden: () => false,
+  setLampConfig: vi.fn(),
+  subscribeLamp: (
+    listener: LampListener,
+    phase: "early" | "late" | "normal" = "normal"
+  ) => {
+    const bucket = phase === "early" ? lamp.early : lamp.normal;
+    bucket.add(listener);
+    return () => bucket.delete(listener);
+  },
+  wakeLamp: lamp.wake,
+}));
+
+vi.mock("./desk-shadow-plane", () => ({
+  runDeskShadowPlane: () => () => undefined,
+}));
+
+let time = 0;
+
+const stepFrame = () => {
+  time += 16;
+  const writes: (() => void)[] = [];
+  for (const listener of [...lamp.early, ...lamp.normal]) {
+    const write = listener({ x: 400, y: 200 }, time, 1 / 60);
+    if (write) {
+      writes.push(write);
+    }
+  }
+  for (const write of writes) {
+    write();
+  }
+};
+
+const createCaster = ({
+  height = 12,
+  x = 100,
+  y = 100,
+  zIndex = 1,
+}: {
+  height?: number;
+  x?: number;
+  y?: number;
+  zIndex?: number;
+} = {}) => {
+  const wrapper = document.createElement("div");
+  wrapper.className = "canvas-entrance-item";
+  wrapper.style.zIndex = String(zIndex);
+
+  const caster = document.createElement("div");
+  caster.setAttribute(LAMP_SHADOW_ATTRIBUTE, String(height));
+  Object.defineProperties(caster, {
+    offsetHeight: { configurable: true, value: 80 },
+    offsetWidth: { configurable: true, value: 120 },
+  });
+  caster.getBoundingClientRect = () =>
+    DOMRect.fromRect({ height: 80, width: 120, x, y });
+  wrapper.appendChild(caster);
+  document.body.appendChild(wrapper);
+  return { caster, wrapper };
+};
+
+const createCamera = () => {
+  const camera = document.createElement("div");
+  camera.className = "react-transform-component";
+  camera.getBoundingClientRect = () =>
+    DOMRect.fromRect({ height: 900, width: 1440, x: 0, y: 0 });
+  document.body.appendChild(camera);
+  return camera;
+};
+
+describe("DeskLampRoom shadow loop", () => {
+  beforeEach(() => {
+    time = 0;
+    lamp.early.clear();
+    lamp.normal.clear();
+    lamp.wake.mockClear();
+    setDeskShadowPlaneReady(false);
+    setDeskProxies([]);
+  });
+
+  afterEach(() => {
+    cleanup();
+    setDeskShadowPlaneReady(false);
+    setDeskProxies([]);
+    document.body.innerHTML = "";
+    vi.restoreAllMocks();
+  });
+
+  it("caches casters and metadata across steady frames and refreshes on DOM mutations", () => {
+    const camera = createCamera();
+    const { caster, wrapper } = createCaster({ zIndex: 10 });
+    const onShadowsCast = vi.fn();
+
+    const { unmount } = render(<DeskLampRoom onShadowsCast={onShadowsCast} />);
+
+    const queryAllSpy = vi.spyOn(document, "querySelectorAll");
+    const querySpy = vi.spyOn(document, "querySelector");
+    const closestSpy = vi.spyOn(caster, "closest");
+    const matchesSpy = vi.spyOn(caster, "matches");
+    const casterQueries = () =>
+      queryAllSpy.mock.calls.filter(
+        ([selector]) => selector === `[${LAMP_SHADOW_ATTRIBUTE}]`
+      ).length;
+
+    // First frame populates caches and reports first cast.
+    stepFrame();
+    expect(onShadowsCast).toHaveBeenCalledTimes(1);
+    expect(casterQueries()).toBe(1);
+    const initialQueryCount = querySpy.mock.calls.length;
+    const initialClosests = closestSpy.mock.calls.length;
+    expect(matchesSpy).not.toHaveBeenCalled();
+
+    // Steady frames skip querySelectorAll, querySelector and per-element closest() calls.
+    stepFrame();
+    stepFrame();
+    expect(casterQueries()).toBe(1);
+    expect(querySpy).toHaveBeenCalledTimes(initialQueryCount);
+    expect(closestSpy).toHaveBeenCalledTimes(initialClosests);
+    expect(matchesSpy).not.toHaveBeenCalled();
+    expect(onShadowsCast).toHaveBeenCalledTimes(1);
+
+    // Mutating an observed attribute invalidates the cache on the next frame.
+    wrapper.setAttribute("data-lamp-dragging", "");
+    stepFrame();
+    expect(casterQueries()).toBe(2);
+    expect(closestSpy.mock.calls.length).toBeGreaterThan(initialClosests);
+
+    // Subsequent steady frame does not re-query.
+    stepFrame();
+    expect(casterQueries()).toBe(2);
+
+    unmount();
+    camera.remove();
+    wrapper.remove();
+  });
+
+  it("hands planeOwned state to claimed sprites and flips it when above a DOF backdrop", () => {
+    const camera = createCamera();
+    const { caster, wrapper } = createCaster({ zIndex: 20 });
+    const release = claimLampShadow(caster, { inside: false, ready: true });
+    setDeskShadowPlaneReady(true);
+
+    const { unmount } = render(<DeskLampRoom />);
+
+    stepFrame();
+    expect(isClaimedPlaneOwned(caster)).toBe(true);
+    expect(getDeskProxies()).toHaveLength(1);
+    expect(getDeskProxies()[0]?.planeOwned).toBe(true);
+
+    // Adding a DOF backdrop below zIndex=20 hands shadow ownership back to the sprite.
+    const backdrop = document.createElement("div");
+    backdrop.setAttribute("data-dof-backdrop", "");
+    backdrop.style.zIndex = "15";
+    document.body.appendChild(backdrop);
+
+    stepFrame();
+    expect(isClaimedPlaneOwned(caster)).toBe(false);
+    expect(getDeskProxies()[0]?.planeOwned).toBe(false);
+
+    // Removing the DOF backdrop returns shadow ownership to DeskShadowPlane.
+    backdrop.remove();
+    stepFrame();
+    expect(isClaimedPlaneOwned(caster)).toBe(true);
+    expect(getDeskProxies()[0]?.planeOwned).toBe(true);
+
+    unmount();
+    release();
+    camera.remove();
+    wrapper.remove();
+  });
+});

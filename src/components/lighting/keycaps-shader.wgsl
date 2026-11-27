@@ -212,7 +212,16 @@ fn insideCap(s: vec2f, i: i32, z: f32) -> bool {
 fn capHit(s: vec2f, i: i32) -> f32 {
   let bottom = capBottom(i);
   let top = capTop(i);
-  let span = column(s.x, footprint(i), cornerRadius(i));
+  let fp = footprint(i);
+  if (
+    s.x < fp.x ||
+    s.x > fp.x + fp.z ||
+    s.y < fp.y - top ||
+    s.y > fp.y + fp.w - bottom
+  ) {
+    return -1.0;
+  }
+  let span = column(s.x, fp, cornerRadius(i));
   if (span.x > span.y || s.y + bottom > span.y || s.y + top < span.x) {
     return -1.0;
   }
@@ -312,7 +321,16 @@ fn visibility(p: vec3f, own: i32) -> f32 {
     let rect = outline(i, inset);
     let radius = outlineRadius(i, inset);
     // No shadow reaches further than its length plus its blur.
-    if (sdRoundRect(p.xy, rect, radius) > 1.6 * top + MAX_PENUMBRA) {
+    let maxReach = 1.6 * top + MAX_PENUMBRA;
+    if (
+      p.x < rect.x - maxReach ||
+      p.x > rect.x + rect.z + maxReach ||
+      p.y < rect.y - maxReach ||
+      p.y > rect.y + rect.w + maxReach
+    ) {
+      continue;
+    }
+    if (sdRoundRect(p.xy, rect, radius) > maxReach) {
       continue;
     }
     let past = visiblePast(p, lamp, rect, radius, capBottom(i), top);
@@ -464,9 +482,19 @@ fn deskShadow(p: vec3f) -> f32 {
     if (isHidden(i)) {
       continue;
     }
+    let rect = footprint(i);
     let lift = max(capBottom(i), 0.0);
+    let pad = 5.0 + lift + 1.0;
+    if (
+      p.x < rect.x - pad ||
+      p.x > rect.x + rect.z + pad ||
+      p.y < rect.y - pad ||
+      p.y > rect.y + rect.w + pad
+    ) {
+      continue;
+    }
     let seat = capPress(i) * (1.0 - smoothstep(0.0, 1.5, lift));
-    let d = sdRoundRect(p.xy, footprint(i), cornerRadius(i));
+    let d = sdRoundRect(p.xy, rect, cornerRadius(i));
     // A cap still popping in presses less of the desk; a pressed cap at
     // bottom-out tightens and deepens its contact shadow.
     let inner = mix(-4.0, -2.5, seat);
@@ -493,6 +521,30 @@ fn shade(s: vec2f, hit: Hit, pixel: f32) -> vec4f {
 fn fs(in: VertexOut) -> @location(0) vec4f {
   // Local px under one device pixel; changes with camera zoom and DPR.
   let pixel = max(fwidth(in.local.x), fwidth(in.local.y));
+  // Quick-reject pixels in the shadow apron outside the union screen bounds
+  // of all active caps so they skip all 5 ray-march passes and 4x SSAA.
+  var minBound = vec2f(1e9);
+  var maxBound = vec2f(-1e9);
+  var hasVisibleCap = false;
+  for (var i = 0; i < capCount(); i++) {
+    if (isHidden(i)) {
+      continue;
+    }
+    hasVisibleCap = true;
+    let fp = footprint(i);
+    minBound = min(minBound, vec2f(fp.x, fp.y - capTop(i)));
+    maxBound = max(maxBound, vec2f(fp.x + fp.z, fp.y + fp.w - capBottom(i)));
+  }
+  let pad = pixel + 2.0;
+  if (
+    !hasVisibleCap ||
+    in.local.x < minBound.x - pad ||
+    in.local.x > maxBound.x + pad ||
+    in.local.y < minBound.y - pad ||
+    in.local.y > maxBound.y + pad
+  ) {
+    return shade(in.local, Hit(-1.0, -1), pixel);
+  }
   // Four samples smooth the silhouettes the ray cast leaves hard. Finding
   // what each sample meets is cheap and lighting it is not, so a pixel
   // whose samples all meet the same thing is lit once.

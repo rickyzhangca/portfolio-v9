@@ -33,6 +33,7 @@ Per-frame rendering optimizations (2026-11):
   - `folder-shader.wgsl` adds Schlick/grazing Fresnel shimmer and stamped bevel edge catch-lights for raised/hot-foil logos, 2-step directional wall shadows + opposite-wall catch-lights for debossed logos, and a back-lit frosted acrylic inner-edge refraction band for Mintlify's glass cover (`surfaceIs(3.0)`).
 
   - `room-gradient.ts` + `desk-shadow-shader.wgsl` align color temperature across the desk: the room pool crosses smoothly from warm halogen white at the center (`[255, 253, 250]`) to cool slate ambient at the edges (`[211, 213, 216]`, staying within the `< 2` level normal-blend ink accuracy budget), while `DeskShadowPlane` shifts shadow tint smoothly from warmer desk-bounce indigo near the lamp to deeper cool slate-blue further out.
+  - **Shadow loop, shader early-out & Swag optimizations**: `lit-shadow.ts` + `lit-sprite.ts` skip all bounds/shape work whenever a caster is `planeOwned`; `desk-lamp-room.tsx` caches `[data-lamp-shadow]` casters, `[data-dof-backdrop]` and per-caster metadata via a `MutationObserver` (removing per-frame `querySelectorAll` and dead `:hover` matching); `macbook-shader.wgsl` and `keycaps-shader.wgsl` skip transparent-apron lighting, off-rect shadow taps and outside-union ray marches with bit-identical output; `swag-group.tsx` shares one lazy `<SwagLabel>` tooltip across all stickers and defers off-fold (`row > SWAG_MAX_VISIBLE_ROW`) `<LampSprite>` canvases via `IntersectionObserver`.
 
 ## Redraw budget and the snap after a quick move
 

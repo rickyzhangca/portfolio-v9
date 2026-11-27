@@ -95,11 +95,24 @@ fn inside(uv: vec2f) -> f32 {
   return s.x * s.y;
 }
 
+fn withinRect(p: vec2f, pad: f32) -> bool {
+  return p.x >= q.rect.x - pad
+    && p.x <= q.rect.x + q.rect.z + pad
+    && p.y >= q.rect.y - pad
+    && p.y <= q.rect.y + q.rect.w + pad;
+}
+
 // Samples the premultiplied image at a local-px position, transparent outside
 // its rect. Textures are premultiplied so their mipmaps filter without fringes.
 fn tap(local: vec2f) -> vec4f {
   let uv = toUv(local);
   return textureSample(image, linearSampler, uv) * inside(uv);
+}
+
+// Explicit-LOD level-0 sample safe inside non-uniform control flow.
+fn tapLevel0(local: vec2f) -> vec4f {
+  let uv = toUv(local);
+  return textureSampleLevel(image, linearSampler, uv, 0.0) * inside(uv);
 }
 
 // Alpha averaged over roughly `radius` local px, read from the mip level
@@ -177,9 +190,13 @@ fn shadowAt(p: vec2f, lift: f32, strength: f32, isSticker: bool) -> f32 {
     isSticker,
   );
   let radius = mix(domRadius, lampRadius, g.intensity);
+  let samplePos = p + offset;
+  if (!withinRect(samplePos, radius + 2.0)) {
+    return 0.0;
+  }
   let domOpacity = select(0.12, 0.14, isSticker);
   let opacity = mix(domOpacity, strength, g.intensity);
-  return blurredAlpha(p + offset, radius) * opacity;
+  return blurredAlpha(samplePos, radius) * opacity;
 }
 
 fn logoMaskSample(p: vec2f, lidLuma: f32) -> f32 {
@@ -328,8 +345,8 @@ fn stickerColor(p: vec2f, base: vec4f, rShadow: vec2f) -> vec3f {
   // Vinyl curls slightly at its cut edge.
   let r = 2.5;
   let edge = vec2f(
-    tap(p + vec2f(r, 0.0)).a - tap(p - vec2f(r, 0.0)).a,
-    tap(p + vec2f(0.0, r)).a - tap(p - vec2f(0.0, r)).a,
+    tapLevel0(p + vec2f(r, 0.0)).a - tapLevel0(p - vec2f(r, 0.0)).a,
+    tapLevel0(p + vec2f(0.0, r)).a - tapLevel0(p - vec2f(0.0, r)).a,
   );
   let n = normalize(vec3f(-edge * 0.6, 1.0));
   let toLight = lamp - vec3f(p, q.lift);
@@ -356,15 +373,26 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   // the lid's own desk shadow (stickers still cast onto the lid).
   let lidStrength = 0.24 / (1.0 + max(q.lift - 24.0, 0.0) * 0.015) * g.shadowParams.y;
   let strength = select(lidStrength, 0.22, isSticker);
-  let shadow = select(0.0, shadowAt(p, q.lift, strength, isSticker), strength > 0.001);
+  var shadow = 0.0;
+  if (strength > 0.001) {
+    shadow = shadowAt(p, q.lift, strength, isSticker);
+  }
 
   if (!isSticker) {
-    let lit = lidColor(p, base);
-    let rgb = mix(base.rgb, lit, g.intensity);
+    var rgb = vec3f(0.0);
+    if (base.a > 0.0001) {
+      let lit = lidColor(p, base);
+      rgb = mix(base.rgb, lit, g.intensity);
+    }
     // Soft resting contact shadow under the lid edge, fading smoothly as it lifts on focus.
     let lidContactFade = 1.0 - smoothstep(24.0, 35.0, q.lift);
     var lidContact = 0.0;
-    if (g.shadowParams.y > 0.5 && lidContactFade > 0.001 && base.a < 0.999) {
+    if (
+      g.shadowParams.y > 0.5 &&
+      lidContactFade > 0.001 &&
+      base.a < 0.999 &&
+      withinRect(p, 8.0)
+    ) {
       lidContact = blurredAlpha(p, 5.0) * 0.14 * lidContactFade * g.intensity;
     }
     let lidCombined = 1.0 - (1.0 - shadow) * (1.0 - lidContact);
@@ -374,15 +402,26 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   }
 
   let lamp = g.light.xyz;
-  let rShadow = evalReceiverShadow(p, g.shadowParams.x + q.lift * base.a, lamp, g.casters);
-  let lit = stickerColor(p, base, rShadow);
-  let rgb = mix(base.rgb, lit, g.intensity);
+  var rgb = vec3f(0.0);
+  var rShadow = vec2f(1.0, 0.0);
+  var hasRShadow = false;
+  if (base.a > 0.0001) {
+    rShadow = evalReceiverShadow(p, g.shadowParams.x + q.lift * base.a, lamp, g.casters);
+    hasRShadow = true;
+    let lit = stickerColor(p, base, rShadow);
+    rgb = mix(base.rgb, lit, g.intensity);
+  }
 
   // Vinyl adhesive-edge contact AO right outside the cut edge; fades as the
   // sticker lifts on hover so it reads as physically stuck down at rest.
   let contactFade = 1.0 - smoothstep(0.45, 1.75, q.lift);
   var contactAo = 0.0;
-  if (g.intensity > 0.001 && base.a < 0.999 && contactFade > 0.001) {
+  if (
+    g.intensity > 0.001 &&
+    base.a < 0.999 &&
+    contactFade > 0.001 &&
+    withinRect(p, 4.0)
+  ) {
     let contactEdge = max(blurredAlpha(p, 1.35) - base.a, 0.0);
     contactAo = contactEdge * 0.16 * contactFade * g.intensity;
   }
@@ -394,42 +433,47 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   // edge and suppressed inside shadows and at the quad boundary.
   var bounceColor = vec3f(0.0);
   var bounceAlpha = 0.0;
-  if (g.intensity > 0.001 && base.a < 0.999) {
+  if (g.intensity > 0.001 && base.a < 0.999 && withinRect(p, 8.0)) {
     let bSample = blurredColor(p, 5.5);
     let bCov = bSample.color.a;
-    let quadMin = q.rect.xy - vec2f(q.pad);
-    let quadMax = q.rect.xy + q.rect.zw + vec2f(q.pad);
-    let edgeDist = min(
-      min(p.x - quadMin.x, quadMax.x - p.x),
-      min(p.y - quadMin.y, quadMax.y - p.y),
-    );
-    let quadFade = smoothstep(0.0, 4.0, edgeDist);
-    let rimFalloff = bCov * smoothstep(0.01, 0.08, bCov) * quadFade;
+    if (bCov > 0.01) {
+      if (!hasRShadow) {
+        rShadow = evalReceiverShadow(p, g.shadowParams.x + q.lift * base.a, lamp, g.casters);
+      }
+      let quadMin = q.rect.xy - vec2f(q.pad);
+      let quadMax = q.rect.xy + q.rect.zw + vec2f(q.pad);
+      let edgeDist = min(
+        min(p.x - quadMin.x, quadMax.x - p.x),
+        min(p.y - quadMin.y, quadMax.y - p.y),
+      );
+      let quadFade = smoothstep(0.0, 4.0, edgeDist);
+      let rimFalloff = bCov * smoothstep(0.01, 0.08, bCov) * quadFade;
 
-    let toLight = lamp - vec3f(p, g.shadowParams.x);
-    let falloff = 1.0 / (1.0 + pow(length(toLight) / (lamp.z * 1.9), 2.0));
-    let toLamp2d = toLight.xy;
-    let toLampLen = length(toLamp2d);
-    let outDir = -bSample.toSticker / max(length(bSample.toSticker), 1e-5);
-    let litFacing = dot(outDir, toLamp2d / max(toLampLen, 1e-4))
-      * smoothstep(0.0, 40.0, toLampLen);
-    let litSide = mix(0.25, 1.0, litFacing * 0.5 + 0.5);
-    let shadowClear = 1.0 - smoothstep(0.03, 0.16, combinedShadow);
-    let liftAtten = 1.0 / (1.0 + q.lift * 0.15);
+      let toLight = lamp - vec3f(p, g.shadowParams.x);
+      let falloff = 1.0 / (1.0 + pow(length(toLight) / (lamp.z * 1.9), 2.0));
+      let toLamp2d = toLight.xy;
+      let toLampLen = length(toLamp2d);
+      let outDir = -bSample.toSticker / max(length(bSample.toSticker), 1e-5);
+      let litFacing = dot(outDir, toLamp2d / max(toLampLen, 1e-4))
+        * smoothstep(0.0, 40.0, toLampLen);
+      let litSide = mix(0.25, 1.0, litFacing * 0.5 + 0.5);
+      let shadowClear = 1.0 - smoothstep(0.03, 0.16, combinedShadow);
+      let liftAtten = 1.0 / (1.0 + q.lift * 0.15);
 
-    let rawBounce = bSample.color.rgb / max(bCov, 0.001);
-    let bounceLuma = dot(rawBounce, LUMA);
-    let chroma = max(rawBounce.r, max(rawBounce.g, rawBounce.b))
-      - min(rawBounce.r, min(rawBounce.g, rawBounce.b));
-    let colorEnergy = smoothstep(0.10, 0.45, bounceLuma)
-      * (0.30 + 0.70 * smoothstep(0.05, 0.35, chroma));
-    let liftedHue = mix(vec3f(bounceLuma), rawBounce, 1.15);
-    bounceColor = clamp(mix(liftedHue, vec3f(1.0), 0.32), vec3f(0.0), vec3f(1.0)) * LAMP_COLOR;
-    bounceAlpha = clamp(
-      rimFalloff * 0.24 * colorEnergy * litSide * shadowClear * liftAtten * falloff * rShadow.x * g.intensity,
-      0.0,
-      0.095,
-    );
+      let rawBounce = bSample.color.rgb / max(bCov, 0.001);
+      let bounceLuma = dot(rawBounce, LUMA);
+      let chroma = max(rawBounce.r, max(rawBounce.g, rawBounce.b))
+        - min(rawBounce.r, min(rawBounce.g, rawBounce.b));
+      let colorEnergy = smoothstep(0.10, 0.45, bounceLuma)
+        * (0.30 + 0.70 * smoothstep(0.05, 0.35, chroma));
+      let liftedHue = mix(vec3f(bounceLuma), rawBounce, 1.15);
+      bounceColor = clamp(mix(liftedHue, vec3f(1.0), 0.32), vec3f(0.0), vec3f(1.0)) * LAMP_COLOR;
+      bounceAlpha = clamp(
+        rimFalloff * 0.24 * colorEnergy * litSide * shadowClear * liftAtten * falloff * rShadow.x * g.intensity,
+        0.0,
+        0.095,
+      );
+    }
   }
 
   // Premultiplied source-over: sticker over (subtle bounce over cool shadow).

@@ -9,6 +9,7 @@ import {
 import {
   claimLampShadow,
   getClaimedLampShadow,
+  isClaimedPlaneOwned,
   markLampShadowReady,
 } from "./lit-shadow";
 
@@ -312,6 +313,10 @@ export const runLampSprite = ({
   // can be matched; the filter keeps drawing until then.
   const release = claimLampShadow(caster, { inside, ready: false });
   const unsubscribe = subscribeLamp((_lamp, time) => {
+    if (isClaimedPlaneOwned(caster)) {
+      lastScreenScale = null;
+      return hide;
+    }
     const cache = getFrameTransformCache();
     const rect = screenBounds(caster, cache);
     const extent = Math.max(

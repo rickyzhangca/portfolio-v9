@@ -1,3 +1,5 @@
+import type { ButtonHTMLAttributes } from "react";
+import { tw } from "@/lib/utils";
 import type { SwagItem } from "@/types/canvas";
 
 export const SWAG_TRIGGER_CLASS = "cursor-help border-0 bg-transparent p-0";
@@ -14,12 +16,30 @@ export const SwagImage = ({ swag }: { swag: SwagItem }) => (
   />
 );
 
+export interface SwagImageButtonProps
+  extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children" | "type"> {
+  labelReady?: boolean;
+  swag: SwagItem;
+}
+
 /**
- * Stands in for the tooltip trigger while its module loads, with the same
- * markup, so collapsed swag renders without waiting for tooltip positioning.
+ * Lightweight sticker trigger button that drives a single shared tooltip
+ * instead of mounting a Base UI Tooltip instance per sticker.
  */
-export const SwagImageButton = ({ swag }: { swag: SwagItem }) => (
-  <button className={SWAG_TRIGGER_CLASS} type="button">
+export const SwagImageButton = ({
+  className,
+  labelReady = false,
+  swag,
+  ...props
+}: SwagImageButtonProps) => (
+  <button
+    className={
+      className ? tw(SWAG_TRIGGER_CLASS, className) : SWAG_TRIGGER_CLASS
+    }
+    data-slot={labelReady ? "tooltip-trigger" : undefined}
+    type="button"
+    {...props}
+  >
     <SwagImage swag={swag} />
   </button>
 );

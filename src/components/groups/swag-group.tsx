@@ -1,12 +1,15 @@
 import { motion } from "framer-motion";
 import { useAtomValue } from "jotai";
 import {
+  type FocusEvent as ReactFocusEvent,
   lazy,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   Suspense,
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { RenderCard } from "@/cards/render-card";
@@ -31,7 +34,7 @@ import type {
 } from "@/lib/swag-physics";
 import type { SwagPhysicsWorkerResponse } from "@/lib/swag-physics.worker";
 import { tw } from "@/lib/utils";
-import type { CanvasSwagStackItem, Position } from "@/types/canvas";
+import type { CanvasSwagStackItem, Position, SwagItem } from "@/types/canvas";
 import { SwagImageButton } from "./swag-image";
 
 const COLLAPSED_VISIBLE_COUNT = 6;
@@ -57,6 +60,15 @@ const SWAG_HIDDEN_FADE_DELAY_S = 0.26;
 export const SWAG_RETURN_MS = 620;
 /** Time for every visible row's open stagger to land before switching to hover springs. */
 const SWAG_OPEN_SETTLE_MS = 1080;
+/** Maximum finger travel (px) for a touch gesture on a sticker to count as a tap. */
+const TOUCH_TAP_SLOP_PX = 10;
+/** Pre-mount below-fold shadow canvases slightly before they enter the viewport. */
+const BELOW_FOLD_ROOT_MARGIN = "250px";
+
+interface ActiveSwagLabel {
+  anchor: HTMLButtonElement;
+  swag: SwagItem;
+}
 
 const SWAG_OPEN_MOVE = {
   type: "spring",
@@ -148,27 +160,57 @@ export const SwagGroup = ({
     );
     return () => clearTimeout(timer);
   }, [isExpanded]);
-  // Labels stay once shown: swapping the trigger back would remount images.
-  const [showLabels, setShowLabels] = useState(isExpanded);
-  if (isExpanded && !showLabels) {
-    setShowLabels(true);
-  }
+  // Preload the shared tooltip chunk on idle (or immediately on expand) so
+  // stickers stay plain buttons without suspending when first interacted with.
+  const [labelsReady, setLabelsReady] = useState(false);
 
   useEffect(() => {
+    if (!isExpanded || labelsReady) {
+      return;
+    }
     let active = true;
-    // Rendering the loaded labels before the first expansion keeps 100+ items
-    // from suspending at once when the collection opens.
+    loadSwagLabel().then(() => {
+      if (active) {
+        setLabelsReady(true);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [isExpanded, labelsReady]);
+
+  useEffect(() => {
+    if (labelsReady) {
+      return;
+    }
+    let active = true;
     whenPageIdle()
       .then(loadSwagLabel)
       .then(() => {
         if (active) {
-          setShowLabels(true);
+          setLabelsReady(true);
         }
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [labelsReady]);
+
+  const [activeLabel, setActiveLabel] = useState<ActiveSwagLabel | null>(null);
+  if (!isExpanded && activeLabel !== null) {
+    setActiveLabel(null);
+  }
+  const isTouchPressRef = useRef(false);
+  const touchOriginRef = useRef<Position | null>(null);
+  const ignoreNextClickButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  const itemsContainerRef = useRef<HTMLDivElement | null>(null);
+  const [visibleBelowFold, setVisibleBelowFold] = useState<ReadonlySet<number>>(
+    () => new Set()
+  );
+  if (!isExpanded && visibleBelowFold.size > 0) {
+    setVisibleBelowFold(new Set());
+  }
 
   const fanConfig = useAtomValue(fanConfigAtom);
   const { layout } = useCanvasEnvironment();
@@ -422,6 +464,214 @@ export const SwagGroup = ({
     []
   );
 
+  const getSwagFromButton = useCallback(
+    (button: HTMLButtonElement): SwagItem | null => {
+      const rawIndex =
+        button.closest<HTMLElement>("[data-swag-index]")?.dataset.swagIndex;
+      if (rawIndex === undefined) {
+        return null;
+      }
+      const parsed = Number(rawIndex);
+      if (!Number.isInteger(parsed)) {
+        return null;
+      }
+      return item.swags[parsed] ?? null;
+    },
+    [item.swags]
+  );
+
+  const handleCloseLabel = useCallback(() => {
+    setActiveLabel(null);
+  }, []);
+
+  const handleLabelPointerEnter = useCallback(
+    (event: ReactPointerEvent<HTMLButtonElement>) => {
+      if (!isExpanded || event.pointerType !== "mouse") {
+        return;
+      }
+      const button = event.currentTarget;
+      const swag = getSwagFromButton(button);
+      if (swag) {
+        setActiveLabel({ anchor: button, swag });
+      }
+    },
+    [getSwagFromButton, isExpanded]
+  );
+
+  const handleLabelPointerLeave = useCallback(
+    (event: ReactPointerEvent<HTMLButtonElement>) => {
+      if (event.pointerType !== "mouse") {
+        return;
+      }
+      const button = event.currentTarget;
+      setActiveLabel((current) =>
+        current?.anchor === button ? null : current
+      );
+    },
+    []
+  );
+
+  const handleLabelFocus = useCallback(
+    (event: ReactFocusEvent<HTMLButtonElement>) => {
+      const button = event.currentTarget;
+      if (
+        !isExpanded ||
+        isTouchPressRef.current ||
+        ignoreNextClickButtonRef.current === button
+      ) {
+        return;
+      }
+      const swag = getSwagFromButton(button);
+      if (swag) {
+        setActiveLabel({ anchor: button, swag });
+      }
+    },
+    [getSwagFromButton, isExpanded]
+  );
+
+  const handleLabelBlur = useCallback(
+    (event: ReactFocusEvent<HTMLButtonElement>) => {
+      const button = event.currentTarget;
+      setActiveLabel((current) =>
+        current?.anchor === button ? null : current
+      );
+    },
+    []
+  );
+
+  const handleLabelPointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLButtonElement>) => {
+      ignoreNextClickButtonRef.current = null;
+      if (event.pointerType === "mouse") {
+        isTouchPressRef.current = false;
+        touchOriginRef.current = null;
+      } else {
+        isTouchPressRef.current = true;
+        touchOriginRef.current = { x: event.clientX, y: event.clientY };
+      }
+    },
+    []
+  );
+
+  const handleLabelPointerUp = useCallback(
+    (event: ReactPointerEvent<HTMLButtonElement>) => {
+      if (event.pointerType === "mouse") {
+        return;
+      }
+      const origin = touchOriginRef.current;
+      isTouchPressRef.current = false;
+      touchOriginRef.current = null;
+      if (
+        origin &&
+        Math.hypot(event.clientX - origin.x, event.clientY - origin.y) >
+          TOUCH_TAP_SLOP_PX
+      ) {
+        return;
+      }
+      if (!isExpanded) {
+        return;
+      }
+      const button = event.currentTarget;
+      const swag = getSwagFromButton(button);
+      if (!swag) {
+        return;
+      }
+      ignoreNextClickButtonRef.current = button;
+      setActiveLabel((current) =>
+        current?.anchor === button ? null : { anchor: button, swag }
+      );
+    },
+    [getSwagFromButton, isExpanded]
+  );
+
+  const handleLabelPointerCancel = useCallback(() => {
+    isTouchPressRef.current = false;
+    touchOriginRef.current = null;
+  }, []);
+
+  const handleLabelClick = useCallback(
+    (event: ReactMouseEvent<HTMLButtonElement>) => {
+      if (ignoreNextClickButtonRef.current === event.currentTarget) {
+        ignoreNextClickButtonRef.current = null;
+        return;
+      }
+      ignoreNextClickButtonRef.current = null;
+      setActiveLabel(null);
+    },
+    []
+  );
+
+  const handleLabelKeyDown = useCallback(() => {
+    ignoreNextClickButtonRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    const aboveFoldCount = (SWAG_MAX_VISIBLE_ROW + 1) * swagLayout.columns;
+    if (
+      !isExpanded ||
+      swagCount <= aboveFoldCount ||
+      typeof IntersectionObserver === "undefined"
+    ) {
+      return;
+    }
+    const container = itemsContainerRef.current;
+    if (!container) {
+      return;
+    }
+    const nodes = container.querySelectorAll<HTMLElement>(
+      "[data-swag-below-fold]"
+    );
+    if (nodes.length === 0) {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const newlyVisible: number[] = [];
+        for (const entry of entries) {
+          if (!entry.isIntersecting) {
+            continue;
+          }
+          const rawIndex = (entry.target as HTMLElement).dataset.swagIndex;
+          if (rawIndex === undefined) {
+            continue;
+          }
+          const parsed = Number(rawIndex);
+          if (Number.isInteger(parsed)) {
+            newlyVisible.push(parsed);
+            observer.unobserve(entry.target);
+          }
+        }
+        if (newlyVisible.length === 0) {
+          return;
+        }
+        setVisibleBelowFold((current) => {
+          let changed = false;
+          for (const idx of newlyVisible) {
+            if (!current.has(idx)) {
+              changed = true;
+              break;
+            }
+          }
+          if (!changed) {
+            return current;
+          }
+          const next = new Set(current);
+          for (const idx of newlyVisible) {
+            next.add(idx);
+          }
+          return next;
+        });
+      },
+      { rootMargin: BELOW_FOLD_ROOT_MARGIN }
+    );
+    for (const node of nodes) {
+      observer.observe(node);
+    }
+    return () => {
+      observer.disconnect();
+    };
+  }, [isExpanded, swagCount, swagLayout.columns]);
+
   const getSwagOffset = useCallback(
     (index: number) => {
       const expanded =
@@ -505,6 +755,7 @@ export const SwagGroup = ({
         }}
         className="absolute top-0 left-0 will-change-transform"
         initial={false}
+        ref={itemsContainerRef}
         transition={isDragging ? TRANSITIONS.none : SPRING_PRESETS.quick}
       >
         {/* Cover card */}
@@ -651,6 +902,11 @@ export const SwagGroup = ({
                 rotate: { ...SWAG_OPEN_MOVE, delay: openDelay },
               };
 
+          const shouldMountSprite =
+            !isFarBelowFold ||
+            typeof IntersectionObserver === "undefined" ||
+            visibleBelowFold.has(index);
+
           return (
             <motion.div
               animate={{
@@ -663,6 +919,7 @@ export const SwagGroup = ({
               className="absolute top-0 left-0 origin-top-left will-change-transform"
               data-lamp-custom-shadow=""
               data-lamp-shadow={LAMP_LIFT.swag}
+              data-swag-below-fold={isFarBelowFold ? "" : undefined}
               data-swag-index={index}
               initial={openInitial}
               key={swag.src}
@@ -680,17 +937,32 @@ export const SwagGroup = ({
               transformTemplate={KEEP_TRANSFORM_ON_MAIN_THREAD}
               transition={isExpanded ? openTransition : closeTransition}
             >
-              <LampSprite outline="image" />
-              {showLabels ? (
-                <Suspense fallback={<SwagImageButton swag={swag} />}>
-                  <SwagLabel swag={swag} />
-                </Suspense>
-              ) : (
-                <SwagImageButton swag={swag} />
-              )}
+              {shouldMountSprite ? <LampSprite outline="image" /> : null}
+              <SwagImageButton
+                labelReady={labelsReady}
+                onBlur={handleLabelBlur}
+                onClick={handleLabelClick}
+                onFocus={handleLabelFocus}
+                onKeyDown={handleLabelKeyDown}
+                onPointerCancel={handleLabelPointerCancel}
+                onPointerDown={handleLabelPointerDown}
+                onPointerEnter={handleLabelPointerEnter}
+                onPointerLeave={handleLabelPointerLeave}
+                onPointerUp={handleLabelPointerUp}
+                swag={swag}
+              />
             </motion.div>
           );
         })}
+        {activeLabel ? (
+          <Suspense fallback={null}>
+            <SwagLabel
+              anchor={activeLabel.anchor}
+              onClose={handleCloseLabel}
+              swag={activeLabel.swag}
+            />
+          </Suspense>
+        ) : null}
       </motion.div>
     </motion.div>
   );
