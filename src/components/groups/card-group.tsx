@@ -30,6 +30,7 @@ import { AnalyticsEvents, track } from "@/lib/analytics";
 import {
   getStackCaptionDelay,
   getStackFlightTransition,
+  KEEP_TRANSFORM_ON_MAIN_THREAD,
   REPULSION_TRANSITION,
   SPRING_PRESETS,
   STACK_FLIGHT_MS,
@@ -285,6 +286,10 @@ export const CardStack = ({
     // Opening or closing moves the camera. A cover that slides under or away
     // from a still pointer is not a hover, and reading it as one makes the
     // tucked cards shift again once the camera settles.
+    if (peekTimeoutRef.current) {
+      clearTimeout(peekTimeoutRef.current);
+      peekTimeoutRef.current = null;
+    }
     peekLockedUntilRef.current = performance.now() + PEEK_LOCK_AFTER_TOGGLE_MS;
     setIsPeeking(false);
   }, [isExpanded]);
@@ -311,9 +316,16 @@ export const CardStack = ({
   }, [isWritingFolder]);
   // Leaving the cover mid-press releases it, as a pointer cancel would.
   const handleCoverHoverEnd = useCallback(() => {
+    if (peekTimeoutRef.current) {
+      clearTimeout(peekTimeoutRef.current);
+      peekTimeoutRef.current = null;
+    }
     releaseWritingPeek();
+    if (!isWritingFolder) {
+      setIsPeeking(false);
+    }
     setCoverPressed(false);
-  }, [releaseWritingPeek]);
+  }, [isWritingFolder, releaseWritingPeek]);
 
   // Cleanup timeout on unmount
   useEffect(
@@ -396,6 +408,13 @@ export const CardStack = ({
         return;
       }
 
+      // Hold any active hover peek through the press so its 200ms timer does
+      // not snap card 0 backward right before opening.
+      if (peekTimeoutRef.current) {
+        clearTimeout(peekTimeoutRef.current);
+        peekTimeoutRef.current = null;
+      }
+
       coverPointerDownRef.current = {
         clientX: e.clientX,
         clientY: e.clientY,
@@ -447,6 +466,11 @@ export const CardStack = ({
     [onToggleExpanded]
   );
   const handleCoverPointerCancel = useCallback(() => {
+    if (peekTimeoutRef.current) {
+      clearTimeout(peekTimeoutRef.current);
+      peekTimeoutRef.current = null;
+    }
+    setIsPeeking(false);
     setCoverPressed(false);
     coverPointerDownRef.current = null;
   }, []);
@@ -822,6 +846,7 @@ export const CardStack = ({
                     transformOrigin: "top left",
                     zIndex: projectsWithSizes.length - index,
                   }}
+                  transformTemplate={KEEP_TRANSFORM_ON_MAIN_THREAD}
                   transition={
                     flight
                       ? getStackFlightTransition(

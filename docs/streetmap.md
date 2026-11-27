@@ -6,7 +6,7 @@ Read this before changing `src/cards/streetmap/`, `src/lib/map-fold.ts`, `src/li
 
 The Tiny Toronto street map (`src/cards/streetmap/`, kind `streetmap`, `toggle-focus`) rests as its cover image (`src/assets/streetmap/cover.webp`, 3x, with a 2x sibling) and mounts the lazy `streetmap-sheet.tsx` chunk when focused.
 
-The fold is pure geometry in `src/lib/map-fold.ts` (16 panels, open springs that continue from any pose, eased close); the sheet writes their `matrix3d` per frame, shades each face with a CSS gradient and draws its own projected shadow on a 2D canvas, so `SingleCardItem` gives it no drop-shadow or lamp caster.
+The fold is pure geometry in `src/lib/map-fold.ts` (16 panels, open springs that continue from any pose, eased close, plus `getPanelCreaseShading` for V-groove valley occlusion and warm paper-to-paper interreflection that drops to exact zero within `CROSS_FLAT` of open); the sheet writes their `matrix3d` per frame, shades each face with a CSS gradient on its separate sibling shade layer, and draws its own projected shadow on a 2D canvas, so `SingleCardItem` gives it no drop-shadow or lamp caster.
 
 While the map is focused the canvas controls fade out (`isMapUnfolded` in `canvas.tsx`), so the open sheet fits the window with a small `FIT_MARGIN`.
 

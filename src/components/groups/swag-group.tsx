@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import { useAtomValue } from "jotai";
 import {
   lazy,
+  type PointerEvent as ReactPointerEvent,
   Suspense,
   useCallback,
   useEffect,
@@ -9,19 +10,26 @@ import {
   useState,
 } from "react";
 import { RenderCard } from "@/cards/render-card";
+import { LAMP_LIFT } from "@/components/lighting/lamp-shadows";
+import { LampSprite } from "@/components/lighting/lamp-sprite";
 import { fanConfigAtom } from "@/context/atoms";
 import { useCanvasEnvironment } from "@/context/canvas-layout";
-import { useDraggable } from "@/hooks/use-draggable";
 import { whenPageIdle } from "@/hooks/page-idle";
+import { useDraggable } from "@/hooks/use-draggable";
 import { useTogglePress } from "@/hooks/use-toggle-press";
 import {
+  KEEP_TRANSFORM_ON_MAIN_THREAD,
   REPULSION_TRANSITION,
   SPRING_PRESETS,
   TRANSITIONS,
 } from "@/lib/animation";
-import { LAMP_LIFT } from "@/components/lighting/lamp-shadows";
-import { LampSprite } from "@/components/lighting/lamp-sprite";
 import { getSwagPosition } from "@/lib/card-layout";
+import type {
+  SwagHoverRippleOptions,
+  SwagPhysicsOffset,
+  SwagPoint,
+} from "@/lib/swag-physics";
+import type { SwagPhysicsWorkerResponse } from "@/lib/swag-physics.worker";
 import { tw } from "@/lib/utils";
 import type { CanvasSwagStackItem, Position } from "@/types/canvas";
 import { SwagImageButton } from "./swag-image";
@@ -47,6 +55,8 @@ const SWAG_MAX_VISIBLE_ROW = 6;
 /** Fade hidden stickers only once they are tucked behind the opaque cover. */
 const SWAG_HIDDEN_FADE_DELAY_S = 0.26;
 export const SWAG_RETURN_MS = 620;
+/** Time for every visible row's open stagger to land before switching to hover springs. */
+const SWAG_OPEN_SETTLE_MS = 1080;
 
 const SWAG_OPEN_MOVE = {
   type: "spring",
@@ -60,6 +70,21 @@ const SWAG_CLOSE_MOVE = {
   damping: 38,
   mass: 1,
 } as const;
+const SWAG_RIPPLE_MOVE = {
+  type: "spring",
+  stiffness: 320,
+  damping: 28,
+  mass: 0.85,
+} as const;
+
+type ComputeHoverRipple = (
+  positions: readonly SwagPoint[],
+  hoveredIndex: number | null,
+  options?: SwagHoverRippleOptions
+) => Map<number, SwagPhysicsOffset>;
+
+const loadSwagPhysics = () =>
+  import("@/lib/swag-physics").then((module) => module.computeHoverRipple);
 
 // Collapsed positions for swag items (stacked under cover)
 const COLLAPSED_POSITIONS = [
@@ -148,6 +173,7 @@ export const SwagGroup = ({
   const fanConfig = useAtomValue(fanConfigAtom);
   const { layout } = useCanvasEnvironment();
   const swagLayout = layout.swag;
+  const isDesktop = !layout.compact;
 
   const cardWithSize = useMemo(
     () => ({
@@ -161,15 +187,246 @@ export const SwagGroup = ({
   );
 
   const coverWidth = cardWithSize.size.width ?? 240;
+  const swagCount = item.swags.length;
+
+  // Desktop-only PBD relaxation + hover ripple load after page idle (or on
+  // first expand if opened earlier) to keep initial JS and first paint clean.
+  const [physicsReady, setPhysicsReady] = useState(isExpanded && isDesktop);
+  if (isExpanded && isDesktop && !physicsReady) {
+    setPhysicsReady(true);
+  }
+
+  useEffect(() => {
+    if (!isDesktop || physicsReady) {
+      return;
+    }
+    let active = true;
+    whenPageIdle().then(() => {
+      if (active) {
+        setPhysicsReady(true);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [isDesktop, physicsReady]);
+
+  const [computeRipple, setComputeRipple] = useState<ComputeHoverRipple | null>(
+    null
+  );
+  useEffect(() => {
+    if (!(physicsReady && isDesktop) || computeRipple !== null) {
+      return;
+    }
+    let active = true;
+    loadSwagPhysics().then((fn) => {
+      if (active) {
+        setComputeRipple(() => fn);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [computeRipple, isDesktop, physicsReady]);
+
+  const physicsKey = [
+    swagCount,
+    coverWidth,
+    fanConfig.arcStepPx,
+    fanConfig.expandGapPx,
+    fanConfig.expandRowGapPx,
+    fanConfig.rotateStepDeg,
+    swagLayout.columns,
+    swagLayout.expandedScale,
+    swagLayout.imageHeight,
+    swagLayout.itemSize,
+  ].join(":");
+
+  const [relaxedState, setRelaxedState] = useState<{
+    key: string;
+    offsets: readonly SwagPhysicsOffset[];
+  } | null>(null);
+
+  useEffect(() => {
+    if (
+      !(physicsReady && isDesktop) ||
+      swagCount <= 1 ||
+      typeof Worker === "undefined"
+    ) {
+      return;
+    }
+    let active = true;
+    let worker: Worker | null = null;
+    try {
+      worker = new Worker(
+        new URL("../../lib/swag-physics.worker.ts", import.meta.url),
+        { type: "module" }
+      );
+    } catch {
+      return;
+    }
+
+    const terminateWorker = () => {
+      worker?.terminate();
+      worker = null;
+    };
+
+    worker.onmessage = (event: MessageEvent<SwagPhysicsWorkerResponse>) => {
+      if (active && Array.isArray(event.data?.offsets)) {
+        setRelaxedState({
+          key: physicsKey,
+          offsets: event.data.offsets,
+        });
+      }
+      terminateWorker();
+    };
+
+    worker.onerror = () => {
+      terminateWorker();
+    };
+
+    worker.postMessage({
+      count: swagCount,
+      coverWidth,
+      fanConfig,
+      swagLayout,
+    });
+
+    return () => {
+      active = false;
+      terminateWorker();
+    };
+  }, [
+    coverWidth,
+    fanConfig,
+    isDesktop,
+    physicsKey,
+    physicsReady,
+    swagCount,
+    swagLayout,
+  ]);
+
+  // Freeze the relaxed offset set when a collection opens so a late-arriving
+  // worker result never shifts already-expanded stickers or restarts openDelay.
+  const [openRelaxedSnapshot, setOpenRelaxedSnapshot] = useState<{
+    key: string;
+    offsets: readonly SwagPhysicsOffset[] | null;
+  } | null>(() =>
+    isExpanded && isDesktop ? { key: physicsKey, offsets: null } : null
+  );
+  const [snapshotForExpanded, setSnapshotForExpanded] = useState(isExpanded);
+  if (snapshotForExpanded !== isExpanded) {
+    setSnapshotForExpanded(isExpanded);
+    if (isExpanded && isDesktop) {
+      setOpenRelaxedSnapshot({
+        key: physicsKey,
+        offsets: relaxedState?.key === physicsKey ? relaxedState.offsets : null,
+      });
+    } else {
+      setOpenRelaxedSnapshot(null);
+    }
+  }
+
+  const activeRelaxedOffsets = (() => {
+    if (!isDesktop) {
+      return null;
+    }
+    if (isExpanded && openRelaxedSnapshot?.key === physicsKey) {
+      return openRelaxedSnapshot.offsets;
+    }
+    return relaxedState?.key === physicsKey ? relaxedState.offsets : null;
+  })();
+
+  const expandedPositions = useMemo(() => {
+    const positions: Array<{ rotate: number; x: number; y: number }> = [];
+    for (let index = 0; index < swagCount; index += 1) {
+      const base = getSwagPosition(index, coverWidth, fanConfig, swagLayout);
+      const relaxed = activeRelaxedOffsets?.[index];
+      positions.push(
+        relaxed
+          ? {
+              rotate: base.rotate + relaxed.dRotate,
+              x: base.x + relaxed.dx,
+              y: base.y + relaxed.dy,
+            }
+          : base
+      );
+    }
+    return positions;
+  }, [activeRelaxedOffsets, coverWidth, fanConfig, swagCount, swagLayout]);
+
+  const [isOpenSettled, setIsOpenSettled] = useState(false);
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  if (!isExpanded && hoveredIndex !== null) {
+    setHoveredIndex(null);
+  }
+  if (!isExpanded && isOpenSettled) {
+    setIsOpenSettled(false);
+  }
+
+  useEffect(() => {
+    if (!(isExpanded && isDesktop)) {
+      return;
+    }
+    const timer = setTimeout(() => setIsOpenSettled(true), SWAG_OPEN_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [isDesktop, isExpanded]);
+
+  const hoverRipples = useMemo(() => {
+    if (
+      !(isExpanded && isOpenSettled && isDesktop) ||
+      hoveredIndex === null ||
+      computeRipple === null
+    ) {
+      return null;
+    }
+    return computeRipple(expandedPositions, hoveredIndex);
+  }, [
+    computeRipple,
+    expandedPositions,
+    hoveredIndex,
+    isDesktop,
+    isExpanded,
+    isOpenSettled,
+  ]);
+
+  const handleSwagPointerEnter = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (event.pointerType !== "mouse") {
+        return;
+      }
+      const rawIndex = event.currentTarget.dataset.swagIndex;
+      if (rawIndex === undefined) {
+        return;
+      }
+      const parsed = Number(rawIndex);
+      if (Number.isInteger(parsed)) {
+        setHoveredIndex(parsed);
+      }
+    },
+    []
+  );
+
+  const handleSwagPointerLeave = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (event.pointerType !== "mouse") {
+        return;
+      }
+      const rawIndex = event.currentTarget.dataset.swagIndex;
+      if (rawIndex === undefined) {
+        return;
+      }
+      const parsed = Number(rawIndex);
+      setHoveredIndex((current) => (current === parsed ? null : current));
+    },
+    []
+  );
 
   const getSwagOffset = useCallback(
     (index: number) => {
-      const expanded = getSwagPosition(
-        index,
-        coverWidth,
-        fanConfig,
-        swagLayout
-      );
+      const expanded =
+        expandedPositions[index] ??
+        getSwagPosition(index, coverWidth, fanConfig, swagLayout);
 
       // Collapsed position: first 6 peek out around the cover; the rest stack
       // centered completely behind the opaque cover.
@@ -187,7 +444,7 @@ export const SwagGroup = ({
         fanRotate: expanded.rotate,
       };
     },
-    [coverWidth, fanConfig, swagLayout]
+    [coverWidth, expandedPositions, fanConfig, swagLayout]
   );
 
   const togglePress = useTogglePress(onToggleExpanded);
@@ -366,42 +623,62 @@ export const SwagGroup = ({
                 rotate: { ...SWAG_CLOSE_MOVE, delay: closeDelay },
               };
 
+          const ripple = hoverRipples?.get(index);
+          const expandedX = offset.expandedX + (ripple?.dx ?? 0);
+          const expandedY = offset.expandedY + (ripple?.dy ?? 0);
+          const expandedRotate = offset.fanRotate + (ripple?.dRotate ?? 0);
+          const enableHoverRipple = isExpanded && isOpenSettled && isDesktop;
+
+          const openTransition = isOpenSettled
+            ? {
+                opacity: TRANSITIONS.opacity,
+                scale: SWAG_RIPPLE_MOVE,
+                x: SWAG_RIPPLE_MOVE,
+                y: SWAG_RIPPLE_MOVE,
+                rotate: SWAG_RIPPLE_MOVE,
+              }
+            : {
+                opacity: isHiddenWhenCollapsed
+                  ? {
+                      duration: 0.2,
+                      ease: "easeOut" as const,
+                      delay: openOpacityDelay,
+                    }
+                  : TRANSITIONS.opacity,
+                scale: { ...SWAG_OPEN_MOVE, delay: openDelay },
+                x: { ...SWAG_OPEN_MOVE, delay: openDelay },
+                y: { ...SWAG_OPEN_MOVE, delay: openDelay },
+                rotate: { ...SWAG_OPEN_MOVE, delay: openDelay },
+              };
+
           return (
             <motion.div
               animate={{
                 opacity: isExpanded || !isHiddenWhenCollapsed ? 1 : 0,
                 scale: isExpanded ? swagLayout.expandedScale : closePose.scale,
-                x: isExpanded ? offset.expandedX : closePose.x,
-                y: isExpanded ? offset.expandedY : closePose.y,
-                rotate: isExpanded ? offset.fanRotate : closePose.rotate,
+                x: isExpanded ? expandedX : closePose.x,
+                y: isExpanded ? expandedY : closePose.y,
+                rotate: isExpanded ? expandedRotate : closePose.rotate,
               }}
               className="absolute top-0 left-0 origin-top-left will-change-transform"
               data-lamp-custom-shadow=""
               data-lamp-shadow={LAMP_LIFT.swag}
+              data-swag-index={index}
               initial={openInitial}
               key={swag.src}
+              onPointerEnter={
+                enableHoverRipple ? handleSwagPointerEnter : undefined
+              }
+              onPointerLeave={
+                enableHoverRipple ? handleSwagPointerLeave : undefined
+              }
               style={{
                 width: swagLayout.itemSize,
                 zIndex: item.swags.length - index - 1,
                 pointerEvents: isExpanded ? "auto" : "none",
               }}
-              transition={
-                isExpanded
-                  ? {
-                      opacity: isHiddenWhenCollapsed
-                        ? {
-                            duration: 0.2,
-                            ease: "easeOut",
-                            delay: openOpacityDelay,
-                          }
-                        : TRANSITIONS.opacity,
-                      scale: { ...SWAG_OPEN_MOVE, delay: openDelay },
-                      x: { ...SWAG_OPEN_MOVE, delay: openDelay },
-                      y: { ...SWAG_OPEN_MOVE, delay: openDelay },
-                      rotate: { ...SWAG_OPEN_MOVE, delay: openDelay },
-                    }
-                  : closeTransition
-              }
+              transformTemplate={KEEP_TRANSFORM_ON_MAIN_THREAD}
+              transition={isExpanded ? openTransition : closeTransition}
             >
               <LampSprite outline="image" />
               {showLabels ? (

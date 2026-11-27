@@ -107,6 +107,15 @@ const ROOM_LIGHT = 0.95;
 const LAMP_LIGHT = 0.8;
 const EXPOSURE = 1.5;
 const WHITE_POINT = 2.0;
+// Analytical 1-bounce reflections on the bead-blasted anodised aluminium
+// chassis and toggle groove: crispest at a part's foot and softly blurred out
+// by satin roughness within ~14-22 local px.
+const REFL_MAX_DIST = 22.0;
+const REFL_KEY_FADE = 22.0;
+const REFL_KNOB_FADE = 18.0;
+const REFL_ROUGH_BASE = 0.45;
+const REFL_ROUGH_SPREAD = 0.26;
+const KNOB_GLINT_COLOR = vec3f(0.62, 0.65, 0.70);
 
 const PART_DESK = 0;
 const PART_CHASSIS = 1;
@@ -118,6 +127,40 @@ fn sdRoundRect(p: vec2f, rect: vec4f, radius: f32) -> f32 {
   let r = min(radius, min(half.x, half.y));
   let q = abs(p - (rect.xy + half)) - half + vec2f(r);
   return length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+// Signed distance (.x) and analytical outward unit normal (.yz) of a rounded
+// rectangle, without finite differences.
+fn sdRoundRectGrad(p: vec2f, rect: vec4f, radius: f32) -> vec3f {
+  let half = rect.zw * 0.5;
+  let r = min(radius, min(half.x, half.y));
+  let rel = p - (rect.xy + half);
+  let sgn = vec2f(select(-1.0, 1.0, rel.x >= 0.0), select(-1.0, 1.0, rel.y >= 0.0));
+  let q = abs(rel) - half + vec2f(r);
+  let mq = max(q, vec2f(0.0));
+  let ml = length(mq);
+  let sd = ml + min(max(q.x, q.y), 0.0) - r;
+  var g: vec2f;
+  if (ml > 1e-5) {
+    g = (mq / ml) * sgn;
+  } else {
+    g = select(vec2f(0.0, sgn.y), vec2f(sgn.x, 0.0), q.x > q.y);
+  }
+  return vec3f(sd, g);
+}
+
+// Ray interval [tMin, tMax] where pz + rz * t lies in [z0, z1] within
+// [0, maxRange]; tMin >= tMax indicates a miss.
+fn zSlab(pz: f32, rz: f32, z0: f32, z1: f32, maxRange: f32) -> vec2f {
+  if (abs(rz) <= 1e-4) {
+    if (pz < z0 || pz > z1) {
+      return vec2f(1.0, 0.0);
+    }
+    return vec2f(0.0, maxRange);
+  }
+  let tA = (z0 - pz) / rz;
+  let tB = (z1 - pz) / rz;
+  return vec2f(max(min(tA, tB), 0.0), min(max(tA, tB), maxRange));
 }
 
 // The outward direction of a rounded rectangle's edge nearest p.
@@ -395,24 +438,6 @@ fn toSrgb(c: vec3f) -> vec3f {
   return pow(clamp(c, vec3f(0.0), vec3f(1.0)), vec3f(1.0 / 2.2));
 }
 
-fn lit(p: vec3f, n: vec3f, finish: Finish, part: i32, index: i32, occlusion: f32) -> vec3f {
-  let lamp = kb.light.xyz;
-  let l = normalize(lamp - p);
-  let falloff = falloffAt(p);
-  let rShadow = evalReceiverShadow(p.xy, p.z, lamp, kb.casters);
-  let shadow = visibility(p, part, index) * grooveLight(p) * rShadow.x;
-  // Faces turned from the room's light (the walls) see less of it.
-  let room = (0.55 + 0.45 * n.z) * occlusion * (1.0 - rShadow.y);
-  let diffuse = max(dot(n, l), 0.0) * falloff * shadow;
-  let nh = max(dot(n, normalize(l + VIEW)), 0.0);
-  let lobes = finish.lobes;
-  let shine = (pow(nh, lobes.y) * lobes.x + pow(nh, lobes.w) * lobes.z) * falloff * shadow;
-  let light = (toLinear(finish.albedo) * (ROOM_LIGHT * room + LAMP_LIGHT * diffuse)
-    + toLinear(LAMP_COLOR) * shine) * EXPOSURE;
-  let color = toSrgb(light * (1.0 + light / (WHITE_POINT * WHITE_POINT)) / (1.0 + light));
-  return mix(finish.albedo, color, kb.intensity);
-}
-
 // Bead-blasted aluminium anodised a deep, cool graphite: dark enough to read
 // as metal rather than grey plastic, with a broad sheen of the lamp and a
 // brighter, tighter one.
@@ -425,6 +450,210 @@ fn chassisFinish() -> Finish {
 fn capFinish() -> Finish {
   let albedo = byLook(vec3f(0.2, 0.205, 0.215), vec3f(0.16, 0.162, 0.17), vec3f(0.19, 0.192, 0.2));
   return Finish(albedo, vec4f(0.05, 24.0, 0.02, 5.0));
+}
+
+struct Reflection {
+  // Linear light reflected from nearby parts (keycaps and steel knob).
+  radiance: vec3f,
+  // Share of the chassis's open room/environment lobe occluded by reflected
+  // parts (0..1), so dark matte keycaps naturally darken and ground the metal.
+  block: f32,
+}
+
+// Analytical 1-bounce metallic reflection on the bead-blasted anodised
+// aluminium chassis (top face, bevel, groove floor, and machined groove far
+// wall) against the three keycaps and the brushed-steel toggle knob.
+fn chassisReflection(
+  p: vec3f,
+  n: vec3f,
+  face: i32,
+  lamp: vec3f,
+  rShadow: vec2f,
+) -> Reflection {
+  let r = normalize(reflect(-VIEW, n));
+  let nv = clamp(dot(n, VIEW), 0.0, 1.0);
+  // Roughness-aware Schlick Fresnel: bare machined aluminium on the groove's
+  // far wall reflects slightly more crisply than the anodised satin top.
+  var f0 = 0.24;
+  var roughness = 0.35;
+  if (face == 3) {
+    f0 = 0.32;
+    roughness = 0.28;
+  } else if (face == 2) {
+    f0 = 0.22;
+    roughness = 0.34;
+  }
+  let fresnel = f0 + (max(1.0 - roughness, f0) - f0) * pow(1.0 - nv, 5.0);
+
+  var radiance = vec3f(0.0);
+  var block = 0.0;
+
+  // 1. Three keycaps: trace from chassisHeight() to keyTop(i) with two
+  //    analytical directional SDF steps (handling both vertical and sloped
+  //    mechanical walls) on the chassis top face and bevel (face == 0).
+  if (face == 0) {
+    let z0 = chassisHeight();
+    let capLinear = toLinear(capFinish().albedo);
+    for (var i = 0; i < 3; i++) {
+      let z1 = keyTop(i);
+      let capHeight = z1 - z0;
+      if (capHeight <= 0.25) {
+        continue;
+      }
+      let slab = zSlab(p.z, r.z, z0, z1, REFL_MAX_DIST);
+      if (slab.x >= slab.y) {
+        continue;
+      }
+      let slope = kb.cap.x / max(capHeight, 0.01);
+
+      // Step 1: analytical cone-edge approach from the height slab entry.
+      let q0 = p + r * slab.x;
+      let inset0 = capInsetAt(i, q0.z);
+      let g0 = sdRoundRectGrad(q0.xy, capRect(i, inset0), capRadius(inset0));
+      let dd0 = dot(r.xy, g0.yz) + r.z * slope;
+      var tHit = slab.x;
+      if (g0.x > 0.0) {
+        let rate = REFL_ROUGH_SPREAD - dd0;
+        tHit = select(slab.y, clamp(slab.x + g0.x / rate, slab.x, slab.y), rate > 1e-4);
+      }
+
+      // Step 2: continuous Newton refinement onto curved corners and sloped walls.
+      let q1 = p + r * tHit;
+      let inset1 = capInsetAt(i, q1.z);
+      let g1 = sdRoundRectGrad(q1.xy, capRect(i, inset1), capRadius(inset1));
+      let dd1 = dot(r.xy, g1.yz) + r.z * slope;
+      if (g1.x > 0.0) {
+        let pull = smoothstep(0.0, -0.15, dd1);
+        tHit = clamp(tHit + pull * (-g1.x / min(dd1, -0.05)), slab.x, slab.y);
+      }
+
+      // Satin roughness cone: probe slightly past entry (clamped to the cap's
+      // height slab) so square wall hits saturate while corners, rims and
+      // grazing sides soften naturally with travel distance tHit.
+      let coneR = REFL_ROUGH_BASE + REFL_ROUGH_SPREAD * tHit;
+      let tProbe = min(tHit + coneR, slab.y);
+      let qProbe = p + r * tProbe;
+      let insetP = capInsetAt(i, qProbe.z);
+      let gProbe = sdRoundRectGrad(qProbe.xy, capRect(i, insetP), capRadius(insetP));
+      let cov = 1.0 - smoothstep(-coneR * 0.35, coneR, gProbe.x);
+      if (cov <= 0.001) {
+        continue;
+      }
+
+      let tNorm = tHit / 9.0;
+      let distFade = (1.0 / (1.0 + tNorm * tNorm))
+        * (1.0 - smoothstep(13.0, REFL_KEY_FADE, tHit));
+      let heightBoost = mix(0.85, 1.25, smoothstep(5.0, 18.0, capHeight));
+      let weight = fresnel * cov * distFade * heightBoost;
+
+      let qHit = p + r * tHit;
+      let topEdge = smoothstep(z1 - KEY_BEVEL * 2.0, z1, qHit.z);
+      let capN = normalize(vec3f(gProbe.yz, slope + topEdge * 0.55));
+      let lCap = normalize(lamp - qHit);
+      let capFalloff = falloffAt(qHit);
+      let capDiff = max(dot(capN, lCap), 0.0) * capFalloff * rShadow.x;
+      let capRoom = (0.55 + 0.45 * capN.z) * (1.0 - rShadow.y);
+      let capRad = capLinear * (ROOM_LIGHT * capRoom + LAMP_LIGHT * capDiff);
+
+      block += weight * 1.3;
+      radiance += capRad * weight * 0.75;
+    }
+  }
+
+  // 2. Brushed-steel toggle knob: closed-form cylinder ray-slab test from
+  //    grooveFloor() to knobTop().
+  let kSlab = zSlab(p.z, r.z, grooveFloor(), knobTop(), REFL_KNOB_FADE);
+  if (kSlab.x < kSlab.y) {
+    let kRect = knobRect();
+    let kc = kRect.xy + kRect.zw * 0.5;
+    let oc = p.xy - kc;
+    let d = r.xy;
+    let a = dot(d, d);
+    var tKnob = kSlab.x;
+    if (a > 1e-6) {
+      let b = dot(oc, d);
+      let c = dot(oc, oc) - KNOB_RADIUS * KNOB_RADIUS;
+      let disc = b * b - a * c;
+      if (disc >= 0.0) {
+        let root = sqrt(disc);
+        let tEnter = (-b - root) / a;
+        let tExit = (-b + root) / a;
+        if (tExit >= kSlab.x && tEnter <= kSlab.y) {
+          tKnob = clamp(tEnter, kSlab.x, kSlab.y);
+        } else {
+          tKnob = clamp(-b / a, kSlab.x, kSlab.y);
+        }
+      } else {
+        tKnob = clamp(-b / a, kSlab.x, kSlab.y);
+      }
+    }
+
+    let coneR = REFL_ROUGH_BASE + (REFL_ROUGH_SPREAD * 0.92) * tKnob;
+    let tProbe = min(tKnob + coneR, kSlab.y);
+    let sdProbe = min(length(oc + d * tKnob), length(oc + d * tProbe)) - KNOB_RADIUS;
+    let cov = 1.0 - smoothstep(-coneR * 0.35, coneR, sdProbe);
+
+    if (cov > 0.001) {
+      let tNorm = tKnob / 7.5;
+      let distFade = (1.0 / (1.0 + tNorm * tNorm))
+        * (1.0 - smoothstep(10.0, REFL_KNOB_FADE, tKnob));
+      let faceGain = select(0.46, 0.58, face == 3);
+      let weight = fresnel * cov * distFade;
+
+      let qKnob = p + r * tKnob;
+      let radial = qKnob.xy - kc;
+      let radialLen = length(radial);
+      let knobOut = select(vec2f(0.0, 1.0), radial / radialLen, radialLen > 1e-4);
+      let topRim = smoothstep(knobTop() - KNOB_BEVEL * 2.0, knobTop(), qKnob.z);
+      let knobN = normalize(vec3f(knobOut, topRim * 0.65));
+      let lKnob = normalize(lamp - qKnob);
+      let knobFalloff = falloffAt(qKnob);
+      let knobDiff = max(dot(knobN, lKnob), 0.0);
+      let hKnob = lKnob - r;
+      let hKnobLen = length(hKnob);
+      let knobHalf = select(vec3f(0.0), hKnob / hKnobLen, hKnobLen > 1e-4);
+      let knobSpec = pow(max(dot(knobN, knobHalf), 0.0), 24.0) * 0.75;
+      let knobRoom = ROOM_LIGHT * 0.34 * (1.0 - rShadow.y);
+      let knobLamp = (LAMP_LIGHT * (0.28 + 0.72 * knobDiff) + knobSpec) * knobFalloff * rShadow.x;
+      let knobRad = toLinear(KNOB_GLINT_COLOR) * (knobRoom + knobLamp);
+
+      block += weight * 0.35;
+      radiance += knobRad * weight * faceGain;
+    }
+  }
+
+  return Reflection(radiance, clamp(block, 0.0, 0.5));
+}
+
+fn lit(
+  p: vec3f,
+  n: vec3f,
+  finish: Finish,
+  part: i32,
+  index: i32,
+  face: i32,
+  occlusion: f32,
+) -> vec3f {
+  let lamp = kb.light.xyz;
+  let l = normalize(lamp - p);
+  let falloff = falloffAt(p);
+  let rShadow = evalReceiverShadow(p.xy, p.z, lamp, kb.casters);
+  let shadow = visibility(p, part, index) * grooveLight(p) * rShadow.x;
+  // Faces turned from the room's light (the walls) see less of it.
+  let room = (0.55 + 0.45 * n.z) * occlusion * (1.0 - rShadow.y);
+  let diffuse = max(dot(n, l), 0.0) * falloff * shadow;
+  let nh = max(dot(n, normalize(l + VIEW)), 0.0);
+  let lobes = finish.lobes;
+  let shine = (pow(nh, lobes.y) * lobes.x + pow(nh, lobes.w) * lobes.z) * falloff * shadow;
+  var refl = Reflection(vec3f(0.0), 0.0);
+  if (part == PART_CHASSIS && face != 1) {
+    refl = chassisReflection(p, n, face, lamp, rShadow);
+  }
+  let base = toLinear(finish.albedo) * (ROOM_LIGHT * room * (1.0 - refl.block) + LAMP_LIGHT * diffuse);
+  let spec = toLinear(LAMP_COLOR) * shine * (1.0 - refl.block * 0.45);
+  let light = (base + spec + refl.radiance) * EXPOSURE;
+  let color = toSrgb(light * (1.0 + light / (WHITE_POINT * WHITE_POINT)) / (1.0 + light));
+  return mix(finish.albedo, color, kb.intensity);
 }
 
 fn legendAt(p: vec2f, i: i32, footprint: f32) -> f32 {
@@ -498,7 +727,7 @@ fn shadeChassis(p: vec3f, face: i32) -> vec3f {
       occlusion *= 1.0 - nearKey * 0.35 * smoothstep(0.0, 3.0, kb.travel[i]);
     }
   }
-  return lit(p, n, finish, PART_CHASSIS, 0, occlusion);
+  return lit(p, n, finish, PART_CHASSIS, 0, face, occlusion);
 }
 
 // Keycap i at p: its top (dished, with its legend) or its front wall.
@@ -542,7 +771,7 @@ fn shadeKey(p: vec3f, i: i32, wall: bool, footprint: f32) -> vec3f {
     let legend = legendAt(p.xy, i, footprint);
     finish.albedo = mix(finish.albedo, LEGEND_COLOR, legend);
   }
-  return lit(p, n, finish, PART_KEY, i, 1.0);
+  return lit(p, n, finish, PART_KEY, i, 0, 1.0);
 }
 
 // The knob at p: brushed steel, a flat top with a rounded edge over a
@@ -558,7 +787,7 @@ fn shadeKnob(p: vec3f, wall: bool) -> vec3f {
     n = bevel(outward, 0.5 * clamp(1.0 + edge / KNOB_BEVEL, 0.0, 1.0));
   }
   let finish = Finish(vec3f(0.6, 0.62, 0.66), vec4f(0.5, 80.0, 0.12, 10.0));
-  return lit(p, n, finish, PART_KNOB, 0, 1.0);
+  return lit(p, n, finish, PART_KNOB, 0, 0, 1.0);
 }
 
 // The keyboard's shadow on the desk at p: the lamp's, and the soft dark at

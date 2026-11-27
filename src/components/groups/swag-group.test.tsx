@@ -127,4 +127,48 @@ describe("SwagGroup", () => {
     expect(actions.onPositionUpdate).toHaveBeenCalledWith({ x: 50, y: 80 });
     expect(actions.onDragEnd).toHaveBeenCalledTimes(1);
   });
+
+  it("ignores late worker relaxation offsets while already expanded", () => {
+    const handlers: Array<(event: MessageEvent) => void> = [];
+    class FakeWorker {
+      onmessage: ((event: MessageEvent) => void) | null = null;
+      onerror: (() => void) | null = null;
+      postMessage() {
+        if (this.onmessage) {
+          handlers.push(this.onmessage);
+        }
+      }
+      terminate() {
+        // no-op
+      }
+    }
+    vi.stubGlobal("Worker", FakeWorker);
+    try {
+      const actions = props();
+      render(<SwagGroup {...actions} isExpanded={true} />, {
+        wrapper: Providers,
+      });
+      const first = document.querySelector<HTMLElement>(
+        '[data-swag-index="0"]'
+      );
+      expect(first).not.toBeNull();
+      const before = first?.style.transform;
+      expect(handlers).toHaveLength(1);
+      act(() => {
+        handlers[0]({
+          data: {
+            offsets: Array.from({ length: 12 }, () => ({
+              dRotate: 3,
+              dx: 16,
+              dy: 16,
+            })),
+          },
+        } as MessageEvent);
+        vi.advanceTimersByTime(500);
+      });
+      expect(first?.style.transform).toBe(before);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

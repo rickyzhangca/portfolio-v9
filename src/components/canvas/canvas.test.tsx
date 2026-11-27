@@ -365,9 +365,13 @@ describe("Canvas interaction contracts", () => {
     );
   });
 
-  it("locks canvas wheel gestures while leaving normal modal scrolling alone", () => {
+  it("locks canvas wheel gestures while leaving normal modal scrolling alone", async () => {
     render(<Canvas initialItems={[createMockSingle("resume")]} />);
     fireEvent.click(screen.getByText("resume"));
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    const closeButton = screen.getByText("Close resume");
     const wheel = new WheelEvent("wheel", {
       bubbles: true,
       cancelable: true,
@@ -375,10 +379,8 @@ describe("Canvas interaction contracts", () => {
     });
     // happy-dom's WheelEvent does not populate modifier keys from its initializer.
     Object.defineProperty(wheel, "ctrlKey", { value: true });
-    expect(fireEvent(screen.getByText("Close resume"), wheel)).toBe(false);
-    expect(
-      fireEvent.wheel(screen.getByText("Close resume"), { deltaY: 10 })
-    ).toBe(true);
+    expect(fireEvent(closeButton, wheel)).toBe(false);
+    expect(fireEvent.wheel(closeButton, { deltaY: 10 })).toBe(true);
     expect(transform.setTransform).not.toHaveBeenCalled();
   });
 
@@ -523,7 +525,7 @@ describe("Canvas interaction contracts", () => {
 
   it.each(["about", "resume"] as const)(
     "locks panning and background interactions for %s",
-    (kind) => {
+    async (kind) => {
       const item =
         kind === "resume"
           ? createMockSingle("document")
@@ -539,6 +541,9 @@ describe("Canvas interaction contracts", () => {
       expect(screen.getByTestId("stack").dataset.dragDisabled).toBe("true");
       fireEvent.click(screen.getByText("stack"));
       expect(screen.getByTestId("stack").dataset.expanded).toBe("false");
+      await act(async () => {
+        await vi.dynamicImportSettled();
+      });
       fireEvent.click(screen.getByText(`Close ${kind}`));
       expect(transform.panDisabled).toBe(false);
     }
