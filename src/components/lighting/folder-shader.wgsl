@@ -349,6 +349,27 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
 
   let mark = logoAt(p, 0.0);
   let leaf = folder.response.z * mark.a;
+  let lHorizLen = length(l.xy);
+  let lDir = l.xy / max(lHorizLen, 1e-5);
+  let horiz = smoothstep(0.02, 0.25, lHorizLen);
+
+  let halfway = normalize(l + vec3f(0.0, 0.0, 1.0));
+  let nh = max(dot(n, halfway), 0.0);
+  // Schlick Fresnel plus oblique lamp grazing factor for foil/glossy logos
+  // and frosted glass, staying neutral directly under the lamp.
+  let fresnel = pow(1.0 - nh, 5.0);
+  let grazing = smoothstep(0.08, 0.55, 1.0 - max(l.z, 0.0));
+
+  let color = mix(vec3f(1.0), folder.tint.rgb, folder.tint.w);
+  let hasLogoBevel = abs(folder.logoFinish.x) > 0.001
+    && all(p >= folder.logoRect.xy - vec2f(6.0))
+    && all(p <= folder.logoRect.xy + folder.logoRect.zw + vec2f(6.0));
+  var markColor = mark.rgb / max(mark.a, 0.0001);
+  if (mark.a <= 0.15 && hasLogoBevel) {
+    let markSoft = logoAt(p, 1.5);
+    markColor = select(vec3f(1.0), markSoft.rgb / max(markSoft.a, 0.0001), markSoft.a > 0.01);
+  }
+  let markTint = mix(vec3f(1.0), markColor, folder.logoFinish.w);
 
   // The change in light against a flat panel, not their ratio, which
   // explodes under grazing light.
@@ -359,26 +380,64 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     // Darker strands in the pulp.
     tone *= 1.0 - baked.b * 0.07;
   }
-  if (folder.logoFinish.x < 0.0) {
-    // A pressed-in mark: its walls hide the floor next to them from the
-    // room, and the wall nearest the lamp casts a short shadow across it.
-    let here = markDepth(mark);
-    let around = markDepth(logoAt(p, RECESS_OCCLUSION_LOD));
-    let toward = normalize(l.xy + vec2f(1e-5)) * RECESS_SHADOW_REACH
-      * clamp(length(l.xy) / max(l.z, 0.2), 0.3, 1.0);
-    let wall = markDepth(logoAt(p + toward, 1.0));
-    let occlusion = max(here - around, 0.0) * 0.18 + max(here - wall, 0.0) * 0.22 * falloff * rShadow.x;
-    tone *= 1.0 - occlusion;
+
+  var logoBevelLight = vec3f(0.0);
+  if (hasLogoBevel) {
+    let bevelOffset = clamp(footprint * 0.85, 0.75, 2.5);
+    let markGrad = vec2f(
+      markDepth(logoAt(p + vec2f(bevelOffset, 0.0), 1.0))
+        - markDepth(logoAt(p - vec2f(bevelOffset, 0.0), 1.0)),
+      markDepth(logoAt(p + vec2f(0.0, bevelOffset), 1.0))
+        - markDepth(logoAt(p - vec2f(0.0, bevelOffset), 1.0)),
+    );
+    let bevelMag = length(markGrad);
+    let bevelBand = smoothstep(0.08, 0.55, bevelMag);
+    let bevelDir = markGrad / max(bevelMag, 1e-4);
+
+    if (folder.logoFinish.x > 0.0) {
+      // Raised logo: the bevel wall facing the lamp catches a sharp hairline
+      // glint while the trailing wall sits slightly deeper.
+      let reliefScale = clamp(folder.logoFinish.x / 0.5, 0.0, 1.4);
+      let wallFacing = dot(-bevelDir, lDir);
+      let glint = pow(max(wallFacing, 0.0), 2.0) * bevelBand * horiz * reliefScale;
+      let bevelStrength = max(folder.logoFinish.y, folder.response.z) * (0.45 + 0.55 * grazing);
+      logoBevelLight = mix(markTint, vec3f(1.0), 0.35) * glint * bevelStrength;
+      let trailShade = max(-wallFacing, 0.0) * bevelBand * horiz * reliefScale * 0.14 * falloff * rShadow.x;
+      tone *= 1.0 - trailShade;
+    } else {
+      // Pressed-in mark: ambient cavity occlusion plus a tight 2-step
+      // directional shadow from the lamp-side lip, and a subtle catch-light
+      // on the far inner wall facing back toward the lamp.
+      let here = markDepth(mark);
+      let around = markDepth(logoAt(p, RECESS_OCCLUSION_LOD));
+      let toward = lDir * RECESS_SHADOW_REACH
+        * clamp(lHorizLen / max(l.z, 0.25), 0.0, 1.0);
+      let wallNear = markDepth(logoAt(p + toward * 0.42, 0.5));
+      let wallFar = markDepth(logoAt(p + toward, 1.0));
+      let debossDepth = clamp(abs(folder.logoFinish.x) / 0.8, 0.45, 1.2);
+      let occlusion = clamp(
+        (max(here - around, 0.0) * 0.16
+          + (max(here - wallNear, 0.0) * 0.20 + max(here - wallFar, 0.0) * 0.14) * falloff * rShadow.x)
+          * debossDepth,
+        0.0,
+        0.48,
+      );
+      tone *= 1.0 - occlusion;
+
+      let farWallFacing = max(dot(bevelDir, lDir), 0.0);
+      let innerWall = pow(farWallFacing, 1.8) * bevelBand * horiz * debossDepth;
+      let foilness = max(folder.response.z, folder.logoFinish.w);
+      let wallColor = mix(color, mix(markTint, vec3f(1.0), 0.35), foilness);
+      let wallStrength = mix(0.13, 0.52 * (0.55 + 0.45 * grazing), max(folder.response.z, folder.logoFinish.y));
+      logoBevelLight = wallColor * innerWall * wallStrength;
+    }
   }
   // Metal leaf away from the light reads a little deeper than ink; it
   // brightens as it mirrors the lamp.
   tone *= mix(1.0, LEAF_SHADE, leaf);
 
-  let halfway = normalize(l + vec3f(0.0, 0.0, 1.0));
-  let nh = max(dot(n, halfway), 0.0);
   let lobes = folder.lobes;
   let sheen = pow(nh, max(lobes.x, 1.0)) * lobes.y + pow(nh, max(lobes.z, 1.0)) * lobes.w;
-  let color = mix(vec3f(1.0), folder.tint.rgb, folder.tint.w);
 
   // The rounded cut edge catches the lamp on the side that faces it; glass
   // also flashes where light leaves through the far side.
@@ -397,12 +456,29 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     let glint = pow(max(dot(facet, halfway), 0.0), 60.0) * pow(hash(cell + 3.7), 3.0);
     extra += color * glint * folder.effects.y * resolved(1.4, footprint);
   }
+  if (surfaceIs(3.0)) {
+    // Frosted glass thickness: light travelling through the acrylic exits as a
+    // restrained emerald-white internal refraction band ~2.5-5px inside the
+    // back-lit far edge, paired with a delicate grazing Fresnel rim sheen.
+    let glassTint = mix(vec3f(1.0), folder.tint.rgb, 0.55);
+    let outExit = outline(p - l.xy * 4.5).g;
+    let innerBand = smoothstep(0.65, 0.96, outCenter.g) * max(outCenter.g - outExit, 0.0);
+    let refractEdge = innerBand * (0.75 + 0.55 * smoothstep(0.15, 0.65, innerBand))
+      * (0.14 + 0.14 * grazing);
+    let edgeProximity = 1.0 - smoothstep(0.55, 0.98, outCenter.b);
+    let glassFresnel = (fresnel * 1.5 + grazing * pow(nh, 5.0) * 0.085)
+      * (0.35 + 0.65 * edgeProximity)
+      * (1.0 - mark.a * 0.5);
+    extra += glassTint * (refractEdge + glassFresnel);
+  }
 
-  // The logo's own finish: foil mirrors the lamp in its own colour, glass
-  // catches a tight highlight, print barely shines.
-  let markColor = mark.rgb / max(mark.a, 0.0001);
-  let markTint = mix(vec3f(1.0), markColor, folder.logoFinish.w);
-  let markShine = pow(nh, max(folder.logoFinish.z, 1.0)) * folder.logoFinish.y * mark.a;
+  // The logo's own finish: foil mirrors the lamp in its own colour with a
+  // grazing Fresnel shimmer, glass catches a tight highlight, print barely shines.
+  let markGrazing = (fresnel * 2.0 + grazing * 0.55) * (0.25 + 0.75 * folder.logoFinish.w);
+  let markShine = (
+    pow(nh, max(folder.logoFinish.z, 1.0)) * (1.0 + fresnel * 1.6 + grazing * 0.35)
+    + pow(nh, max(folder.logoFinish.z * 0.2, 8.0)) * markGrazing
+  ) * folder.logoFinish.y * mark.a;
 
   // Coloured light in the board and the logo lights up in its own colour as
   // the lamp nears: strongest right under it, fading with distance.
@@ -411,13 +487,16 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   let colored = pooled * folder.response.x + mark.rgb * folder.response.y;
 
   // Metal leaf mirrors the lamp in its own colour over a wide lobe, as the
-  // stamped leaf is not quite flat, with a pale, tight highlight inside it
-  // that the grain left under the leaf breaks up.
-  let leafShine = mix(markTint, vec3f(1.0), 0.2) * (pow(nh, 14.0) * 0.4 + pow(nh, 3.0) * 0.05)
-    + mix(markTint, vec3f(1.0), 0.7) * pow(nh, 220.0) * 0.7;
+  // stamped leaf is not quite flat, with a grazing Fresnel flash and a pale,
+  // tight highlight inside it that the grain left under the leaf breaks up.
+  let leafFresnel = fresnel * 2.2 + grazing * 0.55;
+  let leafShine = mix(markTint, vec3f(1.0), 0.2)
+    * (pow(nh, 14.0) * 0.4 * (1.0 + leafFresnel * 0.75) + pow(nh, 3.0) * 0.05)
+    + mix(markTint, vec3f(1.0), 0.6) * pow(nh, 22.0) * leafFresnel * 0.48
+    + mix(markTint, vec3f(1.0), 0.7) * pow(nh, 220.0) * 0.7 * (1.0 + leafFresnel * 0.5);
 
   var added = LAMP_COLOR * (color * (sheen + rim) * (1.0 - leaf) + extra
-    + markTint * markShine + leafShine * leaf + colored * nearness);
+    + markTint * markShine + leafShine * leaf + logoBevelLight + colored * nearness);
   if (surfaceIs(4.0)) {
     // The thread is a shade lighter than the hide it is sewn into.
     added += LAMP_COLOR * baked.b * 0.05;

@@ -89,6 +89,7 @@ export const FunProjectCard = ({
   const [liftEffects, setLiftEffects] = useState<Map<number, IconLiftEffect>>(
     new Map()
   );
+  const [pressedIndex, setPressedIndex] = useState<number | null>(null);
 
   const rafRef = useRef<number | null>(null);
   const pendingPointerRef = useRef<{ x: number; y: number } | null>(null);
@@ -161,6 +162,46 @@ export const FunProjectCard = ({
     []
   );
 
+  useEffect(() => {
+    if (pressedIndex === null) {
+      return;
+    }
+    const clear = () => setPressedIndex(null);
+    window.addEventListener("pointerup", clear, { passive: true });
+    window.addEventListener("pointercancel", clear, { passive: true });
+    window.addEventListener("blur", clear);
+    return () => {
+      window.removeEventListener("pointerup", clear);
+      window.removeEventListener("pointercancel", clear);
+      window.removeEventListener("blur", clear);
+    };
+  }, [pressedIndex]);
+
+  const handleTilePointerDown = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      if (event.button !== 0) {
+        return;
+      }
+      const index = Number(event.currentTarget.dataset.keycapIndex);
+      if (!Number.isNaN(index)) {
+        setPressedIndex(index);
+      }
+    },
+    []
+  );
+
+  const clearPressed = useCallback(() => {
+    setPressedIndex(null);
+  }, []);
+
+  const handleTilePointerLeave = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      const index = Number(event.currentTarget.dataset.keycapIndex);
+      setPressedIndex((current) => (current === index ? null : current));
+    },
+    []
+  );
+
   const handlePointerLeave = useCallback(() => {
     // Cancel any pending RAF update
     if (rafRef.current !== null) {
@@ -169,6 +210,7 @@ export const FunProjectCard = ({
     }
     pendingPointerRef.current = null;
     setLiftEffects(new Map());
+    setPressedIndex(null);
   }, []);
 
   const setCardRef = useCallback(
@@ -207,19 +249,26 @@ export const FunProjectCard = ({
     >
       {content.items.map((item, index) => {
         const effect = liftEffects.get(index);
-        const y = effect?.y ?? 0;
-        const shadowIntensity = effect?.shadowIntensity ?? 0;
+        const isPressed = pressedIndex === index;
+        const y = isPressed && !isLit ? 1.5 : (effect?.y ?? 0);
+        const shadowIntensity =
+          isPressed && !isLit ? 0 : (effect?.shadowIntensity ?? 0);
         const shadow = getShadowStyle(shadowIntensity);
 
         return (
           <motion.div
             // Icons pop onto the card once it has landed.
             animate={entrance.started ? { scale: 1, opacity: 1 } : undefined}
+            data-keycap-index={index}
             data-lamp-shadow={
-              isLampOn && !isLit ? LAMP_LIFT.keycap - y : undefined
+              isLampOn && !isLit ? Math.max(0, LAMP_LIFT.keycap - y) : undefined
             }
             initial={{ scale: 0, opacity: 0 }}
             key={item.title}
+            onPointerCancel={clearPressed}
+            onPointerDown={handleTilePointerDown}
+            onPointerLeave={handleTilePointerLeave}
+            onPointerUp={clearPressed}
             ref={getIconRef(index)}
             transition={{
               ...SPRING_PRESETS.quick,
@@ -271,6 +320,7 @@ export const FunProjectCard = ({
             loadCaps={content.loadKeycaps}
             onReady={handleLitReady}
             popAt={popAt}
+            pressedIndex={pressedIndex}
           />
         </Suspense>
       ) : null}

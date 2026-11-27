@@ -147,6 +147,65 @@ fn selfVisibility(irradiance: f32, ao: f32, nl: f32) -> f32 {
   return smoothstep(0.08, 0.58, clamp(ratio, 0.0, 1.0));
 }
 
+// Projects the DeLorean's longitudinal brushed-steel grain (nose-to-tail along
+// local X) onto the pixel's tangent plane, falling back near ±X faces.
+fn brushTangent(n: vec3f) -> vec3f {
+  let axis = select(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 1.0, 0.0), abs(n.x) > 0.99);
+  return normalize(axis - n * dot(axis, n));
+}
+
+// Anisotropic GGX NDF for brushed stainless steel (`ax` tight along grain,
+// `ay` wider across grain), blending smoothly into isotropic GGX on glass
+// and non-metal surfaces.
+fn ggxBrushed(
+  n: vec3f,
+  t: vec3f,
+  b: vec3f,
+  h: vec3f,
+  alpha: f32,
+  steel: f32
+) -> f32 {
+  let nh = dot(n, h);
+  if (nh <= 0.0) {
+    return 0.0;
+  }
+  let th = dot(t, h);
+  let bh = dot(b, h);
+  let ax = mix(alpha, max(alpha * 0.48, 0.02), steel);
+  let ay = mix(alpha, min(alpha * 1.75, 0.95), steel);
+  let tx = th / ax;
+  let by = bh / ay;
+  let denom = tx * tx + by * by + nh * nh;
+  return 1.0 / (PI * ax * ay * denom * denom);
+}
+
+// Wide satin sheen elongated across the brushed grain, matching pow(nh, 6.0)
+// in the isotropic limit.
+fn brushedSheen(n: vec3f, t: vec3f, b: vec3f, h: vec3f) -> f32 {
+  if (dot(n, h) <= 0.0) {
+    return 0.0;
+  }
+  let th = dot(t, h);
+  let bh = dot(b, h);
+  let s = max(1.0 - th * th * 1.45 - bh * bh * 0.55, 0.0);
+  return s * s * s;
+}
+
+// Local inverse-square desk illumination at z = 0 from one of the car's own
+// lights, weighted by Lambertian incidence on the horizontal desk plane.
+fn floorBounceAt(glow: vec4f, color: vec3f, p: vec2f) -> vec3f {
+  if (glow.w <= 0.0) {
+    return vec3f(0.0);
+  }
+  let lz = max(glow.z, 12.0);
+  let toLight = vec3f(glow.xy - p, lz);
+  let dist = length(toLight);
+  let cosTheta = lz / max(dist, 1.0);
+  let dNorm = dist / 54.0;
+  let falloff = glow.w / (1.0 + dNorm * dNorm);
+  return color * (falloff * cosTheta);
+}
+
 // One of the car's own lights on a point of it: a nearby, small source, so
 // it falls off over about a car's width, brightening what faces it and
 // sliding a tinted highlight over the steel and glass, occluded by Cycles PRT.
@@ -155,6 +214,8 @@ fn glowAt(
   color: vec3f,
   p: vec2f,
   n: vec3f,
+  t: vec3f,
+  b: vec3f,
   base: vec3f,
   metal: f32,
   roughness: f32,
@@ -171,18 +232,17 @@ fn glowAt(
   let falloff = glow.w / (1.0 + pow(dist / 90.0, 2.0));
   let h = normalize(l + VIEW);
   let nl = max(dot(n, l), 0.0);
-  let nh = max(dot(n, h), 0.0);
   let lh = max(dot(l, h), 0.0);
   let alpha = roughness * roughness;
-  let alpha2 = alpha * alpha;
-  let d = alpha2 / (PI * pow(nh * nh * (alpha2 - 1.0) + 1.0, 2.0));
+  let steel = metal * (1.0 - glass);
+  let d = ggxBrushed(n, t, b, h, alpha, steel);
   let f0 = mix(vec3f(0.04), clamp(base * 1.25, vec3f(0.0), vec3f(1.0)), metal);
   let fresnel = f0 + (vec3f(1.0) - f0) * pow(1.0 - lh, 5.0);
   let prtGlow = prtAt(l, prt0, prt1);
   let vis = selfVisibility(prtGlow, prt1.w, nl);
   let glint = min(d / (4.0 * max(lh * lh, 0.1)) * nl, 24.0) * vis;
   let specular = fresnel * glint * mix(0.3, 0.4, glass);
-  let sheen = pow(nh, 6.0) * nl * metal * (1.0 - glass) * 0.3 * vis;
+  let sheen = brushedSheen(n, t, b, h) * nl * steel * 0.3 * vis;
   let diffuse = base * prtGlow * mix(0.68, 0.38, metal);
   return color * (diffuse + specular + sheen) * falloff;
 }
@@ -205,10 +265,13 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   let unpremultiply = 1.0 / max(a, 0.0001);
   let base = photo.rgb * unpremultiply;
   let n = normalize(normalTexel.rgb * unpremultiply * 2.0 - 1.0 + vec3f(0.0, 0.0, 1e-4));
+  let t = brushTangent(n);
+  let b = cross(n, t);
   let surface = clamp(surfaceTexel.rgb * unpremultiply, vec3f(0.0), vec3f(1.0));
   let metal = surface.r;
   let roughness = max(surface.g, 0.05);
   let glass = surface.b;
+  let steel = metal * (1.0 - glass);
 
   let lamp = g.light.xyz;
   let toLight = lamp - vec3f(p, g.surfaceHeight);
@@ -217,7 +280,6 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   let falloff = 1.0 / (1.0 + pow(dist / (lamp.z * 1.9), 2.0));
   let h = normalize(l + VIEW);
   let nl = max(dot(n, l), 0.0);
-  let nh = max(dot(n, h), 0.0);
   let lh = max(dot(l, h), 0.0);
 
   let prtLamp = prtAt(l, prt0, prt1);
@@ -225,19 +287,19 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   let rShadow = evalReceiverShadow(p, g.surfaceHeight, lamp, g.casters);
   let specVis = selfVisibility(prtLamp, ao, nl) * rShadow.x;
 
-  // GGX highlight with a Schlick Fresnel; steel tints it, glass does not.
+  // Anisotropic GGX highlight along the brushed stainless steel grain with
+  // Schlick Fresnel; steel tints it, glass stays isotropic and untinted.
   // Occluded by Cycles self-shadowing and elevated neighbor proxies.
   let alpha = roughness * roughness;
-  let alpha2 = alpha * alpha;
-  let d = alpha2 / (PI * pow(nh * nh * (alpha2 - 1.0) + 1.0, 2.0));
+  let d = ggxBrushed(n, t, b, h, alpha, steel);
   let f0 = mix(vec3f(0.04), clamp(base * 1.25, vec3f(0.0), vec3f(1.0)), metal);
   let fresnel = f0 + (vec3f(1.0) - f0) * pow(1.0 - lh, 5.0);
   let visibility = 1.0 / (4.0 * max(lh * lh, 0.1));
   // Kept below a soft ceiling: a mirror-sharp glint would alias.
   let glint = min(d * visibility * nl, 24.0) * specVis;
   let specular = fresnel * glint * falloff * mix(0.45, 0.58, glass);
-  // Brushed steel also spreads the lamp into a wide sheen around the glint.
-  let sheen = pow(nh, 6.0) * nl * falloff * metal * (1.0 - glass) * 0.34 * specVis;
+  // Brushed steel also spreads the lamp into a wide sheen across its grain.
+  let sheen = brushedSheen(n, t, b, h) * nl * falloff * steel * 0.34 * specVis;
 
   // Cycles multi-bounce ambient occlusion keeps crevices cool and deep while
   // directional PRT brings real self-shadows and desk bounce across the body.
@@ -247,8 +309,8 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   let prtContrast = pow(clamp(prtLamp / PRT_CLAY_ALBEDO, 0.0, 1.4), 1.15);
   let lampDiffuse = prtContrast * falloff * 1.25 * rShadow.x;
   let diffuseLight = (ROOM_TINT * roomFill + LAMP_COLOR * lampDiffuse) * mix(1.0, 0.94, metal);
-  let glow = glowAt(g.glowA, g.glowAColor.rgb, p, n, base, metal, roughness, glass, prt0, prt1)
-    + glowAt(g.glowB, g.glowBColor.rgb, p, n, base, metal, roughness, glass, prt0, prt1);
+  let glow = glowAt(g.glowA, g.glowAColor.rgb, p, n, t, b, base, metal, roughness, glass, prt0, prt1)
+    + glowAt(g.glowB, g.glowBColor.rgb, p, n, t, b, base, metal, roughness, glass, prt0, prt1);
   let litRaw = base * diffuseLight + LAMP_COLOR * (specular + sheen) + glow;
   // Soft highlight shoulder above 0.85 preserves brushed-steel grain instead of hard clipping.
   let excess = max(litRaw - vec3f(0.85), vec3f(0.0));
@@ -260,6 +322,35 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   let contact = shadowAt(p, 3.0, 0.42, 6.0);
   let body = select(0.0, shadowAt(p, 22.0, 0.26, 16.0), g.light.w > 0.5);
   let shadow = 1.0 - (1.0 - contact) * (1.0 - body);
-  let tinted = (1.0 - a) * min(shadow * SHADOW_DEPTH, 1.0);
-  return vec4f(rgb * a + SHADOW_TINT * tinted, a + tinted);
+  let shadowAlpha = min(shadow * SHADOW_DEPTH, 1.0);
+
+  var apronRgb = SHADOW_TINT * shadowAlpha;
+  var apronAlpha = shadowAlpha;
+  if (g.glowA.w > 0.0 || g.glowB.w > 0.0) {
+    let rawBounce =
+      floorBounceAt(g.glowA, g.glowAColor.rgb, p) +
+      floorBounceAt(g.glowB, g.glowBColor.rgb, p);
+    // Smooth window reaching exact 0 well inside SHADOW_MARGIN = 64px so
+    // floor bounce never clips hard at the canvas border.
+    let edgeX = smoothstep(8.0, 44.0, min(p.x, g.canvasSize.x - p.x));
+    let edgeY = smoothstep(8.0, 44.0, min(p.y, g.canvasSize.y - p.y));
+    let edgeWindow = edgeX * edgeY;
+    // Slightly occlude directly beneath the chassis and contact shadow so
+    // light spills out onto the desk without washing out grounded wheels.
+    let chassisVis = 1.0 - blurredAlpha(p, 10.0) * 0.65;
+    let contactVis = 1.0 - clamp(contact * 1.15, 0.0, 0.55);
+    let bounceLight = rawBounce * (edgeWindow * chassisVis * contactVis * g.intensity);
+    let peak = max(bounceLight.r, max(bounceLight.g, bounceLight.b));
+    if (peak > 1e-4) {
+      // Normalize to high-luminance tint so premultiplied source-over never
+      // leaves a muddy grey halo over the light desk.
+      let bounceTint = mix(bounceLight / peak, vec3f(1.0), 0.14);
+      let bounceAlpha = min(peak * 0.48 / (1.0 + peak * 0.75), 0.34);
+      apronRgb = bounceTint * bounceAlpha + apronRgb * (1.0 - bounceAlpha);
+      apronAlpha = bounceAlpha + apronAlpha * (1.0 - bounceAlpha);
+    }
+  }
+
+  let apron = 1.0 - a;
+  return vec4f(rgb * a + apronRgb * apron, a + apronAlpha * apron);
 }

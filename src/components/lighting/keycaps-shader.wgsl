@@ -20,7 +20,8 @@ struct Cap {
   // thickness, z: speckle in the plastic, w: how far it has popped in, which
   // scales its rounded edges (its box comes scaled); 0 leaves it undrawn.
   shape: vec4f,
-  // The plastic's colour (sRGB) at the cap's far edge and at its foot.
+  // The plastic's colour (sRGB) at the cap's far edge and at its foot;
+  // near.w carries the normalized press depth (0 at rest, 1 at bottom-out).
   far: vec4f,
   near: vec4f,
 }
@@ -85,6 +86,10 @@ const EXPOSURE = 1.5;
 const WHITE_POINT = 2.0;
 // Soft-touch plastic: a faint, broad sheen of the lamp, no sharp glint.
 const PLASTIC_LOBES = vec4f(0.05, 20.0, 0.04, 3.0);
+// Subtle double-shot PBT/ABS subsurface transmission through thin rolled
+// shoulders and upper sidewalls when backlit or side-lit by the desk lamp.
+const SSS_WRAP = 0.24;
+const SSS_FRESNEL = 0.12;
 // How far the top domes: the tilt at its edge, as a share of its width.
 const DOME = 0.12;
 // The print's size on the cap's top, as a share of the footprint's width.
@@ -148,8 +153,17 @@ fn rollRadius(i: i32) -> f32 {
   return scene.shape.y * capScale(i);
 }
 
+fn capPress(i: i32) -> f32 {
+  return clamp(scene.caps[i].near.w, 0.0, 1.0);
+}
+
 fn footRadius(i: i32) -> f32 {
-  return scene.shape.z * capScale(i);
+  // As a pressed cap sinks into its housing, its bottom tuck disappears
+  // before meeting the top roll so the two quarter circles never overlap.
+  return min(
+    scene.shape.z * capScale(i),
+    max(scene.caps[i].shape.y - rollRadius(i), 0.0),
+  );
 }
 
 fn footprint(i: i32) -> vec4f {
@@ -322,7 +336,7 @@ fn toSrgb(c: vec3f) -> vec3f {
 }
 
 // A point on cap `own` lit by the room and the lamp.
-fn lit(p: vec3f, n: vec3f, albedo: vec3f, own: i32, occlusion: f32) -> vec3f {
+fn lit(p: vec3f, n: vec3f, albedo: vec3f, own: i32, occlusion: f32, thinness: f32) -> vec3f {
   let l = normalize(scene.light.xyz - p);
   let falloff = falloffAt(p);
   let rShadow = evalReceiverShadow(p.xy, p.z, scene.light.xyz, scene.casters);
@@ -333,8 +347,17 @@ fn lit(p: vec3f, n: vec3f, albedo: vec3f, own: i32, occlusion: f32) -> vec3f {
   let nh = max(dot(n, normalize(l + VIEW)), 0.0);
   let lobes = PLASTIC_LOBES;
   let shine = (pow(nh, lobes.y) * lobes.x + pow(nh, lobes.w) * lobes.z) * falloff * shadow;
-  let light = (toLinear(albedo) * (ROOM_LIGHT * room + LAMP_LIGHT * diffuse)
-    + toLinear(LAMP_COLOR) * shine) * EXPOSURE;
+  let albedoLin = toLinear(albedo);
+  let lampLin = toLinear(LAMP_COLOR);
+  // Restrained double-shot subsurface backlit wrap and grazing translucency.
+  let wrapBack = pow(clamp(dot(-n, l) * 0.5 + 0.5, 0.0, 1.0), 2.4);
+  let fresnel = pow(clamp(1.0 - max(dot(n, VIEW), 0.0), 0.0, 1.0), 1.8);
+  let sssTint = albedoLin * (vec3f(0.45) + 0.55 * albedoLin) * lampLin;
+  let subsurface = sssTint * (wrapBack * SSS_WRAP + fresnel * SSS_FRESNEL)
+    * falloff * thinness * rShadow.x * scene.intensity;
+  let light = (albedoLin * (ROOM_LIGHT * room + LAMP_LIGHT * diffuse)
+    + lampLin * shine
+    + subsurface) * EXPOSURE;
   let color = toSrgb(light * (1.0 + light / (WHITE_POINT * WHITE_POINT)) / (1.0 + light));
   return mix(albedo, color, scene.intensity);
 }
@@ -385,6 +408,14 @@ fn shadeCap(p: vec3f, i: i32, pixel: f32, drawnY: f32) -> vec3f {
   let roll = rollRadius(i);
   let foot = footRadius(i);
   var n = normalize(vec3f(dome, 1.0));
+  // Thin-wall mask: quiet on the thick flat top center, stronger along the
+  // rolled top shoulder and upper sidewalls, and tapering towards the foot.
+  let topRim = smoothstep(
+    -roll * 1.5,
+    0.0,
+    sdRoundRect(p.xy, outline(i, roll), outlineRadius(i, roll)),
+  );
+  var thinness = mix(0.16, 0.85, topRim);
   if (p.z < top - 0.01) {
     let inset = insetAt(i, p.z);
     let outward = edgeNormal(p.xy, outline(i, inset), outlineRadius(i, inset));
@@ -394,22 +425,32 @@ fn shadeCap(p: vec3f, i: i32, pixel: f32, drawnY: f32) -> vec3f {
       // The roll: turning from the dome at its crest to the side.
       let up = clamp(fromTop / roll, 0.0, 1.0);
       n = normalize(vec3f(outward * sqrt(1.0 - up * up) + dome * up, up));
+      thinness = 0.85 + 0.15 * sin(up * 3.14159265);
     } else if (fromFoot > 0.0) {
       let down = clamp(fromFoot / foot, 0.0, 1.0);
       n = vec3f(outward * sqrt(1.0 - down * down), -down);
+      thinness = mix(0.42, 0.18, down);
     } else {
       n = vec3f(outward, 0.0);
+      let sideSpan = max((top - roll) - (capBottom(i) + foot), 0.001);
+      let sideT = clamp((p.z - (capBottom(i) + foot)) / sideSpan, 0.0, 1.0);
+      thinness = mix(0.42, 0.85, sideT);
     }
   }
-  // A resting cap's foot is hidden from the room by the desk.
-  let resting = 1.0 - smoothstep(0.0, 6.0, capBottom(i));
-  let occlusion = mix(1.0, mix(0.7, 1.0, smoothstep(0.0, roll, p.z)), resting);
+  // A resting cap's foot is hidden from the room by the desk, and deepens
+  // slightly when pressed to bottom-out.
+  let resting = 1.0 - smoothstep(0.0, 6.0, max(capBottom(i), 0.0));
+  let footAo = mix(0.7, 0.58, capPress(i) * resting);
+  let occlusion = mix(1.0, mix(footAo, 1.0, smoothstep(0.0, roll, p.z)), resting);
   var albedo = plastic(i, p.xy, drawnY);
+  var glyphAlpha = 0.0;
   if (p.z > top - roll) {
     let glyph = glyphAt(i, p.xy, pixel);
     albedo = albedo * (1.0 - glyph.a) + glyph.rgb;
+    glyphAlpha = glyph.a;
   }
-  return lit(p, n, albedo, i, occlusion);
+  thinness *= 1.0 - glyphAlpha * 0.75;
+  return lit(p, n, albedo, i, occlusion, thinness);
 }
 
 // The caps' shadow on the desk at p: the lamp's, and the soft dark where a
@@ -423,10 +464,15 @@ fn deskShadow(p: vec3f) -> f32 {
     if (isHidden(i)) {
       continue;
     }
-    let lift = capBottom(i);
+    let lift = max(capBottom(i), 0.0);
+    let seat = capPress(i) * (1.0 - smoothstep(0.0, 1.5, lift));
     let d = sdRoundRect(p.xy, footprint(i), cornerRadius(i));
-    // A cap still popping in presses less of the desk.
-    let footShadow = (1.0 - smoothstep(-4.0, 5.0 + lift, d)) * 0.2 / (1.0 + lift * 0.15)
+    // A cap still popping in presses less of the desk; a pressed cap at
+    // bottom-out tightens and deepens its contact shadow.
+    let inner = mix(-4.0, -2.5, seat);
+    let outer = mix(5.0, 2.6, seat) + lift;
+    let depth = mix(0.2, 0.34, seat);
+    let footShadow = (1.0 - smoothstep(inner, outer, d)) * depth / (1.0 + lift * 0.15)
       * min(capScale(i), 1.0);
     contact = max(contact, footShadow);
   }

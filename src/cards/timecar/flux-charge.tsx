@@ -19,15 +19,15 @@ import {
   findEdgePoints,
   getArcRate,
   getArrivalLift,
-  getBumperLevel,
   getArrivalOffset,
+  getBumperLevel,
+  getChargeOrb,
+  getCutBlend,
   getDriveDistance,
   getDriveOffset,
   getFlameIntensity,
   getFrost,
   getLaunchLift,
-  getChargeOrb,
-  getCutBlend,
   getLightBlend,
   getMotePoint,
   getMoteRate,
@@ -377,6 +377,7 @@ const GLOW = {
   bolts: { color: [0.32, 0.58, 1], max: 1.1, perArc: 0.2, z: 34 },
   fire: { color: [1, 0.52, 0.2], strength: 1.4, z: 20 },
   flash: { color: [0.85, 0.92, 1], strength: 2.4, z: 80 },
+  plasma: { color: [0.38, 0.72, 1] },
 } as const;
 /** The dimming layer's size, px of the desk: past the screen at any zoom. */
 const DIM_SIZE_PX = 40_000;
@@ -2349,17 +2350,26 @@ export const FluxCharge = ({
         return;
       }
       const [cold, warm] = glow.lights;
+      const prevCold = cold.intensity;
+      const prevWarm = warm.intensity;
       let sumX = 0;
       let sumY = 0;
       for (const arc of arcs) {
         sumX += (arc.from.x + arc.to.x) / 2;
         sumY += (arc.from.y + arc.to.y) / 2;
       }
-      const bolts =
+      const bumperGlow = getBumperGlow(now);
+      const chargeGlow =
+        tripSeen === "parked" && level > 0.05
+          ? Math.max(level * 0.38, bumperGlow * 0.55)
+          : 0;
+      const bolts = Math.max(
+        chargeGlow,
         arcs.length > 0
           ? Math.min(GLOW.bolts.max, arcs.length * GLOW.bolts.perArc) *
-            (0.7 + Math.random() * 0.3)
-          : 0;
+              (0.7 + Math.random() * 0.3)
+          : 0
+      );
       const rift = getRift(now);
       // With the baked light laid over the body, the lamp-lit car takes
       // only part of it again.
@@ -2369,8 +2379,9 @@ export const FluxCharge = ({
         (lightMaps ? 0.5 : 1);
       const flash = getGlare(now) * GLOW.flash.strength;
       if (riftLight > Math.max(bolts, flash)) {
+        const isSlice = rift.open > 0 || rift.heat > 0;
         Object.assign(cold, {
-          color: GLOW.flash.color,
+          color: isSlice ? GLOW.flash.color : GLOW.plasma.color,
           intensity: riftLight * Math.min(1.2, getPulse()),
           x: rift.x - offset,
           y: height * ORB_Y,
@@ -2385,11 +2396,19 @@ export const FluxCharge = ({
           z: GLOW.flash.z,
         });
       } else {
+        const noseWeight = bumperGlow * 1.5;
+        const totalWeight = arcs.length + noseWeight;
         Object.assign(cold, {
           color: GLOW.bolts.color,
           intensity: bolts,
-          x: arcs.length > 0 ? sumX / arcs.length : width / 2,
-          y: arcs.length > 0 ? sumY / arcs.length : height / 2,
+          x:
+            totalWeight > 0
+              ? (sumX + width * 0.14 * noseWeight) / totalWeight
+              : width * 0.14,
+          y:
+            totalWeight > 0
+              ? (sumY + height * ORB_Y * noseWeight) / totalWeight
+              : height * ORB_Y,
           z: GLOW.bolts.z,
         });
       }
@@ -2403,6 +2422,14 @@ export const FluxCharge = ({
         y: fire.y,
         z: GLOW.fire.z,
       });
+      if (
+        cold.intensity > 0 ||
+        warm.intensity > 0 ||
+        prevCold > 0 ||
+        prevWarm > 0
+      ) {
+        wakeLamp();
+      }
     };
 
     // The car lands crackling: bolts run over its body once it is through.
@@ -3000,8 +3027,15 @@ export const FluxCharge = ({
       removePlasmaLayer();
       setLampFlare(null);
       raise(false);
+      let hadGlow = false;
       for (const light of glow?.lights ?? []) {
-        light.intensity = 0;
+        if (light.intensity > 0) {
+          light.intensity = 0;
+          hadGlow = true;
+        }
+      }
+      if (hadGlow) {
+        wakeLamp();
       }
       canvas.style.transform = "";
       canvas.style.maskImage = "";

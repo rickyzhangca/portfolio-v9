@@ -63,7 +63,7 @@ const GLOBALS_FLOATS = GLOBALS_HEADER_FLOATS + RECEIVER_PROXIES_FLOATS;
 const QUAD_FLOATS = 12;
 /** GPUTextureUsage.TEXTURE_BINDING | RENDER_ATTACHMENT */
 const BAKE_TEXTURE_USAGE = 0x14;
-const MAX_LID_BAKE_SIZE = 1024;
+const MAX_LID_BAKE_SIZE = 1536;
 
 const loadBitmap = async (src: string) => {
   const response = await fetch(src);

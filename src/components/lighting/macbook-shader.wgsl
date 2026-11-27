@@ -65,6 +65,8 @@ fn vsBake(@builtin(vertex_index) index: u32) -> VertexOut {
 }
 
 const LAMP_COLOR = vec3f(1.0, 0.97, 0.92);
+const ALUMINUM_TINT = vec3f(0.92, 0.96, 1.0);
+const CHAMFER_TINT = vec3f(0.97, 0.985, 1.0);
 // Shadows lean cool: where the warm lamp is blocked, only the room's light
 // is left. A tint darkens less than black, so its opacity is raised to keep
 // shadows as deep. Both match the DOM shadows (lamp-shadow.ts).
@@ -113,6 +115,31 @@ fn blurredAlpha(local: vec2f, radius: f32) -> f32 {
   return sum / 12.0;
 }
 
+struct StickerBounceSample {
+  color: vec4f,
+  toSticker: vec2f,
+}
+
+// Premultiplied sticker color and inward coverage direction averaged over
+// roughly `radius` local px using 8 Poisson taps from the matching mip level.
+fn blurredColor(local: vec2f, radius: f32) -> StickerBounceSample {
+  let texelsPerPx = q.texSize.x / q.rect.z;
+  let lod = log2(max(radius * texelsPerPx * 0.75, 1.0));
+  var sum = vec4f(0.0);
+  var toSticker = vec2f(0.0);
+  for (var i = 0; i < 8; i++) {
+    let offset = DISK[i];
+    let uv = toUv(local + offset * radius);
+    let s = textureSampleLevel(image, linearSampler, uv, lod) * inside(uv);
+    sum += s;
+    toSticker += offset * s.a;
+  }
+  var out: StickerBounceSample;
+  out.color = sum / 8.0;
+  out.toSticker = toSticker;
+  return out;
+}
+
 fn hash(p: vec2f) -> f32 {
   return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453);
 }
@@ -155,88 +182,147 @@ fn shadowAt(p: vec2f, lift: f32, strength: f32, isSticker: bool) -> f32 {
   return blurredAlpha(p + offset, radius) * opacity;
 }
 
-// One-time bake of the lid's static edge/logo normal slope (rg), logo mask (b)
-// and bead-blasted grain (a), replacing 20 texture taps + noise per frame with 1.
+fn logoMaskSample(p: vec2f, lidLuma: f32) -> f32 {
+  let texel = tap(p);
+  let base = texel.rgb / max(texel.a, 0.0001);
+  let diff = dot(base, LUMA) - lidLuma;
+  return smoothstep(0.018, 0.044, diff);
+}
+
+// One-time bake of the lid's static outer-edge normal slope (rg), flush mirror
+// logo mask (b) and fine bead-blasted micro-grain (a).
 @fragment
 fn fsBake(in: VertexOut) -> @location(0) vec4f {
   let p = in.local;
   let texel = tap(p);
   let base = vec4f(texel.rgb / max(texel.a, 0.0001), texel.a);
-  let luma = dot(base.rgb, LUMA);
 
-  // Rounded edges: the alpha gradient tilts the normal outward.
-  let r = 7.0;
+  // Crisp real-MacBook outer micro-bevel (~2px), not a wide pillow rim.
+  let r = 2.0;
   let edge = vec2f(
     tap(p + vec2f(r, 0.0)).a - tap(p - vec2f(r, 0.0)).a,
     tap(p + vec2f(0.0, r)).a - tap(p - vec2f(0.0, r)).a,
   );
-  // The logo is the only sharp luminance detail on the lid.
-  let s = 1.25;
-  let lumaGrad = vec2f(
-    dot(tap(p + vec2f(s, 0.0)).rgb, LUMA) - dot(tap(p - vec2f(s, 0.0)).rgb, LUMA),
-    dot(tap(p + vec2f(0.0, s)).rgb, LUMA) - dot(tap(p - vec2f(0.0, s)).rgb, LUMA),
-  );
-  // Logo mask: brighter than its surroundings.
-  var ring = 0.0;
-  var ringWeight = 0.0;
-  for (var i = 0; i < 12; i++) {
-    let sample = tap(p + DISK[i] * 44.0);
-    ring += dot(sample.rgb, LUMA);
-    ringWeight += sample.a;
-  }
-  let logo = smoothstep(0.025, 0.06, luma - ring / max(ringWeight, 0.001));
+  // Logo mask: the lid's studio shading gradient is purely vertical, so
+  // sampling the bare aluminium at the same y well outside the logo on both
+  // sides gives the exact local lid luminance with zero logo contamination.
+  let uv = toUv(p);
+  let logoZone = 1.0 - smoothstep(0.14, 0.21, length((uv - vec2f(0.5, 0.5)) * vec2f(1.0, 0.85)));
+  let cx = q.rect.x + q.rect.z * 0.5;
+  let spanA = q.rect.z * 0.14;
+  let spanB = q.rect.z * 0.18;
+  let lidRef = (
+    tap(vec2f(cx - spanA, p.y)).rgb +
+    tap(vec2f(cx + spanA, p.y)).rgb +
+    tap(vec2f(cx - spanB, p.y)).rgb +
+    tap(vec2f(cx + spanB, p.y)).rgb
+  ) * 0.25;
+  let lidLuma = dot(lidRef, LUMA);
+  // 5-tap sub-pixel AA smooth eliminates WebP compression staircase along the
+  // inlaid silhouette while keeping the interior 100% solid and spotless.
+  let aa = 0.55;
+  let logo = (
+    logoMaskSample(p, lidLuma) * 0.4 +
+    (
+      logoMaskSample(p + vec2f(aa, 0.0), lidLuma) +
+      logoMaskSample(p - vec2f(aa, 0.0), lidLuma) +
+      logoMaskSample(p + vec2f(0.0, aa), lidLuma) +
+      logoMaskSample(p - vec2f(0.0, aa), lidLuma)
+    ) * 0.15
+  ) * logoZone;
 
-  let normalSlope = -edge * 0.45 - lumaGrad * 3.5;
+  // Keep the inlaid Apple logo dead-flat (no luma-gradient embossing) so it
+  // reads as flush mirror metal rather than a raised or bumpy badge.
+  let normalSlope = -edge * 0.42 * (1.0 - logo);
   let encodedSlope = clamp(
     normalSlope * LID_SLOPE_ENCODE + LID_SLOPE_ZERO,
     vec2f(0.0),
     vec2f(1.0),
   );
-  // Bead-blasted aluminium: an even, isotropic grain with no direction.
-  let grain = valueNoise(p * 0.9);
+  // Ultra-fine isotropic bead-blasted aluminium micro-grain (stays silky even at 2x focus).
+  let grain = valueNoise(p * 3.2) * 0.65 + valueNoise(p * 6.4) * 0.35;
   return vec4f(encodedSlope, logo, grain);
 }
 
 fn lidColor(p: vec2f, base: vec4f) -> vec3f {
   let lamp = g.light.xyz;
-  let baked = textureSampleLevel(bakedLid, linearSampler, toUv(p), 0.0);
+  let uv = toUv(p);
+  let baked = textureSampleLevel(bakedLid, linearSampler, uv, 0.0);
   let normalSlope = (baked.rg - vec2f(LID_SLOPE_ZERO)) * LID_SLOPE_DECODE;
   let logo = baked.b;
   let grain = baked.a - 0.5;
 
   let n = normalize(vec3f(normalSlope, 1.0));
+  let nFlat = vec3f(0.0, 0.0, 1.0);
   let toLight = lamp - vec3f(p, 0.0);
   let dist = length(toLight);
   let l = toLight / dist;
-  let h = normalize(l + vec3f(0.0, 0.0, 1.0));
+  let h = normalize(l + nFlat);
   let falloff = 1.0 / (1.0 + pow(dist / (lamp.z * 1.9), 2.0));
 
   // Half-Lambert keeps the far side from going grey.
   let diffuse = dot(n, l) * 0.5 + 0.5;
-  // Matte: the blasted surface scatters the lamp into a wide, dim sheen
-  // instead of a sharp reflection. The logo is a little smoother, not a mirror.
   let nh = max(dot(n, h), 0.0);
-  let sheen = pow(nh, 3.0);
-  let satin = pow(nh, 22.0);
+  let nhFlat = max(dot(nFlat, h), 0.0);
 
-  let albedo = base.rgb * (1.0 + grain * 0.012 * (1.0 - logo));
+  // Silky bead-blasted anodised aluminium: smooth wide scatter + soft satin
+  // sheen without noisy grain modulation.
+  let wideLobe = pow(nh, 3.8);
+  let sheenLobe = pow(nh, 16.0);
+  let metalSpecTint = mix(LAMP_COLOR, ALUMINUM_TINT, 0.22);
+
+  let bodyAlbedo = base.rgb * (1.0 + grain * 0.006 * (1.0 - logo));
   let rShadow = evalReceiverShadow(p, g.shadowParams.x, lamp, g.casters);
   let roomFill = 0.84 * (1.0 - rShadow.y);
   let directLight = 0.24 * diffuse * falloff * rShadow.x;
-  var color = albedo * (roomFill + directLight);
-  color += LAMP_COLOR * falloff * sheen * 0.05 * rShadow.x;
-  color += LAMP_COLOR * logo * satin * 0.1 * falloff * rShadow.x;
-  // Rim catch-light on the bevel facing the lamp.
-  let rimSlope = normalSlope * (1.0 - logo);
-  let rim = clamp(dot(normalize(rimSlope + vec2f(1e-5)), normalize(l.xy + vec2f(1e-5))), 0.0, 1.0)
-    * min(length(rimSlope) / 0.45, 1.0);
-  color += LAMP_COLOR * rim * 0.1 * falloff * rShadow.x;
+  var bodyColor = bodyAlbedo * (roomFill + directLight);
+  let bodySpec = wideLobe * 0.044 + sheenLobe * 0.022;
+  bodyColor += metalSpecTint * bodySpec * falloff * rShadow.x;
+
+  // Flush-inlaid dark-chrome mirror Apple logo: reflects a dimmed overhead room
+  // ceiling and a soft diagonal studio skylight/window gradient so it stays
+  // unmistakably legible even when the desk lamp is far away, then flashes
+  // bright warm-silver as the lamp's shade and core sweep near it.
+  let logoRel = (uv - vec2f(0.5, 0.5)) * vec2f(1.35, 1.0);
+  let skyGrad = clamp(0.55 - logoRel.y * 1.6 - logoRel.x * 0.9, 0.0, 1.0);
+  let roomEnvBase = mix(vec3f(0.18, 0.21, 0.26), vec3f(0.32, 0.36, 0.42), skyGrad);
+  let bandCoord = logoRel.x * 0.72 + logoRel.y * 0.68 - dot(l.xy, vec2f(0.07, 0.06));
+  let windowBand = smoothstep(-0.075, -0.01, bandCoord) * (1.0 - smoothstep(0.025, 0.11, bandCoord));
+  let secondaryStreak = smoothstep(0.09, 0.135, bandCoord) * (1.0 - smoothstep(0.145, 0.20, bandCoord)) * 0.35;
+  let envReflect = mix(roomEnvBase, vec3f(0.68, 0.73, 0.80), clamp(windowBand * 0.58 + secondaryStreak, 0.0, 1.0));
+  let logoFresnel = 0.68 + 0.32 * pow(1.0 - nhFlat, 5.0);
+  let lampAreaReflect = (pow(nhFlat, 16.0) * 0.26 + pow(nhFlat, 52.0) * 0.38 + pow(nhFlat, 150.0) * 0.36) * logoFresnel;
+  let logoSpecTint = mix(LAMP_COLOR, CHAMFER_TINT, 0.35);
+  let logoColor = envReflect * (1.0 - rShadow.y * 0.65)
+    + logoSpecTint * lampAreaReflect * falloff * rShadow.x;
+
+  // Subtle hairline inlay seam on the flush anti-aliased boundary suppresses
+  // pale edge ringing from the source photo's bright-to-lid transition.
+  let inlaySeam = logo * (1.0 - logo) * 4.0;
+  var color = mix(bodyColor, logoColor, logo) * (1.0 - inlaySeam * 0.06);
+
+  // Hairline CNC chamfer catch-light restricted to the outer ~2px bevel.
+  let perimeterMask = smoothstep(0.42, 0.47, max(abs(uv.x - 0.5), abs(uv.y - 0.5)));
+  let rimSlope = normalSlope * (1.0 - logo) * perimeterMask;
+  let rimLen = length(rimSlope);
+  let rimMag = smoothstep(0.06, 0.36, rimLen);
+  let rimDir = rimSlope / max(rimLen, 1e-5);
+  let lxyLen = length(l.xy);
+  let rimFacing = clamp(dot(rimDir, l.xy / max(lxyLen, 1e-4)), 0.0, 1.0)
+    * smoothstep(0.02, 0.14, lxyLen);
+  let chamferN = normalize(vec3f(rimDir * min(rimLen, 0.5), 1.0));
+  let chamferNh = max(dot(chamferN, h), 0.0);
+  let chamferGlint = pow(chamferNh, 64.0) * rimMag * (0.35 + 0.65 * rimFacing);
+  let chamferRim = rimMag * pow(rimFacing, 1.5) * 0.05;
+  let chamferColor = mix(LAMP_COLOR, CHAMFER_TINT, 0.5);
+  color += chamferColor * (chamferGlint * 0.14 + chamferRim) * falloff * rShadow.x;
+
   // Subtle cool tint matching DeskShadowPlane where shadowed.
   color = mix(color, SHADOW_TINT * 0.55 + color * 0.45, rShadow.y * 0.45);
   return color;
 }
 
-fn stickerColor(p: vec2f, base: vec4f) -> vec3f {
+fn stickerColor(p: vec2f, base: vec4f, rShadow: vec2f) -> vec3f {
   let lamp = g.light.xyz;
   // Vinyl curls slightly at its cut edge.
   let r = 2.5;
@@ -251,7 +337,6 @@ fn stickerColor(p: vec2f, base: vec4f) -> vec3f {
   let h = normalize(l + vec3f(0.0, 0.0, 1.0));
   let falloff = 1.0 / (1.0 + pow(dist / (lamp.z * 1.9), 2.0));
   let nh = max(dot(n, h), 0.0);
-  let rShadow = evalReceiverShadow(p, g.shadowParams.x + q.lift, lamp, g.casters);
 
   let roomFill = 0.88 * (1.0 - rShadow.y);
   var color = base.rgb * (roomFill + 0.18 * (dot(n, l) * 0.5 + 0.5) * falloff * rShadow.x);
@@ -264,12 +349,6 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   let p = in.local;
   let texel = tap(p);
   let base = vec4f(texel.rgb / max(texel.a, 0.0001), texel.a);
-  var lit = base.rgb;
-  if (q.kind < 0.5) {
-    lit = lidColor(p, base);
-  } else {
-    lit = stickerColor(p, base);
-  }
   let isSticker = q.kind > 0.5;
   // A laptop lifted toward the camera casts a wider, softer, fainter shadow on
   // the distant desk below. When DeskShadowPlane owns the z = 0 shadow, skip
@@ -277,8 +356,84 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   let lidStrength = 0.24 / (1.0 + max(q.lift - 24.0, 0.0) * 0.015) * g.shadowParams.y;
   let strength = select(lidStrength, 0.22, isSticker);
   let shadow = select(0.0, shadowAt(p, q.lift, strength, isSticker), strength > 0.001);
+
+  if (!isSticker) {
+    let lit = lidColor(p, base);
+    let rgb = mix(base.rgb, lit, g.intensity);
+    // Soft resting contact shadow under the lid edge, fading smoothly as it lifts on focus.
+    let lidContactFade = 1.0 - smoothstep(24.0, 35.0, q.lift);
+    var lidContact = 0.0;
+    if (g.shadowParams.y > 0.5 && lidContactFade > 0.001 && base.a < 0.999) {
+      lidContact = blurredAlpha(p, 5.0) * 0.14 * lidContactFade * g.intensity;
+    }
+    let lidCombined = 1.0 - (1.0 - shadow) * (1.0 - lidContact);
+    // Premultiplied: the image over its own cool shadow.
+    let tinted = (1.0 - base.a) * min(lidCombined * SHADOW_DEPTH, 1.0);
+    return vec4f(rgb * base.a + SHADOW_TINT * tinted, base.a + tinted);
+  }
+
+  let lamp = g.light.xyz;
+  let rShadow = evalReceiverShadow(p, g.shadowParams.x + q.lift * base.a, lamp, g.casters);
+  let lit = stickerColor(p, base, rShadow);
   let rgb = mix(base.rgb, lit, g.intensity);
-  // Premultiplied: the image over its own cool shadow.
-  let tinted = (1.0 - base.a) * min(shadow * SHADOW_DEPTH, 1.0);
-  return vec4f(rgb * base.a + SHADOW_TINT * tinted, base.a + tinted);
+
+  // Vinyl adhesive-edge contact AO right outside the cut edge; fades as the
+  // sticker lifts on hover so it reads as physically stuck down at rest.
+  let contactFade = 1.0 - smoothstep(0.45, 1.75, q.lift);
+  var contactAo = 0.0;
+  if (g.intensity > 0.001 && base.a < 0.999 && contactFade > 0.001) {
+    let contactEdge = max(blurredAlpha(p, 1.35) - base.a, 0.0);
+    contactAo = contactEdge * 0.16 * contactFade * g.intensity;
+  }
+  let combinedShadow = 1.0 - (1.0 - shadow) * (1.0 - contactAo);
+  let shadowAlpha = min(combinedShadow * SHADOW_DEPTH, 1.0);
+
+  // Subtle colored diffuse bounce from the illuminated sticker onto the
+  // surrounding anodised aluminium lid (2..12px apron), stronger on the lit
+  // edge and suppressed inside shadows and at the quad boundary.
+  var bounceColor = vec3f(0.0);
+  var bounceAlpha = 0.0;
+  if (g.intensity > 0.001 && base.a < 0.999) {
+    let bSample = blurredColor(p, 5.5);
+    let bCov = bSample.color.a;
+    let quadMin = q.rect.xy - vec2f(q.pad);
+    let quadMax = q.rect.xy + q.rect.zw + vec2f(q.pad);
+    let edgeDist = min(
+      min(p.x - quadMin.x, quadMax.x - p.x),
+      min(p.y - quadMin.y, quadMax.y - p.y),
+    );
+    let quadFade = smoothstep(0.0, 4.0, edgeDist);
+    let rimFalloff = bCov * smoothstep(0.01, 0.08, bCov) * quadFade;
+
+    let toLight = lamp - vec3f(p, g.shadowParams.x);
+    let falloff = 1.0 / (1.0 + pow(length(toLight) / (lamp.z * 1.9), 2.0));
+    let toLamp2d = toLight.xy;
+    let toLampLen = length(toLamp2d);
+    let outDir = -bSample.toSticker / max(length(bSample.toSticker), 1e-5);
+    let litFacing = dot(outDir, toLamp2d / max(toLampLen, 1e-4))
+      * smoothstep(0.0, 40.0, toLampLen);
+    let litSide = mix(0.25, 1.0, litFacing * 0.5 + 0.5);
+    let shadowClear = 1.0 - smoothstep(0.03, 0.16, combinedShadow);
+    let liftAtten = 1.0 / (1.0 + q.lift * 0.15);
+
+    let rawBounce = bSample.color.rgb / max(bCov, 0.001);
+    let bounceLuma = dot(rawBounce, LUMA);
+    let chroma = max(rawBounce.r, max(rawBounce.g, rawBounce.b))
+      - min(rawBounce.r, min(rawBounce.g, rawBounce.b));
+    let colorEnergy = smoothstep(0.10, 0.45, bounceLuma)
+      * (0.30 + 0.70 * smoothstep(0.05, 0.35, chroma));
+    let liftedHue = mix(vec3f(bounceLuma), rawBounce, 1.15);
+    bounceColor = clamp(mix(liftedHue, vec3f(1.0), 0.32), vec3f(0.0), vec3f(1.0)) * LAMP_COLOR;
+    bounceAlpha = clamp(
+      rimFalloff * 0.24 * colorEnergy * litSide * shadowClear * liftAtten * falloff * rShadow.x * g.intensity,
+      0.0,
+      0.095,
+    );
+  }
+
+  // Premultiplied source-over: sticker over (subtle bounce over cool shadow).
+  let apron = 1.0 - base.a;
+  let apronAlpha = min(shadowAlpha + bounceAlpha * (1.0 - shadowAlpha), 1.0);
+  let apronRgb = SHADOW_TINT * shadowAlpha * (1.0 - bounceAlpha) + bounceColor * bounceAlpha;
+  return vec4f(rgb * base.a + apronRgb * apron, base.a + apronAlpha * apron);
 }

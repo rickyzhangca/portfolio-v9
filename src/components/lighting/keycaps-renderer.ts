@@ -30,11 +30,13 @@ type Rgb = readonly [red: number, green: number, blue: number];
 export interface KeycapFrame {
   /** The plastic (sRGB, 0 to 1) at the top face's far edge and wall foot. */
   far: Rgb;
+  /** Speckle in the plastic, 0 to 1. */
+  grain: number;
   /** How far the cap floats off the desk. */
   lift: number;
   near: Rgb;
-  /** Speckle in the plastic, 0 to 1. */
-  grain: number;
+  /** Normalized press depth, 0 at rest to 1 at bottom-out. */
+  press: number;
   /**
    * How far the cap has grown in as it pops onto the card, 0 to 1 (a spring
    * overshoots a little): its rounded edges scale with it. `top`,
@@ -175,7 +177,7 @@ export const attachKeycaps = async (
             ...cap.far,
             1,
             ...cap.near,
-            1,
+            cap.press,
           ],
           HEADER_FLOATS + index * CAP_FLOATS
         );

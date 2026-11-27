@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { MacbookSticker } from "@/cards/registry";
 import { wakeLamp } from "./desk-lamp";
-import { isDeskShadowPlaneReady, registerDeskCaster } from "./desk-proxies";
+import { registerDeskCaster } from "./desk-proxies";
 import { runLitSurface } from "./lit-surface";
 import type { LitImage, LitQuad } from "./macbook-renderer";
 
@@ -118,7 +118,9 @@ export const LitMacbook = ({
         depth: 1.15,
         insetX: (width - lidWidth) / 2,
         insetY: (height - lidHeight) / 2,
-        planeOwned: !focusedRef.current,
+        // Keep the laptop's own silhouette shadow across rest, focus and shrink
+        // so unfocusing never drops or pops across the DOF backdrop handoff.
+        planeOwned: false,
         radius: 16,
         restZ: LID_LIFT,
         shape: "box",
@@ -175,7 +177,7 @@ export const LitMacbook = ({
         const canvasWidth = width + CANVAS_MARGIN * 2;
         const canvasHeight = height + CANVAS_MARGIN * 2;
         renderer.render({
-          drawDeskShadow: focusedRef.current || !isDeskShadowPlaneReady(),
+          drawDeskShadow: true,
           height: canvasHeight,
           intensity,
           light: {
@@ -215,7 +217,7 @@ export const LitMacbook = ({
             elapsed
           );
         }
-        return [lidLift, isDeskShadowPlaneReady() ? 1 : 0, ...stickerLifts];
+        return [lidLift, ...stickerLifts];
       },
     });
 

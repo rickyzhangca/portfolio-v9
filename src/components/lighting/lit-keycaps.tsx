@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { FunProjectItem, FunProjectKeycap } from "@/cards/registry";
+import {
+  applyKeycapPress,
+  createKeycapPressState,
+  stepKeycapPress,
+} from "@/lib/keycap-press";
 import type { IconLiftEffect } from "@/lib/magnetic-lift";
 import { wakeLamp } from "./desk-lamp";
 import type { KeycapFrame } from "./keycaps-renderer";
@@ -22,6 +27,8 @@ interface LitKeycapsProps {
    * pictures first. Absent, every cap is in place.
    */
   popAt?: (index: number) => number;
+  /** Index of the keycap currently held down by the pointer, if any. */
+  pressedIndex?: number | null;
 }
 
 /**
@@ -128,6 +135,7 @@ export const LitKeycaps = ({
   loadCaps,
   onReady,
   popAt = fullyPopped,
+  pressedIndex = null,
 }: LitKeycapsProps) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const onReadyRef = useRef(onReady);
@@ -136,6 +144,7 @@ export const LitKeycaps = ({
   // Read every frame by the drawing loop.
   const liftsRef = useRef(lifts);
   const popAtRef = useRef(popAt);
+  const pressedIndexRef = useRef<number | null>(pressedIndex);
 
   useEffect(() => {
     liftsRef.current = lifts;
@@ -146,6 +155,11 @@ export const LitKeycaps = ({
     popAtRef.current = popAt;
     wakeLamp();
   }, [popAt]);
+
+  useEffect(() => {
+    pressedIndexRef.current = pressedIndex;
+    wakeLamp();
+  }, [pressedIndex]);
 
   useEffect(() => {
     onReadyRef.current = onReady;
@@ -185,6 +199,7 @@ export const LitKeycaps = ({
     }));
     const liftAt = (index: number) => -(liftsRef.current.get(index)?.y ?? 0);
     const travel = caps.map((_, index) => liftAt(index));
+    const pressStates = caps.map(() => createKeycapPressState());
     const popAtIndex = (index: number) => {
       const pop = popAtRef.current(index);
       return pop < MIN_POP ? 0 : pop;
@@ -217,16 +232,33 @@ export const LitKeycaps = ({
             caps: current.flatMap((cap, index) => {
               const material = materials[index];
               const scale = pops[index] ?? 1;
-              return material
-                ? [
-                    {
-                      ...material,
-                      ...scaleCap(cap, scale),
-                      lift: (travel[index] ?? 0) * scale,
-                      scale,
-                    },
-                  ]
-                : [];
+              if (!material) {
+                return [];
+              }
+              const scaled = scaleCap(cap, scale);
+              const pressTravel = pressStates[index]?.travel ?? 0;
+              const pressed = applyKeycapPress(
+                scaled.top[1],
+                scaled.thickness,
+                (travel[index] ?? 0) * scale,
+                scale,
+                pressTravel
+              );
+              return [
+                {
+                  ...material,
+                  lift: pressed.lift,
+                  press: pressed.press,
+                  scale,
+                  thickness: pressed.thickness,
+                  top: [
+                    scaled.top[0],
+                    pressed.topY,
+                    scaled.top[2],
+                    scaled.top[3],
+                  ] as const,
+                },
+              ];
             }),
             cornerRadius: size * CORNER_SHARE,
             foot: size * FOOT_SHARE,
@@ -250,11 +282,28 @@ export const LitKeycaps = ({
         overhang: SHADOW_MARGIN,
         receiverHeight: () => layout?.[0]?.thickness ?? 14,
         step: (elapsed) => {
+          const activePressed = pressedIndexRef.current;
+          let anyPressAnimating = false;
+          const pressValues: number[] = [];
           for (const [index, value] of travel.entries()) {
             travel[index] = ease(value, liftAt(index), LIFT_RATE, elapsed);
             pops[index] = popAtIndex(index);
+            const currentPress = pressStates[index] ?? createKeycapPressState();
+            const nextPress = stepKeycapPress(
+              currentPress,
+              activePressed === index,
+              elapsed
+            );
+            pressStates[index] = nextPress;
+            pressValues.push(nextPress.travel);
+            if (!nextPress.settled) {
+              anyPressAnimating = true;
+            }
           }
-          return [...travel, ...pops, layoutVersion];
+          if (anyPressAnimating) {
+            wakeLamp();
+          }
+          return [...travel, ...pops, ...pressValues, layoutVersion];
         },
       });
     };
