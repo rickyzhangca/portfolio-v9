@@ -20,6 +20,8 @@ export interface DeskCasterState {
   bottomZ: number;
   /** Shadow opacity multiplier (1 default). */
   depth?: number;
+  /** True for frosted-glass casters that transmit tinted light and rim caustics. */
+  glass?: boolean;
   /** Optional symmetric inset inside the element bounds, in local px. */
   insetX?: number;
   insetY?: number;
@@ -44,6 +46,8 @@ export interface DeskProxy {
   element: HTMLElement;
   /** Extra lift above resting height, in screen px (fades contact shadow). */
   extraLift: number;
+  /** True for frosted-glass casters (default false). */
+  glass?: boolean;
   halfH: number;
   halfW: number;
   itemRoot: Element | null;
@@ -104,6 +108,9 @@ export const getLiveCasterHeight = (
 export const readItemZIndex = (itemRoot: Element | null) => {
   if (!itemRoot) {
     return 0;
+  }
+  if (itemRoot instanceof HTMLElement && itemRoot.style.zIndex !== "") {
+    return Number(itemRoot.style.zIndex) || 0;
   }
   const child = itemRoot.firstElementChild;
   if (child instanceof HTMLElement && child.style.zIndex !== "") {

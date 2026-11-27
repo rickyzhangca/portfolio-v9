@@ -1,3 +1,4 @@
+import { motion } from "framer-motion";
 import { type CSSProperties, memo, useCallback } from "react";
 import { SingleCardItem } from "@/components/canvas/single-card-item";
 import { CardStack } from "@/components/groups/card-group";
@@ -9,6 +10,8 @@ import type { CanvasItem, Position } from "@/types/canvas";
 
 interface CanvasItemRendererProps {
   cardRepulsionOffsets?: ReadonlyMap<string, Position>;
+  /** Fades background items subtly while another card opens into a reader. */
+  dimmed?: boolean;
   documentOpen?: boolean;
   dragDisabled: boolean;
   /** Milliseconds after the scene's entrance starts that this item rises. */
@@ -181,8 +184,19 @@ const CanvasItemContent = ({
   );
 };
 
+const READER_DIM_TRANSITION = {
+  duration: 0.22,
+  ease: [0.33, 1, 0.68, 1],
+} as const;
+
 const CanvasItemRendererComponent = (props: CanvasItemRendererProps) => {
-  const { entranceDelay = 0, entranceStarted = true, item, itemIndex } = props;
+  const {
+    dimmed = false,
+    entranceDelay = 0,
+    entranceStarted = true,
+    item,
+    itemIndex,
+  } = props;
   const origin = getEntranceOrigin(item);
   return (
     // The entrance moves this wrapper, never the item, so it composes with
@@ -199,11 +213,17 @@ const CanvasItemRendererComponent = (props: CanvasItemRendererProps) => {
         } as CSSProperties
       }
     >
-      <ItemEntranceContext.Provider
-        value={{ delayMs: entranceDelay, started: entranceStarted }}
+      <motion.div
+        animate={{ opacity: dimmed ? 0.22 : 1 }}
+        initial={false}
+        transition={READER_DIM_TRANSITION}
       >
-        <CanvasItemContent {...props} />
-      </ItemEntranceContext.Provider>
+        <ItemEntranceContext.Provider
+          value={{ delayMs: entranceDelay, started: entranceStarted }}
+        >
+          <CanvasItemContent {...props} />
+        </ItemEntranceContext.Provider>
+      </motion.div>
     </div>
   );
 };

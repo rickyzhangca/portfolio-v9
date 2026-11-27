@@ -41,6 +41,12 @@ export const LAMP_SHAPE_ATTRIBUTE = "data-lamp-shape";
  */
 export const LAMP_TUCKED_ATTRIBUTE = "data-lamp-tucked";
 
+/**
+ * Marks translucent frosted-glass casters (e.g. Mintlify folder cover) so
+ * DeskShadowPlane tints their projected shadow and renders backlit rim caustics.
+ */
+export const LAMP_GLASS_ATTRIBUTE = "data-lamp-glass";
+
 /** Lamp shadow opacity multipliers for casters heavier than a sheet. */
 export const LAMP_DEPTH = {
   /**

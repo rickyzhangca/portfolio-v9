@@ -191,19 +191,20 @@ export const SwagGroup = ({
   );
 
   const togglePress = useTogglePress(onToggleExpanded);
-  const { isDragging, handleMouseDown, currentPosition } = useDraggable({
-    position: item.position,
-    scale,
-    disabled: dragDisabled,
-    onDragStart: () => {
-      onBringToFront();
-      onDragStart?.();
-    },
-    onDragEnd: (finalPosition) => {
-      onPositionUpdate(finalPosition);
-      onDragEnd?.();
-    },
-  });
+  const { isDragging, isDragged, handleMouseDown, currentPosition } =
+    useDraggable({
+      position: item.position,
+      scale,
+      disabled: dragDisabled,
+      onDragStart: () => {
+        onBringToFront();
+        onDragStart?.();
+      },
+      onDragEnd: (finalPosition) => {
+        onPositionUpdate(finalPosition);
+        onDragEnd?.();
+      },
+    });
 
   const handleCardMeasure = useCallback(
     (height: number) => {
@@ -228,7 +229,7 @@ export const SwagGroup = ({
         isDragging && "cursor-grabbing"
       )}
       data-expanded={isExpanded}
-      data-lamp-dragging={isDragging ? "" : undefined}
+      data-lamp-dragging={isDragged ? "" : undefined}
       data-swag-stack-id={item.id}
       onMouseDown={handleMouseDown}
       onTouchStart={handleMouseDown}

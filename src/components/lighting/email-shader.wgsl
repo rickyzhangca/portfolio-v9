@@ -298,10 +298,27 @@ fn falloffAt(p: vec3f) -> f32 {
   return 1.0 / (1.0 + pow(length(lamp - p) / (lamp.z * 1.9), 2.0));
 }
 
+// Spatial profile of CRT phosphor spill across the recessed screen wall and
+// immediate white lip: strongest at the bottom of the recess right next to
+// the glass (inScreen ≈ -SCREEN_WALL), tapering up the sloped wall and
+// feathering faintly onto the first ~4 local px of the white pill rim.
+fn screenWallSpill(inScreen: f32, glass: f32) -> f32 {
+  let fromGlass = max(inScreen + SCREEN_WALL, 0.0);
+  let innerWall = 1.0 - smoothstep(0.0, SCREEN_WALL * 1.15, fromGlass);
+  let outerRim = (1.0 - smoothstep(0.0, 4.0, max(inScreen, 0.0))) * 0.22;
+  return (innerWall * 0.85 + outerRim) * (1.0 - glass);
+}
+
 // The pill at p: soft-touch white, its edge gently rounded.
 fn shadePill(p: vec3f, wall: bool, footprint: f32) -> vec3f {
   let rect = pillRect();
   let outward = edgeNormal(p.xy, rect, pillRadius());
+  let btnRect = buttonRect();
+  let btnR = buttonRadius();
+  let dBtn = sdRoundRect(p.xy, btnRect, btnR);
+  let scrRect = screenRect();
+  let scrR = screenRadius();
+  let inScreen = sdRoundRect(p.xy, scrRect, scrR);
   var n: vec3f;
   var occlusion = 1.0;
   if (wall) {
@@ -311,17 +328,15 @@ fn shadePill(p: vec3f, wall: bool, footprint: f32) -> vec3f {
     let edge = sdRoundRect(p.xy, rect, pillRadius());
     n = bevel(outward, 0.5 * clamp(1.0 + edge / PILL_BEVEL, 0.0, 1.0));
     // The wall round the screen slopes down and in to the glass.
-    let inScreen = sdRoundRect(p.xy, screenRect(), screenRadius());
     if (inScreen < 0.0) {
       let t = clamp(-inScreen / SCREEN_WALL, 0.0, 1.0);
       let slope = email.shape.w * 6.0 * t * (1.0 - t) / SCREEN_WALL;
-      let wallOut = edgeNormal(p.xy, screenRect(), screenRadius());
+      let wallOut = edgeNormal(p.xy, scrRect, scrR);
       n = normalize(vec3f(-wallOut * slope, 1.0));
       occlusion *= 1.0 - 0.15 * t;
     }
     // The button's foot hides the face round it from the room.
-    let foot = sdRoundRect(p.xy, buttonRect(), buttonRadius());
-    occlusion *= 1.0 - (1.0 - smoothstep(0.0, 4.0, foot)) * 0.2 * smoothstep(0.0, 2.0, email.shape.y);
+    occlusion *= 1.0 - (1.0 - smoothstep(0.0, 4.0, dBtn)) * 0.2 * smoothstep(0.0, 2.0, email.shape.y);
   }
   let lamp = email.light.xyz;
   let l = normalize(lamp - p);
@@ -334,14 +349,38 @@ fn shadePill(p: vec3f, wall: bool, footprint: f32) -> vec3f {
   let nh = max(dot(n, normalize(l + VIEW)), 0.0);
   // Soft-touch: a wide, faint sheen of the lamp.
   let sheen = toLinear(LAMP_COLOR) * pow(nh, 6.0) * 0.08 * falloff * shadow;
-  let color = expose(PILL_COLOR, room, diffuse, sheen);
+  // 1-bounce colour bleeding from the lit orange anodised button wall onto the
+  // surrounding white pill top face, bevel and nearby screen lip.
+  var buttonBounce = vec3f(0.0);
+  if (dBtn > 0.0 && dBtn < 26.0) {
+    let dNorm = dBtn / 9.0;
+    let distAtten = (1.0 / (1.0 + dNorm * dNorm)) * (1.0 - smoothstep(14.0, 26.0, dBtn));
+    let btnCenter = btnRect.xy + btnRect.zw * 0.5;
+    let toPoint = p.xy - btnCenter;
+    let fromBtn = toPoint / max(length(toPoint), 1e-4);
+    let btnToLamp = lamp.xy - btnCenter;
+    let btnLampDir = btnToLamp / max(length(btnToLamp), 20.0);
+    let btnLitSide = mix(0.35, 1.0, 0.5 + 0.5 * dot(fromBtn, btnLampDir));
+    let btnFalloff = falloffAt(vec3f(btnCenter, pillHeight() + email.shape.y * 0.5));
+    let btnExposed = smoothstep(0.0, 2.5, email.shape.y);
+    let faceBtn = clamp(n.z * 0.85 + max(dot(n.xy, -fromBtn), 0.0) * 0.45, 0.0, 1.0);
+    let topWeight = smoothstep(pillHeight() - PILL_BEVEL, pillHeight(), p.z);
+    let bounceColor = toLinear(BUTTON_COLOR) * vec3f(1.0, 1.65, 0.65);
+    buttonBounce = bounceColor * LAMP_LIGHT * 0.55 * distAtten * btnLitSide
+      * btnFalloff * btnExposed * rShadow.x * faceBtn * topWeight;
+  }
+  // Resting CRT phosphor amber spill onto the recessed screen wall and rim.
+  let depth = -inScreen - SCREEN_WALL;
+  let glass = smoothstep(-0.5, 0.5, depth);
+  var phosphorSpill = vec3f(0.0);
+  if (!wall && inScreen < 4.0) {
+    phosphorSpill = toLinear(PHOSPHOR) * (0.025 * 4.5) * screenWallSpill(inScreen, glass);
+  }
+  let color = expose(PILL_COLOR, room, diffuse, sheen + buttonBounce + phosphorSpill);
   let pill = mix(PILL_COLOR, color, email.intensity);
   if (wall) {
     return pill;
   }
-  // The glass begins where the wall meets the screen's floor.
-  let depth = -sdRoundRect(p.xy, screenRect(), screenRadius()) - SCREEN_WALL;
-  let glass = smoothstep(-0.5, 0.5, depth);
   if (glass <= 0.0) {
     return pill;
   }
@@ -460,8 +499,8 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
 }
 
 // Cheap composite pass: samples the cached external lighting texture and adds
-// dynamic CRT phosphor glow over the glass screen so hover glow animations
-// never re-run the ray-marched external lighting pass.
+// dynamic CRT phosphor glow over the glass screen and recessed wall spill so
+// hover glow animations never re-run the ray-marched external lighting pass.
 @fragment
 fn fsComposite(in: VertexOut) -> @location(0) vec4f {
   let footprint = max(fwidth(in.local.x), fwidth(in.local.y));
@@ -473,13 +512,36 @@ fn fsComposite(in: VertexOut) -> @location(0) vec4f {
   }
   let rect = screenRect();
   let p = vec2f(in.local.x, in.local.y + pillHeight());
-  let depth = -sdRoundRect(p, rect, screenRadius()) - SCREEN_WALL;
+  let inScreen = sdRoundRect(p, rect, screenRadius());
+  if (inScreen >= 4.0) {
+    return out;
+  }
+  let depth = -inScreen - SCREEN_WALL;
   let glass = smoothstep(-0.5, 0.5, depth);
+  let middle = 1.0 - smoothstep(0.0, rect.z * 0.5, abs(p.x - (rect.x + rect.z * 0.5)));
+  // Dynamic hover phosphor spill onto the recessed screen wall and lip:
+  // invert expose()'s tone curve so amber radiance adds in linear light and
+  // rolls off naturally without clipping the white rim to flat white.
+  if (out.a > 0.5 && glass < 1.0 && email.intensity > 0.001) {
+    let btnHit = extrusion(in.local, buttonRect(), buttonRadius(), pillHeight(), buttonTop()).x;
+    if (btnHit < 0.0) {
+      let spill = screenWallSpill(inScreen, glass);
+      if (spill > 0.0) {
+        let wallGlow = 0.5 * email.glow * email.intensity * (0.65 + 0.35 * middle) * spill;
+        let srgb = clamp(out.rgb / out.a, vec3f(0.0), vec3f(1.0));
+        let mapped = toLinear(srgb);
+        let b = vec3f(1.0) - mapped;
+        let lin = 2.0 * (sqrt(max(b * b + mapped, vec3f(0.0))) - b)
+          + toLinear(PHOSPHOR) * wallGlow * EXPOSURE;
+        let reMapped = lin * (1.0 + lin / (WHITE_POINT * WHITE_POINT)) / (1.0 + lin);
+        out = vec4f(toSrgb(reMapped) * out.a, out.a);
+      }
+    }
+  }
   if (glass <= 0.0) {
     return out;
   }
   let vignette = mix(0.55, 1.0, smoothstep(0.0, 10.0, depth));
-  let middle = 1.0 - smoothstep(0.0, rect.z * 0.5, abs(p.x - (rect.x + rect.z * 0.5)));
   let fromLine = abs(fract((p.y - rect.y) / SCANLINE) - 0.5) * SCANLINE;
   let line = 1.0 - smoothstep(0.5 - footprint * 0.5, 0.5 + footprint * 0.5, fromLine);
   let scan = 1.0 - 0.45 * line * smoothstep(1.0, 2.0, SCANLINE / footprint);

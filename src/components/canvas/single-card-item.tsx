@@ -82,20 +82,25 @@ export const SingleCardItem = ({
     [item.card, measuredHeight]
   ) as typeof item.card;
 
-  const { isDragging, didDragRef, handleMouseDown, currentPosition } =
-    useDraggable({
-      disabled: dragDisabled,
-      onDragEnd: (finalPosition) => {
-        onPositionUpdate(finalPosition);
-        onDragEnd?.();
-      },
-      onDragStart: () => {
-        onBringToFront();
-        onDragStart?.();
-      },
-      position: item.position,
-      scale,
-    });
+  const {
+    isDragging,
+    isDragged,
+    didDragRef,
+    handleMouseDown,
+    currentPosition,
+  } = useDraggable({
+    disabled: dragDisabled,
+    onDragEnd: (finalPosition) => {
+      onPositionUpdate(finalPosition);
+      onDragEnd?.();
+    },
+    onDragStart: () => {
+      onBringToFront();
+      onDragStart?.();
+    },
+    position: item.position,
+    scale,
+  });
 
   const handleCardMeasure = useCallback(
     (height: number) => {
@@ -124,7 +129,7 @@ export const SingleCardItem = ({
   // email card draw their own shadows.
   let castShadowLift: number | undefined;
   if (!(projectsPaper || isLampLit || drawsOwnShadow)) {
-    castShadowLift = isDragging ? LAMP_LIFT.dragged : LAMP_LIFT.card;
+    castShadowLift = isDragged ? LAMP_LIFT.dragged : LAMP_LIFT.card;
   }
   const isActivatable = interactionPolicy.activate !== "none";
   const focusScale =
@@ -224,7 +229,7 @@ export const SingleCardItem = ({
         isDragging && "cursor-grabbing"
       )}
       data-card-item-id={item.id}
-      data-lamp-dragging={isDragging ? "" : undefined}
+      data-lamp-dragging={isDragged ? "" : undefined}
       onMouseDown={handleMouseDown}
       onTouchStart={handleMouseDown}
       ref={setRootRef}

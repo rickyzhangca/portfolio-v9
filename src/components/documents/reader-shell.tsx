@@ -1,8 +1,11 @@
 import { Dialog } from "@base-ui/react/dialog";
+import { ScrollArea } from "@base-ui/react/scroll-area";
 import { ArrowLeftIcon } from "@phosphor-icons/react";
 import {
   AnimatePresence,
   animate,
+  cancelFrame,
+  frame,
   motion,
   type Transition,
   useIsPresent,
@@ -16,7 +19,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { SPRING_PRESETS, TRANSITIONS } from "@/lib/animation";
+import { SPRING_PRESETS } from "@/lib/animation";
 import { tw } from "@/lib/utils";
 import {
   READER_TOOLBAR_BUTTON_CLASS,
@@ -78,8 +81,11 @@ function ReaderDialog({
 }: Omit<ReaderShellProps, "isOpen" | "onExitComplete">) {
   const isPresent = useIsPresent();
   const reducedMotion = useReducedMotion();
+  const backdropRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const documentRef = useRef<HTMLDivElement>(null);
+  const spreadRef = useRef(reducedMotion ? 1 : 0);
   const returnScrollRef = useRef(0);
   const wasPresentRef = useRef(isPresent);
   useLayoutEffect(() => {
@@ -89,6 +95,77 @@ function ReaderDialog({
     }
     wasPresentRef.current = isPresent;
   }, [isPresent]);
+  // Expand the white sheet smoothly out from the flying paper card to the
+  // full viewport on open, and pull it back in from all four screen edges
+  // into the shrinking paper on close so the whole screen reads as one sheet.
+  useLayoutEffect(() => {
+    const backdrop = backdropRef.current;
+    if (!(backdrop && contentLayoutId)) {
+      return;
+    }
+    if (reducedMotion) {
+      spreadRef.current = isPresent ? 1 : 0;
+      backdrop.style.clipPath = "";
+      return;
+    }
+    const writeClip = () => {
+      const surface = viewportRef.current?.querySelector<HTMLElement>(
+        "[data-paper-surface]"
+      );
+      const spread = Math.max(0, Math.min(1, spreadRef.current));
+      if (!surface || spread >= 0.998) {
+        backdrop.style.clipPath = "";
+        return;
+      }
+      const rect = surface.getBoundingClientRect();
+      if (!(rect.width > 0 && rect.height > 0)) {
+        return;
+      }
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const stay = 1 - spread;
+      const top = Math.max(0, rect.top * stay);
+      const right = Math.max(0, (vw - rect.right) * stay);
+      const bottom = Math.max(0, (vh - rect.bottom) * stay);
+      const left = Math.max(0, rect.left * stay);
+      const radius = 14 * stay;
+      backdrop.style.clipPath = `inset(${top.toFixed(1)}px ${right.toFixed(1)}px ${bottom.toFixed(1)}px ${left.toFixed(1)}px round ${radius.toFixed(1)}px)`;
+    };
+    const syncFrame = () => {
+      writeClip();
+    };
+    frame.postRender(syncFrame, true);
+    const controls = animate(
+      spreadRef.current,
+      isPresent ? 1 : 0,
+      isPresent
+        ? {
+            ...SPRING_PRESETS.smooth,
+            onComplete: () => {
+              spreadRef.current = 1;
+              cancelFrame(syncFrame);
+              backdrop.style.clipPath = "";
+            },
+            onUpdate: (value) => {
+              spreadRef.current = value;
+            },
+          }
+        : {
+            duration: 0.2,
+            ease: [0.32, 0, 0.2, 1],
+            onComplete: () => {
+              spreadRef.current = 0;
+            },
+            onUpdate: (value) => {
+              spreadRef.current = value;
+            },
+          }
+    );
+    return () => {
+      controls.stop();
+      cancelFrame(syncFrame);
+    };
+  }, [contentLayoutId, isPresent, reducedMotion]);
   useLayoutEffect(() => {
     const documentElement = documentRef.current;
     const offset = returnScrollRef.current;
@@ -153,11 +230,10 @@ function ReaderDialog({
   );
   const handleBackgroundClick = useCallback(
     (event: MouseEvent<HTMLDivElement>) => {
-      if (
-        isPresent &&
-        event.target === event.currentTarget &&
-        event.clientX < event.currentTarget.clientWidth
-      ) {
+      const isBackdropTarget =
+        event.target === event.currentTarget ||
+        event.target === contentRef.current;
+      if (isPresent && isBackdropTarget) {
         beginClose("outside_click");
       }
     },
@@ -222,45 +298,68 @@ function ReaderDialog({
                 opacity: 0,
                 transition: reducedMotion
                   ? { duration: 0 }
-                  : { ...TRANSITIONS.opacity, ease: "linear" },
+                  : { duration: 0.22, ease: "easeOut" },
               }}
               initial={{ opacity: reducedMotion ? 1 : 0 }}
-              transition={reducedMotion ? { duration: 0 } : backdropTransition}
+              ref={backdropRef}
+              transition={
+                reducedMotion
+                  ? { duration: 0 }
+                  : { duration: 0.14, ease: "easeOut" }
+              }
             />
           ) : null}
-          <motion.div
-            className={tw(
-              "absolute inset-0 overscroll-contain px-5 pt-12 pb-24 outline-none",
-              clipDuringLayout ? "overflow-y-scroll" : "overflow-y-auto"
-            )}
-            data-reader-viewport
-            layoutScroll
-            onClick={handleBackgroundClick}
-            ref={viewportRef}
-            tabIndex={-1}
-          >
-            <ReaderPaper
-              className={className}
-              clipDuringLayout={clipDuringLayout}
-              contentLayoutId={contentLayoutId}
-              layoutId={layoutId}
-              paperAspectRatio={paperAspectRatio}
-              reducedMotion={!!reducedMotion}
-            >
-              <div
-                className={tw(
-                  "pb-24",
-                  clipDuringLayout &&
-                    paperAspectRatio &&
-                    "absolute top-0 left-0 w-full"
-                )}
-                data-reader-document
-                ref={documentRef}
+          <div className="absolute inset-0">
+            <ScrollArea.Root className="h-full w-full">
+              <ScrollArea.Viewport
+                className="hide-scrollbar h-full w-full overscroll-contain outline-none"
+                data-reader-viewport
+                onClick={handleBackgroundClick}
+                ref={viewportRef}
+                render={<motion.div layoutScroll />}
+                tabIndex={-1}
               >
-                {children}
-              </div>
-            </ReaderPaper>
-          </motion.div>
+                <ScrollArea.Content
+                  className="min-h-full px-5 pt-12 pb-24"
+                  ref={contentRef}
+                >
+                  <ReaderPaper
+                    className={className}
+                    clipDuringLayout={clipDuringLayout}
+                    contentLayoutId={contentLayoutId}
+                    layoutId={layoutId}
+                    paperAspectRatio={paperAspectRatio}
+                    reducedMotion={!!reducedMotion}
+                  >
+                    <div
+                      className={tw(
+                        "pb-24",
+                        clipDuringLayout &&
+                          paperAspectRatio &&
+                          "absolute top-0 left-0 w-full"
+                      )}
+                      data-reader-document
+                      ref={documentRef}
+                    >
+                      {children}
+                    </div>
+                  </ReaderPaper>
+                </ScrollArea.Content>
+              </ScrollArea.Viewport>
+              {/* Unmount the custom overlay scrollbar immediately on close so
+                  clipping the projected paper never stretches the thumb or leaves
+                  a lingering scrollbar on screen. */}
+              {isPresent ? (
+                <ScrollArea.Scrollbar
+                  className="pointer-events-auto my-1 mr-0.5 flex w-2.5 touch-none p-0.5 opacity-0 transition-opacity duration-200 select-none data-[hovering]:opacity-100 data-[scrolling]:opacity-100 data-[scrolling]:duration-75"
+                  data-reader-scrollbar
+                  orientation="vertical"
+                >
+                  <ScrollArea.Thumb className="bg-foreground1/25 hover:bg-foreground1/45 w-full rounded-full transition-colors" />
+                </ScrollArea.Scrollbar>
+              ) : null}
+            </ScrollArea.Root>
+          </div>
           <motion.div
             animate={{
               boxShadow: READER_TOOLBAR_SHADOW,

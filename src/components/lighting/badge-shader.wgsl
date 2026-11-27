@@ -10,8 +10,7 @@ struct Badge {
   size: vec2f,
   // 0 leaves the badge unlit, 1 is the full lamp.
   intensity: f32,
-  // The flip: rotation about the vertical axis, in radians (CSS rotateY).
-  angle: f32,
+  _pad: f32,
   // xyz: lamp position relative to the card's top left, z above its plane;
   // w: the canvas margin around the card for the shadow, in local px.
   light: vec4f,
@@ -21,8 +20,12 @@ struct Badge {
   // x: height of the badge's middle above the desk, y: perspective distance
   // (CSS perspective), z: photo layer on the front, w: on the back.
   params: vec4f,
-  // x: 1 to draw the badge's own z = 0 desk shadow (while flipping or plane unavailable).
+  // x: 1 to draw the badge's own z = 0 desk shadow (while flipping/wobbling or plane unavailable).
   shadowFlags: vec4f,
+  // Orthonormal 3x3 rotation matrix R (local -> world), stored by rows in xyz.
+  rotX: vec4f,
+  rotY: vec4f,
+  rotZ: vec4f,
   // Up to 4 elevated neighbor proxies casting soft shadows onto the badge.
   casters: array<ShadowCaster, 4>,
 }
@@ -72,11 +75,18 @@ const MAX_REACH_PER_LIFT = 1.6;
 const EDGE_CLEARANCE = 4.0;
 const RIM_WHITE = vec3f(1.0);
 
-// CSS rotateY: the right side turns away from the viewer for positive angles.
-fn rotateY(p: vec3f, angle: f32) -> vec3f {
-  let c = cos(angle);
-  let s = sin(angle);
-  return vec3f(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
+// Transforms a vector from the badge's local frame into world space (R * v).
+fn toWorld(v: vec3f) -> vec3f {
+  return vec3f(
+    dot(badge.rotX.xyz, v),
+    dot(badge.rotY.xyz, v),
+    dot(badge.rotZ.xyz, v),
+  );
+}
+
+// Transforms a vector from world space into the badge's local frame (R^T * v).
+fn toLocal(v: vec3f) -> vec3f {
+  return badge.rotX.xyz * v.x + badge.rotY.xyz * v.y + badge.rotZ.xyz * v.z;
 }
 
 fn smoothMax(a: f32, b: f32, k: f32) -> f32 {
@@ -150,8 +160,8 @@ fn lampAt() -> vec3f {
 fn shadowLampAt() -> vec3f {
   let lamp = lampAt();
   let lift = badge.params.x;
-  let top =
-    lift + badge.shape.x * abs(sin(badge.angle)) + badge.shape.y + badge.shape.z;
+  let maxExtentZ = badge.shape.x * length(badge.rotZ.xy);
+  let top = lift + maxExtentZ + badge.shape.y + badge.shape.z;
   let reach = min(
     lift * MAX_REACH_PER_LIFT,
     badge.light.w - MAX_PENUMBRA - EDGE_CLEARANCE
@@ -175,8 +185,8 @@ fn falloffAt(p: vec3f) -> f32 {
 
 // The badge lit at a point of its surface, in world space.
 fn shade(world: vec3f, eye: vec3f, footprint: f32) -> vec3f {
-  let local = rotateY(world, -badge.angle);
-  let n = rotateY(normalAt(local), badge.angle);
+  let local = toLocal(world);
+  let n = toWorld(normalAt(local));
   let lamp = lampAt();
   let l = normalize(lamp - world);
   let falloff = falloffAt(world);
@@ -212,7 +222,7 @@ fn shadowAt(desk: vec3f) -> f32 {
   var visible = 1.0;
   var t = span.x;
   for (var i = 0; i < SHADOW_STEPS; i++) {
-    let d = badgeDistance(rotateY(desk + toLamp * t, -badge.angle));
+    let d = badgeDistance(toLocal(desk + toLamp * t));
     let penumbra = clamp(t / SHADOW_SOFTNESS, MIN_PENUMBRA, MAX_PENUMBRA);
     visible = min(visible, d / penumbra);
     if (visible < 0.001 || t > span.y) {
@@ -248,7 +258,7 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     var nearestT = t;
     var hit = false;
     for (var i = 0; i < MARCH_STEPS; i++) {
-      let d = badgeDistance(rotateY(eye + direction * t, -badge.angle));
+      let d = badgeDistance(toLocal(eye + direction * t));
       if (d < nearest) {
         nearest = d;
         nearestT = t;

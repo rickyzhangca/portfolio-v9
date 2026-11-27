@@ -19,7 +19,8 @@ const CANVAS_MARGIN = 180;
 const LID_PAD = 172;
 const STICKER_PAD = 12;
 const LID_LIFT = 24;
-const LID_HOVER_LIFT = 32;
+/** Shadows expand only on real drag or focus, not on hover/click. */
+const LID_HOVER_LIFT = LID_LIFT;
 /** Slightly higher lift when focused, kept well inside LID_PAD so shadow never clips. */
 const LID_FOCUS_LIFT = 36;
 /** Vinyl stickers adhere flush to the lid and lift only subtly on hover. */

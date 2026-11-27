@@ -127,6 +127,7 @@ describe("desk-proxies", () => {
         cx: 200 + i * 2,
         cy: 200,
         depth: 1 + i * 0.2,
+        glass: i === 5,
         shape: i === 5 ? "folder" : "box",
       })
     );

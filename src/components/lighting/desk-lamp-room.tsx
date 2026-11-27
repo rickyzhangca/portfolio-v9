@@ -17,6 +17,7 @@ import {
   getLampConfig,
   getLampIntensity,
   getLampPointer,
+  getLampResumeGeneration,
   isLampSceneHidden,
   setLampConfig,
   subscribeLamp,
@@ -38,6 +39,7 @@ import {
   LAMP_CONTACT_ATTRIBUTE,
   LAMP_CUSTOM_SHADOW_ATTRIBUTE,
   LAMP_DEPTH_ATTRIBUTE,
+  LAMP_GLASS_ATTRIBUTE,
   LAMP_SHADOW_ATTRIBUTE,
   LAMP_SHADOW_MARGIN,
   LAMP_SHAPE_ATTRIBUTE,
@@ -63,8 +65,8 @@ const RELEASE_EASE_MS = 400;
  * resting: a sticker's blurred outline stands in for its filter until then.
  */
 const RESTING_LIFT = 0.5;
-/** Extra height while the pointer hovers a caster, as when it is picked up. */
-const HOVER_LIFT = 8;
+/** Extra height while hovering: 0 so shadows expand only on real drags. */
+const HOVER_LIFT = 0;
 /** How quickly a caster rises or settles, per second. */
 const LIFT_RATE = 14;
 /**
@@ -196,6 +198,9 @@ const readInlineOpacity = (element: HTMLElement, root: Element | null) => {
   let opacity = 1;
   let current: HTMLElement | null = element;
   while (current && current !== root) {
+    if (current.style.visibility === "hidden") {
+      return 0;
+    }
     if (current.style.opacity !== "") {
       const value = Number(current.style.opacity);
       if (Number.isFinite(value)) {
@@ -232,6 +237,7 @@ const startLampShadows = (
   >();
   let held = false;
   let hasCast = false;
+  let lastResumeGen = getLampResumeGeneration();
   // The lamp already eases; a CSS filter transition would lag behind it.
   // Only while the lamp switches on, or the entrance lets go of the shadows,
   // do they ease round instead of snapping in one frame.
@@ -254,6 +260,20 @@ const startLampShadows = (
       return;
     }
     const now = performance.now();
+    const resumeGen = getLampResumeGeneration();
+    if (resumeGen !== lastResumeGen) {
+      // Clear cached positions after a pause so repelling cards returning to
+      // rest never produce a bogus frame-1 velocity spike across the whole desk.
+      lastResumeGen = resumeGen;
+      for (const state of states.values()) {
+        state.position = null;
+        state.speed = 0;
+      }
+      for (const motion of registeredMotion.values()) {
+        motion.position = null;
+        motion.speed = 0;
+      }
+    }
     if (held) {
       // The cards moved while shadows held; that travel is not flight.
       held = false;
@@ -357,12 +377,19 @@ const startLampShadows = (
         : 0;
       state.position = position;
       state.speed += (speed - state.speed) * follow;
+      const itemRoot = element.closest(".canvas-entrance-item");
+      const itemZ = readItemZIndex(itemRoot);
+      const aboveDof = dofBackdrop !== null && itemZ > dofZ;
       const isDragged = element.closest("[data-lamp-dragging]") !== null;
       const baseHeight = isDragged ? Math.max(height, 28) : height;
+      // Only cards actually dragged or flying inside an expanded stack lift
+      // off the desk with speed; cards repelling sideways slide flat on the desk.
+      const flightLift =
+        isDragged || aboveDof
+          ? Math.min(state.speed * FLIGHT_LIFT_PER_SPEED, MAX_FLIGHT_LIFT)
+          : 0;
       const targetLift =
-        baseHeight +
-        (isHovered(element) ? HOVER_LIFT : 0) +
-        Math.min(state.speed * FLIGHT_LIFT_PER_SPEED, MAX_FLIGHT_LIFT);
+        baseHeight + (isHovered(element) ? HOVER_LIFT : 0) + flightLift;
       state.lift += (targetLift - state.lift) * follow;
       if (
         isDragged ||
@@ -380,9 +407,6 @@ const startLampShadows = (
       const screenScale = Math.sqrt(
         Math.abs(linear.a * linear.d - linear.b * linear.c)
       );
-      const itemRoot = element.closest(".canvas-entrance-item");
-      const itemZ = readItemZIndex(itemRoot);
-      const aboveDof = dofBackdrop !== null && itemZ > dofZ;
       const isCustomShadow = element.hasAttribute(LAMP_CUSTOM_SHADOW_ATTRIBUTE);
       const isTucked = element.closest(`[${LAMP_TUCKED_ATTRIBUTE}]`) !== null;
       const shape: DeskCasterKind =
@@ -414,6 +438,7 @@ const startLampShadows = (
           depth: depth * intensity,
           element,
           extraLift: Math.max(0, state.lift - height) * cameraScale,
+          glass: element.hasAttribute(LAMP_GLASS_ATTRIBUTE),
           halfH: (element.offsetHeight * scaleY) / 2,
           halfW: (element.offsetWidth * scaleX) / 2,
           itemRoot,
@@ -601,6 +626,7 @@ const startLampShadows = (
         depth: (caster.depth ?? 1) * intensity,
         element,
         extraLift: Math.max(0, caster.topZ + dragLift - restZ) * screenScale,
+        glass: caster.glass ?? false,
         halfH,
         halfW,
         itemRoot,

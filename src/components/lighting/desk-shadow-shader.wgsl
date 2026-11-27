@@ -11,7 +11,7 @@ struct DeskCaster {
   box: vec4f,
   // xy: orientation (cosA, sinA), z: corner radius in screen px, w: opacity * depth.
   axes: vec4f,
-  // x: bottomZ, y: topZ, z: extraLift (above rest, for contact fade), w: shape (0 box/circle, 1 folder).
+  // x: bottomZ, y: topZ, z: extraLift (above rest, for contact fade), w: glass (0 opaque, 1 frosted glass).
   heights: vec4f,
 }
 
@@ -42,6 +42,10 @@ fn vs(@builtin(vertex_index) index: u32) -> VertexOut {
 // Shadows lean cool: matches SHADOW_TINT / SHADOW_DEPTH across all shaders.
 const SHADOW_TINT = vec3f(0.11, 0.14, 0.23);
 const SHADOW_DEPTH = 1.16;
+// Frosted emerald glass transmits a deep forest-green tinted shadow rather
+// than pure cool grey (kept dark so it reads as tinted shadow, not a glow).
+const GLASS_TRANSMISSION_SCALE = 0.80;
+const GLASS_SHADOW_TINT = vec3f(0.04, 0.25, 0.19);
 const CONTACT_OPACITY = 0.20;
 const CONTACT_BLUR = 3.0;
 const CONTACT_FADE = 0.15;
@@ -99,6 +103,9 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   let count = min(u32(g.viewport.z + 0.5), MAX_DESK_CASTERS);
   let scale = max(g.light.w, 0.01);
   var transmission = 1.0;
+  var totalShadowAccum = 0.0;
+  var glassShadowAccum = 0.0;
+  var glassTintAccum = 0.0;
 
   for (var i = 0u; i < count; i++) {
     let caster = g.casters[i];
@@ -121,6 +128,7 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     let centerDist = length(caster.box.xy - lamp.xy);
     let falloff = 1.0 / (1.0 + pow(centerDist / (lamp.z * 1.9), 2.0));
     let rawOpacity = (0.1 + 0.16 * falloff) / (1.0 + hTop * 0.008);
+    let isGlass = caster.heights.w > 0.5;
 
     var cov = shadowCoverageAt(p, lamp, caster, hTop);
     if (hTop - hBottom > 4.0 * scale) {
@@ -130,7 +138,7 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
         cov = max(cov, shadowCoverageAt(p, lamp, caster, 2.0 * scale));
       }
     }
-    let dirShadow = cov * rawOpacity * caster.axes.w;
+    let dirShadow = cov * rawOpacity * caster.axes.w * select(1.0, GLASS_TRANSMISSION_SCALE, isGlass);
 
     // Subtle ambient contact shadow under the caster's footprint.
     let extraLift = max(caster.heights.z, 0.0);
@@ -145,9 +153,23 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
 
     let combined = 1.0 - (1.0 - clamp(dirShadow, 0.0, 0.95)) * (1.0 - clamp(contactShadow, 0.0, 0.95));
     transmission *= 1.0 - combined;
+    totalShadowAccum += combined;
+    if (isGlass) {
+      glassShadowAccum += dirShadow;
+      // Smoothly tint the glass shadow's transmitted core emerald-green,
+      // stronger where direct lamp light passes through the glass.
+      glassTintAccum += dirShadow * (0.45 + 0.55 * falloff);
+    }
   }
 
   let shadow = (1.0 - transmission) * g.viewport.w;
   let tinted = min(shadow * SHADOW_DEPTH, 1.0);
-  return vec4f(SHADOW_TINT * tinted, tinted);
+  if (glassShadowAccum <= 0.0001) {
+    return vec4f(SHADOW_TINT * tinted, tinted);
+  }
+
+  let denom = max(totalShadowAccum, 0.0001);
+  let tintMix = clamp(glassTintAccum / denom, 0.0, 1.0);
+  let finalTint = mix(SHADOW_TINT, GLASS_SHADOW_TINT, tintMix);
+  return vec4f(finalTint * tinted, tinted);
 }

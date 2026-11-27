@@ -44,7 +44,7 @@ export function ReaderPaperLayout({ children }: { children: ReactNode }) {
     <ReaderPaperWidthContext.Provider value={width}>
       <div
         aria-hidden
-        className="pointer-events-none fixed inset-x-0 top-0 h-px overflow-y-scroll px-5 opacity-0"
+        className="pointer-events-none fixed inset-x-0 top-0 h-px overflow-hidden px-5 opacity-0"
       >
         <div className="mx-auto h-px w-full max-w-210" ref={paperRef} />
       </div>

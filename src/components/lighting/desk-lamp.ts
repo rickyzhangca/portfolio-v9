@@ -179,12 +179,17 @@ export const hideLampScene = (hidden: boolean) => {
 export const isLampSceneHidden = () => sceneHidden;
 
 const pauses = new Set<string>();
+let resumeGeneration = 0;
+
+/** Incremented every time the lamp resumes from a pause (e.g. reader close). */
+export const getLampResumeGeneration = () => resumeGeneration;
 
 /**
  * While the time machine shows the canvas as a scaled window, the lamp stops
  * where it is and its listeners stop drawing: they measure in client px,
  * which the window's transform would skew, and a frozen scene costs nothing.
- * The pointer is still tracked, so the lamp glides to it on resuming.
+ * The pointer is still tracked; on resuming, snap the lamp to the current
+ * pointer so shadows do not whip across the whole desk from pre-pause coords.
  */
 export const pauseLamp = (isPaused: boolean, reason = "time-machine") => {
   const wasPaused = pauses.size > 0;
@@ -196,6 +201,8 @@ export const pauseLamp = (isPaused: boolean, reason = "time-machine") => {
   if (pauses.size > 0) {
     cancelScheduledFrame();
   } else if (wasPaused) {
+    resumeGeneration += 1;
+    Object.assign(lamp, target ?? restingPosition());
     catchingUp = true;
     catchUpSince = 0;
     lastTime = performance.now();

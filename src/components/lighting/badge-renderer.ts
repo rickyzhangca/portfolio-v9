@@ -1,3 +1,4 @@
+import type { BadgeRotationMatrix } from "@/lib/badge-wobble";
 import shaderSource from "./badge-shader.wgsl?raw";
 import {
   type LocalShadowProxy,
@@ -15,7 +16,7 @@ import {
 } from "./gpu";
 import { RECEIVER_SHADOW_WGSL } from "./receiver-shadows";
 
-const BADGE_HEADER_FLOATS = 20;
+const BADGE_HEADER_FLOATS = 32;
 const BADGE_FLOATS = BADGE_HEADER_FLOATS + RECEIVER_PROXIES_FLOATS;
 /** Photo texels on a side: crisp at the camera's closest zoom. */
 const PHOTO_SIZE = 512;
@@ -32,8 +33,6 @@ export interface BadgeShape {
 }
 
 export interface BadgeFrame {
-  /** The flip, in radians. */
-  angle: number;
   /** Photo indices on the front and back faces. */
   back: number;
   /** Whether the shader draws the badge's own z = 0 desk shadow. */
@@ -49,6 +48,8 @@ export interface BadgeFrame {
   perspective: number;
   pixelHeight: number;
   pixelWidth: number;
+  /** Orthonormal 3x3 local-to-world rotation matrix (flip + landing wobble). */
+  rotation: BadgeRotationMatrix;
   shadows: readonly LocalShadowProxy[];
   shape: BadgeShape;
   width: number;
@@ -152,11 +153,12 @@ export const attachBadge = async (
       texture.destroy();
     },
     render: (frame) => {
+      const { rotX, rotY, rotZ } = frame.rotation;
       data.set([
         frame.width,
         frame.height,
         frame.intensity,
-        frame.angle,
+        0,
         frame.light.x,
         frame.light.y,
         frame.light.z,
@@ -172,6 +174,18 @@ export const attachBadge = async (
         frame.drawDeskShadow ? 1 : 0,
         0,
         0,
+        0,
+        rotX[0],
+        rotX[1],
+        rotX[2],
+        0,
+        rotY[0],
+        rotY[1],
+        rotY[2],
+        0,
+        rotZ[0],
+        rotZ[1],
+        rotZ[2],
         0,
       ]);
       packReceiverProxies(frame.shadows, data, BADGE_HEADER_FLOATS);

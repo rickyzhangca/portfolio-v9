@@ -123,19 +123,20 @@ export const FunProjectGroup = ({
   );
 
   const togglePress = useTogglePress(onToggleExpanded);
-  const { isDragging, handleMouseDown, currentPosition } = useDraggable({
-    position: item.position,
-    scale,
-    disabled: dragDisabled,
-    onDragStart: () => {
-      onBringToFront();
-      onDragStart?.();
-    },
-    onDragEnd: (finalPosition) => {
-      onPositionUpdate(finalPosition);
-      onDragEnd?.();
-    },
-  });
+  const { isDragging, isDragged, handleMouseDown, currentPosition } =
+    useDraggable({
+      position: item.position,
+      scale,
+      disabled: dragDisabled,
+      onDragStart: () => {
+        onBringToFront();
+        onDragStart?.();
+      },
+      onDragEnd: (finalPosition) => {
+        onPositionUpdate(finalPosition);
+        onDragEnd?.();
+      },
+    });
 
   const handleCardMeasure = useCallback(
     (height: number) => {
@@ -368,7 +369,7 @@ export const FunProjectGroup = ({
       )}
       data-expanded={isExpanded}
       data-fun-stack-id={item.id}
-      data-lamp-dragging={isDragging ? "" : undefined}
+      data-lamp-dragging={isDragged ? "" : undefined}
       data-layout-ready={isContentLayoutReady && allContentCardsMeasured}
       onMouseDown={handleMouseDown}
       onTouchStart={handleMouseDown}

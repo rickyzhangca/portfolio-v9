@@ -435,12 +435,28 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
     }
   }, [containerRef, isLampOn]);
 
-  const lampObscured =
-    activeDocument !== null || session.articleOpen || !canvasVisible;
+  const readerOpen = activeDocument !== null || session.articleOpen;
   useLayoutEffect(() => {
-    pauseLamp(lampObscured, "canvas");
-    return () => pauseLamp(false, "canvas");
-  }, [lampObscured]);
+    if (!canvasVisible) {
+      pauseLamp(true, "canvas");
+      return () => pauseLamp(false, "canvas");
+    }
+    if (!readerOpen) {
+      pauseLamp(false, "canvas");
+      wakeLamp();
+      return () => pauseLamp(false, "canvas");
+    }
+    // Keep the lamp running while cards repel outward and the reader backdrop
+    // fades in, then pause once the opaque white sheet covers the desk.
+    wakeLamp();
+    const timer = window.setTimeout(() => {
+      pauseLamp(true, "canvas");
+    }, 450);
+    return () => {
+      window.clearTimeout(timer);
+      pauseLamp(false, "canvas");
+    };
+  }, [canvasVisible, readerOpen]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -514,6 +530,7 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
                         ? repulsion.cards
                         : undefined
                     }
+                    dimmed={readerOpen && item.id !== documentItemId}
                     documentOpen={
                       activeDocument?.itemId === item.id &&
                       item.kind === "single" &&

@@ -27,6 +27,8 @@ export const useDraggable = ({
   clickThreshold = 6,
 }: UseDraggableOptions) => {
   const [isDragging, setIsDragging] = useState(false);
+  /** True only once pointer travel crosses `clickThreshold` (not a plain click). */
+  const [isDragged, setIsDragged] = useState(false);
   const [dragOffset, setDragOffset] = useState<Position>({ x: 0, y: 0 });
   const didDragRef = useRef<boolean>(false);
   const isDraggingRef = useRef<boolean>(false);
@@ -82,6 +84,7 @@ export const useDraggable = ({
 
       if (updateState) {
         setIsDragging(false);
+        setIsDragged(false);
         setDragOffset({ x: 0, y: 0 });
       }
 
@@ -130,6 +133,7 @@ export const useDraggable = ({
       dragOffsetRef.current = { x: 0, y: 0 };
 
       setIsDragging(true);
+      setIsDragged(false);
       setDragOffset({ x: 0, y: 0 });
       latestOptions.onDragStart?.();
     },
@@ -171,8 +175,12 @@ export const useDraggable = ({
       const rawDeltaX = clientX - startPosition.x;
       const rawDeltaY = clientY - startPosition.y;
       if (!didDragRef.current) {
-        didDragRef.current =
+        const crossed =
           Math.hypot(rawDeltaX, rawDeltaY) >= latestOptions.clickThreshold;
+        didDragRef.current = crossed;
+        if (crossed) {
+          setIsDragged(true);
+        }
       }
 
       const offset = {
@@ -310,6 +318,7 @@ export const useDraggable = ({
 
   return {
     isDragging,
+    isDragged,
     didDragRef,
     handleMouseDown,
     currentPosition: {

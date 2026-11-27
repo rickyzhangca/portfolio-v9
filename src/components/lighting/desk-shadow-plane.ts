@@ -32,12 +32,6 @@ const FADE_IN_MS = 700;
 const ENTRANCE_FADE_MS = 360;
 const ENTRANCE_RISE_MS = 820;
 
-const SHAPE_CODE = {
-  box: 0,
-  circle: 0,
-  folder: 1,
-} as const;
-
 const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
 
 const getPipeline = cachePerDevice(async (gpu) =>
@@ -160,6 +154,7 @@ export const runDeskShadowPlane = (
         const bottomZ = proxy.bottomZ + riseLift;
         const topZ = proxy.topZ + riseLift;
         const extraLift = proxy.extraLift + riseLift;
+        const glass = proxy.glass ? 1 : 0;
         data[base] = proxy.cx;
         data[base + 1] = proxy.cy;
         data[base + 2] = proxy.halfW;
@@ -171,9 +166,9 @@ export const runDeskShadowPlane = (
         data[base + 8] = bottomZ;
         data[base + 9] = topZ;
         data[base + 10] = extraLift;
-        data[base + 11] = SHAPE_CODE[proxy.shape];
+        data[base + 11] = glass;
         count += 1;
-        sig += `${Math.round(proxy.cx * 4)},${Math.round(proxy.cy * 4)},${Math.round(proxy.halfW * 4)},${Math.round(proxy.halfH * 4)},${Math.round(proxy.cosA * 100)},${Math.round(bottomZ * 4)},${Math.round(topZ * 4)},${Math.round(depthOpacity * 100)};`;
+        sig += `${Math.round(proxy.cx * 4)},${Math.round(proxy.cy * 4)},${Math.round(proxy.halfW * 4)},${Math.round(proxy.halfH * 4)},${Math.round(proxy.cosA * 100)},${Math.round(bottomZ * 4)},${Math.round(topZ * 4)},${Math.round(depthOpacity * 100)},${glass};`;
       };
 
       if (!hidden) {

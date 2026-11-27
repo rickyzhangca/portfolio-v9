@@ -325,39 +325,40 @@ export const CardStack = ({
     []
   );
 
-  const { isDragging, handleMouseDown, currentPosition } = useDraggable({
-    disabled: dragDisabled,
-    onDragEnd: (finalPosition) => {
-      onPositionUpdate(finalPosition);
-      onDragEnd?.();
-      if (!isMountedRef.current) {
-        return;
-      }
-
-      // Track this item as moved
-      movedItemsRef.current.add(stack.id);
-
-      // Clear existing timeout
-      if (dragTimeoutRef.current) {
-        clearTimeout(dragTimeoutRef.current);
-      }
-
-      // Set new timeout to track rearrangement after user stops dragging
-      dragTimeoutRef.current = setTimeout(() => {
-        const count = movedItemsRef.current.size;
-        if (count > 0) {
-          track(AnalyticsEvents.CANVAS_REARRANGEMENT, { items_moved: count });
-          movedItemsRef.current.clear();
+  const { isDragging, isDragged, handleMouseDown, currentPosition } =
+    useDraggable({
+      disabled: dragDisabled,
+      onDragEnd: (finalPosition) => {
+        onPositionUpdate(finalPosition);
+        onDragEnd?.();
+        if (!isMountedRef.current) {
+          return;
         }
-      }, 500);
-    },
-    onDragStart: () => {
-      onBringToFront();
-      onDragStart?.();
-    },
-    position: stack.position,
-    scale,
-  });
+
+        // Track this item as moved
+        movedItemsRef.current.add(stack.id);
+
+        // Clear existing timeout
+        if (dragTimeoutRef.current) {
+          clearTimeout(dragTimeoutRef.current);
+        }
+
+        // Set new timeout to track rearrangement after user stops dragging
+        dragTimeoutRef.current = setTimeout(() => {
+          const count = movedItemsRef.current.size;
+          if (count > 0) {
+            track(AnalyticsEvents.CANVAS_REARRANGEMENT, { items_moved: count });
+            movedItemsRef.current.clear();
+          }
+        }, 500);
+      },
+      onDragStart: () => {
+        onBringToFront();
+        onDragStart?.();
+      },
+      position: stack.position,
+      scale,
+    });
 
   const handlePreviousPage = useCallback(
     () => onPageChange?.(stackPage.page - 1),
@@ -464,7 +465,7 @@ export const CardStack = ({
       )}
       data-card-stack-id={stack.id}
       data-expanded={isExpanded}
-      data-lamp-dragging={isDragging ? "" : undefined}
+      data-lamp-dragging={isDragged ? "" : undefined}
       onMouseDown={handleMouseDown}
       onTouchStart={handleMouseDown}
       ref={setRootRef}
@@ -556,8 +557,14 @@ export const CardStack = ({
                 }
                 className="absolute top-0 left-0 drop-shadow-[0_8px_16px_rgba(0,0,0,0.16)] transition-[filter] will-change-transform hover:drop-shadow-[0_12px_20px_rgba(0,0,0,0.32)]"
                 data-lamp-depth={LAMP_DEPTH.folder}
+                data-lamp-glass={
+                  coverWithSize.kind === "cover" &&
+                  coverWithSize.content.board.material === "glass"
+                    ? ""
+                    : undefined
+                }
                 data-lamp-shadow={
-                  isDragging ? LAMP_LIFT.dragged : LAMP_LIFT.card
+                  isDragged ? LAMP_LIFT.dragged : LAMP_LIFT.card
                 }
                 data-lamp-shape="folder"
                 // The scene's entrance moves the whole item; see canvas-item.

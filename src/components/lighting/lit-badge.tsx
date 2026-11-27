@@ -1,6 +1,14 @@
 import type { MotionValue } from "framer-motion";
 import { type RefObject, useEffect, useRef } from "react";
+import {
+  type BadgeWobbleSample,
+  buildBadgeRotation,
+  REST_WOBBLE,
+  sampleBadgeWobble,
+  WOBBLE_DURATION_S,
+} from "@/lib/badge-wobble";
 import type { BadgeShape } from "./badge-renderer";
+import { wakeLamp } from "./desk-lamp";
 import { isDeskShadowPlaneReady, registerDeskCaster } from "./desk-proxies";
 import { LAMP_LIFT } from "./lamp-shadows";
 import { runLitSurface } from "./lit-surface";
@@ -74,17 +82,25 @@ export const LitBadge = ({
 
     let lift: number = LAMP_LIFT.card;
     let angle = 0;
+    let previousAngle = 0;
     let front = 0;
+    let wasMidFlip = false;
+    let wobbleAge = WOBBLE_DURATION_S;
+    let wobblePhi0 = 0;
+    let wobble: BadgeWobbleSample = REST_WOBBLE;
 
     const isFlipping = () => Math.abs(Math.sin((angle * Math.PI) / 180)) > 0.04;
+    const isWobbling = () => wobble.active;
+    const isTilted = () => isFlipping() || isWobbling();
+    const unsubscribeRotation = rotation.on("change", wakeLamp);
     const unregisterCaster = registerDeskCaster(element, () => ({
-      bottomZ: Math.max(0, lift - 5),
+      bottomZ: Math.max(0, lift - 5 - wobble.extraLift),
       depth: 0.9,
-      planeOwned: !isFlipping(),
+      planeOwned: !isTilted(),
       radius: Math.max(1, element.offsetWidth / 2),
       restZ: LAMP_LIFT.card + 5,
       shape: "circle",
-      topZ: lift + 5,
+      topZ: lift + 5 + wobble.extraLift,
     }));
 
     const stop = runLitSurface({
@@ -97,9 +113,8 @@ export const LitBadge = ({
         { height, intensity, light, pixelScale, shadows, width }
       ) =>
         surface.render({
-          angle: (angle * Math.PI) / 180,
           back: (front + 1) % photos.length,
-          drawDeskShadow: isFlipping() || !isDeskShadowPlaneReady(),
+          drawDeskShadow: isTilted() || !isDeskShadowPlaneReady(),
           front,
           height,
           intensity,
@@ -109,6 +124,11 @@ export const LitBadge = ({
           perspective: PERSPECTIVE,
           pixelHeight: Math.round((height + SHADOW_MARGIN * 2) * pixelScale),
           pixelWidth: Math.round((width + SHADOW_MARGIN * 2) * pixelScale),
+          rotation: buildBadgeRotation(
+            (angle * Math.PI) / 180,
+            wobble.theta,
+            wobble.phi
+          ),
           shadows,
           shape: badgeShape(width),
           width,
@@ -117,20 +137,61 @@ export const LitBadge = ({
       label: "Badge lighting",
       onReady: () => onReadyRef.current(),
       overhang: SHADOW_MARGIN,
-      receiverHeight: () => lift + 5,
+      receiverHeight: () => lift + 5 + wobble.extraLift,
       step: (elapsed) => {
         angle = rotation.get();
         front = indexRef.current;
+        const angleRad = (angle * Math.PI) / 180;
+        const absSin = Math.abs(Math.sin(angleRad));
+        const radius = Math.max(1, element.offsetWidth / 2);
+        const angularSpeed =
+          elapsed > 1e-4 ? Math.abs(angle - previousAngle) / elapsed : 0;
+        previousAngle = angle;
+
+        if (absSin > 0.25) {
+          wasMidFlip = true;
+          wobbleAge = WOBBLE_DURATION_S;
+        } else if (wasMidFlip && absSin < 0.08 && angularSpeed < 300) {
+          wasMidFlip = false;
+          wobbleAge = 0;
+          // Align initial rim tilt near the Y-flip axis (+/-28 deg) so the
+          // wobble catches the flip's momentum while landing uniquely each time.
+          wobblePhi0 = Math.PI / 2 + (Math.random() - 0.5);
+        } else if (wobbleAge < WOBBLE_DURATION_S) {
+          wobbleAge += elapsed;
+        }
+
+        wobble = sampleBadgeWobble(wobbleAge, radius, wobblePhi0);
+        if (wobble.active) {
+          wakeLamp();
+        } else {
+          wobbleAge = WOBBLE_DURATION_S;
+        }
+
         const target =
           LAMP_LIFT.card +
           (isHovered ? HOVER_LIFT : 0) +
-          Math.abs(Math.sin((angle * Math.PI) / 180)) * FLIP_LIFT;
+          absSin * FLIP_LIFT +
+          wobble.extraLift;
         lift += (target - lift) * (1 - Math.exp(-elapsed * LIFT_RATE));
-        return [angle, lift, front, isDeskShadowPlaneReady() ? 1 : 0];
+        lift = Math.max(lift, LAMP_LIFT.card + wobble.extraLift);
+        if (Math.abs(target - lift) < 0.001) {
+          lift = target;
+        }
+
+        return [
+          angle,
+          lift,
+          front,
+          wobble.active ? wobble.theta * 1000 : 0,
+          wobble.active ? wobble.phi : 0,
+          isDeskShadowPlaneReady() ? 1 : 0,
+        ];
       },
     });
 
     return () => {
+      unsubscribeRotation();
       unregisterCaster();
       stop();
       element.removeEventListener("pointerenter", handleEnter);
