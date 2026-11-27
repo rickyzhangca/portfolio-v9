@@ -32,6 +32,8 @@ Per-frame rendering optimizations (2026-11):
   - `macbook-shader.wgsl` + `lit-macbook.tsx` keep the bead-blasted aluminium lid smooth with ultra-fine micro-grain, a hairline ~2px outer CNC chamfer glint, a dead-flat flush dark-chrome mirror Apple logo reflecting an analytic dimmed room & diagonal studio window gradient plus broad lamp-shade specular (no luma-gradient embossing), vinyl adhesive-edge contact AO + restrained lit-side sticker colour bounce, and continuous self-owned lid silhouette + contact shadow across rest, focus and shrink (`planeOwned: false`) so unfocusing never jumps across the DOF backdrop exit.
   - `folder-shader.wgsl` adds Schlick/grazing Fresnel shimmer and stamped bevel edge catch-lights for raised/hot-foil logos, 2-step directional wall shadows + opposite-wall catch-lights for debossed logos, and a back-lit frosted acrylic inner-edge refraction band for Mintlify's glass cover (`surfaceIs(3.0)`).
 
+  - `room-gradient.ts` + `desk-shadow-shader.wgsl` align color temperature across the desk: the room pool crosses smoothly from warm halogen white at the center (`[255, 253, 250]`) to cool slate ambient at the edges (`[211, 213, 216]`, staying within the `< 2` level normal-blend ink accuracy budget), while `DeskShadowPlane` shifts shadow tint smoothly from warmer desk-bounce indigo near the lamp to deeper cool slate-blue further out.
+
 ## Redraw budget and the snap after a quick move
 
 Measured in headed Chrome at 2560x1440 at 2x (2026-11): after any quick move of the pointer, every lit surface visibly caught up once it stopped. Three causes, all in `lit-surface.ts`, each fixed:

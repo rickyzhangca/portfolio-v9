@@ -39,8 +39,11 @@ fn vs(@builtin(vertex_index) index: u32) -> VertexOut {
   return out;
 }
 
-// Shadows lean cool: matches SHADOW_TINT / SHADOW_DEPTH across all shaders.
-const SHADOW_TINT = vec3f(0.11, 0.14, 0.23);
+// Shadows shift subtly in colour temperature with lamp proximity: warmer
+// desk bounce fills shadows directly under the pool, while distant shadows
+// settle into deeper cool nocturnal slate matching the outer room ambient.
+const SHADOW_TINT_NEAR = vec3f(0.145, 0.142, 0.19);
+const SHADOW_TINT_FAR = vec3f(0.085, 0.125, 0.245);
 const SHADOW_DEPTH = 1.16;
 // Frosted emerald glass transmits a deep forest-green tinted shadow rather
 // than pure cool grey (kept dark so it reads as tinted shadow, not a glow).
@@ -164,12 +167,15 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
 
   let shadow = (1.0 - transmission) * g.viewport.w;
   let tinted = min(shadow * SHADOW_DEPTH, 1.0);
+  let lampDist = length(p - lamp.xy);
+  let lampNear = 1.0 / (1.0 + pow(lampDist / max(lamp.z * 1.6, 1.0), 2.0));
+  let baseShadowTint = mix(SHADOW_TINT_FAR, SHADOW_TINT_NEAR, lampNear);
   if (glassShadowAccum <= 0.0001) {
-    return vec4f(SHADOW_TINT * tinted, tinted);
+    return vec4f(baseShadowTint * tinted, tinted);
   }
 
   let denom = max(totalShadowAccum, 0.0001);
   let tintMix = clamp(glassTintAccum / denom, 0.0, 1.0);
-  let finalTint = mix(SHADOW_TINT, GLASS_SHADOW_TINT, tintMix);
+  let finalTint = mix(baseShadowTint, GLASS_SHADOW_TINT, tintMix);
   return vec4f(finalTint * tinted, tinted);
 }

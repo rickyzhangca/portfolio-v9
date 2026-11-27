@@ -2,13 +2,16 @@ import type { LampConfig } from "./lamp-config";
 
 /**
  * The room's tone at each stop of the pool, as a share of its radius, at the
- * designed dimming: what the desk is multiplied by, so white leaves it lit.
+ * designed dimming: warm halogen white directly under the lamp crossing
+ * smoothly into cool slate ambient at the room's outer edge (each stop keeps
+ * channel spread <= 6 so normal-blend overlays stay within two levels of true
+ * multiply without lifting dark ink).
  */
 const ROOM_STOPS = [
-  { at: 0, rgb: [255, 255, 252] },
-  { at: 35, rgb: [252, 251, 247] },
-  { at: 75, rgb: [230, 229, 225] },
-  { at: 100, rgb: [215, 214, 210] },
+  { at: 0, rgb: [255, 253, 250] },
+  { at: 35, rgb: [251, 250, 247] },
+  { at: 75, rgb: [226, 228, 231] },
+  { at: 100, rgb: [211, 213, 216] },
 ] as const;
 
 /**

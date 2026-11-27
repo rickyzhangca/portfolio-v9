@@ -5,7 +5,7 @@ import { getRoomGradient, getRoomGradientStops } from "./room-gradient";
 describe("getRoomGradient", () => {
   it("keeps the designed room at the default settings", () => {
     expect(getRoomGradient(DEFAULT_LAMP_CONFIG, "10px 20px")).toBe(
-      "radial-gradient(circle 900px at 10px 20px, rgba(128, 128, 0, 0.008) 0%, rgba(67, 47, 0, 0.025) 35%, rgba(15, 11, 0, 0.111) 75%, rgba(10, 7, 0, 0.170) 100%)"
+      "radial-gradient(circle 900px at 10px 20px, rgba(128, 51, 0, 0.013) 0%, rgba(51, 32, 0, 0.026) 35%, rgba(0, 2, 16, 0.107) 75%, rgba(0, 1, 10, 0.166) 100%)"
     );
   });
 
@@ -13,10 +13,10 @@ describe("getRoomGradient", () => {
     expect(
       getRoomGradient({ poolRadiusPx: 400, roomDim: 0 }, "center")
     ).toContain("rgba(0, 0, 0, 0) 100%");
-    // Tone 175 173 165: darkened to 168.3, warmth added back.
+    // Tone 167 171 177: darkened to 170.3, cool ambient tint added back.
     expect(
       getRoomGradient({ poolRadiusPx: 400, roomDim: 2 }, "center")
-    ).toContain("rgba(10, 7, 0, 0.340) 100%");
+    ).toContain("rgba(0, 1, 10, 0.332) 100%");
     expect(
       getRoomGradient({ poolRadiusPx: 400, roomDim: 10 }, "center")
     ).toContain("rgba(0, 0, 0, 1.000) 100%");
@@ -28,10 +28,10 @@ describe("getRoomGradient", () => {
       ...gradient.matchAll(/rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/gu),
     ].map((match) => match.slice(1).map(Number));
     const tones = [
-      [255, 255, 252],
-      [252, 251, 247],
-      [230, 229, 225],
-      [215, 214, 210],
+      [255, 253, 250],
+      [251, 250, 247],
+      [226, 228, 231],
+      [211, 213, 216],
     ];
     for (const [index, tone] of tones.entries()) {
       const [red = 0, green = 0, blue = 0, alpha = 0] = overlays[index] ?? [];
@@ -49,10 +49,10 @@ describe("getRoomGradient", () => {
 describe("getRoomGradientStops", () => {
   it("returns normalized stops matching the CSS gradient", () => {
     expect(getRoomGradientStops(DEFAULT_LAMP_CONFIG)).toEqual([
-      { color: "rgba(128, 128, 0, 0.008)", offset: 0 },
-      { color: "rgba(67, 47, 0, 0.025)", offset: 0.35 },
-      { color: "rgba(15, 11, 0, 0.111)", offset: 0.75 },
-      { color: "rgba(10, 7, 0, 0.170)", offset: 1 },
+      { color: "rgba(128, 51, 0, 0.013)", offset: 0 },
+      { color: "rgba(51, 32, 0, 0.026)", offset: 0.35 },
+      { color: "rgba(0, 2, 16, 0.107)", offset: 0.75 },
+      { color: "rgba(0, 1, 10, 0.166)", offset: 1 },
     ]);
   });
 

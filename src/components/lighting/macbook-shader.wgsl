@@ -218,18 +218,19 @@ fn fsBake(in: VertexOut) -> @location(0) vec4f {
     tap(vec2f(cx + spanB, p.y)).rgb
   ) * 0.25;
   let lidLuma = dot(lidRef, LUMA);
-  // 5-tap sub-pixel AA smooth eliminates WebP compression staircase along the
-  // inlaid silhouette while keeping the interior 100% solid and spotless.
-  let aa = 0.55;
-  let logo = (
+  // 5-tap sub-pixel contour smoothing removes WebP compression staircasing,
+  // then a tight smoothstep(0.32, 0.68) sharpens the silhouette back to a
+  // crisp ~1px anti-aliased inlay edge while keeping the interior 100% solid.
+  let aa = 0.40;
+  let smoothedLogo =
     logoMaskSample(p, lidLuma) * 0.4 +
     (
       logoMaskSample(p + vec2f(aa, 0.0), lidLuma) +
       logoMaskSample(p - vec2f(aa, 0.0), lidLuma) +
       logoMaskSample(p + vec2f(0.0, aa), lidLuma) +
       logoMaskSample(p - vec2f(0.0, aa), lidLuma)
-    ) * 0.15
-  ) * logoZone;
+    ) * 0.15;
+  let logo = smoothstep(0.32, 0.68, smoothedLogo) * logoZone;
 
   // Keep the inlaid Apple logo dead-flat (no luma-gradient embossing) so it
   // reads as flush mirror metal rather than a raised or bumpy badge.
