@@ -9,7 +9,7 @@ import {
 } from "@/lib/badge-wobble";
 import type { BadgeShape } from "./badge-renderer";
 import { wakeLamp } from "./desk-lamp";
-import { isDeskShadowPlaneReady, registerDeskCaster } from "./desk-proxies";
+import { registerDeskCaster } from "./desk-proxies";
 import { LAMP_LIFT } from "./lamp-shadows";
 import { runLitSurface } from "./lit-surface";
 
@@ -26,12 +26,8 @@ interface LitBadgeProps {
 const SHADOW_MARGIN = 72;
 /** Matches the DOM flip's CSS perspective. */
 const PERSPECTIVE = 1000;
-/**
- * Raised a little under the pointer. Less than other cards (lamp-shadows.ts):
- * the lamp then hangs right overhead, and a small round badge's shadow would
- * spread into an even halo around it.
- */
-const HOVER_LIFT = 3;
+/** Shadows expand only on flips/wobbles, not stationary hover. */
+const HOVER_LIFT = 0;
 /** Tossed up as it flips: extra height when side on. */
 const FLIP_LIFT = 22;
 /** How quickly it rises or settles, per second. */
@@ -89,14 +85,13 @@ export const LitBadge = ({
     let wobblePhi0 = 0;
     let wobble: BadgeWobbleSample = REST_WOBBLE;
 
-    const isFlipping = () => Math.abs(Math.sin((angle * Math.PI) / 180)) > 0.04;
-    const isWobbling = () => wobble.active;
-    const isTilted = () => isFlipping() || isWobbling();
     const unsubscribeRotation = rotation.on("change", wakeLamp);
     const unregisterCaster = registerDeskCaster(element, () => ({
       bottomZ: Math.max(0, lift - 5 - wobble.extraLift),
       depth: 0.9,
-      planeOwned: !isTilted(),
+      // Keep the badge's own 3D ray-marched SDF shadow across rest, flips and
+      // wobbles so settling never jumps across a DeskShadowPlane handoff.
+      planeOwned: false,
       radius: Math.max(1, element.offsetWidth / 2),
       restZ: LAMP_LIFT.card + 5,
       shape: "circle",
@@ -114,7 +109,7 @@ export const LitBadge = ({
       ) =>
         surface.render({
           back: (front + 1) % photos.length,
-          drawDeskShadow: isTilted() || !isDeskShadowPlaneReady(),
+          drawDeskShadow: true,
           front,
           height,
           intensity,
@@ -185,7 +180,6 @@ export const LitBadge = ({
           front,
           wobble.active ? wobble.theta * 1000 : 0,
           wobble.active ? wobble.phi : 0,
-          isDeskShadowPlaneReady() ? 1 : 0,
         ];
       },
     });
