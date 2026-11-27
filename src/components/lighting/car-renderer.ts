@@ -7,15 +7,19 @@ import {
   createMipmappedTextureArray,
   createQuadPipeline,
   drawQuad,
+  TEXTURE_USAGE,
   UNIFORM_USAGE,
 } from "./gpu";
 
-const GLOBALS_FLOATS = 28;
+const GLOBALS_FLOATS = 32;
+/** 6 directional ring lights + zenith + hemispherical ambient sky. */
+const PRT_TILES = 8;
 
 /** The car's photo and the maps the lamp reads, all the same size. */
 export interface CarMaps {
   normal: string;
   photo: string;
+  prt: string;
   surface: string;
 }
 
@@ -76,6 +80,70 @@ const padBitmap = (bitmap: ImageBitmap, pad: number) => {
   });
 };
 
+const loadPrtBitmap = async (src: string) => {
+  const response = await fetch(src);
+  if (!response.ok) {
+    throw new Error(`Could not load ${src}`);
+  }
+  return createImageBitmap(await response.blob(), {
+    colorSpaceConversion: "none",
+  });
+};
+
+// Unpacks the 8-tile grayscale Cycles PRT strip into a 2-layer RGBA buffer
+// (layer 0: ring 0..3; layer 1: ring 4..5, zenith, ambient sky).
+export const packPrtStrip = (
+  source: Uint8ClampedArray,
+  stripWidth: number,
+  tileHeight: number
+) => {
+  const tileWidth = Math.max(1, Math.floor(stripWidth / PRT_TILES));
+  const stride = stripWidth * 4;
+  const layerBytes = tileWidth * tileHeight * 4;
+  const packed = new Uint8Array(layerBytes * 2);
+  for (let y = 0; y < tileHeight; y += 1) {
+    const rowOffset = y * stride;
+    const dstRow = y * tileWidth * 4;
+    for (let x = 0; x < tileWidth; x += 1) {
+      const dst = dstRow + x * 4;
+      for (let channel = 0; channel < 4; channel += 1) {
+        packed[dst + channel] =
+          source[rowOffset + (channel * tileWidth + x) * 4] ?? 0;
+        packed[layerBytes + dst + channel] =
+          source[rowOffset + ((channel + 4) * tileWidth + x) * 4] ?? 0;
+      }
+    }
+  }
+  return { packed, tileWidth };
+};
+
+const createPrtTexture = (device: GPUDevice, strip: ImageBitmap) => {
+  const stripWidth = strip.width;
+  const tileHeight = Math.max(1, strip.height);
+  const canvas = new OffscreenCanvas(stripWidth, tileHeight);
+  const context = canvas.getContext("2d");
+  if (!context) {
+    throw new Error("No 2D context for PRT unpacking");
+  }
+  context.drawImage(strip, 0, 0);
+  const source = context.getImageData(0, 0, stripWidth, tileHeight).data;
+  strip.close();
+
+  const { packed, tileWidth } = packPrtStrip(source, stripWidth, tileHeight);
+  const texture = device.createTexture({
+    format: "rgba8unorm",
+    size: [tileWidth, tileHeight, 2],
+    usage: TEXTURE_USAGE,
+  });
+  device.queue.writeTexture(
+    { texture },
+    packed,
+    { bytesPerRow: tileWidth * 4, rowsPerImage: tileHeight },
+    [tileWidth, tileHeight, 2]
+  );
+  return texture;
+};
+
 /**
  * Prepares the canvas that draws the car and its shadow. The context is
  * configured only once nothing can cancel the attachment.
@@ -85,12 +153,14 @@ export const attachCar = async (
   maps: CarMaps,
   signal: AbortSignal
 ): Promise<CarSurface> => {
-  const [{ gpu, value: pipeline }, images] = await Promise.all([
+  const [{ gpu, value: pipeline }, images, prtStrip] = await Promise.all([
     getPipeline(),
     Promise.all([maps.photo, maps.normal, maps.surface].map(loadBitmap)),
+    loadPrtBitmap(maps.prt),
   ]);
   const [photo] = images;
   if (!photo) {
+    prtStrip.close();
     throw new Error("No car photo");
   }
   const imageWidth = photo.width;
@@ -99,13 +169,24 @@ export const attachCar = async (
     images.map((image) => padBitmap(image, pad))
   );
   if (signal.aborted) {
+    prtStrip.close();
     for (const bitmap of bitmaps) {
       bitmap.close();
     }
     signal.throwIfAborted();
   }
   const texture = await createMipmappedTextureArray(gpu.device, bitmaps);
-  signal.throwIfAborted();
+  if (signal.aborted) {
+    prtStrip.close();
+    texture.destroy();
+    signal.throwIfAborted();
+  }
+  const prtTexture = createPrtTexture(gpu.device, prtStrip);
+  if (signal.aborted) {
+    texture.destroy();
+    prtTexture.destroy();
+    signal.throwIfAborted();
+  }
 
   const buffer = gpu.device.createBuffer({
     size: GLOBALS_FLOATS * 4,
@@ -116,11 +197,22 @@ export const attachCar = async (
     minFilter: "linear",
     mipmapFilter: "linear",
   });
+  const prtSampler = gpu.device.createSampler({
+    addressModeU: "clamp-to-edge",
+    addressModeV: "clamp-to-edge",
+    magFilter: "linear",
+    minFilter: "linear",
+  });
   const bindGroup = gpu.device.createBindGroup({
     entries: [
       { binding: 0, resource: { buffer } },
       { binding: 1, resource: sampler },
       { binding: 2, resource: texture.createView({ dimension: "2d-array" }) },
+      {
+        binding: 3,
+        resource: prtTexture.createView({ dimension: "2d-array" }),
+      },
+      { binding: 4, resource: prtSampler },
     ],
     layout: pipeline.getBindGroupLayout(0),
   });
@@ -132,6 +224,7 @@ export const attachCar = async (
       context.unconfigure();
       buffer.destroy();
       texture.destroy();
+      prtTexture.destroy();
     },
     render: (frame) => {
       // The shader sees the whole padded texture as the photo's rect.
@@ -150,6 +243,10 @@ export const attachCar = async (
         y - padPx,
         width + padPx * 2,
         height + padPx * 2,
+        x,
+        y,
+        width,
+        height,
       ]);
       for (const [index, light] of frame.glow.entries()) {
         data.set(
@@ -163,7 +260,7 @@ export const attachCar = async (
             light.color[2],
             0,
           ],
-          12 + index * 8
+          16 + index * 8
         );
       }
       gpu.device.queue.writeBuffer(buffer, 0, data);

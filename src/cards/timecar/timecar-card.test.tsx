@@ -26,6 +26,7 @@ const content: TimecarCardContent = {
   image: PIXEL,
   image2x: PIXEL,
   normalMap: PIXEL,
+  prtMap: PIXEL,
   surfaceMap: PIXEL,
 };
 

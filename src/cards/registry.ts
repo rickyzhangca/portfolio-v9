@@ -213,6 +213,8 @@ export interface TimecarCardContent {
   image2x: string;
   /** The lamp's maps at 3x: desk-space normals, and metal, roughness, glass. */
   normalMap: string;
+  /** 8-tile Cycles directional PRT strip (6 ring + zenith + ambient sky). */
+  prtMap: string;
   surfaceMap: string;
 }
 

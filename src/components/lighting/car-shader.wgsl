@@ -15,6 +15,8 @@ struct Globals {
   light: vec4f,
   // The photo's rectangle in canvas px, its transparent padding included.
   rect: vec4f,
+  // The unpadded photo rectangle in canvas px, for the Cycles PRT maps.
+  photoRect: vec4f,
   // The car's own lights (its charge's bolts or the flash it lands in, and
   // the fire it drove through): xyz position in local px, w intensity; and
   // each one's colour.
@@ -28,6 +30,11 @@ struct Globals {
 @group(0) @binding(1) var linearSampler: sampler;
 // Layers: 0 the photo, 1 normals, 2 surface. All premultiplied by coverage.
 @group(0) @binding(2) var maps: texture_2d_array<f32>;
+// Cycles PRT irradiance basis (sqrt-encoded linear irradiance / MAX_IRRADIANCE):
+// layer 0: ring 0..3 (0°, 60°, 120°, 180° at 32° elevation);
+// layer 1: ring 4..5 (240°, 300°), zenith (90°), ambient sky AO.
+@group(0) @binding(3) var prt: texture_2d_array<f32>;
+@group(0) @binding(4) var prtSampler: sampler;
 
 struct VertexOut {
   @builtin(position) position: vec4f,
@@ -45,7 +52,15 @@ fn vs(@builtin(vertex_index) index: u32) -> VertexOut {
 }
 
 const PI = 3.14159265;
-const LAMP_COLOR = vec3f(1.0, 0.97, 0.92);
+const TAU = 6.2831853;
+const LAMP_COLOR = vec3f(1.0, 0.96, 0.89);
+// Cool room ambient tint: where warm direct light is occluded by Cycles
+// self-shadows, only the cooler ambient fill remains.
+const ROOM_TINT = vec3f(0.84, 0.90, 1.0);
+// Matches tools/render-car-prt.py: 32° ring elevation and linear ceiling.
+const PRT_RING_EL = 0.55850536;
+const PRT_MAX_IRRADIANCE = 1.35;
+const PRT_CLAY_ALBEDO = 0.8;
 // As the MacBook's: blocked lamp light leaves the room's cooler light.
 const SHADOW_TINT = vec3f(0.11, 0.14, 0.23);
 const SHADOW_DEPTH = 1.16;
@@ -94,9 +109,45 @@ fn shadowAt(p: vec2f, lift: f32, strength: f32, domBlur: f32) -> f32 {
   return blurredAlpha(p + offset, radius) * opacity;
 }
 
+fn prtRing(index: u32, prt0: vec4f, prt1: vec4f) -> f32 {
+  switch index {
+    case 0u: { return prt0.x; }
+    case 1u: { return prt0.y; }
+    case 2u: { return prt0.z; }
+    case 3u: { return prt0.w; }
+    case 4u: { return prt1.x; }
+    default: { return prt1.y; }
+  }
+}
+
+// Evaluates the Cycles upper-hemisphere irradiance transfer for any unit light
+// direction in desk space (x right, y down, z up), linearly interpolating the
+// spherical wedge between the two nearest 60° ring lights and zenith.
+fn prtAt(l: vec3f, prt0: vec4f, prt1: vec4f) -> f32 {
+  var phi = atan2(l.y, l.x);
+  if (phi < 0.0) {
+    phi += TAU;
+  }
+  let sector = phi * (6.0 / TAU);
+  let i0 = u32(floor(sector)) % 6u;
+  let i1 = (i0 + 1u) % 6u;
+  let ring = mix(prtRing(i0, prt0, prt1), prtRing(i1, prt0, prt1), fract(sector));
+  let el = asin(clamp(l.z, 0.0, 1.0));
+  let zMix = clamp((el - PRT_RING_EL) / (PI * 0.5 - PRT_RING_EL), 0.0, 1.0);
+  return mix(ring, prt1.z, zMix);
+}
+
+// Directional self-shadowing visibility derived from Cycles PRT irradiance vs
+// unoccluded Lambertian, so specular glints never leak through solid panels.
+fn selfVisibility(irradiance: f32, ao: f32, nl: f32) -> f32 {
+  let direct = max(irradiance - ao * 0.12, 0.0);
+  let ratio = direct / max(PRT_CLAY_ALBEDO * nl, 0.14);
+  return smoothstep(0.08, 0.58, clamp(ratio, 0.0, 1.0));
+}
+
 // One of the car's own lights on a point of it: a nearby, small source, so
 // it falls off over about a car's width, brightening what faces it and
-// sliding a tinted highlight over the steel and glass, as the lamp does.
+// sliding a tinted highlight over the steel and glass, occluded by Cycles PRT.
 fn glowAt(
   glow: vec4f,
   color: vec3f,
@@ -105,7 +156,9 @@ fn glowAt(
   base: vec3f,
   metal: f32,
   roughness: f32,
-  glass: f32
+  glass: f32,
+  prt0: vec4f,
+  prt1: vec4f
 ) -> vec3f {
   if (glow.w <= 0.0) {
     return vec3f(0.0);
@@ -123,10 +176,12 @@ fn glowAt(
   let d = alpha2 / (PI * pow(nh * nh * (alpha2 - 1.0) + 1.0, 2.0));
   let f0 = mix(vec3f(0.04), clamp(base * 1.25, vec3f(0.0), vec3f(1.0)), metal);
   let fresnel = f0 + (vec3f(1.0) - f0) * pow(1.0 - lh, 5.0);
-  let glint = min(d / (4.0 * max(lh * lh, 0.1)) * nl, 24.0);
+  let prtGlow = prtAt(l, prt0, prt1);
+  let vis = selfVisibility(prtGlow, prt1.w, nl);
+  let glint = min(d / (4.0 * max(lh * lh, 0.1)) * nl, 24.0) * vis;
   let specular = fresnel * glint * mix(0.3, 0.4, glass);
-  let sheen = pow(nh, 6.0) * nl * metal * (1.0 - glass) * 0.3;
-  let diffuse = base * nl * mix(0.55, 0.3, metal);
+  let sheen = pow(nh, 6.0) * nl * metal * (1.0 - glass) * 0.3 * vis;
+  let diffuse = base * prtGlow * mix(0.68, 0.38, metal);
   return color * (diffuse + specular + sheen) * falloff;
 }
 
@@ -138,6 +193,12 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   let photo = textureSample(maps, linearSampler, uv, 0) * cover;
   let normalTexel = textureSample(maps, linearSampler, uv, 1) * cover;
   let surfaceTexel = textureSample(maps, linearSampler, uv, 2) * cover;
+  let prtUv = clamp((p - g.photoRect.xy) / g.photoRect.zw, vec2f(0.0), vec2f(1.0));
+  let prt0Raw = textureSample(prt, prtSampler, prtUv, 0);
+  let prt1Raw = textureSample(prt, prtSampler, prtUv, 1);
+  let prt0 = prt0Raw * prt0Raw * PRT_MAX_IRRADIANCE;
+  let prt1 = prt1Raw * prt1Raw * PRT_MAX_IRRADIANCE;
+
   let a = photo.a;
   let unpremultiply = 1.0 / max(a, 0.0001);
   let base = photo.rgb * unpremultiply;
@@ -157,7 +218,12 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   let nh = max(dot(n, h), 0.0);
   let lh = max(dot(l, h), 0.0);
 
+  let prtLamp = prtAt(l, prt0, prt1);
+  let ao = prt1.w;
+  let specVis = selfVisibility(prtLamp, ao, nl);
+
   // GGX highlight with a Schlick Fresnel; steel tints it, glass does not.
+  // Occluded by Cycles self-shadowing so glints never leak behind the roof or vents.
   let alpha = roughness * roughness;
   let alpha2 = alpha * alpha;
   let d = alpha2 / (PI * pow(nh * nh * (alpha2 - 1.0) + 1.0, 2.0));
@@ -165,18 +231,26 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   let fresnel = f0 + (vec3f(1.0) - f0) * pow(1.0 - lh, 5.0);
   let visibility = 1.0 / (4.0 * max(lh * lh, 0.1));
   // Kept below a soft ceiling: a mirror-sharp glint would alias.
-  let glint = min(d * visibility * nl, 24.0);
-  let specular = fresnel * glint * falloff * mix(0.32, 0.4, glass);
+  let glint = min(d * visibility * nl, 24.0) * specVis;
+  let specular = fresnel * glint * falloff * mix(0.45, 0.58, glass);
   // Brushed steel also spreads the lamp into a wide sheen around the glint.
-  let sheen = pow(nh, 6.0) * nl * falloff * metal * (1.0 - glass) * 0.22;
+  let sheen = pow(nh, 6.0) * nl * falloff * metal * (1.0 - glass) * 0.34 * specVis;
 
-  // The photo already holds the studio's light. The lamp brightens what
-  // faces it and leaves the far side to the room.
-  let facing = nl * 0.65 + 0.35;
-  let diffuse = (0.82 + 0.36 * facing * falloff) * mix(1.0, 0.92, metal);
-  let glow = glowAt(g.glowA, g.glowAColor.rgb, p, n, base, metal, roughness, glass)
-    + glowAt(g.glowB, g.glowBColor.rgb, p, n, base, metal, roughness, glass);
-  let lit = base * diffuse + LAMP_COLOR * (specular + sheen) + glow;
+  // Cycles multi-bounce ambient occlusion keeps crevices cool and deep while
+  // directional PRT brings real self-shadows and desk bounce across the body.
+  // Low room fill lets self-shadowed areas (windshield under roof, engine bay,
+  // far doors) visibly drop into cool shadow while lit panels gleam warmly.
+  let aoNorm = clamp(ao / PRT_CLAY_ALBEDO, 0.0, 1.15);
+  let roomFill = 0.32 + 0.22 * aoNorm;
+  let prtContrast = pow(clamp(prtLamp / PRT_CLAY_ALBEDO, 0.0, 1.4), 1.15);
+  let lampDiffuse = prtContrast * falloff * 1.25;
+  let diffuseLight = (ROOM_TINT * roomFill + LAMP_COLOR * lampDiffuse) * mix(1.0, 0.94, metal);
+  let glow = glowAt(g.glowA, g.glowAColor.rgb, p, n, base, metal, roughness, glass, prt0, prt1)
+    + glowAt(g.glowB, g.glowBColor.rgb, p, n, base, metal, roughness, glass, prt0, prt1);
+  let litRaw = base * diffuseLight + LAMP_COLOR * (specular + sheen) + glow;
+  // Soft highlight shoulder above 0.85 preserves brushed-steel grain instead of hard clipping.
+  let excess = max(litRaw - vec3f(0.85), vec3f(0.0));
+  let lit = litRaw - excess + excess / (vec3f(1.0) + excess / 0.15) * 0.15;
   let rgb = min(mix(base, lit, g.intensity), vec3f(1.0));
 
   // A tight contact shadow under the wheels and sills, a soft one from the

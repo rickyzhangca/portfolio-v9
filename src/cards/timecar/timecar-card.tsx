@@ -75,9 +75,10 @@ export const TimecarCard = ({
     () => ({
       normal: content.normalMap,
       photo: content.image,
+      prt: content.prtMap,
       surface: content.surfaceMap,
     }),
-    [content.image, content.normalMap, content.surfaceMap]
+    [content.image, content.normalMap, content.prtMap, content.surfaceMap]
   );
 
   useEffect(() => {
