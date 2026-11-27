@@ -224,6 +224,7 @@ export const SingleCardItem = ({
         isDragging && "cursor-grabbing"
       )}
       data-card-item-id={item.id}
+      data-lamp-dragging={isDragging ? "" : undefined}
       onMouseDown={handleMouseDown}
       onTouchStart={handleMouseDown}
       ref={setRootRef}

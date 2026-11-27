@@ -37,8 +37,10 @@ struct Keyboard {
   // w: depth of the caps' round dish.
   shape: vec4f,
   // x: how far a keycap's top is inset from its foot (its sloped sides),
-  // y: depth of the cylindrical dish across its top. zw: unused.
+  // y: depth of the cylindrical dish across its top, z: 1 to draw desk shadow.
   cap: vec4f,
+  // Up to 4 elevated neighbor proxies casting soft shadows onto the keyboard.
+  casters: array<ShadowCaster, 4>,
 }
 
 @group(0) @binding(0) var<uniform> kb: Keyboard;
@@ -397,9 +399,10 @@ fn lit(p: vec3f, n: vec3f, finish: Finish, part: i32, index: i32, occlusion: f32
   let lamp = kb.light.xyz;
   let l = normalize(lamp - p);
   let falloff = falloffAt(p);
-  let shadow = visibility(p, part, index) * grooveLight(p);
+  let rShadow = evalReceiverShadow(p.xy, p.z, lamp, kb.casters);
+  let shadow = visibility(p, part, index) * grooveLight(p) * rShadow.x;
   // Faces turned from the room's light (the walls) see less of it.
-  let room = (0.55 + 0.45 * n.z) * occlusion;
+  let room = (0.55 + 0.45 * n.z) * occlusion * (1.0 - rShadow.y);
   let diffuse = max(dot(n, l), 0.0) * falloff * shadow;
   let nh = max(dot(n, normalize(l + VIEW)), 0.0);
   let lobes = finish.lobes;
@@ -601,6 +604,9 @@ fn hitAt(s: vec2f) -> Hit {
 // Premultiplied colour at screen point s, for what the ray there meets.
 fn shade(s: vec2f, hit: Hit, footprint: f32) -> vec4f {
   if (hit.part == PART_DESK) {
+    if (kb.cap.z < 0.5) {
+      return vec4f(0.0);
+    }
     let shadow = min(deskShadow(vec3f(s, 0.0)) * SHADOW_DEPTH, 1.0);
     return vec4f(SHADOW_TINT * shadow, shadow);
   }

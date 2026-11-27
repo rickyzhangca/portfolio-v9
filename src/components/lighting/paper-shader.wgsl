@@ -34,14 +34,14 @@ struct Paper {
   curlRadius: f32,
   // Scales every texture layer's relief.
   relief: f32,
-  // How much of each layer: x pulp, y fibres, z wrinkles; w is unused.
-  // Periodic patterns (laid lines) are left out on purpose: the eye picks up
-  // regular stripes at far lower contrast than grain, and near the pixel
-  // pitch they alias into moiré.
+  // How much of each layer: x pulp, y fibres, z wrinkles; w is this sheet's
+  // top height above z = 0 in local px (for neighbor proxy shadows).
   texture: vec4f,
   // x: how glossy the coating is (photo paper); y: 0 for the shading pass,
   // 1 for the gloss pass (light added over the sheet).
   finish: vec4f,
+  // Up to 4 elevated neighbor proxies casting soft shadows onto this sheet.
+  casters: array<ShadowCaster, 4>,
 }
 
 @group(0) @binding(0) var<uniform> paper: Paper;
@@ -298,20 +298,22 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   // A distant lamp lights the paper less, so its relief shows less.
   let falloff = 1.0 / (1.0 + pow(lampDistance / (lamp.z * 1.9), 2.0));
   let coverage = clamp(0.5 - roundedBox(p), 0.0, 1.0);
+  let rShadow = evalReceiverShadow(p, paper.texture.w + curl.x, lamp, paper.casters);
 
   if (paper.finish.y > 0.5) {
-    // Gloss pass: a coated print is smooth, so only the curl bends the normal
-    // and mirrors the lamp as a soft hotspot plus a wide, faint sheen.
+    // Single-pass normal-blend for coated prints: warm gloss where lit, cool
+    // darkening where an elevated neighbor blocks the desk lamp.
     let n = normalize(vec3f(-curl.yz, 1.0));
     let halfway = normalize(l + vec3f(0.0, 0.0, 1.0));
     let nh = max(dot(n, halfway), 0.0);
-    let reflection = pow(nh, 90.0) * 0.32 + pow(nh, 12.0) * 0.05;
+    let reflection = (pow(nh, 90.0) * 0.32 + pow(nh, 12.0) * 0.05) * rShadow.x;
     let gloss = LAMP_COLOR * reflection * paper.finish.x * falloff * paper.intensity
       * coverage;
-    // Premultiplied light, as opaque as its brightest channel: over black it
-    // is what screening it was, and over white the warm lamp tints it by at
-    // most a few percent where screening stayed white.
-    return vec4f(gloss, max(gloss.r, max(gloss.g, gloss.b)));
+    let shadowDarken = clamp(rShadow.y * paper.intensity * coverage, 0.0, 1.0);
+    let bright = max(gloss.r, max(gloss.g, gloss.b));
+    let alpha = clamp(max(bright, min(shadowDarken * SHADOW_DEPTH, 1.0)), 0.0, 1.0);
+    let rgb = min(gloss + SHADOW_TINT * (shadowDarken * SHADOW_DEPTH * (1.0 - bright)), vec3f(alpha));
+    return vec4f(rgb, alpha);
   }
 
   let margin = paper.light.w;
@@ -325,13 +327,14 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   let flatLight = normalize(lamp - vec3f(p, 0.0));
   // The change in light against flat paper, not their ratio: dividing by
   // the flat term multiplied the grain up to 12x under grazing light.
-  let delta = max(dot(n, l), 0.0) - flatLight.z;
+  let delta = (max(dot(n, l), 0.0) - flatLight.z) * rShadow.x;
   // Fibres sit denser in the sheet and read faintly even in flat light.
   let fibreTint = 1.0 - 0.03 * paper.texture.y * fibreCover;
   // White paper cannot get brighter than white, so flat paper sits a touch
   // below it and only faces turned to the lamp reach full white.
   let shade = clamp((0.975 + delta * 1.4 * falloff) * fibreTint, 0.0, 1.0);
   let tone = mix(1.0, shade, paper.intensity);
+  let neighborShadow = rShadow.y * paper.intensity;
 
   // Shadow of the lifted curl on the desk beside the paper: find the paper
   // point above this desk point as seen from the lamp, at the curl's height.
@@ -348,7 +351,12 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   let shadow = occluded * smoothstep(0.0, 2.0, lift)
     * (0.06 + 0.16 * falloff) * paper.intensity;
 
-  // Premultiplied: black at 1 - tone over the paper, a cool shadow off it.
-  let tinted = (1.0 - coverage) * min(shadow * SHADOW_DEPTH, 1.0);
-  return vec4f(SHADOW_TINT * tinted, coverage * (1.0 - tone) + tinted);
+  // Premultiplied: grain/curl darken over the paper, cool neighbor shadow on
+  // the paper, and cool curl shadow off its edge.
+  let paperDark = coverage * (1.0 - tone);
+  let paperNeighbor = coverage * min(neighborShadow * SHADOW_DEPTH, 1.0);
+  let offPaper = (1.0 - coverage) * min(shadow * SHADOW_DEPTH, 1.0);
+  let alpha = clamp(1.0 - (1.0 - paperDark) * (1.0 - paperNeighbor) + offPaper, 0.0, 1.0);
+  let rgb = min(SHADOW_TINT * (paperNeighbor + offPaper), vec3f(alpha));
+  return vec4f(rgb, alpha);
 }

@@ -1,5 +1,10 @@
 import shaderSource from "./badge-shader.wgsl?raw";
 import {
+  type LocalShadowProxy,
+  packReceiverProxies,
+  RECEIVER_PROXIES_FLOATS,
+} from "./desk-proxies";
+import {
   cachePerDevice,
   compileShader,
   configureCanvas,
@@ -8,8 +13,10 @@ import {
   drawQuad,
   UNIFORM_USAGE,
 } from "./gpu";
+import { RECEIVER_SHADOW_WGSL } from "./receiver-shadows";
 
-const BADGE_FLOATS = 20;
+const BADGE_HEADER_FLOATS = 20;
+const BADGE_FLOATS = BADGE_HEADER_FLOATS + RECEIVER_PROXIES_FLOATS;
 /** Photo texels on a side: crisp at the camera's closest zoom. */
 const PHOTO_SIZE = 512;
 
@@ -29,6 +36,8 @@ export interface BadgeFrame {
   angle: number;
   /** Photo indices on the front and back faces. */
   back: number;
+  /** Whether the shader draws the badge's own z = 0 desk shadow. */
+  drawDeskShadow: boolean;
   front: number;
   height: number;
   intensity: number;
@@ -40,6 +49,7 @@ export interface BadgeFrame {
   perspective: number;
   pixelHeight: number;
   pixelWidth: number;
+  shadows: readonly LocalShadowProxy[];
   shape: BadgeShape;
   width: number;
 }
@@ -52,7 +62,7 @@ export interface BadgeSurface {
 const getPipeline = cachePerDevice(async (gpu) => ({
   pipeline: await createQuadPipeline(
     gpu,
-    await compileShader(gpu.device, shaderSource)
+    await compileShader(gpu.device, `${RECEIVER_SHADOW_WGSL}\n${shaderSource}`)
   ),
   sampler: gpu.device.createSampler({
     magFilter: "linear",
@@ -159,7 +169,12 @@ export const attachBadge = async (
         frame.perspective,
         frame.front,
         frame.back,
+        frame.drawDeskShadow ? 1 : 0,
+        0,
+        0,
+        0,
       ]);
+      packReceiverProxies(frame.shadows, data, BADGE_HEADER_FLOATS);
       gpu.device.queue.writeBuffer(buffer, 0, data);
       drawQuad(gpu, canvas, context, pipeline, bindGroup, {
         height: frame.pixelHeight,

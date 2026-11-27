@@ -21,6 +21,10 @@ struct Badge {
   // x: height of the badge's middle above the desk, y: perspective distance
   // (CSS perspective), z: photo layer on the front, w: on the back.
   params: vec4f,
+  // x: 1 to draw the badge's own z = 0 desk shadow (while flipping or plane unavailable).
+  shadowFlags: vec4f,
+  // Up to 4 elevated neighbor proxies casting soft shadows onto the badge.
+  casters: array<ShadowCaster, 4>,
 }
 
 @group(0) @binding(0) var<uniform> badge: Badge;
@@ -176,18 +180,21 @@ fn shade(world: vec3f, eye: vec3f, footprint: f32) -> vec3f {
   let lamp = lampAt();
   let l = normalize(lamp - world);
   let falloff = falloffAt(world);
+  let cardPoint = world.xy + badge.size * 0.5;
+  let cardZ = max(badge.params.x + world.z, 0.0);
+  let rShadow = evalReceiverShadow(cardPoint, cardZ, badge.light.xyz, badge.casters);
   // The change in light against a face lying flat, as the folders are lit:
   // facing the camera and the lamp, the photo keeps its own colours.
   let flatLight = normalize(lamp - vec3f(world.xy, 0.0));
-  let delta = max(dot(n, l), 0.0) - flatLight.z;
+  let delta = (max(dot(n, l), 0.0) - flatLight.z) * rShadow.x;
   // The rolled edge turned from the lamp still catches the room's light, so
   // it shades softly rather than outlining the badge, even with the lamp
   // overhead, when the whole edge turns from it.
-  let tone = max(0.97 + delta * falloff * 0.5, 0.82);
+  let tone = max(0.97 + delta * falloff * 0.5, 0.82) * (1.0 - rShadow.y);
   // The glossy film: a tight highlight over a wide, faint sheen.
   let halfway = normalize(l + normalize(eye - world));
   let nh = max(dot(n, halfway), 0.0);
-  let film = (pow(nh, 90.0) * 0.16 + pow(nh, 12.0) * 0.02) * falloff;
+  let film = (pow(nh, 90.0) * 0.16 + pow(nh, 12.0) * 0.02) * falloff * rShadow.x;
   let lit = albedo(local, footprint) * tone + LAMP_COLOR * film;
   return mix(albedo(local, footprint), lit, badge.intensity);
 }
@@ -263,9 +270,9 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   }
 
   // The desk lies below the badge; where the view reaches it, the badge may
-  // hide the lamp.
+  // hide the lamp (only while flipping or when DeskShadowPlane is inactive).
   var shadow = 0.0;
-  if (coverage < 1.0) {
+  if (coverage < 1.0 && badge.shadowFlags.x > 0.5) {
     let deskZ = -badge.params.x;
     let desk = eye + direction * ((deskZ - eye.z) / direction.z);
     shadow = shadowAt(desk) * badge.intensity;

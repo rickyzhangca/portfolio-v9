@@ -8,7 +8,9 @@ import type {
 import { deskLampAtom } from "@/context/atoms";
 import { FOLDER_SHAPE_SIZE } from "@/lib/folder-shape";
 import { wakeLamp } from "./desk-lamp";
+import { getLiveCasterHeight } from "./desk-proxies";
 import type { FolderLogo } from "./folder-renderer";
+import { LAMP_LIFT, LAMP_SHADOW_ATTRIBUTE } from "./lamp-shadows";
 import { runLitSurface } from "./lit-surface";
 
 interface FolderLightingProps {
@@ -138,6 +140,14 @@ const LitFolder = ({
     // swells as they slide back in.
     let bulge = targetBulgeRef.current;
 
+    const readReceiverHeight = () => {
+      const caster = element.closest<HTMLElement>(`[${LAMP_SHADOW_ATTRIBUTE}]`);
+      const base = caster
+        ? (Number(caster.getAttribute(LAMP_SHADOW_ATTRIBUTE)) || 0) + 3
+        : LAMP_LIFT.card + 3;
+      return getLiveCasterHeight(caster, base);
+    };
+
     return runLitSurface({
       attach: async (signal) => {
         const { attachFolder } = await import("./folder-renderer");
@@ -157,7 +167,10 @@ const LitFolder = ({
         );
       },
       canvases: 1,
-      draw: (surface, { height, intensity, light: lamp, pixelScale, width }) =>
+      draw: (
+        surface,
+        { height, intensity, light: lamp, pixelScale, shadows, width }
+      ) =>
         surface.render({
           bulge,
           height,
@@ -165,7 +178,9 @@ const LitFolder = ({
           light: lamp,
           pixelHeight: Math.round(height * pixelScale),
           pixelWidth: Math.round(width * pixelScale),
+          receiverZ: readReceiverHeight(),
           seed,
+          shadows,
           tint,
           width,
         }),
@@ -175,6 +190,7 @@ const LitFolder = ({
       // keeps every cover relit each frame; full detail returns as it slows.
       motionScale: 0.5,
       onReady: () => setReady(true),
+      receiverHeight: readReceiverHeight,
       step: (elapsed) => {
         bulge +=
           (targetBulgeRef.current - bulge) *

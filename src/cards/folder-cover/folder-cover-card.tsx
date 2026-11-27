@@ -25,6 +25,7 @@ export function FolderCoverCard({
       {/* A paper label stuck on the folder, a little askew. */}
       <div
         className="relative isolate mt-2.5 ml-2.5 inline-block -rotate-2 bg-[#fbf8f1] px-3 py-1.5 drop-shadow-[0_1px_1.5px_rgba(0,0,0,0.14)]"
+        data-lamp-custom-shadow=""
         data-lamp-shadow={LAMP_LIFT.label}
         style={{ borderRadius: LABEL_RADIUS }}
       >

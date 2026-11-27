@@ -228,6 +228,7 @@ export const SwagGroup = ({
         isDragging && "cursor-grabbing"
       )}
       data-expanded={isExpanded}
+      data-lamp-dragging={isDragging ? "" : undefined}
       data-swag-stack-id={item.id}
       onMouseDown={handleMouseDown}
       onTouchStart={handleMouseDown}
@@ -374,6 +375,7 @@ export const SwagGroup = ({
                 rotate: isExpanded ? offset.fanRotate : closePose.rotate,
               }}
               className="absolute top-0 left-0 origin-top-left will-change-transform"
+              data-lamp-custom-shadow=""
               data-lamp-shadow={LAMP_LIFT.swag}
               initial={openInitial}
               key={swag.src}

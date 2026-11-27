@@ -1,5 +1,6 @@
 import { useAtomValue } from "jotai";
-import { useEffect, useRef } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { lampConfigAtom } from "@/context/atoms";
 import type { LampConfig } from "@/lib/lamp-config";
 import {
@@ -22,12 +23,25 @@ import {
   wakeLamp,
 } from "./desk-lamp";
 import {
+  type DeskCasterKind,
+  type DeskProxy,
+  getRegisteredDeskCasters,
+  isDeskShadowPlaneReady,
+  readItemZIndex,
+  setDeskProxies,
+  setLiveCasterHeight,
+} from "./desk-proxies";
+import { runDeskShadowPlane } from "./desk-shadow-plane";
+import {
   hasOwnTransform,
   isLampVisible,
   LAMP_CONTACT_ATTRIBUTE,
+  LAMP_CUSTOM_SHADOW_ATTRIBUTE,
   LAMP_DEPTH_ATTRIBUTE,
   LAMP_SHADOW_ATTRIBUTE,
   LAMP_SHADOW_MARGIN,
+  LAMP_SHAPE_ATTRIBUTE,
+  LAMP_TUCKED_ATTRIBUTE,
   screenBounds,
   screenLinear,
 } from "./lamp-shadows";
@@ -151,14 +165,71 @@ const isFilterCurrent = (
 const isHovered = (element: HTMLElement) =>
   element.matches(":hover") || element.closest(".group:hover") !== null;
 
+const radiusCache = new WeakMap<HTMLElement, number>();
+/** Matches FOLDER_SHAPE_PATH's cubic-bezier corner curvature (38.4px handle). */
+const FOLDER_CORNER_RADIUS = 26;
+
+const cachedCornerRadius = (element: HTMLElement, shape: DeskCasterKind) => {
+  if (shape === "folder") {
+    return FOLDER_CORNER_RADIUS;
+  }
+  const cached = radiusCache.get(element);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const own = Number.parseFloat(getComputedStyle(element).borderTopLeftRadius);
+  if (own > 0) {
+    radiusCache.set(element, own);
+    return own;
+  }
+  const firstChild = element.firstElementChild;
+  const childRadius =
+    firstChild instanceof HTMLElement
+      ? Number.parseFloat(getComputedStyle(firstChild).borderTopLeftRadius)
+      : 0;
+  const radius = Number.isFinite(childRadius) ? childRadius : 0;
+  radiusCache.set(element, radius);
+  return radius;
+};
+
+const readInlineOpacity = (element: HTMLElement, root: Element | null) => {
+  let opacity = 1;
+  let current: HTMLElement | null = element;
+  while (current && current !== root) {
+    if (current.style.opacity !== "") {
+      const value = Number(current.style.opacity);
+      if (Number.isFinite(value)) {
+        opacity *= value;
+        if (opacity <= 0.005) {
+          return 0;
+        }
+      }
+    }
+    current = current.parentElement;
+  }
+  return opacity;
+};
+
 /**
- * Points every caster's drop shadow away from the desk lamp. Each frame reads
- * all layout first and hands the lamp its filter writes, so the pass never
- * forces layout between writes. `onCast` runs once the first shadows are
- * written. Returns a function that restores the stylesheet shadows.
+ * Points every caster's drop shadow away from the desk lamp and publishes the
+ * frame's 3D desk proxy list in the "early" phase before lit surfaces read it.
+ * When `DeskShadowPlane` is ready, plane-owned casters leave their DOM filter
+ * and sprite off so bare-desk shadows render behind all cards with zero double
+ * shadowing. Returns a function that restores the stylesheet shadows.
  */
-const startLampShadows = (onCast: () => void) => {
+const startLampShadows = (
+  onCast: () => void,
+  onCameraScale: (scale: number) => void
+) => {
   const states = new Map<HTMLElement, CasterState>();
+  const registeredMotion = new Map<
+    HTMLElement,
+    {
+      dragLift: number;
+      position: { x: number; y: number } | null;
+      speed: number;
+    }
+  >();
   let held = false;
   let hasCast = false;
   // The lamp already eases; a CSS filter transition would lag behind it.
@@ -218,11 +289,23 @@ const startLampShadows = (onCast: () => void) => {
         cameraLinear.a * cameraLinear.d - cameraLinear.b * cameraLinear.c
       )
     );
+    onCameraScale(cameraScale || 1);
     const cameraOrigin = camera
       ? screenBounds(camera, cache)
       : { left: 0, top: 0 };
     const { heightPx } = getLampConfig();
     const intensity = getLampIntensity();
+
+    // Expanded folders and focused items sit above a DOF backdrop: their
+    // shadows must stay above the blur rather than moving to DeskShadowPlane.
+    const dofBackdrop = document.querySelector<HTMLElement>(
+      "[data-dof-backdrop]"
+    );
+    const dofZ = dofBackdrop
+      ? Number(dofBackdrop.style.zIndex) || 0
+      : Number.POSITIVE_INFINITY;
+    const planeActive = isDeskShadowPlaneReady();
+    const proxies: DeskProxy[] = [];
 
     // Reads, and the shadows they give; the DOM is written afterwards.
     const added: [HTMLElement, string][] = [];
@@ -274,18 +357,95 @@ const startLampShadows = (onCast: () => void) => {
         : 0;
       state.position = position;
       state.speed += (speed - state.speed) * follow;
+      const isDragged = element.closest("[data-lamp-dragging]") !== null;
+      const baseHeight = isDragged ? Math.max(height, 28) : height;
       const targetLift =
-        height +
+        baseHeight +
         (isHovered(element) ? HOVER_LIFT : 0) +
         Math.min(state.speed * FLIGHT_LIFT_PER_SPEED, MAX_FLIGHT_LIFT);
       state.lift += (targetLift - state.lift) * follow;
-      if (Math.abs(targetLift - state.lift) > 0.01 || state.speed > 0.1) {
+      if (
+        isDragged ||
+        Math.abs(targetLift - state.lift) > 0.01 ||
+        state.speed > 0.1
+      ) {
         wakeLamp();
       } else {
         state.lift = targetLift;
         state.speed = 0;
       }
       const linear = screenLinear(element, cache);
+      const scaleX = Math.hypot(linear.a, linear.b);
+      const scaleY = Math.hypot(linear.c, linear.d);
+      const screenScale = Math.sqrt(
+        Math.abs(linear.a * linear.d - linear.b * linear.c)
+      );
+      const itemRoot = element.closest(".canvas-entrance-item");
+      const itemZ = readItemZIndex(itemRoot);
+      const aboveDof = dofBackdrop !== null && itemZ > dofZ;
+      const isCustomShadow = element.hasAttribute(LAMP_CUSTOM_SHADOW_ATTRIBUTE);
+      const isTucked = element.closest(`[${LAMP_TUCKED_ATTRIBUTE}]`) !== null;
+      const shape: DeskCasterKind =
+        element.getAttribute(LAMP_SHAPE_ATTRIBUTE) === "folder"
+          ? "folder"
+          : "box";
+      const depth = Number(element.getAttribute(LAMP_DEPTH_ATTRIBUTE)) || 1;
+      const opacity = readInlineOpacity(element, itemRoot);
+      const isPlaneOwned = planeActive && !aboveDof && !isCustomShadow;
+      const thickness = shape === "folder" ? 3 : 0.8;
+      setLiveCasterHeight(element, state.lift + thickness);
+
+      // Tucked folder internals (folder back & peeking papers behind a closed
+      // cover) do not add duplicate shadows on top of the folder cover.
+      if (
+        !(isCustomShadow || isTucked) &&
+        opacity > 0.005 &&
+        element.offsetWidth > 0 &&
+        element.offsetHeight > 0 &&
+        scaleX > 1e-4 &&
+        scaleY > 1e-4
+      ) {
+        const radius = cachedCornerRadius(element, shape) * screenScale;
+        proxies.push({
+          bottomZ: state.lift * cameraScale,
+          cosA: linear.a / scaleX,
+          cx: rect.left + rect.width / 2,
+          cy: rect.top + rect.height / 2,
+          depth: depth * intensity,
+          element,
+          extraLift: Math.max(0, state.lift - height) * cameraScale,
+          halfH: (element.offsetHeight * scaleY) / 2,
+          halfW: (element.offsetWidth * scaleX) / 2,
+          itemRoot,
+          opacity,
+          planeOwned: isPlaneOwned,
+          radius,
+          shape,
+          sinA: linear.b / scaleX,
+          topZ: (state.lift + thickness) * cameraScale,
+          zIndex: itemZ,
+        });
+      }
+
+      if (isPlaneOwned) {
+        setClaimedLampShadow(element, null);
+        state.filteredShadow = null;
+        state.boxed = false;
+        state.boxedShadow = null;
+        if (state.applied !== "none") {
+          state.applied = "none";
+          filters.push([element, "none"]);
+        }
+        if (
+          state.appliedContact !== "none" &&
+          element.hasAttribute(LAMP_CONTACT_ATTRIBUTE)
+        ) {
+          state.appliedContact = "none";
+          contacts.push([element, "none"]);
+        }
+        continue;
+      }
+
       const shadow = projectLampShadow({
         center: {
           x: rect.left + rect.width / 2,
@@ -300,7 +460,6 @@ const startLampShadows = (onCast: () => void) => {
       if (!shadow) {
         continue;
       }
-      const depth = Number(element.getAttribute(LAMP_DEPTH_ATTRIBUTE)) || 1;
       const cast = { ...shadow, opacity: shadow.opacity * depth * intensity };
       const isRounded = element.hasAttribute(LAMP_CONTACT_ATTRIBUTE);
       // A canvas draws the caster's shadow while it can (see
@@ -326,9 +485,6 @@ const startLampShadows = (onCast: () => void) => {
         isRounded &&
         Math.max(speed, state.speed) >
           (state.boxed ? FILTERED_SHADOW_SPEED : BOXED_SHADOW_SPEED);
-      const screenScale = Math.sqrt(
-        Math.abs(linear.a * linear.d - linear.b * linear.c)
-      );
       if (state.boxed || isCanvasShadow) {
         state.filteredShadow = null;
       } else if (
@@ -369,6 +525,97 @@ const startLampShadows = (onCast: () => void) => {
       }
     }
 
+    // Collect self-lit 3D WebGPU cards (MacBook, DeLorean, Keyboard, Email, Badge).
+    for (const [element, readState] of getRegisteredDeskCasters()) {
+      const caster = readState();
+      if (!caster || cameraScale === 0) {
+        continue;
+      }
+      const rect = screenBounds(element, cache);
+      if (!isLampVisible(rect, LAMP_SHADOW_MARGIN * 3 * cameraScale)) {
+        continue;
+      }
+      const linear = screenLinear(element, cache);
+      const scaleX = Math.hypot(linear.a, linear.b);
+      const scaleY = Math.hypot(linear.c, linear.d);
+      const screenScale = Math.sqrt(
+        Math.abs(linear.a * linear.d - linear.b * linear.c)
+      );
+      if (
+        !(
+          element.offsetWidth &&
+          element.offsetHeight &&
+          scaleX > 1e-4 &&
+          scaleY > 1e-4
+        )
+      ) {
+        continue;
+      }
+      const itemRoot = element.closest(".canvas-entrance-item");
+      const itemZ = readItemZIndex(itemRoot);
+      const aboveDof = dofBackdrop !== null && itemZ > dofZ;
+      const opacity = readInlineOpacity(element, itemRoot);
+      if (opacity <= 0.005) {
+        continue;
+      }
+      const insetX = (caster.insetX ?? 0) * scaleX;
+      const insetY = (caster.insetY ?? 0) * scaleY;
+      const halfW = Math.max(1, (element.offsetWidth * scaleX) / 2 - insetX);
+      const halfH = Math.max(1, (element.offsetHeight * scaleY) / 2 - insetY);
+      const restZ = caster.restZ ?? caster.topZ;
+      const isDragged = element.closest("[data-lamp-dragging]") !== null;
+      const dragTarget = isDragged ? 28 : 0;
+      let motion = registeredMotion.get(element);
+      if (!motion) {
+        motion = { dragLift: 0, position: null, speed: 0 };
+        registeredMotion.set(element, motion);
+      }
+      const pos = {
+        x: (rect.left + rect.width / 2 - cameraOrigin.left) / cameraScale,
+        y: (rect.top + rect.height / 2 - cameraOrigin.top) / cameraScale,
+      };
+      const instantSpeed = motion.position
+        ? Math.hypot(pos.x - motion.position.x, pos.y - motion.position.y) /
+          elapsed
+        : 0;
+      motion.position = pos;
+      motion.speed += (instantSpeed - motion.speed) * follow;
+      motion.dragLift += (dragTarget - motion.dragLift) * follow;
+      if (
+        isDragged ||
+        Math.abs(dragTarget - motion.dragLift) > 0.05 ||
+        motion.speed > 0.1
+      ) {
+        wakeLamp();
+      } else {
+        motion.dragLift = dragTarget;
+        motion.speed = 0;
+      }
+      const { dragLift } = motion;
+      setLiveCasterHeight(element, caster.topZ + dragLift);
+      proxies.push({
+        bottomZ: (caster.bottomZ + dragLift) * screenScale,
+        cosA: linear.a / scaleX,
+        cx: rect.left + rect.width / 2,
+        cy: rect.top + rect.height / 2,
+        depth: (caster.depth ?? 1) * intensity,
+        element,
+        extraLift: Math.max(0, caster.topZ + dragLift - restZ) * screenScale,
+        halfH,
+        halfW,
+        itemRoot,
+        opacity,
+        planeOwned: planeActive && caster.planeOwned && !aboveDof,
+        radius: caster.radius * screenScale,
+        shape: caster.shape,
+        sinA: linear.b / scaleX,
+        topZ: (caster.topZ + dragLift) * screenScale,
+        zIndex: itemZ,
+      });
+    }
+
+    setDeskProxies(proxies);
+
     return () => {
       for (const [element, state] of removed) {
         restore(element, state);
@@ -393,10 +640,11 @@ const startLampShadows = (onCast: () => void) => {
         onCast();
       }
     };
-  });
+  }, "early");
 
   return () => {
     unsubscribe();
+    setDeskProxies([]);
     for (const [element, state] of states) {
       restore(element, state);
     }
@@ -453,6 +701,8 @@ const drawRoomCanvas = (
 interface DeskLampRoomProps {
   /** Called once the lamp's first shadows are written. */
   onShadowsCast?: () => void;
+  /** Behind-cards host element for the unified z = 0 DeskShadowPlane canvas. */
+  shadowHostRef?: RefObject<HTMLDivElement | null>;
 }
 
 /**
@@ -462,15 +712,27 @@ interface DeskLampRoomProps {
  * untouched and darkens the rest as multiplying by the room's tone would
  * (room-gradient.ts), without repainting anything underneath.
  */
-export const DeskLampRoom = ({ onShadowsCast }: DeskLampRoomProps) => {
+export const DeskLampRoom = ({
+  onShadowsCast,
+  shadowHostRef,
+}: DeskLampRoomProps) => {
   const ref = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const planeCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const cameraScaleRef = useRef(1);
+  const [shadowHost, setShadowHost] = useState<HTMLDivElement | null>(
+    () => shadowHostRef?.current ?? null
+  );
   const config = useAtomValue(lampConfigAtom);
   const onShadowsCastRef = useRef(onShadowsCast);
 
   useEffect(() => {
     onShadowsCastRef.current = onShadowsCast;
   }, [onShadowsCast]);
+
+  useEffect(() => {
+    setShadowHost(shadowHostRef?.current ?? null);
+  }, [shadowHostRef]);
 
   // The lamp's loops run outside React; they read the playground's settings
   // every frame.
@@ -491,7 +753,24 @@ export const DeskLampRoom = ({ onShadowsCast }: DeskLampRoomProps) => {
     };
   }, [config]);
 
-  useEffect(() => startLampShadows(() => onShadowsCastRef.current?.()), []);
+  useEffect(
+    () =>
+      startLampShadows(
+        () => onShadowsCastRef.current?.(),
+        (scale) => {
+          cameraScaleRef.current = scale;
+        }
+      ),
+    []
+  );
+
+  useEffect(() => {
+    const canvas = planeCanvasRef.current;
+    if (!(shadowHost && canvas)) {
+      return;
+    }
+    return runDeskShadowPlane(canvas, () => cameraScaleRef.current);
+  }, [shadowHost]);
 
   useEffect(() => {
     const element = ref.current;
@@ -544,19 +823,30 @@ export const DeskLampRoom = ({ onShadowsCast }: DeskLampRoomProps) => {
   }, []);
 
   return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-40 overflow-hidden opacity-0 transition-opacity"
-      ref={ref}
-      style={{ transitionDuration: `${ROOM_FADE_MS}ms` }}
-    >
-      <canvas
-        className="absolute"
-        height={ROOM_CANVAS_SIZE}
-        ref={canvasRef}
-        style={{ willChange: "transform" }}
-        width={ROOM_CANVAS_SIZE}
-      />
-    </div>
+    <>
+      {shadowHost
+        ? createPortal(
+            <canvas
+              className="pointer-events-none absolute inset-0 h-full w-full"
+              ref={planeCanvasRef}
+            />,
+            shadowHost
+          )
+        : null}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-40 overflow-hidden opacity-0 transition-opacity"
+        ref={ref}
+        style={{ transitionDuration: `${ROOM_FADE_MS}ms` }}
+      >
+        <canvas
+          className="absolute"
+          height={ROOM_CANVAS_SIZE}
+          ref={canvasRef}
+          style={{ willChange: "transform" }}
+          width={ROOM_CANVAS_SIZE}
+        />
+      </div>
+    </>
   );
 };

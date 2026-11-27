@@ -1,5 +1,10 @@
 import type { BoardGlow, FolderMaterial } from "@/cards/registry";
 import { FOLDER_SHAPE_PATH, FOLDER_SHAPE_SIZE } from "@/lib/folder-shape";
+import {
+  type LocalShadowProxy,
+  packReceiverProxies,
+  RECEIVER_PROXIES_FLOATS,
+} from "./desk-proxies";
 import shaderSource from "./folder-shader.wgsl?raw";
 import {
   cachePerDevice,
@@ -12,8 +17,10 @@ import {
   TEXTURE_USAGE,
   UNIFORM_USAGE,
 } from "./gpu";
+import { RECEIVER_SHADOW_WGSL } from "./receiver-shadows";
 
-const FOLDER_FLOATS = 40;
+const FOLDER_HEADER_FLOATS = 40;
+const FOLDER_FLOATS = FOLDER_HEADER_FLOATS + RECEIVER_PROXIES_FLOATS;
 /** Pre-baked static surface map texels per local px. */
 const BAKE_DENSITY = 2;
 /** GPUTextureUsage.TEXTURE_BINDING | RENDER_ATTACHMENT */
@@ -168,7 +175,10 @@ export interface FolderFrame {
   light: { x: number; y: number; z: number };
   pixelHeight: number;
   pixelWidth: number;
+  /** Top height of the folder above z = 0, in local px. */
+  receiverZ: number;
   seed: { x: number; y: number };
+  shadows: readonly LocalShadowProxy[];
   /** The board's colour as hex, taken by tinted materials. */
   tint?: string;
   width: number;
@@ -207,7 +217,10 @@ export interface FolderSurface {
 }
 
 const getPipeline = cachePerDevice(async (gpu) => {
-  const module = await compileShader(gpu.device, shaderSource);
+  const module = await compileShader(
+    gpu.device,
+    `${RECEIVER_SHADOW_WGSL}\n${shaderSource}`
+  );
   const [pipeline, bakePipeline] = await Promise.all([
     createQuadPipeline(gpu, module),
     gpu.device.createRenderPipelineAsync({
@@ -537,12 +550,13 @@ export const attachFolder = async (
         look.rim.back ?? 0,
         look.sparkle ?? 0,
         maxSlope,
-        0,
+        frame.receiverZ,
         glows.length > 0 ? GLOW_RESPONSE : 0,
         logo?.finish.glow ?? 0,
         logo?.finish.metal ?? 0,
         logo?.finish.lightness ?? 0,
       ]);
+      packReceiverProxies(frame.shadows, data, FOLDER_HEADER_FLOATS);
       gpu.device.queue.writeBuffer(buffer, 0, data);
       if (
         !baked ||

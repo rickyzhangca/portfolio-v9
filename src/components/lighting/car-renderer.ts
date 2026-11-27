@@ -1,6 +1,11 @@
 import type { CarGlow } from "./car-glow";
 import shaderSource from "./car-shader.wgsl?raw";
 import {
+  type LocalShadowProxy,
+  packReceiverProxies,
+  RECEIVER_PROXIES_FLOATS,
+} from "./desk-proxies";
+import {
   cachePerDevice,
   compileShader,
   configureCanvas,
@@ -10,8 +15,10 @@ import {
   TEXTURE_USAGE,
   UNIFORM_USAGE,
 } from "./gpu";
+import { RECEIVER_SHADOW_WGSL } from "./receiver-shadows";
 
-const GLOBALS_FLOATS = 32;
+const GLOBALS_HEADER_FLOATS = 32;
+const GLOBALS_FLOATS = GLOBALS_HEADER_FLOATS + RECEIVER_PROXIES_FLOATS;
 /** 6 directional ring lights + zenith + hemispherical ambient sky. */
 const PRT_TILES = 8;
 
@@ -24,6 +31,8 @@ export interface CarMaps {
 }
 
 export interface CarFrame {
+  /** Whether the car draws its wide z = 0 body shadow itself. */
+  drawBodyShadow: boolean;
   /** The car's own lights, in canvas local px. */
   glow: CarGlow["lights"];
   /** Canvas size in local px. */
@@ -34,6 +43,7 @@ export interface CarFrame {
   pixelWidth: number;
   /** The photo's rectangle in the canvas, in local px. */
   rect: readonly [x: number, y: number, width: number, height: number];
+  shadows: readonly LocalShadowProxy[];
   surfaceHeight: number;
   width: number;
 }
@@ -44,7 +54,10 @@ export interface CarSurface {
 }
 
 const getPipeline = cachePerDevice(async (gpu) =>
-  createQuadPipeline(gpu, await compileShader(gpu.device, shaderSource))
+  createQuadPipeline(
+    gpu,
+    await compileShader(gpu.device, `${RECEIVER_SHADOW_WGSL}\n${shaderSource}`)
+  )
 );
 
 // Premultiplied, so the maps' mip levels filter without dark fringes; the
@@ -238,7 +251,7 @@ export const attachCar = async (
         frame.light.x,
         frame.light.y,
         frame.light.z,
-        0,
+        frame.drawBodyShadow ? 1 : 0,
         x - padPx,
         y - padPx,
         width + padPx * 2,
@@ -263,6 +276,7 @@ export const attachCar = async (
           16 + index * 8
         );
       }
+      packReceiverProxies(frame.shadows, data, GLOBALS_HEADER_FLOATS, x, y);
       gpu.device.queue.writeBuffer(buffer, 0, data);
       drawQuad(gpu, canvas, context, pipeline, bindGroup, {
         height: frame.pixelHeight,

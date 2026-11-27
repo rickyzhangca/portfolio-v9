@@ -220,6 +220,7 @@ export const TimecarCard = ({
             maps={maps}
             onFail={handleLitFail}
             onReady={handleLitReady}
+            parked={trip === "parked"}
           />
         ) : null}
       </div>

@@ -207,7 +207,10 @@ export const LitKeycaps = ({
             signal
           );
         },
-        draw: (surface, { height, intensity, light, pixelScale, width }) => {
+        draw: (
+          surface,
+          { height, intensity, light, pixelScale, shadows, width }
+        ) => {
           const current = layout ?? [];
           const size = current[0]?.top[2] ?? 0;
           surface.render({
@@ -234,6 +237,7 @@ export const LitKeycaps = ({
             pixelHeight: Math.round((height + SHADOW_MARGIN * 2) * pixelScale),
             pixelWidth: Math.round((width + SHADOW_MARGIN * 2) * pixelScale),
             roll: size * ROLL_SHARE,
+            shadows,
             width,
           });
         },
@@ -244,6 +248,7 @@ export const LitKeycaps = ({
           onReadyRef.current();
         },
         overhang: SHADOW_MARGIN,
+        receiverHeight: () => layout?.[0]?.thickness ?? 14,
         step: (elapsed) => {
           for (const [index, value] of travel.entries()) {
             travel[index] = ease(value, liftAt(index), LIFT_RATE, elapsed);

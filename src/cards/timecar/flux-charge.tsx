@@ -1,5 +1,5 @@
 import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
-import carLightUrl from "@/assets/timecar/car-light.webp";
+import carLightUrl from "@/assets/timecar/car-light.avif";
 import type { CarGlow } from "@/components/lighting/car-glow";
 import {
   getLampConfig,

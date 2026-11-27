@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { MacbookSticker } from "@/cards/registry";
 import { wakeLamp } from "./desk-lamp";
+import { isDeskShadowPlaneReady, registerDeskCaster } from "./desk-proxies";
 import { runLitSurface } from "./lit-surface";
 import type { LitImage, LitQuad } from "./macbook-renderer";
 
@@ -99,10 +100,39 @@ export const LitMacbook = ({
       }
     };
 
+    // Default MacBook lid aspect ratio (1318 x 908) before the bitmap finishes loading.
+    let lidAspect = 1318 / 908;
+
+    const unregisterCaster = registerDeskCaster(container, () => {
+      const width = container.offsetWidth;
+      const height = container.offsetHeight;
+      if (!(width && height)) {
+        return null;
+      }
+      // Match object-contain exactly so the desk shadow never overhangs the lid.
+      const lidWidth = Math.min(width, height * lidAspect);
+      const lidHeight = lidWidth / lidAspect;
+      return {
+        bottomZ: 0,
+        depth: 1.15,
+        insetX: (width - lidWidth) / 2,
+        insetY: (height - lidHeight) / 2,
+        planeOwned: !focusedRef.current,
+        radius: 16,
+        restZ: LID_LIFT,
+        shape: "box",
+        topZ: lidLift,
+      };
+    });
+
     const stop = runLitSurface({
       attach: async (signal) => {
         const { createMacbookRenderer } = await import("./macbook-renderer");
         const created = await createMacbookRenderer(canvas, images, signal);
+        const [firstSize] = created.sizes;
+        if (firstSize && firstSize.height > 0) {
+          lidAspect = firstSize.width / firstSize.height;
+        }
         created.lost.then((info) => {
           if (!signal.aborted) {
             console.warn("MacBook lighting lost its GPU device", info);
@@ -111,7 +141,10 @@ export const LitMacbook = ({
         });
         return created;
       },
-      draw: (renderer, { height, intensity, light, pixelScale, width }) => {
+      draw: (
+        renderer,
+        { height, intensity, light, pixelScale, shadows, width }
+      ) => {
         const [lidSize] = renderer.sizes;
         if (!lidSize) {
           return;
@@ -141,6 +174,7 @@ export const LitMacbook = ({
         const canvasWidth = width + CANVAS_MARGIN * 2;
         const canvasHeight = height + CANVAS_MARGIN * 2;
         renderer.render({
+          drawDeskShadow: focusedRef.current || !isDeskShadowPlaneReady(),
           height: canvasHeight,
           intensity,
           light: {
@@ -151,6 +185,9 @@ export const LitMacbook = ({
           pixelHeight: Math.round(canvasHeight * pixelScale),
           pixelWidth: Math.round(canvasWidth * pixelScale),
           quads,
+          receiverZ: lidLift,
+          shadowOffset: CANVAS_MARGIN,
+          shadows,
           width: canvasWidth,
         });
       },
@@ -158,6 +195,7 @@ export const LitMacbook = ({
       label: "MacBook lighting",
       onFail: fail,
       onReady: () => callbacksRef.current.onReady(),
+      receiverHeight: () => lidLift,
       overhang: CANVAS_MARGIN,
       step: (elapsed) => {
         let lidTarget = LID_LIFT;
@@ -176,11 +214,12 @@ export const LitMacbook = ({
             elapsed
           );
         }
-        return [lidLift, ...stickerLifts];
+        return [lidLift, isDeskShadowPlaneReady() ? 1 : 0, ...stickerLifts];
       },
     });
 
     return () => {
+      unregisterCaster();
       stop();
       container.removeEventListener("pointerenter", handleEnter);
       container.removeEventListener("pointerleave", handleLeave);

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import screenFontUrl from "@/assets/fonts/matrix-sans/MatrixSansRaster-Regular.woff2?url";
+import { isDeskShadowPlaneReady, registerDeskCaster } from "./desk-proxies";
 import { runLitSurface } from "./lit-surface";
 
 /** Mark the DOM email card's button and screen, which the lit card measures. */
@@ -148,6 +149,16 @@ export const LitEmail = ({ onReady }: LitEmailProps) => {
     let glow = 0;
     let iconOffset = "";
 
+    const unregisterCaster = registerDeskCaster(element, () => ({
+      bottomZ: 0,
+      depth: 0.75,
+      planeOwned: true,
+      radius: Math.max(1, element.offsetHeight / 2),
+      restZ: PILL_HEIGHT + BUTTON_REST,
+      shape: "box",
+      topZ: PILL_HEIGHT + height,
+    }));
+
     const stop = runLitSurface({
       attach: async (signal) => {
         const { attachEmail } = await import("./email-renderer");
@@ -155,15 +166,13 @@ export const LitEmail = ({ onReady }: LitEmailProps) => {
       },
       draw: (
         surface,
-        { height: cardHeight, intensity, light, pixelScale, width }
+        { height: cardHeight, intensity, light, pixelScale, shadows, width }
       ) =>
         surface.render({
           button: box,
           buttonHeight: height,
           buttonRest: BUTTON_REST,
-          screen: screenBox,
-          screenGlow: glow,
-          screenDepth: SCREEN_DEPTH,
+          drawDeskShadow: !isDeskShadowPlaneReady(),
           height: cardHeight,
           intensity,
           light,
@@ -173,12 +182,17 @@ export const LitEmail = ({ onReady }: LitEmailProps) => {
             (cardHeight + SHADOW_MARGIN * 2) * pixelScale
           ),
           pixelWidth: Math.round((width + SHADOW_MARGIN * 2) * pixelScale),
+          screen: screenBox,
+          screenDepth: SCREEN_DEPTH,
+          screenGlow: glow,
+          shadows,
           width,
         }),
       element,
       label: "Email lighting",
       onReady: () => onReadyRef.current(),
       overhang: SHADOW_MARGIN,
+      receiverHeight: PILL_HEIGHT + BUTTON_REST,
       step: (elapsed) => {
         const pressed = pressedAt !== null || performance.now() < releasedAt;
         let target = BUTTON_REST;
@@ -196,11 +210,12 @@ export const LitEmail = ({ onReady }: LitEmailProps) => {
           iconOffset = offset;
           icon.style.translate = offset;
         }
-        return [height, glow];
+        return [height, glow, isDeskShadowPlaneReady() ? 1 : 0];
       },
     });
 
     return () => {
+      unregisterCaster();
       stop();
       icon.style.translate = "";
       address?.removeEventListener("pointerenter", handleScreenEnter);

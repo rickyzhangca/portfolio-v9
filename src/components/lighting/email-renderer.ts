@@ -1,14 +1,22 @@
+import {
+  type LocalShadowProxy,
+  packReceiverProxies,
+  RECEIVER_PROXIES_FLOATS,
+} from "./desk-proxies";
 import shaderSource from "./email-shader.wgsl?raw";
 import {
   cachePerDevice,
   compileShader,
   configureCanvas,
-  createQuadPipeline,
-  drawQuad,
+  getFrameEncoder,
   UNIFORM_USAGE,
 } from "./gpu";
+import { RECEIVER_SHADOW_WGSL } from "./receiver-shadows";
 
-const EMAIL_FLOATS = 20;
+const EMAIL_HEADER_FLOATS = 24;
+const EMAIL_FLOATS = EMAIL_HEADER_FLOATS + RECEIVER_PROXIES_FLOATS;
+/** GPUTextureUsage.TEXTURE_BINDING | RENDER_ATTACHMENT */
+const CACHE_TEXTURE_USAGE = 0x14;
 
 export interface EmailFrame {
   /** The button's box as the DOM draws it, in local px. */
@@ -16,11 +24,8 @@ export interface EmailFrame {
   /** The button's height above the pill now, and at rest. */
   buttonHeight: number;
   buttonRest: number;
-  /** How brightly the screen glows: 0 at rest, 1 under the pointer. */
-  screenGlow: number;
-  /** The screen, as the DOM lays it out, and how far it is set in. */
-  screen: readonly [x: number, y: number, width: number, height: number];
-  screenDepth: number;
+  /** Whether the shader draws the card's own z = 0 desk shadow. */
+  drawDeskShadow: boolean;
   height: number;
   intensity: number;
   light: { x: number; y: number; z: number };
@@ -30,6 +35,12 @@ export interface EmailFrame {
   pillHeight: number;
   pixelHeight: number;
   pixelWidth: number;
+  /** The screen, as the DOM lays it out, and how far it is set in. */
+  screen: readonly [x: number, y: number, width: number, height: number];
+  screenDepth: number;
+  /** How brightly the screen glows: 0 at rest, 1 under the pointer. */
+  screenGlow: number;
+  shadows: readonly LocalShadowProxy[];
   width: number;
 }
 
@@ -38,36 +49,92 @@ export interface EmailSurface {
   render: (frame: EmailFrame) => void;
 }
 
-const getPipeline = cachePerDevice(async (gpu) =>
-  createQuadPipeline(gpu, await compileShader(gpu.device, shaderSource))
-);
+const getPipelines = cachePerDevice(async (gpu) => {
+  const module = await compileShader(
+    gpu.device,
+    `${RECEIVER_SHADOW_WGSL}\n${shaderSource}`
+  );
+  const blend: GPUBlendComponent = {
+    dstFactor: "one-minus-src-alpha",
+    srcFactor: "one",
+  };
+  const [externalPipeline, compositePipeline] = await Promise.all([
+    gpu.device.createRenderPipelineAsync({
+      fragment: {
+        entryPoint: "fs",
+        module,
+        targets: [{ format: "rgba8unorm" }],
+      },
+      layout: "auto",
+      primitive: { topology: "triangle-strip" },
+      vertex: { entryPoint: "vs", module },
+    }),
+    gpu.device.createRenderPipelineAsync({
+      fragment: {
+        entryPoint: "fsComposite",
+        module,
+        targets: [
+          { blend: { alpha: blend, color: blend }, format: gpu.format },
+        ],
+      },
+      layout: "auto",
+      primitive: { topology: "triangle-strip" },
+      vertex: { entryPoint: "vs", module },
+    }),
+  ]);
+  const sampler = gpu.device.createSampler({
+    addressModeU: "clamp-to-edge",
+    addressModeV: "clamp-to-edge",
+    magFilter: "linear",
+    minFilter: "linear",
+  });
+  return { compositePipeline, externalPipeline, sampler };
+});
 
 /**
- * Prepares the canvas that draws the email card's body and its shadow. The
- * context is configured only once nothing can cancel the attachment.
+ * Prepares the canvas that draws the email card's body and its shadow.
+ * Splits external ray-marched lighting (cached in `externalTex`, invalidated
+ * only on lamp, button, or neighbor-proxy changes) from dynamic CRT phosphor
+ * glow (`fsComposite`), so hovering the screen skips the 3D ray-marcher.
  */
 export const attachEmail = async (
   canvas: HTMLCanvasElement,
   signal: AbortSignal
 ): Promise<EmailSurface> => {
-  const { gpu, value: pipeline } = await getPipeline();
+  const {
+    gpu,
+    value: { compositePipeline, externalPipeline, sampler },
+  } = await getPipelines();
   signal.throwIfAborted();
 
   const buffer = gpu.device.createBuffer({
     size: EMAIL_FLOATS * 4,
     usage: UNIFORM_USAGE,
   });
-  const bindGroup = gpu.device.createBindGroup({
+  const externalBindGroup = gpu.device.createBindGroup({
     entries: [{ binding: 0, resource: { buffer } }],
-    layout: pipeline.getBindGroupLayout(0),
+    layout: externalPipeline.getBindGroupLayout(0),
+  });
+  const compositeGlobalsGroup = gpu.device.createBindGroup({
+    entries: [{ binding: 0, resource: { buffer } }],
+    layout: compositePipeline.getBindGroupLayout(0),
   });
   const context = configureCanvas(canvas, gpu);
   const data = new Float32Array(EMAIL_FLOATS);
+
+  let externalTex: GPUTexture | null = null;
+  let externalView: GPUTextureView | null = null;
+  let compositeTexGroup: GPUBindGroup | null = null;
+  let cachedWidth = 0;
+  let cachedHeight = 0;
+  let lastExternalKey = "";
 
   return {
     destroy: () => {
       context.unconfigure();
       buffer.destroy();
+      externalTex?.destroy();
+      externalTex = null;
     },
     render: (frame) => {
       data.set([
@@ -85,12 +152,94 @@ export const attachEmail = async (
         frame.buttonRest,
         frame.screenDepth,
         ...frame.screen,
+        frame.drawDeskShadow ? 1 : 0,
+        0,
+        0,
+        0,
       ]);
+      packReceiverProxies(frame.shadows, data, EMAIL_HEADER_FLOATS);
       gpu.device.queue.writeBuffer(buffer, 0, data);
-      drawQuad(gpu, canvas, context, pipeline, bindGroup, {
-        height: frame.pixelHeight,
-        width: frame.pixelWidth,
-      });
+
+      const resized =
+        !externalTex ||
+        cachedWidth !== frame.pixelWidth ||
+        cachedHeight !== frame.pixelHeight;
+      if (resized) {
+        externalTex?.destroy();
+        externalTex = gpu.device.createTexture({
+          format: "rgba8unorm",
+          size: [frame.pixelWidth, frame.pixelHeight],
+          usage: CACHE_TEXTURE_USAGE,
+        });
+        externalView = externalTex.createView();
+        compositeTexGroup = gpu.device.createBindGroup({
+          entries: [
+            { binding: 0, resource: externalView },
+            { binding: 1, resource: sampler },
+          ],
+          layout: compositePipeline.getBindGroupLayout(1),
+        });
+        cachedWidth = frame.pixelWidth;
+        cachedHeight = frame.pixelHeight;
+        lastExternalKey = "";
+      }
+
+      let proxySig = "";
+      for (const s of frame.shadows) {
+        proxySig += `${Math.round(s.cx * 2)},${Math.round(s.cy * 2)},${Math.round(s.topZ * 2)},${Math.round(s.depthOpacity * 100)};`;
+      }
+      const externalKey = `${frame.pixelWidth}x${frame.pixelHeight}|${frame.intensity.toFixed(3)}|${frame.light.x.toFixed(2)},${frame.light.y.toFixed(2)},${frame.light.z.toFixed(2)}|${frame.buttonHeight.toFixed(3)}|${frame.drawDeskShadow ? 1 : 0}|${proxySig}`;
+
+      if (
+        canvas.width !== frame.pixelWidth ||
+        canvas.height !== frame.pixelHeight
+      ) {
+        canvas.width = frame.pixelWidth;
+        canvas.height = frame.pixelHeight;
+      }
+
+      const sharedEncoder = getFrameEncoder(gpu.device);
+      const encoder = sharedEncoder ?? gpu.device.createCommandEncoder();
+
+      if (externalKey !== lastExternalKey && externalView) {
+        const extPass = encoder.beginRenderPass({
+          colorAttachments: [
+            {
+              clearValue: { a: 0, b: 0, g: 0, r: 0 },
+              loadOp: "clear",
+              storeOp: "store",
+              view: externalView,
+            },
+          ],
+        });
+        extPass.setPipeline(externalPipeline);
+        extPass.setBindGroup(0, externalBindGroup);
+        extPass.draw(4);
+        extPass.end();
+        lastExternalKey = externalKey;
+      }
+
+      if (compositeTexGroup) {
+        const outPass = encoder.beginRenderPass({
+          colorAttachments: [
+            {
+              clearValue: { a: 0, b: 0, g: 0, r: 0 },
+              loadOp: "clear",
+              storeOp: "store",
+              view: context.getCurrentTexture().createView(),
+            },
+          ],
+        });
+        outPass.setPipeline(compositePipeline);
+        outPass.setBindGroup(0, compositeGlobalsGroup);
+        outPass.setBindGroup(1, compositeTexGroup);
+        outPass.draw(4);
+        outPass.end();
+      }
+
+      if (!sharedEncoder) {
+        gpu.device.queue.submit([encoder.finish()]);
+      }
     },
   };
 };

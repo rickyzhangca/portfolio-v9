@@ -27,9 +27,15 @@ struct Email {
   shape: vec4f,
   // The screen, as the DOM lays it out on the top face.
   screen: vec4f,
+  // x: 1 to draw the card's own z = 0 desk shadow, 0 when DeskShadowPlane owns it.
+  shadowFlags: vec4f,
+  // Up to 4 elevated neighbor proxies casting soft shadows onto the email card.
+  casters: array<ShadowCaster, 4>,
 }
 
 @group(0) @binding(0) var<uniform> email: Email;
+@group(1) @binding(0) var externalTex: texture_2d<f32>;
+@group(1) @binding(1) var externalSampler: sampler;
 
 struct VertexOut {
   @builtin(position) position: vec4f,
@@ -190,13 +196,14 @@ fn shadeGlass(p: vec3f, depth: f32, footprint: f32) -> vec3f {
   let l = normalize(lamp - p);
   let falloff = falloffAt(p);
   let shadow = visibility(p, PART_PILL);
+  let rShadow = evalReceiverShadow(p.xy, p.z, lamp, email.casters);
   let nh = max(dot(vec3f(0.0, 0.0, 1.0), normalize(l + VIEW)), 0.0);
   let vignette = mix(0.55, 1.0, smoothstep(0.0, 10.0, depth));
-  // The phosphor's glow, which blooms towards the middle under the pointer.
-  let middle = 1.0 - smoothstep(0.0, rect.z * 0.5, abs(p.x - (rect.x + rect.z * 0.5)));
-  let glow = PHOSPHOR * (0.025 + email.glow * (0.08 + 0.1 * middle)) * vignette;
-  let room = (1.0 - clamp((p.y - rect.y) / rect.w, 0.0, 1.0)) * 0.035;
-  let reflection = (pow(nh, 40.0) * 0.18 + pow(nh, 8.0) * 0.03) * falloff * shadow;
+  // External pass holds only the resting phosphor; hover glow is added cheaply
+  // in fsComposite so hovering the screen never re-runs the 3D ray-marcher.
+  let glow = PHOSPHOR * 0.025 * vignette;
+  let room = (1.0 - clamp((p.y - rect.y) / rect.w, 0.0, 1.0)) * 0.035 * (1.0 - rShadow.y);
+  let reflection = (pow(nh, 40.0) * 0.18 + pow(nh, 8.0) * 0.03) * falloff * shadow * rShadow.x;
   // A 1px dark line every SCANLINE, faded out where it would be finer than
   // the display's pixels.
   let fromLine = abs(fract((p.y - rect.y) / SCANLINE) - 0.5) * SCANLINE;
@@ -319,9 +326,10 @@ fn shadePill(p: vec3f, wall: bool, footprint: f32) -> vec3f {
   let lamp = email.light.xyz;
   let l = normalize(lamp - p);
   let falloff = falloffAt(p);
-  let shadow = visibility(p, PART_PILL);
+  let rShadow = evalReceiverShadow(p.xy, p.z, lamp, email.casters);
+  let shadow = visibility(p, PART_PILL) * rShadow.x;
   // The room's light comes from above, so faces turned down see less.
-  let room = (0.55 + 0.45 * n.z) * occlusion;
+  let room = (0.55 + 0.45 * n.z) * occlusion * (1.0 - rShadow.y);
   let diffuse = max(dot(n, l), 0.0) * falloff * shadow;
   let nh = max(dot(n, normalize(l + VIEW)), 0.0);
   // Soft-touch: a wide, faint sheen of the lamp.
@@ -361,10 +369,11 @@ fn shadeButton(p: vec3f, wall: bool) -> vec3f {
   let lamp = email.light.xyz;
   let l = normalize(lamp - p);
   let falloff = falloffAt(p);
-  let shadow = visibility(p, PART_BUTTON);
+  let rShadow = evalReceiverShadow(p.xy, p.z, lamp, email.casters);
+  let shadow = visibility(p, PART_BUTTON) * rShadow.x;
   let halfway = normalize(l + VIEW);
   let nh = max(dot(n, halfway), 0.0);
-  let room = 0.55 + 0.45 * n.z;
+  let room = (0.55 + 0.45 * n.z) * (1.0 - rShadow.y);
   let diffuse = max(dot(n, l), 0.0) * falloff * shadow;
   // Each tiny dent in the blasted face is a facet tipped its own way.
   let cell = floor(p.xy / 0.7);
@@ -411,6 +420,9 @@ fn hitAt(s: vec2f) -> Hit {
 // Premultiplied colour at screen point s, for what the ray there meets.
 fn shade(s: vec2f, hit: Hit, footprint: f32) -> vec4f {
   if (hit.part == PART_DESK) {
+    if (email.shadowFlags.x < 0.5) {
+      return vec4f(0.0);
+    }
     let shadow = min(deskShadow(vec3f(s, 0.0)) * SHADOW_DEPTH, 1.0);
     return vec4f(SHADOW_TINT * shadow, shadow);
   }
@@ -445,4 +457,33 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     sum += shade(in.local + offset, hits[i], footprint);
   }
   return sum * 0.25;
+}
+
+// Cheap composite pass: samples the cached external lighting texture and adds
+// dynamic CRT phosphor glow over the glass screen so hover glow animations
+// never re-run the ray-marched external lighting pass.
+@fragment
+fn fsComposite(in: VertexOut) -> @location(0) vec4f {
+  let footprint = max(fwidth(in.local.x), fwidth(in.local.y));
+  let margin = email.light.w;
+  let uv = (in.local + vec2f(margin)) / (email.size + vec2f(margin * 2.0));
+  var out = textureSampleLevel(externalTex, externalSampler, uv, 0.0);
+  if (email.glow <= 0.001) {
+    return out;
+  }
+  let rect = screenRect();
+  let p = vec2f(in.local.x, in.local.y + pillHeight());
+  let depth = -sdRoundRect(p, rect, screenRadius()) - SCREEN_WALL;
+  let glass = smoothstep(-0.5, 0.5, depth);
+  if (glass <= 0.0) {
+    return out;
+  }
+  let vignette = mix(0.55, 1.0, smoothstep(0.0, 10.0, depth));
+  let middle = 1.0 - smoothstep(0.0, rect.z * 0.5, abs(p.x - (rect.x + rect.z * 0.5)));
+  let fromLine = abs(fract((p.y - rect.y) / SCANLINE) - 0.5) * SCANLINE;
+  let line = 1.0 - smoothstep(0.5 - footprint * 0.5, 0.5 + footprint * 0.5, fromLine);
+  let scan = 1.0 - 0.45 * line * smoothstep(1.0, 2.0, SCANLINE / footprint);
+  let boost = PHOSPHOR * email.glow * (0.08 + 0.1 * middle) * vignette * scan * glass;
+  out = vec4f(min(out.rgb + boost, vec3f(out.a)), out.a);
+  return out;
 }

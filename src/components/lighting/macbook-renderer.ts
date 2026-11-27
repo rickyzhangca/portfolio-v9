@@ -1,4 +1,9 @@
 import {
+  type LocalShadowProxy,
+  packReceiverProxies,
+  RECEIVER_PROXIES_FLOATS,
+} from "./desk-proxies";
+import {
   cachePerDevice,
   compileShader,
   configureCanvas,
@@ -8,6 +13,7 @@ import {
   UNIFORM_USAGE,
 } from "./gpu";
 import shaderSource from "./macbook-shader.wgsl?raw";
+import { RECEIVER_SHADOW_WGSL } from "./receiver-shadows";
 
 export interface LitImage {
   kind: "lid" | "sticker";
@@ -26,6 +32,8 @@ export interface LitQuad {
 }
 
 export interface MacbookFrame {
+  /** Whether the lid draws its own z = 0 shadow (true when focused or plane unavailable). */
+  drawDeskShadow: boolean;
   /** Canvas size in local (untransformed CSS) px. */
   height: number;
   intensity: number;
@@ -34,6 +42,11 @@ export interface MacbookFrame {
   pixelWidth: number;
   /** One per image, in the order the renderer was created with. */
   quads: LitQuad[];
+  /** Lid top height above z = 0 in local px. */
+  receiverZ: number;
+  /** Canvas margin offset to shift container-local proxies into canvas space. */
+  shadowOffset: number;
+  shadows: readonly LocalShadowProxy[];
   width: number;
 }
 
@@ -45,7 +58,8 @@ export interface MacbookRenderer {
   sizes: { height: number; width: number }[];
 }
 
-const GLOBALS_FLOATS = 8;
+const GLOBALS_HEADER_FLOATS = 12;
+const GLOBALS_FLOATS = GLOBALS_HEADER_FLOATS + RECEIVER_PROXIES_FLOATS;
 const QUAD_FLOATS = 12;
 /** GPUTextureUsage.TEXTURE_BINDING | RENDER_ATTACHMENT */
 const BAKE_TEXTURE_USAGE = 0x14;
@@ -99,7 +113,10 @@ const createPaddedTexture = async (device: GPUDevice, src: string) => {
 };
 
 const getPipelines = cachePerDevice(async (gpu) => {
-  const module = await compileShader(gpu.device, shaderSource);
+  const module = await compileShader(
+    gpu.device,
+    `${RECEIVER_SHADOW_WGSL}\n${shaderSource}`
+  );
   const blend: GPUBlendComponent = {
     dstFactor: "one-minus-src-alpha",
     srcFactor: "one",
@@ -269,7 +286,18 @@ export const createMacbookRenderer = async (
       frame.light.y,
       frame.light.z,
       0,
+      frame.receiverZ,
+      frame.drawDeskShadow ? 1 : 0,
+      0,
+      0,
     ]);
+    packReceiverProxies(
+      frame.shadows,
+      globals,
+      GLOBALS_HEADER_FLOATS,
+      frame.shadowOffset,
+      frame.shadowOffset
+    );
     gpu.device.queue.writeBuffer(globalsBuffer, 0, globals);
 
     for (const [index, quad] of frame.quads.entries()) {

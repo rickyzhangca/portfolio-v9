@@ -35,13 +35,15 @@ struct Folder {
   // w: rim catch-light.
   shading: vec4f,
   // x: glint on the rim facing away (glass), y: metal grain sparkle,
-  // z: baked static-slope encoding range, w: unused.
+  // z: baked static-slope encoding range, w: folder top height above z = 0.
   effects: vec4f,
   // How brightly coloured light answers the lamp: x the board's glows,
   // y the logo's own colour. z: how much the logo is metal leaf (hot foil),
   // w: how much its relief follows the artwork's lightness (a deboss whose
   // dark parts stay level with the board).
   response: vec4f,
+  // Up to 4 elevated neighbor proxies casting soft shadows onto this folder.
+  casters: array<ShadowCaster, 4>,
 }
 
 @group(0) @binding(0) var<uniform> folder: Folder;
@@ -343,14 +345,16 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   let flatLight = normalize(lamp - vec3f(p, 0.0));
   // A distant lamp lights the folder less, so its relief shows less.
   let falloff = 1.0 / (1.0 + pow(length(toLamp) / (lamp.z * 1.9), 2.0));
+  let rShadow = evalReceiverShadow(p, folder.effects.w + h, lamp, folder.casters);
 
   let mark = logoAt(p, 0.0);
   let leaf = folder.response.z * mark.a;
 
   // The change in light against a flat panel, not their ratio, which
   // explodes under grazing light.
-  let delta = max(dot(n, l), 0.0) - flatLight.z;
+  let delta = (max(dot(n, l), 0.0) - flatLight.z) * rShadow.x;
   var tone = clamp(folder.shading.y + delta * folder.shading.x * falloff, 0.0, 1.0);
+  tone *= 1.0 - rShadow.y;
   if (surfaceIs(5.0)) {
     // Darker strands in the pulp.
     tone *= 1.0 - baked.b * 0.07;
@@ -363,7 +367,7 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     let toward = normalize(l.xy + vec2f(1e-5)) * RECESS_SHADOW_REACH
       * clamp(length(l.xy) / max(l.z, 0.2), 0.3, 1.0);
     let wall = markDepth(logoAt(p + toward, 1.0));
-    let occlusion = max(here - around, 0.0) * 0.18 + max(here - wall, 0.0) * 0.22 * falloff;
+    let occlusion = max(here - around, 0.0) * 0.18 + max(here - wall, 0.0) * 0.22 * falloff * rShadow.x;
     tone *= 1.0 - occlusion;
   }
   // Metal leaf away from the light reads a little deeper than ink; it
@@ -423,7 +427,7 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   }
 
   let darken = clamp((1.0 - tone) * folder.intensity, 0.0, 1.0);
-  let lightRgb = clamp(added * falloff * folder.intensity, vec3f(0.0), vec3f(1.0));
+  let lightRgb = clamp(added * falloff * rShadow.x * folder.intensity, vec3f(0.0), vec3f(1.0));
   let bright = max(lightRgb.r, max(lightRgb.g, lightRgb.b));
   let alpha = clamp(max(darken, bright), 0.0, 1.0);
   return vec4f(min(lightRgb, vec3f(alpha)), alpha);

@@ -8,6 +8,8 @@ interface FolderBackProps {
   color?: string;
   image?: string;
   size: { height: number; width: number };
+  /** True while the folder is closed and covered by the front panel. */
+  tucked?: boolean;
 }
 
 /** Corner radius of the folder outline (FOLDER_SHAPE_PATH), in its units. */
@@ -18,12 +20,18 @@ const OUTLINE_RADIUS = 38.4;
  * seen from inside and in the cover's shade, so the papers sit in the folder
  * rather than on the desk, and the thumb notch shows the inside.
  */
-export const FolderBack = ({ color, image, size }: FolderBackProps) => {
+export const FolderBack = ({
+  color,
+  image,
+  size,
+  tucked = false,
+}: FolderBackProps) => {
   const sources = image ? getResponsiveImageSources(image) : null;
   return (
     <div
       className="pointer-events-none absolute top-0 left-0"
       data-lamp-shadow={LAMP_LIFT.folderBack}
+      data-lamp-tucked={tucked ? "" : undefined}
       style={{ height: size.height, width: size.width }}
     >
       <LampSprite outline="box" />

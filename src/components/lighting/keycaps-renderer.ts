@@ -1,4 +1,8 @@
-import shaderSource from "./keycaps-shader.wgsl?raw";
+import {
+  type LocalShadowProxy,
+  packReceiverProxies,
+  RECEIVER_PROXIES_FLOATS,
+} from "./desk-proxies";
 import {
   cachePerDevice,
   compileShader,
@@ -8,12 +12,15 @@ import {
   drawQuad,
   UNIFORM_USAGE,
 } from "./gpu";
+import shaderSource from "./keycaps-shader.wgsl?raw";
+import { RECEIVER_SHADOW_WGSL } from "./receiver-shadows";
 
 /** Caps the shader's uniform holds (keycaps-shader.wgsl). */
 export const MAX_KEYCAPS = 12;
 const HEADER_FLOATS = 12;
 const CAP_FLOATS = 16;
-const SCENE_FLOATS = HEADER_FLOATS + CAP_FLOATS * MAX_KEYCAPS;
+const CAPS_END_FLOATS = HEADER_FLOATS + CAP_FLOATS * MAX_KEYCAPS;
+const SCENE_FLOATS = CAPS_END_FLOATS + RECEIVER_PROXIES_FLOATS;
 /** Glyph texels on a side: the prints' own size, one texel per image px. */
 const GLYPH_TEXELS = 288;
 
@@ -58,6 +65,7 @@ export interface KeycapsFrame {
   pixelWidth: number;
   /** The radius the top rolls over into the sides with. */
   roll: number;
+  shadows: readonly LocalShadowProxy[];
   width: number;
 }
 
@@ -69,7 +77,7 @@ export interface KeycapsSurface {
 const getPipeline = cachePerDevice(async (gpu) => ({
   pipeline: await createQuadPipeline(
     gpu,
-    await compileShader(gpu.device, shaderSource)
+    await compileShader(gpu.device, `${RECEIVER_SHADOW_WGSL}\n${shaderSource}`)
   ),
   sampler: gpu.device.createSampler({
     magFilter: "linear",
@@ -172,6 +180,7 @@ export const attachKeycaps = async (
           HEADER_FLOATS + index * CAP_FLOATS
         );
       }
+      packReceiverProxies(frame.shadows, data, CAPS_END_FLOATS);
       gpu.device.queue.writeBuffer(buffer, 0, data);
       drawQuad(gpu, canvas, context, pipeline, bindGroup, {
         height: frame.pixelHeight,

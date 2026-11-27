@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { wakeLamp } from "./desk-lamp";
+import { isDeskShadowPlaneReady, registerDeskCaster } from "./desk-proxies";
 import type { KeyboardLayout } from "./keyboard-renderer";
 import { runLitSurface } from "./lit-surface";
 
@@ -300,16 +301,30 @@ export const LitKeyboard = ({ mode, onReady }: LitKeyboardProps) => {
       velocity: 0,
     };
 
+    const unregisterCaster = registerDeskCaster(element, () => ({
+      bottomZ: 0,
+      depth: 1.05,
+      planeOwned: true,
+      radius: byLook(look, (shape) => shape.chassis),
+      restZ: layout.depth + byLook(look, (shape) => shape.rest),
+      shape: "box",
+      topZ: layout.depth + byLook(look, (shape) => shape.rest),
+    }));
+
     const stop = runLitSurface({
       attach: async (signal) => {
         const { attachKeyboard } = await import("./keyboard-renderer");
         return attachKeyboard(canvas, legends as SVGSVGElement[], signal);
       },
-      draw: (surface, { height, intensity, light, pixelScale, width }) =>
+      draw: (
+        surface,
+        { height, intensity, light, pixelScale, shadows, width }
+      ) =>
         surface.render({
           capRadius: byLook(look, (shape) => shape.cap),
           chassisRadius: byLook(look, (shape) => shape.chassis),
           dish: byLook(look, (shape) => shape.dish),
+          drawDeskShadow: !isDeskShadowPlaneReady(),
           height,
           intensity,
           knobTravel: knob.position,
@@ -319,6 +334,7 @@ export const LitKeyboard = ({ mode, onReady }: LitKeyboardProps) => {
           mode: look,
           pixelHeight: Math.round((height + SHADOW_MARGIN * 2) * pixelScale),
           pixelWidth: Math.round((width + SHADOW_MARGIN * 2) * pixelScale),
+          shadows,
           taper: byLook(look, (shape) => shape.taper),
           travel,
           trough: byLook(look, (shape) => shape.trough),
@@ -328,6 +344,7 @@ export const LitKeyboard = ({ mode, onReady }: LitKeyboardProps) => {
       label: "Keyboard lighting",
       onReady: () => onReadyRef.current(),
       overhang: SHADOW_MARGIN,
+      receiverHeight: () => layout.depth + byLook(look, (shape) => shape.rest),
       step: (elapsed) => {
         const now = performance.now();
         look = ease(look, STOPS[modeRef.current], MODE_RATE, elapsed);
@@ -347,11 +364,17 @@ export const LitKeyboard = ({ mode, onReady }: LitKeyboardProps) => {
             elapsed
           );
         }
-        return [...travel, look, knob.position];
+        return [
+          ...travel,
+          look,
+          knob.position,
+          isDeskShadowPlaneReady() ? 1 : 0,
+        ];
       },
     });
 
     return () => {
+      unregisterCaster();
       stop();
       for (const remove of listeners) {
         remove();

@@ -464,6 +464,7 @@ export const CardStack = ({
       )}
       data-card-stack-id={stack.id}
       data-expanded={isExpanded}
+      data-lamp-dragging={isDragging ? "" : undefined}
       onMouseDown={handleMouseDown}
       onTouchStart={handleMouseDown}
       ref={setRootRef}
@@ -527,6 +528,7 @@ export const CardStack = ({
                       height: coverWithSize.size.height ?? 340,
                       width: coverWithSize.size.width ?? 240,
                     }}
+                    tucked={!isExpanded}
                   />
                 </motion.div>
               </motion.div>
@@ -557,6 +559,7 @@ export const CardStack = ({
                 data-lamp-shadow={
                   isDragging ? LAMP_LIFT.dragged : LAMP_LIFT.card
                 }
+                data-lamp-shape="folder"
                 // The scene's entrance moves the whole item; see canvas-item.
                 initial={false}
                 key={coverWithSize.id}
@@ -802,6 +805,7 @@ export const CardStack = ({
                   }}
                   aria-hidden={!isExpanded}
                   className={tw("absolute top-0 left-0 will-change-transform")}
+                  data-lamp-tucked={isExpanded ? undefined : ""}
                   inert={!isExpanded}
                   initial={
                     index < COLLAPSED_VISIBLE_COUNT ? false : collapsedStackPose

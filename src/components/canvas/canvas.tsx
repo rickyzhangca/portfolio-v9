@@ -2,6 +2,7 @@ import { XIcon } from "@phosphor-icons/react";
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
 import { useAtomValue } from "jotai";
 import {
+  type ComponentType,
   lazy,
   Suspense,
   useCallback,
@@ -17,15 +18,14 @@ import {
   TransformWrapper,
 } from "react-zoom-pan-pinch";
 import { getInteractionPolicy } from "@/cards/registry";
-import { AboutModal } from "@/components/about/about-modal";
-import { ArticleModal } from "@/components/articles/article-modal";
+import type { DocumentModalsProps } from "@/components/documents/document-modals";
 import {
   hideLampScene,
   holdLampShadows,
   pauseLamp,
+  wakeLamp,
 } from "@/components/lighting/desk-lamp";
 import { watchLampScene } from "@/components/lighting/lamp-scene";
-import { ResumeModal } from "@/components/resume/resume-modal";
 import {
   deskLampAtom,
   fanConfigAtom,
@@ -36,6 +36,7 @@ import {
   useCanvasEnvironment,
 } from "@/context/canvas-layout";
 import { useCanvasSession } from "@/context/canvas-session";
+import { whenPageIdle } from "@/hooks/page-idle";
 import { useCanvasEntrance } from "@/hooks/use-canvas-entrance";
 import {
   type ActiveDocument,
@@ -58,7 +59,6 @@ import {
 } from "@/hooks/use-viewport-config";
 import { ENTRANCE_DURATION_MS, getEntranceDelays } from "@/lib/canvas-entrance";
 import { type CanvasLayout, DESKTOP_CANVAS_LAYOUT } from "@/lib/canvas-layout";
-import { getDocumentLayoutId } from "@/lib/document-motion";
 import { getCompactPanBounds, type PanBounds } from "@/lib/pan-bounds";
 import {
   computeRepulsionOffsets,
@@ -93,6 +93,19 @@ const DeskLampRoom = lazy(() =>
   }))
 );
 
+type DocumentModalsComponent = ComponentType<DocumentModalsProps>;
+let documentModalsPromise: Promise<DocumentModalsComponent> | undefined;
+let cachedDocumentModals: DocumentModalsComponent | null = null;
+const loadDocumentModals = () => {
+  documentModalsPromise ??= import(
+    "@/components/documents/document-modals"
+  ).then((module) => {
+    cachedDocumentModals = module.DocumentModals;
+    return module.DocumentModals;
+  });
+  return documentModalsPromise;
+};
+
 /** A long press would open the browser's image and text menu over the canvas. */
 const suppressTouchContextMenu = (event: Event) => {
   if (!(event.target instanceof Element && event.target.closest("a[href]"))) {
@@ -123,7 +136,43 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
   const [draggingItemId, setDraggingItemId] = useState<string | null>(null);
   const isDragging = draggingItemId !== null;
   const [activeDocument, setActiveDocument] = useState<ActiveDocument>(null);
+  const [DocumentModals, setDocumentModals] =
+    useState<DocumentModalsComponent | null>(() => cachedDocumentModals);
   const session = useCanvasSession();
+
+  // Prewarm document modals once the first view settles (or immediately if a
+  // modal opens before idle), keeping `@base-ui/react/dialog` out of initial JS.
+  useEffect(() => {
+    if (DocumentModals) {
+      return;
+    }
+    let cancelled = false;
+    const warm = () => {
+      loadDocumentModals()
+        .then((component) => {
+          if (!cancelled) {
+            setDocumentModals(() => component);
+          }
+        })
+        .catch(() => {
+          // Retried if a modal opens later.
+        });
+    };
+    if (activeDocument !== null || session.articleOpen) {
+      warm();
+    } else {
+      whenPageIdle()
+        .then(() => {
+          if (!cancelled) {
+            warm();
+          }
+        })
+        .catch(() => undefined);
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [DocumentModals, activeDocument, session.articleOpen]);
   useIgnoreSyntheticMouseEvents();
   const fanConfig = useAtomValue(fanConfigAtom);
   const repulsionConfig = useAtomValue(repulsionConfigAtom);
@@ -148,6 +197,7 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
   // shadows as the room dims.
   const [haveLampShadowsCast, setLampShadowsCast] = useState(false);
   const handleLampShadowsCast = useCallback(() => setLampShadowsCast(true), []);
+  const shadowHostRef = useRef<HTMLDivElement | null>(null);
   // A lamp coming on holds the first view until it has cast its shadows, so
   // they rise with the cards instead of appearing once they have settled.
   const isLampComing =
@@ -362,6 +412,7 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
     (ref: ReactZoomPanPinchRef) => {
       viewport.onTransformed(ref);
       positionDofBackdrops(ref.state);
+      wakeLamp();
     },
     [positionDofBackdrops, viewport]
   );
@@ -417,12 +468,18 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
   return (
     <LayoutGroup>
       <div
-        className="h-full w-full overflow-clip"
+        className="relative h-full w-full overflow-clip"
         data-entrance={entrance === "done" ? undefined : entrance}
         onPointerDownCapture={interaction.cancelLayoutCorrection}
         onWheelCapture={interaction.cancelLayoutCorrection}
         ref={viewport.containerRef}
       >
+        {/* Unified z = 0 bare-desk shadow plane sits behind all cards. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-0"
+          ref={shadowHostRef}
+        />
         <TransformWrapper
           centerOnInit={false}
           doubleClick={{ disabled: true, mode: "zoomIn" }}
@@ -448,7 +505,7 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
             <>
               <TransformComponent
                 contentClass="relative !w-full !h-full"
-                wrapperClass="!w-full !h-full !overflow-clip touch-none [&_img]:[-webkit-touch-callout:none]"
+                wrapperClass="relative z-10 !w-full !h-full !overflow-clip touch-none [&_img]:[-webkit-touch-callout:none]"
               >
                 {Array.from(state.items.values()).map((item, itemIndex) => (
                   <CanvasItemRenderer
@@ -559,7 +616,10 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
               </TransformComponent>
               {isLampOn ? (
                 <Suspense fallback={null}>
-                  <DeskLampRoom onShadowsCast={handleLampShadowsCast} />
+                  <DeskLampRoom
+                    onShadowsCast={handleLampShadowsCast}
+                    shadowHostRef={shadowHostRef}
+                  />
                 </Suspense>
               ) : null}
               {/* Phones keep one bounded column: nothing to tune or reset. */}
@@ -611,36 +671,13 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
             </>
           )}
         </TransformWrapper>
-        <ResumeModal
-          data={
-            activeItem?.kind === "single" && activeItem.card.kind === "resume"
-              ? activeItem.card.content
-              : undefined
-          }
-          isOpen={interaction.activeDocument?.kind === "resume"}
-          layoutId={
-            activeDocument?.kind === "resume"
-              ? getDocumentLayoutId(
-                  activeDocument.itemId,
-                  activeDocument.cardId
-                )
-              : undefined
-          }
-          onClose={interaction.closeDocument}
-        />
-        <AboutModal
-          isOpen={interaction.activeDocument?.kind === "about"}
-          layoutId={
-            activeDocument?.kind === "about"
-              ? getDocumentLayoutId(
-                  activeDocument.itemId,
-                  activeDocument.cardId
-                )
-              : undefined
-          }
-          onClose={interaction.closeDocument}
-        />
-        <ArticleModal />
+        {DocumentModals ? (
+          <DocumentModals
+            activeDocument={interaction.activeDocument}
+            activeItem={activeItem}
+            onClose={interaction.closeDocument}
+          />
+        ) : null}
       </div>
     </LayoutGroup>
   );

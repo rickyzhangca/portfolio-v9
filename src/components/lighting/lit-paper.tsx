@@ -2,7 +2,8 @@ import { useAtomValue } from "jotai";
 import { useEffect, useRef, useState } from "react";
 import { deskLampAtom } from "@/context/atoms";
 import { wakeLamp } from "./desk-lamp";
-import { LAMP_SHADOW_ATTRIBUTE } from "./lamp-shadows";
+import { getLiveCasterHeight } from "./desk-proxies";
+import { LAMP_LIFT, LAMP_SHADOW_ATTRIBUTE } from "./lamp-shadows";
 import { runLitSurface } from "./lit-surface";
 import type { PaperTexture } from "./paper-renderer";
 import { startLazily } from "./start-lazily";
@@ -189,13 +190,28 @@ const LitPaper = ({
     );
     const curlLift = between(...stock.curlLift) * curlScale;
 
+    const readReceiverHeight = () => {
+      const caster =
+        element.closest<HTMLElement>(`[${LAMP_SHADOW_ATTRIBUTE}]`) ??
+        element.querySelector<HTMLElement>(
+          `:scope > [${LAMP_SHADOW_ATTRIBUTE}]`
+        );
+      const base = caster
+        ? (Number(caster.getAttribute(LAMP_SHADOW_ATTRIBUTE)) || 0) + 0.8
+        : LAMP_LIFT.card + 0.8;
+      return getLiveCasterHeight(caster, base);
+    };
+
     return runLitSurface({
       attach: async (signal) => {
         const { attachPaper } = await import("./paper-renderer");
         return attachPaper(canvas, gloss, signal);
       },
       canvases: (stock.shade ? 1 : 0) + (stock.gloss > 0 ? 1 : 0),
-      draw: (surface, { height, intensity, light, pixelScale, width }) =>
+      draw: (
+        surface,
+        { height, intensity, light, pixelScale, shadows, width }
+      ) =>
         surface.render({
           curl: curlLift,
           curlCorner: { x: corner.x * width, y: corner.y * height },
@@ -211,8 +227,10 @@ const LitPaper = ({
           pixelHeight: Math.round((height + SHADOW_MARGIN * 2) * pixelScale),
           pixelWidth: Math.round((width + SHADOW_MARGIN * 2) * pixelScale),
           radius,
+          receiverZ: readReceiverHeight(),
           relief: RELIEF,
           seed,
+          shadows,
           texture: stock.texture,
           width,
         }),
@@ -225,6 +243,7 @@ const LitPaper = ({
       onReady: () => setReady(true),
       overhang: SHADOW_MARGIN,
       prominence: () => (coveredRef.current ? COVERED_PROMINENCE : 1),
+      receiverHeight: readReceiverHeight,
     });
   }, [radius, shouldMountSurface, stock]);
 

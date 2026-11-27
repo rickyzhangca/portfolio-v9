@@ -1,6 +1,7 @@
 import type { MotionValue } from "framer-motion";
 import { type RefObject, useEffect, useRef } from "react";
 import type { BadgeShape } from "./badge-renderer";
+import { isDeskShadowPlaneReady, registerDeskCaster } from "./desk-proxies";
 import { LAMP_LIFT } from "./lamp-shadows";
 import { runLitSurface } from "./lit-surface";
 
@@ -75,15 +76,30 @@ export const LitBadge = ({
     let angle = 0;
     let front = 0;
 
+    const isFlipping = () => Math.abs(Math.sin((angle * Math.PI) / 180)) > 0.04;
+    const unregisterCaster = registerDeskCaster(element, () => ({
+      bottomZ: Math.max(0, lift - 5),
+      depth: 0.9,
+      planeOwned: !isFlipping(),
+      radius: Math.max(1, element.offsetWidth / 2),
+      restZ: LAMP_LIFT.card + 5,
+      shape: "circle",
+      topZ: lift + 5,
+    }));
+
     const stop = runLitSurface({
       attach: async (signal) => {
         const { attachBadge } = await import("./badge-renderer");
         return attachBadge(canvas, photos, signal);
       },
-      draw: (surface, { height, intensity, light, pixelScale, width }) =>
+      draw: (
+        surface,
+        { height, intensity, light, pixelScale, shadows, width }
+      ) =>
         surface.render({
           angle: (angle * Math.PI) / 180,
           back: (front + 1) % photos.length,
+          drawDeskShadow: isFlipping() || !isDeskShadowPlaneReady(),
           front,
           height,
           intensity,
@@ -93,6 +109,7 @@ export const LitBadge = ({
           perspective: PERSPECTIVE,
           pixelHeight: Math.round((height + SHADOW_MARGIN * 2) * pixelScale),
           pixelWidth: Math.round((width + SHADOW_MARGIN * 2) * pixelScale),
+          shadows,
           shape: badgeShape(width),
           width,
         }),
@@ -100,6 +117,7 @@ export const LitBadge = ({
       label: "Badge lighting",
       onReady: () => onReadyRef.current(),
       overhang: SHADOW_MARGIN,
+      receiverHeight: () => lift + 5,
       step: (elapsed) => {
         angle = rotation.get();
         front = indexRef.current;
@@ -108,11 +126,12 @@ export const LitBadge = ({
           (isHovered ? HOVER_LIFT : 0) +
           Math.abs(Math.sin((angle * Math.PI) / 180)) * FLIP_LIFT;
         lift += (target - lift) * (1 - Math.exp(-elapsed * LIFT_RATE));
-        return [angle, lift, front];
+        return [angle, lift, front, isDeskShadowPlaneReady() ? 1 : 0];
       },
     });
 
     return () => {
+      unregisterCaster();
       stop();
       element.removeEventListener("pointerenter", handleEnter);
       element.removeEventListener("pointerleave", handleLeave);

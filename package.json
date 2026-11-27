@@ -17,7 +17,8 @@
     "preview": "vite preview --outDir dist/client",
     "test": "pnpm content:generate && vitest run",
     "test:e2e": "playwright test",
-    "test:perf": "playwright test --config=playwright.performance.config.ts"
+    "test:perf": "playwright test --config=playwright.performance.config.ts",
+    "test:perf:lamp": "node perf/lamp-gpu-bench.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

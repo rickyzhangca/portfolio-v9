@@ -14,7 +14,7 @@ import timecarImage from "@/assets/timecar/delorean.webp";
 import timecarImage2x from "@/assets/timecar/delorean-2x.webp";
 import timecarSurface from "@/assets/timecar/delorean-material.webp";
 import timecarNormal from "@/assets/timecar/delorean-normal.webp";
-import timecarPrt from "@/assets/timecar/delorean-prt.webp";
+import timecarPrt from "@/assets/timecar/delorean-prt.avif";
 import { ABOUT_CARD_SIZE } from "@/cards/about/about-data";
 import { RESUME_CARD_SIZE, resumeData } from "@/cards/resume/resume-data";
 import { PROFILE_LINKS } from "@/lib/site";

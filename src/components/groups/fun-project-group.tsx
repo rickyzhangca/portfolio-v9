@@ -368,6 +368,7 @@ export const FunProjectGroup = ({
       )}
       data-expanded={isExpanded}
       data-fun-stack-id={item.id}
+      data-lamp-dragging={isDragging ? "" : undefined}
       data-layout-ready={isContentLayoutReady && allContentCardsMeasured}
       onMouseDown={handleMouseDown}
       onTouchStart={handleMouseDown}

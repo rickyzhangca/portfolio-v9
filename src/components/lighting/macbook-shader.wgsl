@@ -9,6 +9,10 @@ struct Globals {
   time: f32,
   // xyz: lamp position in local px (z is height above the desk).
   light: vec4f,
+  // x: lid top height above z = 0 in local px, y: 1 to draw lid's z = 0 desk shadow.
+  shadowParams: vec4f,
+  // Up to 4 elevated neighbor proxies casting soft shadows onto the lid & stickers.
+  casters: array<ShadowCaster, 4>,
 }
 
 struct Quad {
@@ -216,14 +220,19 @@ fn lidColor(p: vec2f, base: vec4f) -> vec3f {
   let satin = pow(nh, 22.0);
 
   let albedo = base.rgb * (1.0 + grain * 0.012 * (1.0 - logo));
-  var color = albedo * (0.84 + 0.24 * diffuse * falloff);
-  color += LAMP_COLOR * falloff * sheen * 0.05;
-  color += LAMP_COLOR * logo * satin * 0.1 * falloff;
+  let rShadow = evalReceiverShadow(p, g.shadowParams.x, lamp, g.casters);
+  let roomFill = 0.84 * (1.0 - rShadow.y);
+  let directLight = 0.24 * diffuse * falloff * rShadow.x;
+  var color = albedo * (roomFill + directLight);
+  color += LAMP_COLOR * falloff * sheen * 0.05 * rShadow.x;
+  color += LAMP_COLOR * logo * satin * 0.1 * falloff * rShadow.x;
   // Rim catch-light on the bevel facing the lamp.
   let rimSlope = normalSlope * (1.0 - logo);
   let rim = clamp(dot(normalize(rimSlope + vec2f(1e-5)), normalize(l.xy + vec2f(1e-5))), 0.0, 1.0)
     * min(length(rimSlope) / 0.45, 1.0);
-  color += LAMP_COLOR * rim * 0.1 * falloff;
+  color += LAMP_COLOR * rim * 0.1 * falloff * rShadow.x;
+  // Subtle cool tint matching DeskShadowPlane where shadowed.
+  color = mix(color, SHADOW_TINT * 0.55 + color * 0.45, rShadow.y * 0.45);
   return color;
 }
 
@@ -242,9 +251,11 @@ fn stickerColor(p: vec2f, base: vec4f) -> vec3f {
   let h = normalize(l + vec3f(0.0, 0.0, 1.0));
   let falloff = 1.0 / (1.0 + pow(dist / (lamp.z * 1.9), 2.0));
   let nh = max(dot(n, h), 0.0);
+  let rShadow = evalReceiverShadow(p, g.shadowParams.x + q.lift, lamp, g.casters);
 
-  var color = base.rgb * (0.88 + 0.18 * (dot(n, l) * 0.5 + 0.5) * falloff);
-  color += LAMP_COLOR * pow(nh, 70.0) * 0.45 * falloff;
+  let roomFill = 0.88 * (1.0 - rShadow.y);
+  var color = base.rgb * (roomFill + 0.18 * (dot(n, l) * 0.5 + 0.5) * falloff * rShadow.x);
+  color += LAMP_COLOR * pow(nh, 70.0) * 0.45 * falloff * rShadow.x;
   return color;
 }
 
@@ -261,10 +272,11 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   }
   let isSticker = q.kind > 0.5;
   // A laptop lifted toward the camera casts a wider, softer, fainter shadow on
-  // the distant desk below.
-  let lidStrength = 0.24 / (1.0 + max(q.lift - 24.0, 0.0) * 0.015);
+  // the distant desk below. When DeskShadowPlane owns the z = 0 shadow, skip
+  // the lid's own desk shadow (stickers still cast onto the lid).
+  let lidStrength = 0.24 / (1.0 + max(q.lift - 24.0, 0.0) * 0.015) * g.shadowParams.y;
   let strength = select(lidStrength, 0.22, isSticker);
-  let shadow = shadowAt(p, q.lift, strength, isSticker);
+  let shadow = select(0.0, shadowAt(p, q.lift, strength, isSticker), strength > 0.001);
   let rgb = mix(base.rgb, lit, g.intensity);
   // Premultiplied: the image over its own cool shadow.
   let tinted = (1.0 - base.a) * min(shadow * SHADOW_DEPTH, 1.0);

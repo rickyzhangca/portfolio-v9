@@ -71,6 +71,23 @@ describe("demand-driven lamp", () => {
     expect(frames.size).toBe(0);
   });
 
+  it("runs early, normal, and late phases in deterministic order regardless of registration order", () => {
+    const order: string[] = [];
+    cleanups.push(
+      lamp.subscribeLamp(() => {
+        order.push("late");
+      }, "late"),
+      lamp.subscribeLamp(() => {
+        order.push("normal");
+      }),
+      lamp.subscribeLamp(() => {
+        order.push("early");
+      }, "early")
+    );
+    step();
+    expect(order).toEqual(["early", "normal", "late"]);
+  });
+
   it("follows the pointer to convergence and sleeps again", () => {
     const read = vi.fn();
     cleanups.push(lamp.subscribeLamp(read));

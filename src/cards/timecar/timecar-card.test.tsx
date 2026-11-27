@@ -9,7 +9,7 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TimecarCardContent } from "@/cards/registry";
 
-vi.mock("@/assets/timecar/car-light.webp", () => ({
+vi.mock("@/assets/timecar/car-light.avif", () => ({
   default: "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
 }));
 

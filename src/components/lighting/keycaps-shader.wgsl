@@ -37,6 +37,8 @@ struct Scene {
   // with, z: the radius the foot tucks under with. w: unused.
   shape: vec4f,
   caps: array<Cap, MAX_CAPS>,
+  // Up to 4 elevated neighbor proxies casting soft shadows onto the keycaps.
+  casters: array<ShadowCaster, 4>,
 }
 
 @group(0) @binding(0) var<uniform> scene: Scene;
@@ -323,9 +325,10 @@ fn toSrgb(c: vec3f) -> vec3f {
 fn lit(p: vec3f, n: vec3f, albedo: vec3f, own: i32, occlusion: f32) -> vec3f {
   let l = normalize(scene.light.xyz - p);
   let falloff = falloffAt(p);
-  let shadow = visibility(p, own);
+  let rShadow = evalReceiverShadow(p.xy, p.z, scene.light.xyz, scene.casters);
+  let shadow = visibility(p, own) * rShadow.x;
   // Faces turned from the room's light (the sides, the foot) see less of it.
-  let room = (0.55 + 0.45 * n.z) * occlusion;
+  let room = (0.55 + 0.45 * n.z) * occlusion * (1.0 - rShadow.y);
   let diffuse = max(dot(n, l), 0.0) * falloff * shadow;
   let nh = max(dot(n, normalize(l + VIEW)), 0.0);
   let lobes = PLASTIC_LOBES;

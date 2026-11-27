@@ -21,6 +21,26 @@ export const LAMP_CONTACT_ATTRIBUTE = "data-lamp-contact";
  */
 export const LAMP_DEPTH_ATTRIBUTE = "data-lamp-depth";
 
+/**
+ * Marks casters with an irregular image silhouette (e.g. swag stickers) whose
+ * z = 0 shadow stays on their own blurred-alpha sprite rather than the shared
+ * analytic DeskShadowPlane.
+ */
+export const LAMP_CUSTOM_SHADOW_ATTRIBUTE = "data-lamp-custom-shadow";
+
+/**
+ * Analytic silhouette shape for DeskShadowPlane and receiver proxy shadows
+ * ("folder" for right-notched folder covers; rounded box by default).
+ */
+export const LAMP_SHAPE_ATTRIBUTE = "data-lamp-shape";
+
+/**
+ * Marks elements tucked inside a closed folder (folder back panel and hidden
+ * or peeking stacked cards behind the cover) so they do not stack duplicate
+ * shadows on top of the folder cover in DeskShadowPlane or receiver proxies.
+ */
+export const LAMP_TUCKED_ATTRIBUTE = "data-lamp-tucked";
+
 /** Lamp shadow opacity multipliers for casters heavier than a sheet. */
 export const LAMP_DEPTH = {
   /**

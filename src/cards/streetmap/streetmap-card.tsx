@@ -2,8 +2,9 @@ import { useAtomValue } from "jotai";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import type { StreetmapCardContent } from "@/cards/registry";
 import { LAMP_LIFT } from "@/components/lighting/lamp-shadows";
-import { useCanvasEnvironment } from "@/context/canvas-layout";
+import { PaperLighting } from "@/components/lighting/lit-paper";
 import { deskLampAtom } from "@/context/atoms";
+import { useCanvasEnvironment } from "@/context/canvas-layout";
 import { whenPageIdle } from "@/hooks/page-idle";
 import { FOLD_PARAMS, PANEL_HEIGHT, PANEL_WIDTH } from "@/lib/map-fold";
 import { tw } from "@/lib/utils";
@@ -150,6 +151,7 @@ export const StreetmapCard = ({
               className="absolute inset-y-0 right-0 w-px bg-[rgba(40,28,10,0.14)]"
             />
           </div>
+          <PaperLighting kind="smooth" radius={1} />
         </div>
       )}
       {isUnfolding ? (

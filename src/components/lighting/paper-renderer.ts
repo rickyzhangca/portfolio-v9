@@ -1,4 +1,9 @@
 import {
+  type LocalShadowProxy,
+  packReceiverProxies,
+  RECEIVER_PROXIES_FLOATS,
+} from "./desk-proxies";
+import {
   cachePerDevice,
   compileShader,
   configureCanvas,
@@ -8,8 +13,10 @@ import {
   UNIFORM_USAGE,
 } from "./gpu";
 import shaderSource from "./paper-shader.wgsl?raw";
+import { RECEIVER_SHADOW_WGSL } from "./receiver-shadows";
 
-const PAPER_FLOATS = 24;
+const PAPER_HEADER_FLOATS = 24;
+const PAPER_FLOATS = PAPER_HEADER_FLOATS + RECEIVER_PROXIES_FLOATS;
 /** GPUTextureUsage.TEXTURE_BINDING | RENDER_ATTACHMENT */
 const BAKE_TEXTURE_USAGE = 0x14;
 /** GPUTextureUsage.COPY_DST | TEXTURE_BINDING */
@@ -40,9 +47,12 @@ export interface PaperFrame {
   pixelHeight: number;
   pixelWidth: number;
   radius: number;
+  /** Height of this sheet's top face above z = 0, in local px. */
+  receiverZ: number;
   /** Scales every texture layer's relief. */
   relief: number;
   seed: { x: number; y: number };
+  shadows: readonly LocalShadowProxy[];
   texture: PaperTexture;
   width: number;
 }
@@ -76,7 +86,10 @@ const hasStaticTexture = (texture: PaperTexture) =>
   texture.pulp > 0 || texture.fibres > 0 || texture.wrinkles > 0;
 
 const getResources = cachePerDevice(async (gpu) => {
-  const module = await compileShader(gpu.device, shaderSource);
+  const module = await compileShader(
+    gpu.device,
+    `${RECEIVER_SHADOW_WGSL}\n${shaderSource}`
+  );
   const [pipeline, bakePipeline] = await Promise.all([
     createQuadPipeline(gpu, module),
     gpu.device.createRenderPipelineAsync({
@@ -208,12 +221,13 @@ export const attachPaper = async (
           frame.texture.pulp,
           frame.texture.fibres,
           frame.texture.wrinkles,
-          0,
+          frame.receiverZ,
           frame.gloss,
           entry.stage,
           0,
           0,
         ]);
+        packReceiverProxies(frame.shadows, data, PAPER_HEADER_FLOATS);
         gpu.device.queue.writeBuffer(entry.buffer, 0, data);
 
         if (entry.stage === 0 && hasStaticTexture(frame.texture)) {

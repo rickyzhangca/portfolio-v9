@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 import { type CarGlow, createCarGlow } from "./car-glow";
 import type { CarMaps } from "./car-renderer";
+import { wakeLamp } from "./desk-lamp";
+import { registerDeskCaster } from "./desk-proxies";
 import { runLitSurface } from "./lit-surface";
 
 /** Room around the car for its shadow, in local px. */
@@ -15,6 +17,8 @@ interface LitCarProps {
   maps: CarMaps;
   onFail: () => void;
   onReady: () => void;
+  /** False while departing, away in the time machine, or returning. */
+  parked?: boolean;
 }
 
 /**
@@ -23,13 +27,25 @@ interface LitCarProps {
  * steel and glass as the lamp moves, and its shadow. The DOM image under it
  * stays for alt text and gives way once this has drawn.
  */
-export const LitCar = ({ glow, maps, onFail, onReady }: LitCarProps) => {
+export const LitCar = ({
+  glow,
+  maps,
+  onFail,
+  onReady,
+  parked = true,
+}: LitCarProps) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const callbacksRef = useRef({ onFail, onReady });
+  const parkedRef = useRef(parked);
 
   useEffect(() => {
     callbacksRef.current = { onFail, onReady };
   }, [onFail, onReady]);
+
+  useEffect(() => {
+    parkedRef.current = parked;
+    wakeLamp();
+  }, [parked]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -45,12 +61,33 @@ export const LitCar = ({ glow, maps, onFail, onReady }: LitCarProps) => {
         callbacksRef.current.onFail();
       }
     };
-    return runLitSurface({
+    const unregisterCaster = registerDeskCaster(element, () =>
+      parkedRef.current
+        ? {
+            bottomZ: 0,
+            depth: 1.1,
+            insetX: 6,
+            insetY: 12,
+            // Keep the car's own pixel-accurate alpha silhouette shadow in
+            // car-shader.wgsl instead of a rectangular box proxy on DeskShadowPlane.
+            planeOwned: false,
+            radius: 22,
+            restZ: SURFACE_HEIGHT,
+            shape: "box",
+            topZ: SURFACE_HEIGHT,
+          }
+        : null
+    );
+
+    const stop = runLitSurface({
       attach: async (signal) => {
         const { attachCar } = await import("./car-renderer");
         return attachCar(canvas, maps, signal);
       },
-      draw: (surface, { height, intensity, light, pixelScale, width }) => {
+      draw: (
+        surface,
+        { height, intensity, light, pixelScale, shadows, width }
+      ) => {
         const canvasWidth = width + SHADOW_MARGIN * 2;
         const canvasHeight = height + SHADOW_MARGIN * 2;
         const lights = (glow ?? NO_GLOW).lights.map((own) => ({
@@ -59,6 +96,7 @@ export const LitCar = ({ glow, maps, onFail, onReady }: LitCarProps) => {
           y: own.y + SHADOW_MARGIN,
         })) as CarGlow["lights"];
         surface.render({
+          drawBodyShadow: true,
           glow: lights,
           height: canvasHeight,
           intensity,
@@ -70,6 +108,7 @@ export const LitCar = ({ glow, maps, onFail, onReady }: LitCarProps) => {
           pixelHeight: Math.round(canvasHeight * pixelScale),
           pixelWidth: Math.round(canvasWidth * pixelScale),
           rect: [SHADOW_MARGIN, SHADOW_MARGIN, width, height],
+          shadows,
           surfaceHeight: SURFACE_HEIGHT,
           width: canvasWidth,
         });
@@ -79,16 +118,23 @@ export const LitCar = ({ glow, maps, onFail, onReady }: LitCarProps) => {
       onFail: fail,
       onReady: () => callbacksRef.current.onReady(),
       overhang: SHADOW_MARGIN,
-      // A change in the car's own lights redraws it, as a lamp move does.
-      step: () =>
-        glow
+      receiverHeight: SURFACE_HEIGHT,
+      // A change in the car's own lights or trip state redraws it.
+      step: () => [
+        parkedRef.current ? 1 : 0,
+        ...(glow
           ? glow.lights.flatMap((light) =>
               light.intensity > 0
                 ? [light.intensity * 20, light.x / 4, light.y / 4]
                 : [0, 0, 0]
             )
-          : [],
+          : []),
+      ],
     });
+    return () => {
+      unregisterCaster();
+      stop();
+    };
   }, [glow, maps]);
 
   return (

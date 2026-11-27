@@ -508,6 +508,7 @@ describe("lightStaleness", () => {
     intensity: 1,
     light: { x, y: 50, z: 240 },
     pixelScale: 2,
+    shadows: [],
     width: 100,
   });
 

@@ -7,6 +7,11 @@ import {
   subscribeLamp,
   wakeLamp,
 } from "./desk-lamp";
+import {
+  EMPTY_RECEIVER_SHADOWS,
+  type LocalShadowProxy,
+  queryReceiverProxies,
+} from "./desk-proxies";
 import { withGpuFrame } from "./gpu";
 import { screenBounds, screenLinear } from "./lamp-shadows";
 
@@ -19,6 +24,8 @@ export interface SurfaceView {
   light: { x: number; y: number; z: number };
   /** Device pixels per local px for the canvas backing store. */
   pixelScale: number;
+  /** Up to 4 elevated neighbor proxies casting onto this surface, in local px. */
+  shadows: readonly LocalShadowProxy[];
   width: number;
 }
 
@@ -57,6 +64,12 @@ interface LitSurfaceOptions<Surface extends { destroy: () => void }> {
    * again or its size or zoom changes.
    */
   prominence?: () => number;
+  /**
+   * Height of this surface's top face above z = 0 in local px. When provided,
+   * `view.shadows` is populated with elevated neighbor proxies whose shadows
+   * overlap this surface, and neighbor motion triggers redraws automatically.
+   */
+  receiverHeight?: number | (() => number);
   /**
    * Advances the surface's own animated values once per frame (seconds since
    * the last frame); a change in them redraws like a lamp move does.
@@ -182,6 +195,7 @@ interface PendingDraw {
 }
 
 const pending = new Map<object, PendingDraw>();
+const sideDraws = new Map<object, () => void>();
 let flushQueued = false;
 let pixelBudget = INITIAL_PIXEL_BUDGET;
 /** The budget the last late frame ran at. */
@@ -270,10 +284,15 @@ const flushDraws = () => {
   const queue = [...pending.entries()].sort(
     (a, b) => b[1].staleness - a[1].staleness || a[1].since - b[1].since
   );
+  const extra = [...sideDraws.values()];
+  sideDraws.clear();
   let spent = 0;
   let redrawn = 0;
   let drawn = 0;
   withGpuFrame(() => {
+    for (const run of extra) {
+      run();
+    }
     for (const [owner, entry] of queue) {
       if (drawn > 0 && spent + entry.pixels > pixelBudget) {
         budgetSpent = true;
@@ -290,6 +309,22 @@ const flushDraws = () => {
     }
   });
   pixelsDrawn += redrawn;
+};
+
+/**
+ * Joins this frame's shared `withGpuFrame` command encoder (used by
+ * DeskShadowPlane so the whole desk submits once per frame).
+ */
+export const enqueueGpuDraw = (owner: object, draw: () => void) => {
+  sideDraws.set(owner, draw);
+  if (!flushQueued) {
+    flushQueued = true;
+    queueMicrotask(flushDraws);
+  }
+};
+
+export const cancelGpuDraw = (owner: object) => {
+  sideDraws.delete(owner);
 };
 
 const requestDraw = (
@@ -341,8 +376,9 @@ const measure = (
   fadeStart: number,
   overhang: number,
   motionScale: number,
-  maxPixelScale: number
-): SurfaceView | null => {
+  maxPixelScale: number,
+  receiverTopZ: number | undefined
+): { shadowKey: string; view: SurfaceView } | null => {
   const width = element.offsetWidth;
   const height = element.offsetHeight;
   const rect = screenBounds(element, getFrameTransformCache());
@@ -384,21 +420,39 @@ const measure = (
           ) * PIXEL_SCALE_STEP
         )
       : fullScale;
+  const shadowQuery =
+    receiverTopZ === undefined
+      ? EMPTY_RECEIVER_SHADOWS
+      : queryReceiverProxies(
+          element,
+          receiverTopZ,
+          width,
+          height,
+          linear,
+          rect,
+          screenScale,
+          lamp,
+          heightPx
+        );
   return {
-    height,
-    intensity: easeOutCubic(
-      Math.min(1, (performance.now() - fadeStart) / FADE_IN_MS)
-    ),
-    light: {
-      x: width / 2 + (linear.d * awayX - linear.c * awayY) / det,
-      y: height / 2 + (-linear.b * awayX + linear.a * awayY) / det,
-      z: heightPx / screenScale,
+    shadowKey: shadowQuery.key,
+    view: {
+      height,
+      intensity: easeOutCubic(
+        Math.min(1, (performance.now() - fadeStart) / FADE_IN_MS)
+      ),
+      light: {
+        x: width / 2 + (linear.d * awayX - linear.c * awayY) / det,
+        y: height / 2 + (-linear.b * awayX + linear.a * awayY) / det,
+        z: heightPx / screenScale,
+      },
+      pixelScale: Math.min(
+        scale,
+        MAX_CANVAS_PIXELS / (Math.max(width, height) + overhang * 2)
+      ),
+      shadows: shadowQuery.proxies,
+      width,
     },
-    pixelScale: Math.min(
-      scale,
-      MAX_CANVAS_PIXELS / (Math.max(width, height) + overhang * 2)
-    ),
-    width,
   };
 };
 
@@ -418,6 +472,7 @@ export const runLitSurface = <Surface extends { destroy: () => void }>({
   onReady,
   overhang = 0,
   prominence,
+  receiverHeight,
   step,
 }: LitSurfaceOptions<Surface>) => {
   const abort = new AbortController();
@@ -445,6 +500,7 @@ export const runLitSurface = <Surface extends { destroy: () => void }>({
     let drawn: SurfaceView | null = null;
     let drawnAt = Number.NEGATIVE_INFINITY;
     let drawnOwn = "";
+    let drawnShadows = "";
     let announced = false;
     let previousOwn = "";
 
@@ -455,19 +511,25 @@ export const runLitSurface = <Surface extends { destroy: () => void }>({
       const now = performance.now();
       const own = step?.(elapsed) ?? [];
       const shown = prominence?.() ?? 1;
+      const receiverZ =
+        typeof receiverHeight === "function"
+          ? receiverHeight()
+          : receiverHeight;
       // A hidden surface would only redraw to change resolution and back.
-      const view = measure(
+      const measured = measure(
         element,
         lamp,
         fadeStart,
         overhang,
         shown > 0 ? motionScale : 1,
-        maxPixelScale
+        maxPixelScale,
+        shown > 0 ? receiverZ : undefined
       );
-      if (!view) {
+      if (!measured) {
         pending.delete(owner);
         return;
       }
+      const { shadowKey, view } = measured;
       const motionKey = own.map((value) => value.toFixed(4)).join();
       if (
         motionKey !== previousOwn ||
@@ -478,7 +540,7 @@ export const runLitSurface = <Surface extends { destroy: () => void }>({
       }
       previousOwn = motionKey;
       const ownKey = own.map((value) => value.toFixed(2)).join();
-      const animating = ownKey !== drawnOwn;
+      const animating = ownKey !== drawnOwn || shadowKey !== drawnShadows;
       let staleness = RESHAPED;
       if (
         drawn &&
@@ -527,6 +589,7 @@ export const runLitSurface = <Surface extends { destroy: () => void }>({
           drawn = view;
           drawnAt = time;
           drawnOwn = ownKey;
+          drawnShadows = shadowKey;
           if (!announced) {
             announced = true;
             onReady();

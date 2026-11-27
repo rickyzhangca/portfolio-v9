@@ -35,7 +35,7 @@ USE_CPU = "--cpu" in argv
 SHEET = (
     argv[argv.index("--sheet") + 1]
     if "--sheet" in argv
-    else os.path.join(OUT, "delorean-prt.webp")
+    else os.path.join(OUT, "delorean-prt.avif")
 )
 
 PX_PER_M = 57.3
@@ -327,10 +327,36 @@ def pack():
     scene.render.image_settings.color_depth = "8"
     scene.render.image_settings.color_mode = "RGB"
     out_img.save_render(png, scene=scene)
-    subprocess.run(
-        ["cwebp", "-q", "90", "-m", "6", "-noalpha", png, "-o", SHEET],
-        check=True,
-    )
+    if SHEET.endswith(".avif"):
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-y",
+                "-v",
+                "error",
+                "-i",
+                png,
+                "-c:v",
+                "libsvtav1",
+                "-crf",
+                "20",
+                "-preset",
+                "4",
+                "-pix_fmt",
+                "yuv420p",
+                "-frames:v",
+                "1",
+                "-f",
+                "avif",
+                SHEET,
+            ],
+            check=True,
+        )
+    else:
+        subprocess.run(
+            ["cwebp", "-q", "90", "-m", "6", "-noalpha", png, "-o", SHEET],
+            check=True,
+        )
     print("PACKED", SHEET, width * tiles, height, [p[0] for p in PASSES], flush=True)
 
 

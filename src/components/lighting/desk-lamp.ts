@@ -1,3 +1,4 @@
+import { cancelFrame, frame as motionFrame } from "framer-motion";
 import {
   DEFAULT_LAMP_CONFIG,
   LAMP_FOLLOW_RATE,
@@ -33,7 +34,31 @@ export const setLampConfig = (next: LampConfig) => {
   wakeLamp();
 };
 
+/**
+ * Frame phase for a lamp listener:
+ * - "early": reads casters and updates shared 3D shadow proxies before any
+ *   lit surface reads them.
+ * - "normal": lit surfaces and sprites read proxies and enqueue draws.
+ * - "late": the z = 0 desk shadow plane renders from the finalized proxy list.
+ */
+export type LampPhase = "early" | "late" | "normal";
+
+const earlyListeners = new Set<LampListener>();
 const listeners = new Set<LampListener>();
+const lateListeners = new Set<LampListener>();
+
+const hasListeners = () =>
+  earlyListeners.size > 0 || listeners.size > 0 || lateListeners.size > 0;
+
+const bucketFor = (phase: LampPhase) => {
+  if (phase === "early") {
+    return earlyListeners;
+  }
+  if (phase === "late") {
+    return lateListeners;
+  }
+  return listeners;
+};
 const lamp: LampPosition = { x: 0, y: 0 };
 // Where the light comes from this frame: the lamp, or pulled towards a
 // brighter light on the desk while one burns.
@@ -93,8 +118,27 @@ export const getLampPointer = (): LampPosition => lamp;
 
 let target: LampPosition | null = null;
 let frame = 0;
+let scheduledPostRender = false;
 let lastTime = 0;
 let ticking = false;
+
+const usePostRender = import.meta.env?.MODE !== "test";
+
+const runPostRender = (data: { timestamp: number }) => {
+  scheduledPostRender = false;
+  tick(data.timestamp);
+};
+
+const cancelScheduledFrame = () => {
+  if (scheduledPostRender) {
+    cancelFrame(runPostRender);
+    scheduledPostRender = false;
+  }
+  if (frame) {
+    cancelAnimationFrame(frame);
+    frame = 0;
+  }
+};
 // Element transforms measured this frame, shared by every listener: shadows
 // and lit surfaces climb the same ancestors.
 let transformCache = createTransformCache();
@@ -150,8 +194,7 @@ export const pauseLamp = (isPaused: boolean, reason = "time-machine") => {
     pauses.delete(reason);
   }
   if (pauses.size > 0) {
-    cancelAnimationFrame(frame);
-    frame = 0;
+    cancelScheduledFrame();
   } else if (wasPaused) {
     catchingUp = true;
     catchUpSince = 0;
@@ -189,19 +232,31 @@ const handlePointerMove = (event: PointerEvent) => {
 
 /** Request one frame; listeners request another while their work is moving. */
 export const wakeLamp = () => {
-  if (frame || !listeners.size || pauses.size || document.hidden) {
+  if (
+    frame ||
+    scheduledPostRender ||
+    !hasListeners() ||
+    pauses.size ||
+    document.hidden
+  ) {
     return;
   }
   if (!ticking) {
     lastTime = performance.now();
   }
-  frame = requestAnimationFrame(tick);
+  // Run after Framer Motion's `render` phase so DeskShadowPlane and lit
+  // surfaces always read this frame's committed transforms with zero lag.
+  if (usePostRender) {
+    scheduledPostRender = true;
+    motionFrame.postRender(runPostRender);
+  } else {
+    frame = requestAnimationFrame(tick);
+  }
 };
 
 const handleVisibility = () => {
   if (document.hidden) {
-    cancelAnimationFrame(frame);
-    frame = 0;
+    cancelScheduledFrame();
   } else {
     lastTime = performance.now();
     wakeLamp();
@@ -228,7 +283,7 @@ const POSITION_EPSILON = 0.05;
 
 const tick = (time: number) => {
   frame = 0;
-  if (pauses.size || document.hidden || !listeners.size) {
+  if (pauses.size || document.hidden || !hasListeners()) {
     return;
   }
   const goal = target ?? restingPosition();
@@ -264,10 +319,12 @@ const tick = (time: number) => {
       wakeLamp();
     }
     const writes: (() => void)[] = [];
-    for (const listener of listeners) {
-      const write = listener(lit, time, elapsed);
-      if (write) {
-        writes.push(write);
+    for (const bucket of [earlyListeners, listeners, lateListeners]) {
+      for (const listener of bucket) {
+        const write = listener(lit, time, elapsed);
+        if (write) {
+          writes.push(write);
+        }
       }
     }
     for (const write of writes) {
@@ -279,12 +336,18 @@ const tick = (time: number) => {
 };
 
 /**
- * Reads first and runs returned writes after. The loop sleeps once the lamp
- * converges; listeners call `wakeLamp` while easing or waiting for a draw.
+ * Reads first (early -> normal -> late) and runs returned writes after. The
+ * loop sleeps once the lamp converges; listeners call `wakeLamp` while easing
+ * or waiting for a draw.
  */
-export const subscribeLamp = (listener: LampListener) => {
-  listeners.add(listener);
-  if (listeners.size === 1) {
+export const subscribeLamp = (
+  listener: LampListener,
+  phase: LampPhase = "normal"
+) => {
+  const wasEmpty = !hasListeners();
+  const bucket = bucketFor(phase);
+  bucket.add(listener);
+  if (wasEmpty) {
     Object.assign(lamp, target ?? restingPosition());
     lastTime = 0;
     window.addEventListener("pointermove", handlePointerMove, {
@@ -300,10 +363,9 @@ export const subscribeLamp = (listener: LampListener) => {
   }
   wakeLamp();
   return () => {
-    listeners.delete(listener);
-    if (listeners.size === 0) {
-      cancelAnimationFrame(frame);
-      frame = 0;
+    bucket.delete(listener);
+    if (!hasListeners()) {
+      cancelScheduledFrame();
       window.removeEventListener("pointermove", handlePointerMove);
       for (const event of WAKE_EVENTS) {
         window.removeEventListener(event, wakeLamp, true);

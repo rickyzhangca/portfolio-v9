@@ -24,6 +24,8 @@ struct Globals {
   glowAColor: vec4f,
   glowB: vec4f,
   glowBColor: vec4f,
+  // Up to 4 elevated neighbor proxies casting soft shadows onto the car.
+  casters: array<ShadowCaster, 4>,
 }
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -220,10 +222,11 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
 
   let prtLamp = prtAt(l, prt0, prt1);
   let ao = prt1.w;
-  let specVis = selfVisibility(prtLamp, ao, nl);
+  let rShadow = evalReceiverShadow(p, g.surfaceHeight, lamp, g.casters);
+  let specVis = selfVisibility(prtLamp, ao, nl) * rShadow.x;
 
   // GGX highlight with a Schlick Fresnel; steel tints it, glass does not.
-  // Occluded by Cycles self-shadowing so glints never leak behind the roof or vents.
+  // Occluded by Cycles self-shadowing and elevated neighbor proxies.
   let alpha = roughness * roughness;
   let alpha2 = alpha * alpha;
   let d = alpha2 / (PI * pow(nh * nh * (alpha2 - 1.0) + 1.0, 2.0));
@@ -238,12 +241,11 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
 
   // Cycles multi-bounce ambient occlusion keeps crevices cool and deep while
   // directional PRT brings real self-shadows and desk bounce across the body.
-  // Low room fill lets self-shadowed areas (windshield under roof, engine bay,
-  // far doors) visibly drop into cool shadow while lit panels gleam warmly.
+  // Neighbor proxies block direct lamp light without hiding the car's own glow.
   let aoNorm = clamp(ao / PRT_CLAY_ALBEDO, 0.0, 1.15);
-  let roomFill = 0.32 + 0.22 * aoNorm;
+  let roomFill = (0.32 + 0.22 * aoNorm) * (1.0 - rShadow.y * 0.65);
   let prtContrast = pow(clamp(prtLamp / PRT_CLAY_ALBEDO, 0.0, 1.4), 1.15);
-  let lampDiffuse = prtContrast * falloff * 1.25;
+  let lampDiffuse = prtContrast * falloff * 1.25 * rShadow.x;
   let diffuseLight = (ROOM_TINT * roomFill + LAMP_COLOR * lampDiffuse) * mix(1.0, 0.94, metal);
   let glow = glowAt(g.glowA, g.glowAColor.rgb, p, n, base, metal, roughness, glass, prt0, prt1)
     + glowAt(g.glowB, g.glowBColor.rgb, p, n, base, metal, roughness, glass, prt0, prt1);
@@ -253,10 +255,10 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   let lit = litRaw - excess + excess / (vec3f(1.0) + excess / 0.15) * 0.15;
   let rgb = min(mix(base, lit, g.intensity), vec3f(1.0));
 
-  // A tight contact shadow under the wheels and sills, a soft one from the
-  // body above them.
+  // A tight contact shadow under the wheels and sills; the wide body shadow is
+  // drawn by DeskShadowPlane when active (`g.light.w == 0`).
   let contact = shadowAt(p, 3.0, 0.42, 6.0);
-  let body = shadowAt(p, 22.0, 0.26, 16.0);
+  let body = select(0.0, shadowAt(p, 22.0, 0.26, 16.0), g.light.w > 0.5);
   let shadow = 1.0 - (1.0 - contact) * (1.0 - body);
   let tinted = (1.0 - a) * min(shadow * SHADOW_DEPTH, 1.0);
   return vec4f(rgb * a + SHADOW_TINT * tinted, a + tinted);

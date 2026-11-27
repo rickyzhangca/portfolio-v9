@@ -30,6 +30,7 @@ Use `pnpm` only (`packageManager` is pinned in `package.json`).
 - Visual regression tests: `PW_VISUAL=1 pnpm test:e2e --project=visual-chromium` after building. Committed baselines target Ubuntu 24.04 and the lockfile's Chromium version; do not generate Linux-named references on macOS.
 - Initial JavaScript budget: `pnpm build && pnpm check:bundle`
 - Interaction performance report: `pnpm test:perf` (builds production assets, then runs three repetitions on a separate preview port, 4174)
+- Uncapped WebGPU desk-lamp benchmark & PSNR check: `pnpm build && pnpm test:perf:lamp` (runs Chromium with `--disable-frame-rate-limit --disable-gpu-vsync` on port 4176 so the GPU stays clocked up; supports `BENCH_WIDTH`/`BENCH_HEIGHT`/`BENCH_DPR` and `--save-baseline <dir>` / `--compare <dir>`)
 - Performance options: `PERF_REPETITIONS=1 pnpm test:perf` for a smoke run; `PERF_CPU_THROTTLE_RATE=4 pnpm test:perf` for CPU-only throttling, not physical-device emulation. Run serially without competing browser/build workloads.
 - Browser test and performance tooling is type-checked by `pnpm build` through `tsconfig.browser-tests.json`.
 
