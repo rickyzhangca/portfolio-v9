@@ -106,10 +106,14 @@ const FILTER_OPACITY_STEP = 0.004;
 /** The camera's content element from react-zoom-pan-pinch. */
 const CAMERA_SELECTOR = ".react-transform-component";
 const LAMP_DRAGGING_ATTRIBUTE = "data-lamp-dragging";
+const LAMP_STACK_CARD_ATTRIBUTE = "data-lamp-stack-card";
 const DOF_BACKDROP_ATTRIBUTE = "data-dof-backdrop";
+const STACK_EMERGE_MIN_PX = 20;
+const STACK_EMERGE_MAX_PX = 88;
 const DOM_OBSERVER_ATTRIBUTES = [
   LAMP_SHADOW_ATTRIBUTE,
   LAMP_TUCKED_ATTRIBUTE,
+  LAMP_STACK_CARD_ATTRIBUTE,
   LAMP_GLASS_ATTRIBUTE,
   LAMP_DEPTH_ATTRIBUTE,
   LAMP_CUSTOM_SHADOW_ATTRIBUTE,
@@ -126,23 +130,38 @@ interface CasterMetadata {
   isDragged: boolean;
   isGlass: boolean;
   isRounded: boolean;
+  isStackCard: boolean;
   isTucked: boolean;
   itemRoot: Element | null;
   shape: DeskCasterKind;
+  stackCover: HTMLElement | null;
 }
 
-const readCasterMetadata = (element: HTMLElement): CasterMetadata => ({
-  depth: Number(element.getAttribute(LAMP_DEPTH_ATTRIBUTE)) || 1,
-  height: Number(element.getAttribute(LAMP_SHADOW_ATTRIBUTE)) || 0,
-  isCustomShadow: element.hasAttribute(LAMP_CUSTOM_SHADOW_ATTRIBUTE),
-  isDragged: element.closest(`[${LAMP_DRAGGING_ATTRIBUTE}]`) !== null,
-  isGlass: element.hasAttribute(LAMP_GLASS_ATTRIBUTE),
-  isRounded: element.hasAttribute(LAMP_CONTACT_ATTRIBUTE),
-  isTucked: element.closest(`[${LAMP_TUCKED_ATTRIBUTE}]`) !== null,
-  itemRoot: element.closest(".canvas-entrance-item"),
-  shape:
-    element.getAttribute(LAMP_SHAPE_ATTRIBUTE) === "folder" ? "folder" : "box",
-});
+const readCasterMetadata = (element: HTMLElement): CasterMetadata => {
+  const itemRoot = element.closest(".canvas-entrance-item");
+  const isStackCard =
+    element.closest(`[${LAMP_STACK_CARD_ATTRIBUTE}]`) !== null;
+  return {
+    depth: Number(element.getAttribute(LAMP_DEPTH_ATTRIBUTE)) || 1,
+    height: Number(element.getAttribute(LAMP_SHADOW_ATTRIBUTE)) || 0,
+    isCustomShadow: element.hasAttribute(LAMP_CUSTOM_SHADOW_ATTRIBUTE),
+    isDragged: element.closest(`[${LAMP_DRAGGING_ATTRIBUTE}]`) !== null,
+    isGlass: element.hasAttribute(LAMP_GLASS_ATTRIBUTE),
+    isRounded: element.hasAttribute(LAMP_CONTACT_ATTRIBUTE),
+    isStackCard,
+    isTucked: element.closest(`[${LAMP_TUCKED_ATTRIBUTE}]`) !== null,
+    itemRoot,
+    shape:
+      element.getAttribute(LAMP_SHAPE_ATTRIBUTE) === "folder"
+        ? "folder"
+        : "box",
+    stackCover: isStackCard
+      ? (itemRoot?.querySelector<HTMLElement>(
+          `[${LAMP_SHAPE_ATTRIBUTE}="folder"]`
+        ) ?? null)
+      : null,
+  };
+};
 
 interface CasterState extends CasterMetadata {
   /** Last filter written; style.filter reads back normalized. */
@@ -238,15 +257,27 @@ const cachedCornerRadius = (element: HTMLElement, shape: DeskCasterKind) => {
   return radius;
 };
 
-const readInlineOpacity = (element: HTMLElement, root: Element | null) => {
+const readCasterOpacity = (
+  element: HTMLElement,
+  root: Element | null,
+  styles: Map<Element, CSSStyleDeclaration>
+) => {
   let opacity = 1;
   let current: HTMLElement | null = element;
   while (current && current !== root) {
-    if (current.style.visibility === "hidden") {
+    const computed = styles.get(current);
+    if (
+      current.style.visibility === "hidden" ||
+      computed?.visibility === "hidden"
+    ) {
       return 0;
     }
-    if (current.style.opacity !== "") {
-      const value = Number(current.style.opacity);
+    const raw =
+      current.style.opacity === ""
+        ? (computed?.opacity ?? "")
+        : current.style.opacity;
+    if (raw !== "" && raw !== "1") {
+      const value = Number(raw);
       if (Number.isFinite(value)) {
         opacity *= value;
         if (opacity <= 0.005) {
@@ -257,6 +288,27 @@ const readInlineOpacity = (element: HTMLElement, root: Element | null) => {
     current = current.parentElement;
   }
   return opacity;
+};
+
+const stackEmergence = (
+  rect: DOMRect,
+  coverRect: DOMRect,
+  cameraScale: number
+) => {
+  const protrusion = Math.max(
+    0,
+    coverRect.left - rect.left,
+    rect.right - coverRect.right,
+    coverRect.top - rect.top,
+    rect.bottom - coverRect.bottom
+  );
+  const low = STACK_EMERGE_MIN_PX * cameraScale;
+  const high = STACK_EMERGE_MAX_PX * cameraScale;
+  const t = Math.min(
+    1,
+    Math.max(0, (protrusion - low) / Math.max(high - low, 1e-3))
+  );
+  return t * t * (3 - 2 * t);
 };
 
 /**
@@ -339,8 +391,9 @@ const startLampShadows = (
     if (isLampSceneHidden()) {
       easeUntil = 0;
     }
+    const isSyncOnly = frameElapsed <= 0;
     const elapsed = Math.max(frameElapsed, 1 / 240);
-    const follow = 1 - Math.exp(-elapsed * LIFT_RATE);
+    const follow = isSyncOnly ? 0 : 1 - Math.exp(-elapsed * LIFT_RATE);
     const transition = now < easeUntil ? easeTransition : "none";
     const retransition = transition !== appliedTransition;
     appliedTransition = transition;
@@ -356,9 +409,18 @@ const startLampShadows = (
       cachedCasters = [
         ...document.querySelectorAll<HTMLElement>(`[${LAMP_SHADOW_ATTRIBUTE}]`),
       ];
-      cachedDofBackdrop = document.querySelector<HTMLElement>(
+      let topBackdrop: HTMLElement | null = null;
+      let topBackdropZ = Number.NEGATIVE_INFINITY;
+      for (const backdrop of document.querySelectorAll<HTMLElement>(
         `[${DOF_BACKDROP_ATTRIBUTE}]`
-      );
+      )) {
+        const z = Number(backdrop.style.zIndex) || 0;
+        if (z >= topBackdropZ) {
+          topBackdrop = backdrop;
+          topBackdropZ = z;
+        }
+      }
+      cachedDofBackdrop = topBackdrop;
       if (states.size > 0) {
         const present = new Set(cachedCasters);
         for (const [element, state] of states) {
@@ -461,29 +523,33 @@ const startLampShadows = (
         isDragged,
         isGlass,
         isRounded,
+        isStackCard,
         isTucked,
         itemRoot,
         shape,
+        stackCover,
       } = state;
       const position = {
         x: (rect.left + rect.width / 2 - cameraOrigin.left) / cameraScale,
         y: (rect.top + rect.height / 2 - cameraOrigin.top) / cameraScale,
       };
-      const speed = state.position
-        ? Math.hypot(
-            position.x - state.position.x,
-            position.y - state.position.y
-          ) / elapsed
-        : 0;
+      const speed =
+        !isSyncOnly && state.position
+          ? Math.hypot(
+              position.x - state.position.x,
+              position.y - state.position.y
+            ) / elapsed
+          : state.speed;
       state.position = position;
       state.speed += (speed - state.speed) * follow;
       const itemZ = readItemZIndex(itemRoot);
       const aboveDof = dofBackdrop !== null && itemZ > dofZ;
       const baseHeight = isDragged ? Math.max(height, 28) : height;
       // Only cards actually dragged or flying inside an expanded stack lift
-      // off the desk with speed; cards repelling sideways slide flat on the desk.
+      // off the desk with speed; caption pills, covers and repelling cards
+      // stay at their own height so sprite bitmaps remain active.
       const flightLift =
-        isDragged || aboveDof
+        isDragged || (aboveDof && (isRounded || isCustomShadow))
           ? Math.min(state.speed * FLIGHT_LIFT_PER_SPEED, MAX_FLIGHT_LIFT)
           : 0;
       const targetLift = baseHeight + flightLift;
@@ -504,13 +570,20 @@ const startLampShadows = (
       const screenScale = Math.sqrt(
         Math.abs(linear.a * linear.d - linear.b * linear.c)
       );
-      const opacity = readInlineOpacity(element, itemRoot);
+      let opacity = readCasterOpacity(element, itemRoot, cache.styles);
+      if (isStackCard && stackCover?.isConnected && opacity > 0.005) {
+        opacity *= stackEmergence(
+          rect,
+          screenBounds(stackCover, cache),
+          cameraScale
+        );
+      }
       const isPlaneOwned = planeActive && !aboveDof && !isCustomShadow;
       const thickness = shape === "folder" ? 3 : 0.8;
       setLiveCasterHeight(element, state.lift + thickness);
 
-      // Tucked folder internals (folder back & peeking papers behind a closed
-      // cover) do not add duplicate shadows on top of the folder cover.
+      // Tucked folder internals (peeking papers behind a closed cover) do not
+      // add duplicate shadows on top of the folder cover.
       if (
         !(isCustomShadow || isTucked) &&
         opacity > 0.005 &&
@@ -542,8 +615,8 @@ const startLampShadows = (
         });
       }
 
-      if (isPlaneOwned) {
-        setClaimedLampShadow(element, null, true);
+      if (isPlaneOwned || isTucked || opacity <= 0.005) {
+        setClaimedLampShadow(element, null, isPlaneOwned);
         state.filteredShadow = null;
         state.boxed = false;
         state.boxedShadow = null;
@@ -573,7 +646,10 @@ const startLampShadows = (
         setClaimedLampShadow(element, null, false);
         continue;
       }
-      const cast = { ...shadow, opacity: shadow.opacity * depth * intensity };
+      const cast = {
+        ...shadow,
+        opacity: shadow.opacity * depth * intensity * opacity,
+      };
       // A canvas draws the caster's shadow while it can (see
       // `claimLampShadow`); it rides along, so it needs no box-shadow in
       // flight.
@@ -684,7 +760,7 @@ const startLampShadows = (
       const { isDragged, itemRoot } = motion;
       const itemZ = readItemZIndex(itemRoot);
       const aboveDof = dofBackdrop !== null && itemZ > dofZ;
-      const opacity = readInlineOpacity(element, itemRoot);
+      const opacity = readCasterOpacity(element, itemRoot, cache.styles);
       if (opacity <= 0.005) {
         continue;
       }
@@ -698,10 +774,11 @@ const startLampShadows = (
         x: (rect.left + rect.width / 2 - cameraOrigin.left) / cameraScale,
         y: (rect.top + rect.height / 2 - cameraOrigin.top) / cameraScale,
       };
-      const instantSpeed = motion.position
-        ? Math.hypot(pos.x - motion.position.x, pos.y - motion.position.y) /
-          elapsed
-        : 0;
+      const instantSpeed =
+        !isSyncOnly && motion.position
+          ? Math.hypot(pos.x - motion.position.x, pos.y - motion.position.y) /
+            elapsed
+          : motion.speed;
       motion.position = pos;
       motion.speed += (instantSpeed - motion.speed) * follow;
       motion.dragLift += (dragTarget - motion.dragLift) * follow;

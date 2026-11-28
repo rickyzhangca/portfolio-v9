@@ -1,7 +1,5 @@
 import { getResponsiveImageSources } from "@/cards/responsive-image";
 import { FOLDER_SHAPE_SIZE } from "@/lib/folder-shape";
-import { LAMP_LIFT } from "./lamp-shadows";
-import { LampSprite } from "./lamp-sprite";
 
 interface FolderBackProps {
   /** Panel colour when the cover has no image. */
@@ -24,17 +22,14 @@ export const FolderBack = ({
   color,
   image,
   size,
-  tucked = false,
+  tucked: _tucked = false,
 }: FolderBackProps) => {
   const sources = image ? getResponsiveImageSources(image) : null;
   return (
     <div
       className="pointer-events-none absolute top-0 left-0"
-      data-lamp-shadow={LAMP_LIFT.folderBack}
-      data-lamp-tucked={tucked ? "" : undefined}
       style={{ height: size.height, width: size.width }}
     >
-      <LampSprite outline="box" />
       <div
         className="h-full w-full overflow-hidden"
         style={{

@@ -135,16 +135,13 @@ const MAX_PIXEL_BUDGET = 24_000_000;
 /** Growth per frame that arrives on time, as a share of the budget. */
 const BUDGET_GROWTH = 0.1;
 /** Growth once within `NEAR_CEILING` of the budget a frame ran late at. */
-const BUDGET_GROWTH_NEAR_CEILING = 0.0025;
+const BUDGET_GROWTH_NEAR_CEILING = 0.006;
 const NEAR_CEILING = 0.85;
 /**
  * A late frame only counts against the budget when the frame before it drew
- * at least this share of it. Frames run late for other reasons (the page
- * loading, a folder opening, garbage collection), and one of those during
- * the entrance used to set the ceiling at about 1.3 million pixels with the
- * GPU idle: growth then crept at `BUDGET_GROWTH_NEAR_CEILING` for good, a
- * quick move of the pointer could redraw one large surface a frame, and
- * every other surface caught up in a visible step after the pointer stopped.
+ * at least this share of it across more than one surface (the queue always
+ * draws at least one surface, so halving on a single-surface frame cannot
+ * reduce GPU work and only starves the queue on CPU-bound animation frames).
  */
 const SATURATED_SHARE = 0.5;
 /** Two late frames this close together mean the GPU is at its limit. */
@@ -163,9 +160,15 @@ const CEILING_DISPROVED = 1.15;
 export const ALLOCATION_COST = 2;
 /** A frame this many display intervals after the last one came late. */
 const LATE_FRAME = 1.5;
-/** Longer gaps are pauses (a hidden tab, a restarted lamp), not frames. */
-const MAX_FRAME_GAP_MS = 250;
-/** How quickly the display interval estimate rises, per frame. */
+/** Longer gaps are pauses (an idle lamp waking up, a hidden tab), not frames. */
+const MAX_FRAME_GAP_MS = 64;
+/**
+ * Sub-vsync intervals below 120Hz (e.g. an input/wake frame landing 4ms
+ * before the next display vsync) are phase alignment, not the refresh rate.
+ */
+const MIN_DISPLAY_INTERVAL_MS = 7.5;
+/** How quickly the display interval estimate adapts downward and upward. */
+const INTERVAL_FALL = 0.15;
 const INTERVAL_RISE = 0.02;
 /**
  * The lamp moves this far, in local px, before a surface right under it
@@ -175,9 +178,9 @@ const LIGHT_STEP = 2.5;
 /**
  * Minimum time between relight draws for a surface that is neither reshaped
  * nor animating its own parts, pacing static relighting to ~60Hz on 120Hz
- * displays.
+ * displays (8.3ms odd frames defer; 14-17ms 60Hz frames always draw).
  */
-const MIN_STATIC_REDRAW_MS = 16;
+const MIN_STATIC_REDRAW_MS = 12;
 /** Staleness of a surface whose size, zoom or fade-in has changed. */
 const RESHAPED = Number.MAX_VALUE;
 /** Staleness of a surface animating its own parts: it always goes first. */
@@ -209,10 +212,11 @@ let budgetSpent = false;
  * late and left the ceiling at a quarter of what the GPU then redrew on time.
  */
 let pixelsDrawn = 0;
+let surfacesDrawn = 0;
 /** When a frame that was drawing near its budget last ran late. */
 let lateAt = Number.NEGATIVE_INFINITY;
 let frameTime = 0;
-/** The display's frame interval: falls at once, rises slowly. */
+/** The display's frame interval: adapts smoothly, ignoring sub-vsync jitter. */
 let frameInterval = 0;
 /** The lamp at the last frame, to measure its speed. */
 let lastLamp: LampPosition | null = null;
@@ -232,6 +236,15 @@ const paceFrame = (time: number, lamp: LampPosition) => {
   const previous = lastLamp;
   lastLamp = { x: lamp.x, y: lamp.y };
   if (interval <= 0 || interval > MAX_FRAME_GAP_MS) {
+    pixelsDrawn = 0;
+    surfacesDrawn = 0;
+    budgetSpent = false;
+    return;
+  }
+  if (interval < MIN_DISPLAY_INTERVAL_MS) {
+    pixelsDrawn = 0;
+    surfacesDrawn = 0;
+    budgetSpent = false;
     return;
   }
   // Resolution drops only when a fast lamp leaves surfaces waiting for
@@ -248,20 +261,27 @@ const paceFrame = (time: number, lamp: LampPosition) => {
   ) {
     movingUntil = time + MOTION_REST_MS;
   }
-  frameInterval =
-    frameInterval === 0 || interval < frameInterval
-      ? interval
-      : frameInterval + (interval - frameInterval) * INTERVAL_RISE;
-  if (interval > frameInterval * LATE_FRAME) {
-    if (pixelsDrawn >= pixelBudget * SATURATED_SHARE) {
+  if (frameInterval === 0) {
+    frameInterval = interval;
+  } else if (interval < frameInterval) {
+    const clamped = Math.max(interval, frameInterval * 0.8);
+    frameInterval += (clamped - frameInterval) * INTERVAL_FALL;
+  } else {
+    frameInterval += (interval - frameInterval) * INTERVAL_RISE;
+  }
+  const wasLate = interval > frameInterval * LATE_FRAME;
+  if (wasLate) {
+    if (surfacesDrawn > 1 && pixelsDrawn >= pixelBudget * SATURATED_SHARE) {
       // One late frame is not a limit: the first frame of a quick move ran
       // late at 2.2 million pixels on a GPU that then drew as many for
       // seconds on time. A second within `LATE_AGAIN_MS` is.
       if (time - lateAt < LATE_AGAIN_MS) {
         ceiling = pixelBudget;
         pixelBudget = Math.max(MIN_PIXEL_BUDGET, pixelBudget / 2);
+        lateAt = Number.NEGATIVE_INFINITY;
+      } else {
+        lateAt = time;
       }
-      lateAt = time;
     }
   } else if (budgetSpent) {
     const growth =
@@ -274,6 +294,7 @@ const paceFrame = (time: number, lamp: LampPosition) => {
     }
   }
   pixelsDrawn = 0;
+  surfacesDrawn = 0;
   budgetSpent = false;
 };
 
@@ -309,6 +330,7 @@ const flushDraws = () => {
     }
   });
   pixelsDrawn += redrawn;
+  surfacesDrawn += drawn;
 };
 
 /**
@@ -378,7 +400,12 @@ const measure = (
   motionScale: number,
   maxPixelScale: number,
   receiverTopZ: number | undefined
-): { shadowKey: string; view: SurfaceView } | null => {
+): {
+  origin: { x: number; y: number };
+  screenScale: number;
+  shadowKey: string;
+  view: SurfaceView;
+} | null => {
   const width = element.offsetWidth;
   const height = element.offsetHeight;
   const rect = screenBounds(element, getFrameTransformCache());
@@ -435,6 +462,8 @@ const measure = (
           heightPx
         );
   return {
+    origin: { x: rect.left, y: rect.top },
+    screenScale,
     shadowKey: shadowQuery.key,
     view: {
       height,
@@ -498,6 +527,7 @@ export const runLitSurface = <Surface extends { destroy: () => void }>({
     surface = attached;
     const fadeStart = performance.now();
     let drawn: SurfaceView | null = null;
+    let drawnOrigin: { x: number; y: number } | null = null;
     let drawnAt = Number.NEGATIVE_INFINITY;
     let drawnOwn = "";
     let drawnShadows = "";
@@ -529,7 +559,7 @@ export const runLitSurface = <Surface extends { destroy: () => void }>({
         pending.delete(owner);
         return;
       }
-      const { shadowKey, view } = measured;
+      const { origin, screenScale, shadowKey, view } = measured;
       const motionKey = own.map((value) => value.toFixed(4)).join();
       if (
         motionKey !== previousOwn ||
@@ -540,7 +570,9 @@ export const runLitSurface = <Surface extends { destroy: () => void }>({
       }
       previousOwn = motionKey;
       const ownKey = own.map((value) => value.toFixed(2)).join();
-      const animating = ownKey !== drawnOwn || shadowKey !== drawnShadows;
+      const ownAnimating = ownKey !== drawnOwn;
+      const shadowChanged = shadowKey !== drawnShadows;
+      const animating = ownAnimating || shadowChanged;
       let staleness = RESHAPED;
       if (
         drawn &&
@@ -549,8 +581,22 @@ export const runLitSurface = <Surface extends { destroy: () => void }>({
         drawn.pixelScale === view.pixelScale &&
         drawn.intensity.toFixed(2) === view.intensity.toFixed(2)
       ) {
-        staleness = lightStaleness(drawn.light, view) * shown;
+        const cardTravel = drawnOrigin
+          ? Math.hypot(origin.x - drawnOrigin.x, origin.y - drawnOrigin.y) /
+            Math.max(screenScale, 0.01)
+          : 0;
+        staleness =
+          Math.max(lightStaleness(drawn.light, view), cardTravel * 0.5) * shown;
       }
+      const priority = (() => {
+        if (ownAnimating) {
+          return ANIMATING;
+        }
+        if (shadowChanged && staleness !== RESHAPED) {
+          return Math.max(staleness, LIGHT_STEP * 4);
+        }
+        return staleness;
+      })();
       // Skip frames where nothing visible changed: a lamp step under a
       // pixel, or a fraction of a pixel of travel, does not show.
       if (!animating && staleness < LIGHT_STEP) {
@@ -587,6 +633,7 @@ export const runLitSurface = <Surface extends { destroy: () => void }>({
             return;
           }
           drawn = view;
+          drawnOrigin = origin;
           drawnAt = time;
           drawnOwn = ownKey;
           drawnShadows = shadowKey;
@@ -595,7 +642,7 @@ export const runLitSurface = <Surface extends { destroy: () => void }>({
             onReady();
           }
         },
-        animating ? ANIMATING : staleness,
+        priority,
         Math.round((view.width + overhang * 2) * view.pixelScale) *
           Math.round((view.height + overhang * 2) * view.pixelScale) *
           canvases *

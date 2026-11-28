@@ -49,17 +49,13 @@ import {
   WRITING_COLLAPSED_HOVER_GAP_PX,
 } from "@/lib/card-layout";
 import { getDocumentLayoutId } from "@/lib/document-motion";
-import {
-  FOLDER_MASK_IMAGE,
-  FOLDER_SHAPE_PATH,
-  FOLDER_SHAPE_SIZE,
-} from "@/lib/folder-shape";
+import { FOLDER_MASK_IMAGE } from "@/lib/folder-shape";
 import { tw } from "@/lib/utils";
 import type { CanvasStackItem, Position } from "@/types/canvas";
 import { StackArticleLink } from "./stack-article-link";
 
-/** A folder cover's lamp shadow follows its folder-shaped mask. */
-const FOLDER_OUTLINE = { path: FOLDER_SHAPE_PATH, size: FOLDER_SHAPE_SIZE };
+/** Matches DeskShadowPlane's full rounded-rectangle folder silhouette (back panel fills notch). */
+const FOLDER_OUTLINE = { radius: 26 } as const;
 const ZERO_REPULSION_OFFSET = { x: 0, y: 0 } as const;
 /** How far a folder gives under a press, and how quickly. */
 const COVER_PRESS_SCALE = 0.975;
@@ -836,7 +832,10 @@ export const CardStack = ({
                   }}
                   aria-hidden={!isExpanded}
                   className={tw("absolute top-0 left-0 will-change-transform")}
-                  data-lamp-tucked={isExpanded ? undefined : ""}
+                  data-lamp-stack-card=""
+                  data-lamp-tucked={
+                    isExpanded || flight !== null ? undefined : ""
+                  }
                   inert={!isExpanded}
                   initial={
                     index < COLLAPSED_VISIBLE_COUNT ? false : collapsedStackPose

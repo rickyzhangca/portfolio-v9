@@ -705,4 +705,68 @@ describe("resolution cap, pacing and GPU batching", () => {
     first();
     second();
   });
+
+  it("does not poison frameInterval on sub-vsync wake steps or halve budget on normal 60Hz jitter", async () => {
+    vi.spyOn(window, "devicePixelRatio", "get").mockReturnValue(5);
+    const surfaces = Array.from({ length: 12 }, () => startSurface());
+    await settle();
+    const drawsDuring = async (lampX: number, at: number) => {
+      const before = surfaces.reduce(
+        (sum, { draw }) => sum + draw.mock.calls.length,
+        0
+      );
+      await frame({ x: lampX, y: 50 }, at);
+      return (
+        surfaces.reduce((sum, { draw }) => sum + draw.mock.calls.length, 0) -
+        before
+      );
+    };
+
+    let time = PAUSE_MS;
+    let x = 50;
+    const swing = () => (x === 50 ? 70 : 50);
+    await drawsDuring(x, time);
+    for (let index = 0; index < 80; index += 1) {
+      time += 16;
+      x = swing();
+      // biome-ignore lint/performance/noAwaitInLoops: sequential frame pacing
+      await drawsDuring(x, time);
+    }
+    time += 16;
+    x = swing();
+    expect(await drawsDuring(x, time)).toBe(12);
+
+    // Simulate an idle sleep (88ms) followed by a 4.1ms sub-vsync wake step,
+    // then steady 60Hz frames (~15-17ms): budget must remain intact at 12.
+    time += 88;
+    x += 20;
+    await drawsDuring(x, time);
+    time += 4.1;
+    x += 20;
+    await drawsDuring(x, time);
+    for (const dt of [17.4, 15.8, 16.9, 15.2, 16.7]) {
+      time += dt;
+      x += 20;
+      // biome-ignore lint/performance/noAwaitInLoops: sequential frame pacing
+      expect(await drawsDuring(x, time)).toBe(12);
+    }
+  });
+
+  it("keeps relighting moving cards across the desk instead of stalling on distant lightStaleness", async () => {
+    let cardLeft = 900;
+    const element = createElement(cardLeft, 0);
+    element.getBoundingClientRect = () =>
+      DOMRect.fromRect({ height: 100, width: 100, x: cardLeft, y: 0 });
+    const distantCard = startSurface({ element });
+    await settle();
+
+    await frame({ x: 50, y: 50 }, PAUSE_MS);
+    expect(distantCard.draw).toHaveBeenCalledTimes(1);
+
+    // A 12px card repulsion move at 900px from the lamp has lightStaleness < 1,
+    // yet cardTravel crosses LIGHT_STEP and redraws on a 15ms 60Hz frame.
+    cardLeft = 888;
+    await frame({ x: 50, y: 50 }, PAUSE_MS + 15);
+    expect(distantCard.draw).toHaveBeenCalledTimes(2);
+  });
 });

@@ -121,8 +121,52 @@ let frame = 0;
 let scheduledPostRender = false;
 let lastTime = 0;
 let ticking = false;
+let paintedSinceTick = true;
 
 const usePostRender = import.meta.env?.MODE !== "test";
+
+let markPrePaint: (() => void) | null = null;
+if (typeof MessageChannel !== "undefined" && usePostRender) {
+  const channel = new MessageChannel();
+  channel.port1.onmessage = () => {
+    paintedSinceTick = true;
+  };
+  markPrePaint = () => {
+    if (paintedSinceTick) {
+      paintedSinceTick = false;
+      channel.port2.postMessage(null);
+    }
+  };
+}
+
+const runListeners = (
+  time: number,
+  elapsed: number,
+  buckets: readonly Set<LampListener>[] = [
+    earlyListeners,
+    listeners,
+    lateListeners,
+  ]
+) => {
+  transformCache = createTransformCache();
+  ticking = true;
+  try {
+    const writes: (() => void)[] = [];
+    for (const bucket of buckets) {
+      for (const listener of bucket) {
+        const write = listener(lit, time, elapsed);
+        if (write) {
+          writes.push(write);
+        }
+      }
+    }
+    for (const write of writes) {
+      write();
+    }
+  } finally {
+    ticking = false;
+  }
+};
 
 const runPostRender = (data: { timestamp: number }) => {
   scheduledPostRender = false;
@@ -319,27 +363,32 @@ const tick = (time: number) => {
   intensity = 1 + FLARE_SHADOW_GAIN * (flare?.brightness ?? 0);
   lit.x = lamp.x + ((flare?.x ?? 0) - lamp.x) * weight;
   lit.y = lamp.y + ((flare?.y ?? 0) - lamp.y) * weight;
-  transformCache = createTransformCache();
-  ticking = true;
-  try {
-    if (moving) {
-      wakeLamp();
-    }
-    const writes: (() => void)[] = [];
-    for (const bucket of [earlyListeners, listeners, lateListeners]) {
-      for (const listener of bucket) {
-        const write = listener(lit, time, elapsed);
-        if (write) {
-          writes.push(write);
-        }
-      }
-    }
-    for (const write of writes) {
-      write();
-    }
-  } finally {
-    ticking = false;
+  markPrePaint?.();
+  if (moving) {
+    wakeLamp();
   }
+  runListeners(time, elapsed);
+};
+
+/**
+ * Keeps camera-driven transforms in lockstep with the lamp within the same
+ * display frame: when a pan callback runs in a later rAF slot after `postRender`
+ * already sampled stale bounds, re-project with zero elapsed step before paint.
+ */
+export const syncLampTransform = () => {
+  if (
+    !(paintedSinceTick || ticking || pauses.size || document.hidden) &&
+    hasListeners()
+  ) {
+    // Lit surfaces ride inside `.react-transform-component` on the compositor;
+    // only screen-space proxy bounds (`early`) and DeskShadowPlane (`late`)
+    // need same-frame re-projection before paint, avoiding duplicate surface
+    // GPU submits in one vsync.
+    runListeners(lastTime, 0, [earlyListeners, lateListeners]);
+    wakeLamp();
+    return;
+  }
+  wakeLamp();
 };
 
 /**

@@ -199,4 +199,71 @@ describe("DeskLampRoom shadow loop", () => {
     camera.remove();
     wrapper.remove();
   });
+
+  it("smoothly fades stack card shadows as cards tuck behind their folder cover and hides tucked shadows above DOF", () => {
+    const camera = createCamera();
+    const wrapper = document.createElement("div");
+    wrapper.className = "canvas-entrance-item";
+    wrapper.style.zIndex = "20";
+
+    const cover = document.createElement("div");
+    cover.setAttribute(LAMP_SHADOW_ATTRIBUTE, "12");
+    cover.setAttribute("data-lamp-shape", "folder");
+    Object.defineProperties(cover, {
+      offsetHeight: { configurable: true, value: 340 },
+      offsetWidth: { configurable: true, value: 240 },
+    });
+    cover.getBoundingClientRect = () =>
+      DOMRect.fromRect({ height: 340, width: 240, x: 100, y: 100 });
+
+    let cardX = 420;
+    const cardSlot = document.createElement("div");
+    cardSlot.setAttribute("data-lamp-stack-card", "");
+    const cardCaster = document.createElement("div");
+    cardCaster.setAttribute(LAMP_SHADOW_ATTRIBUTE, "12");
+    Object.defineProperties(cardCaster, {
+      offsetHeight: { configurable: true, value: 240 },
+      offsetWidth: { configurable: true, value: 240 },
+    });
+    cardCaster.getBoundingClientRect = () =>
+      DOMRect.fromRect({ height: 240, width: 240, x: cardX, y: 120 });
+    cardSlot.appendChild(cardCaster);
+    wrapper.append(cover, cardSlot);
+    document.body.appendChild(wrapper);
+
+    const backdrop = document.createElement("div");
+    backdrop.setAttribute("data-dof-backdrop", "");
+    backdrop.style.zIndex = "19";
+    document.body.appendChild(backdrop);
+    setDeskShadowPlaneReady(true);
+
+    const { unmount } = render(<DeskLampRoom />);
+
+    // Fully fanned out to the right of the cover: full shadow opacity.
+    stepFrame();
+    const fannedProxy = getDeskProxies().find((p) => p.element === cardCaster);
+    expect(fannedProxy?.opacity).toBe(1);
+    expect(cardCaster.style.filter).not.toBe("none");
+
+    // Halfway tucked into the cover (protrusion = 54px): attenuated shadow.
+    cardX = 154;
+    stepFrame();
+    const midProxy = getDeskProxies().find((p) => p.element === cardCaster);
+    expect(midProxy?.opacity).toBeGreaterThan(0.1);
+    expect(midProxy?.opacity).toBeLessThan(0.9);
+
+    // Tucked inside the cover (protrusion <= 20px): zero proxy and filter off,
+    // even while the DOF backdrop is still mounted during close.
+    cardX = 112;
+    stepFrame();
+    expect(
+      getDeskProxies().find((p) => p.element === cardCaster)
+    ).toBeUndefined();
+    expect(cardCaster.style.filter).toBe("none");
+
+    unmount();
+    backdrop.remove();
+    camera.remove();
+    wrapper.remove();
+  });
 });

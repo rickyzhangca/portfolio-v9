@@ -205,6 +205,7 @@ export const LitKeycaps = ({
       return pop < MIN_POP ? 0 : pop;
     };
     const pops = caps.map((_, index) => popAtIndex(index));
+    let allPopped = pops.length > 0 && pops.every((value) => value >= 0.999);
     let layout = measureCaps(element);
     let layoutVersion = 0;
     let stop: (() => void) | null = null;
@@ -284,10 +285,15 @@ export const LitKeycaps = ({
         step: (elapsed) => {
           const activePressed = pressedIndexRef.current;
           let anyPressAnimating = false;
+          let everyPopLanded = pops.length > 0;
           const pressValues: number[] = [];
           for (const [index, value] of travel.entries()) {
             travel[index] = ease(value, liftAt(index), LIFT_RATE, elapsed);
-            pops[index] = popAtIndex(index);
+            const pop = allPopped ? 1 : popAtIndex(index);
+            pops[index] = pop;
+            if (pop < 0.999) {
+              everyPopLanded = false;
+            }
             const currentPress = pressStates[index] ?? createKeycapPressState();
             const nextPress = stepKeycapPress(
               currentPress,
@@ -299,6 +305,9 @@ export const LitKeycaps = ({
             if (!nextPress.settled) {
               anyPressAnimating = true;
             }
+          }
+          if (everyPopLanded) {
+            allPopped = true;
           }
           if (anyPressAnimating) {
             wakeLamp();

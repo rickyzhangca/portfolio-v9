@@ -23,6 +23,7 @@ import {
   hideLampScene,
   holdLampShadows,
   pauseLamp,
+  syncLampTransform,
   wakeLamp,
 } from "@/components/lighting/desk-lamp";
 import { watchLampScene } from "@/components/lighting/lamp-scene";
@@ -412,7 +413,7 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
     (ref: ReactZoomPanPinchRef) => {
       viewport.onTransformed(ref);
       positionDofBackdrops(ref.state);
-      wakeLamp();
+      syncLampTransform();
     },
     [positionDofBackdrops, viewport]
   );
@@ -593,24 +594,18 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
                     // folders, keeping rack-focus smooth on 60/120Hz screens.
                     return (
                       <motion.div
-                        animate={{
-                          backdropFilter: `blur(${blurPx}px) contrast(1.02) saturate(1.03)`,
-                          opacity: 1,
-                        }}
+                        animate={{ opacity: 1 }}
                         className="pointer-events-auto absolute top-0 left-0 cursor-pointer will-change-[backdrop-filter,opacity]"
                         data-dof-backdrop
                         exit={{
-                          backdropFilter: "blur(0px) contrast(1) saturate(1)",
                           opacity: 0,
                           transition: { duration: 0.28, ease: "easeInOut" },
                         }}
-                        initial={{
-                          backdropFilter: "blur(0px) contrast(1) saturate(1)",
-                          opacity: 0,
-                        }}
+                        initial={{ opacity: 0 }}
                         key={`dof-${id}`}
                         ref={registerDofBackdrop}
                         style={{
+                          backdropFilter: `blur(${blurPx}px) contrast(1.02) saturate(1.03)`,
                           background: vignette,
                           height:
                             viewport.dimensions.height / (viewport.scale || 1) +

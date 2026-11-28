@@ -195,10 +195,10 @@ const LitFolder = ({
         bulge +=
           (targetBulgeRef.current - bulge) *
           (1 - Math.exp(-elapsed * BULGE_RATE));
-        if (Math.abs(targetBulgeRef.current - bulge) > 0.001) {
+        if (Math.abs(targetBulgeRef.current - bulge) > 0.01) {
           wakeLamp();
         }
-        return [Math.round(bulge * 4) / 4];
+        return [Math.round(bulge)];
       },
     });
   }, [glows, logoFinish, logoRect, logoSrc, material, tint]);
