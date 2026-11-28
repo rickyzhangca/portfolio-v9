@@ -67,6 +67,7 @@ const BELOW_FOLD_ROOT_MARGIN = "250px";
 
 interface ActiveSwagLabel {
   anchor: HTMLButtonElement;
+  pointer: Position | null;
   swag: SwagItem;
 }
 
@@ -492,7 +493,11 @@ export const SwagGroup = ({
       const button = event.currentTarget;
       const swag = getSwagFromButton(button);
       if (swag) {
-        setActiveLabel({ anchor: button, swag });
+        setActiveLabel({
+          anchor: button,
+          pointer: { x: event.clientX, y: event.clientY },
+          swag,
+        });
       }
     },
     [getSwagFromButton, isExpanded]
@@ -523,7 +528,7 @@ export const SwagGroup = ({
       }
       const swag = getSwagFromButton(button);
       if (swag) {
-        setActiveLabel({ anchor: button, swag });
+        setActiveLabel({ anchor: button, pointer: null, swag });
       }
     },
     [getSwagFromButton, isExpanded]
@@ -578,7 +583,9 @@ export const SwagGroup = ({
       }
       ignoreNextClickButtonRef.current = button;
       setActiveLabel((current) =>
-        current?.anchor === button ? null : { anchor: button, swag }
+        current?.anchor === button
+          ? null
+          : { anchor: button, pointer: null, swag }
       );
     },
     [getSwagFromButton, isExpanded]
@@ -959,6 +966,7 @@ export const SwagGroup = ({
             <SwagLabel
               anchor={activeLabel.anchor}
               onClose={handleCloseLabel}
+              pointer={activeLabel.pointer}
               swag={activeLabel.swag}
             />
           </Suspense>

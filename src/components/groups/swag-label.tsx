@@ -1,19 +1,131 @@
-import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
-import { useCallback, useEffect } from "react";
-import type { SwagItem } from "@/types/canvas";
+import { motion } from "framer-motion";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
+import { fitSpan } from "@/lib/fit-span";
+import { tw } from "@/lib/utils";
+import type { Position, SwagItem } from "@/types/canvas";
 
 export interface SwagLabelProps {
   anchor: HTMLButtonElement;
   onClose: () => void;
+  /** Cursor viewport coordinates when opened via mouse hover; null for keyboard/touch. */
+  pointer: Position | null;
   swag: SwagItem;
 }
 
+const CURSOR_OFFSET_PX = 12;
+const ANCHOR_GAP_PX = 10;
+const EDGE_MARGIN_PX = 16;
+const SIDE_FLIP_THRESHOLD_PX = 220;
+
+const POP_TRANSITION = {
+  bounce: 0.24,
+  duration: 0.36,
+  type: "spring",
+} as const;
+
 /**
- * Single shared tooltip anchored to whichever swag sticker is hovered,
- * focused, or tapped. Uses Base UI directly so anchor positioning stays lazy
- * inside this chunk without modifying the shared Tooltip wrapper.
+ * Single shared cursor-following tooltip for Swag stickers (matching MacBook's
+ * sticker notes). Tracks mouse movement directly via DOM transforms for 120fps
+ * zero-rerender gliding, and anchors cleanly beside the sticker for keyboard
+ * focus and touch taps.
  */
-export const SwagLabel = ({ anchor, onClose, swag }: SwagLabelProps) => {
+export const SwagLabel = ({
+  anchor,
+  onClose,
+  pointer,
+  swag,
+}: SwagLabelProps) => {
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const bubbleRef = useRef<HTMLDivElement | null>(null);
+  const pointerRef = useRef<Position | null>(pointer);
+  const isPointerMode = pointer !== null;
+  const [side, setSide] = useState<"left" | "right">(() => {
+    if (!pointer || typeof window === "undefined") {
+      return "right";
+    }
+    return window.innerWidth - pointer.x < SIDE_FLIP_THRESHOLD_PX
+      ? "left"
+      : "right";
+  });
+
+  pointerRef.current = pointer;
+
+  const placeAt = useCallback(
+    (cursor: Position | null) => {
+      const frame = frameRef.current;
+      const bubble = bubbleRef.current;
+      if (!(frame && bubble)) {
+        return;
+      }
+      const width = bubble.offsetWidth || 160;
+      const height = bubble.offsetHeight || 52;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+
+      if (cursor) {
+        const nextSide: "left" | "right" =
+          vw - cursor.x <
+          Math.max(
+            SIDE_FLIP_THRESHOLD_PX,
+            width + EDGE_MARGIN_PX + CURSOR_OFFSET_PX
+          )
+            ? "left"
+            : "right";
+        setSide((current) => (current === nextSide ? current : nextSide));
+        const rawLeft =
+          nextSide === "right"
+            ? cursor.x + CURSOR_OFFSET_PX
+            : cursor.x - CURSOR_OFFSET_PX - width;
+        const rawTop = cursor.y + CURSOR_OFFSET_PX;
+        const left = fitSpan(rawLeft, width, vw, EDGE_MARGIN_PX);
+        const top = fitSpan(rawTop, height, vh, EDGE_MARGIN_PX);
+        frame.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+        return;
+      }
+
+      const rect = anchor.getBoundingClientRect();
+      const centeredLeft = rect.left + rect.width / 2 - width / 2;
+      const left = fitSpan(centeredLeft, width, vw, EDGE_MARGIN_PX);
+      const aboveTop = rect.top - ANCHOR_GAP_PX - height;
+      const belowTop = rect.bottom + ANCHOR_GAP_PX;
+      const rawTop = aboveTop >= EDGE_MARGIN_PX ? aboveTop : belowTop;
+      const top = fitSpan(rawTop, height, vh, EDGE_MARGIN_PX);
+      frame.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+    },
+    [anchor]
+  );
+
+  // Position synchronously before paint so the bubble never jumps from (0, 0).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure when label text or pointer changes
+  useLayoutEffect(() => {
+    placeAt(pointerRef.current);
+  }, [anchor, placeAt, pointer, swag.caption, swag.label]);
+
+  useEffect(() => {
+    if (!isPointerMode) {
+      return;
+    }
+    const handlePointerMove = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") {
+        return;
+      }
+      const next = { x: event.clientX, y: event.clientY };
+      pointerRef.current = next;
+      placeAt(next);
+    };
+    window.addEventListener("pointermove", handlePointerMove, {
+      passive: true,
+    });
+    return () => window.removeEventListener("pointermove", handlePointerMove);
+  }, [isPointerMode, placeAt]);
+
   useEffect(() => {
     const closeOnOutsideTap = (event: PointerEvent) => {
       if (
@@ -24,58 +136,58 @@ export const SwagLabel = ({ anchor, onClose, swag }: SwagLabelProps) => {
         onClose();
       }
     };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    };
     window.addEventListener("pointerdown", closeOnOutsideTap, true);
-    return () =>
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
       window.removeEventListener("pointerdown", closeOnOutsideTap, true);
+      window.removeEventListener("keydown", closeOnEscape);
+    };
   }, [anchor, onClose]);
 
-  const handleOpenChange = useCallback(
-    (next: boolean, details: TooltipPrimitive.Root.ChangeEventDetails) => {
-      if (next) {
-        return;
-      }
-      // Base UI does not own the external anchor button as a trigger, so a
-      // press on the anchor itself arrives as outside-press; let the anchor's
-      // own pointer/click handlers toggle or dismiss it.
-      if (
-        details.reason === "outside-press" &&
-        details.event?.target instanceof Node &&
-        anchor.contains(details.event.target)
-      ) {
-        return;
-      }
-      onClose();
-    },
-    [anchor, onClose]
-  );
+  if (typeof document === "undefined") {
+    return null;
+  }
 
-  return (
-    <TooltipPrimitive.Root onOpenChange={handleOpenChange} open>
-      <TooltipPrimitive.Portal>
-        <TooltipPrimitive.Positioner
-          align="center"
-          anchor={anchor}
-          className="z-50 h-(--positioner-height) w-(--positioner-width) max-w-(--available-width) transition-[top,left,right,bottom,transform] data-instant:transition-none"
-          data-slot="tooltip-positioner"
-          side="top"
-          sideOffset={4}
-        >
-          <TooltipPrimitive.Popup
-            className="bg-background1 outline-border relative flex h-(--popup-height,auto) w-(--popup-width,auto) origin-(--transform-origin) flex-col items-center gap-2 rounded-xl px-3 py-2 text-center text-balance shadow-2xl outline transition-[width,height,scale,opacity] not-dark:bg-clip-padding before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-md)-1px)] data-ending-style:scale-90 data-ending-style:opacity-0 data-instant:duration-0 data-starting-style:scale-90 data-starting-style:opacity-0 dark:before:shadow-[0_-1px_--theme(--color-white/6%)]"
-            data-slot="tooltip-popup"
-          >
-            <TooltipPrimitive.Viewport
-              className="relative size-full overflow-clip px-(--viewport-inline-padding) py-1 [--viewport-inline-padding:--spacing(2)] **:data-current:w-[calc(var(--popup-width)-2*var(--viewport-inline-padding)-2px)] **:data-current:opacity-100 **:data-current:transition-opacity **:data-current:data-ending-style:opacity-0 data-instant:transition-none **:data-previous:w-[calc(var(--popup-width)-2*var(--viewport-inline-padding)-2px)] **:data-previous:truncate **:data-previous:opacity-100 **:data-previous:transition-opacity **:data-previous:data-ending-style:opacity-0 **:data-current:data-starting-style:opacity-0 **:data-previous:data-starting-style:opacity-0"
-              data-slot="tooltip-viewport"
-            >
-              <p>{swag.label}</p>
-              {swag.caption ? (
-                <p className="text-foreground2">{swag.caption}</p>
-              ) : null}
-            </TooltipPrimitive.Viewport>
-          </TooltipPrimitive.Popup>
-        </TooltipPrimitive.Positioner>
-      </TooltipPrimitive.Portal>
-    </TooltipPrimitive.Root>
+  let cornerClass = "rounded-2xl";
+  let transformOrigin = "50% 100%";
+  if (isPointerMode) {
+    cornerClass =
+      side === "right"
+        ? "rounded-tr-3xl rounded-b-3xl"
+        : "rounded-tl-3xl rounded-b-3xl";
+    transformOrigin =
+      side === "right" ? "-12px -12px" : "calc(100% + 12px) -12px";
+  }
+
+  return createPortal(
+    <div
+      className="pointer-events-none fixed top-0 left-0 z-50 will-change-transform"
+      ref={frameRef}
+    >
+      <motion.div
+        animate={{ opacity: 1, scale: 1 }}
+        className={tw(
+          "bg-background1 outline-border w-max max-w-[calc(100vw-2rem)] px-4 py-2.5 text-center text-balance shadow-lg outline",
+          cornerClass
+        )}
+        data-slot="tooltip-popup"
+        initial={{ opacity: 0, scale: 0.84 }}
+        ref={bubbleRef}
+        role="tooltip"
+        style={{ transformOrigin }}
+        transition={POP_TRANSITION}
+      >
+        <p>{swag.label}</p>
+        {swag.caption ? (
+          <p className="text-foreground2 text-sm">{swag.caption}</p>
+        ) : null}
+      </motion.div>
+    </div>,
+    document.body
   );
 };
