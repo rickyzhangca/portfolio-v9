@@ -96,8 +96,8 @@ const applyMatrix = (
   context.transform(a, b, c, d, e, f);
 };
 
-/** Map metres per world px (Tiny Toronto's 0.293 m/px). */
-const METRES_PER_PX = 300 / 1024;
+/** Map metres per world px when the index does not say (the first map's). */
+const DEFAULT_METRES_PER_PX = 300 / 1024;
 const SCALE_STEPS = [50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10_000];
 
 const STREETS = [
@@ -439,11 +439,12 @@ export const drawFrontPrint = (
 export const drawScaleBar = (
   context: CanvasRenderingContext2D,
   scale: number,
-  layout: PrintLayout
+  layout: PrintLayout,
+  metresPerPx = DEFAULT_METRES_PER_PX
 ) => {
   const block = layout.titleBlock;
   const maxWidth = block.width - 40;
-  const metresPerSheetPx = METRES_PER_PX / scale;
+  const metresPerSheetPx = metresPerPx / scale;
   let [metres] = SCALE_STEPS;
   for (const step of SCALE_STEPS) {
     if (step / metresPerSheetPx <= maxWidth) {

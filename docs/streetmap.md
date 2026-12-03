@@ -36,7 +36,9 @@ The map is live: `map-tiles.ts` draws Tiny Toronto's content-hashed tiles (index
 
 Drag pans with a fling, ctrl/⌘ + wheel, Safari gesture events and two-finger pinch zoom around the pointer, plain wheel pans, double-click zooms (Shift out), arrows and +/- work while open; the sheet stops wheel and touch propagation so the canvas stays still, and carries `no-drag` so clicks never toggle it.
 
-Tiles load as plain images (no CORS needed, the canvases are never read), but `tiles/index.json` is fetched, so the tiles bucket's CORS must allow the site's origin (`https://rickyzhang.me`; localhost 5173 and 4173 are allowed for dev and preview).
+Tiles load as plain images (no CORS needed, the canvases are never read), but `tiles/index.json` is fetched, so the tiles bucket's CORS must allow the site's origin (`https://rickyzhang.me`; of localhost only 5173 is allowed, and the toronto viewer's own dev server usually holds it, so check the map locally by proxying the tiles host).
+
+The tiles are the true-north map (index `frame: "north"`, `mpp` 0.0732 m per world px, a 2,097,152 px world). `view` and `compactView` in `single-items.ts` are world px of that map, and the scale bar reads `meta.mpp`; when the toronto pipeline changes its frame again, convert the views with the viewer's `view-hash.ts` (`TO_NORTH`) or the sheet prints only blank paper.
 
 ## The `/toronto` route
 

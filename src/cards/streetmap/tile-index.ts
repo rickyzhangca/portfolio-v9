@@ -16,6 +16,8 @@ export interface IndexMeta {
   inline: Record<string, string>;
   /** The finest level; level l is 2^l px across. */
   levels: number;
+  /** Map metres per world px (absent in the first map's index). */
+  mpp?: number;
   tile: number;
   world: number;
 }

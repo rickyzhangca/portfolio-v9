@@ -218,12 +218,13 @@ export const streetmapItem: CanvasSingleItem = {
     kind: "streetmap",
     size: { width: 120, height: 272 },
     content: {
-      compactView: { scale: 0.1, x: 252_200, y: 283_200 },
+      compactView: { scale: 0.025, x: 1_045_234, y: 1_137_254 },
       cover: streetmapCover,
       cover2x: streetmapCover2x,
       tileBase: "https://tiles.rickyzhang.me/",
       // Downtown over a strip of harbour: the shore sits low in the frame.
-      view: { scale: 0.085, x: 252_200, y: 281_400 },
+      // World px of the true-north map (index frame "north", 0.073 m/px).
+      view: { scale: 0.021_25, x: 1_042_269, y: 1_130_367 },
     },
   },
 };

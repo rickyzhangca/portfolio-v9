@@ -552,7 +552,7 @@ export const StreetmapSheet = ({
       toSheetSpace(sheetContext, layout);
       printMap(sheetContext, mapCanvas, layout, resolution);
       sheetContext.drawImage(printCanvas, 0, 0, layout.width, layout.height);
-      drawScaleBar(sheetContext, view.scale, layout);
+      drawScaleBar(sheetContext, view.scale, layout, tiles?.index.meta.mpp);
       sheetContext.setTransform(1, 0, 0, 1, 0, 0);
       for (const [i, { front }] of panels.entries()) {
         if (front) {
