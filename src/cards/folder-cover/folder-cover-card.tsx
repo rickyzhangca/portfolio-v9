@@ -1,7 +1,10 @@
+import { useContext } from "react";
 import type { FolderCoverCardContent } from "@/cards/registry";
 import { getResponsiveImageSources } from "@/cards/responsive-image";
 import { LAMP_LIFT } from "@/components/lighting/lamp-shadows";
+import { FolderSurfaceReadyContext } from "@/components/lighting/lit-folder";
 import { PaperLighting } from "@/components/lighting/lit-paper";
+import { tw } from "@/lib/utils";
 
 /** The label's corner radius, in CSS px. */
 const LABEL_RADIUS = 3;
@@ -11,20 +14,32 @@ export function FolderCoverCard({
 }: {
   content: FolderCoverCardContent;
 }) {
+  const isLitSurfaceActive = useContext(FolderSurfaceReadyContext);
+  const suppressCssSurface = Boolean(content.optics) && isLitSurfaceActive;
   return (
-    <div className="relative h-full bg-[#d7e4d4] p-4">
+    <div
+      className={tw(
+        "relative h-full p-4",
+        suppressCssSurface ? "bg-transparent" : "bg-[#cc8638]"
+      )}
+    >
       {content.image ? (
         <img
           alt=""
-          className="absolute inset-0 h-full w-full object-cover"
+          className={tw(
+            "absolute inset-0 h-full w-full object-cover",
+            suppressCssSurface && "opacity-0"
+          )}
           height={1020}
           width={720}
           {...getResponsiveImageSources(content.image)}
         />
       ) : null}
-      {/* A paper label stuck on the folder, a little askew. */}
+      {/* A physical cream masking-tape / archival cotton label stuck askew on
+          the folder, cleared past the 28px spine. Stays real cream paper under
+          dim studio light rather than inverting to dark-mode teal. */}
       <div
-        className="relative isolate mt-2.5 ml-2.5 inline-block -rotate-2 bg-[#fbf8f1] px-3 py-1.5 drop-shadow-[0_1px_1.5px_rgba(0,0,0,0.14)]"
+        className="relative isolate z-20 mt-2.5 ml-4 inline-block -rotate-2 bg-[#fbf7ee] px-3 py-1.5 text-[#26221b] drop-shadow-[0_1px_2px_rgba(0,0,0,0.18)] dark:bg-[#ece4d4] dark:text-[#221d16] dark:brightness-[0.82]"
         data-lamp-custom-shadow=""
         data-lamp-shadow={LAMP_LIFT.label}
         style={{ borderRadius: LABEL_RADIUS }}

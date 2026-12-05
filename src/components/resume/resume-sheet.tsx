@@ -18,7 +18,7 @@ export const ResumeSheet = ({
 }: ResumeSheetProps) => (
   <article
     className={tw(
-      "reader-paper flex h-full w-full flex-col gap-10 bg-white pb-16 text-[17px]/[25px] sm:gap-12",
+      "reader-paper flex h-full w-full flex-col gap-10 bg-white pb-16 text-[17px]/[25px] sm:gap-12 dark:bg-transparent",
       !interactive && "pointer-events-none select-none",
       className
     )}

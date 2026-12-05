@@ -1,12 +1,3 @@
-import { ItemEntranceContext } from "@/context/canvas-entrance";
-import { ENTRANCE_LANDED_MS } from "@/lib/canvas-entrance";
-import { COLLAPSED_POSITIONS } from "@/lib/card-layout";
-import {
-  createMockCard,
-  createMockStack,
-  createMockStickyNote,
-} from "@/test-utils/test-helpers";
-import type { CanvasStackItem } from "@/types/canvas";
 import {
   act,
   cleanup,
@@ -15,8 +6,30 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { Provider } from "jotai";
+import { createStore, Provider } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CoverCard } from "@/cards/cover/cover-card";
+import { FolderCoverCard } from "@/cards/folder-cover/folder-cover-card";
+import { ProjectCard } from "@/cards/project/project-card";
+import { FolderSurfaceReadyContext } from "@/components/lighting/lit-folder";
+import { deskLampAtom } from "@/context/atoms";
+import { ItemEntranceContext } from "@/context/canvas-entrance";
+import { ENTRANCE_LANDED_MS } from "@/lib/canvas-entrance";
+import { COLLAPSED_POSITIONS } from "@/lib/card-layout";
+import {
+  githubStack,
+  mintlifyStack,
+  mosaicStack,
+  rbcStack,
+  wealthsimpleStack,
+} from "@/scenes/data/companies";
+import { writingStack as realWritingStack } from "@/scenes/data/writing";
+import {
+  createMockCard,
+  createMockStack,
+  createMockStickyNote,
+} from "@/test-utils/test-helpers";
+import type { CanvasStackItem } from "@/types/canvas";
 import { CardStack } from "./card-group";
 
 const stack = createMockStack("company", 20, 30, 1, undefined, [
@@ -222,6 +235,44 @@ describe("CardStack", () => {
     expect(actions.onDragEnd).toHaveBeenCalledTimes(1);
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  it("holds a closed company folder hover peek steadily past 200ms and releases on hover end", async () => {
+    vi.useRealTimers();
+    const actions = callbacks();
+    const { container } = render(
+      <Provider>
+        <CardStack {...base} {...actions} isExpanded={false} />
+      </Provider>
+    );
+    const cover = screen.getByRole("button", { name: "Toggle Test Company" });
+    const card0 = container.querySelector<HTMLElement>(
+      '[data-repulsion-card-id="one"] > div'
+    );
+    // Wait for initial entrance + post-toggle peek lock window (700ms).
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 750));
+    });
+    await waitFor(() =>
+      expect(card0?.style.transform).toContain("translateX(24px)")
+    );
+    fireEvent.pointerEnter(cover, { pointerType: "mouse" });
+    await waitFor(() => {
+      expect(card0?.style.transform).toContain("translateX(34px)");
+      expect(card0?.style.transform).toContain("translateY(9px)");
+    });
+    // Must stay held past the old 200ms twitch timeout while still hovered.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+    expect(card0?.style.transform).toContain("translateX(34px)");
+    expect(card0?.style.transform).toContain("translateY(9px)");
+    // Releasing hover smoothly returns to resting tucked pose.
+    fireEvent.pointerLeave(cover, { pointerType: "mouse" });
+    await waitFor(() => {
+      expect(card0?.style.transform).toContain("translateX(24px)");
+      expect(card0?.style.transform).toContain("translateY(16px)");
+    });
+  });
 });
 
 const writingStack: CanvasStackItem = {
@@ -335,5 +386,240 @@ describe("Writing folder rendering", () => {
         .getByRole("button", { name: "Next articles" })
         .hasAttribute("disabled")
     ).toBe(true);
+  });
+});
+
+describe("Optical folder materials and caustics", () => {
+  it("gives all 6 hero folders translucent optics, backlit caustics, z-20 labels, real FolderBack assemblies, and live card hooks", () => {
+    const folderCases = [
+      {
+        cardSize: "350,350",
+        caustic: "#64727c",
+        glass: false,
+        label: "GitHub",
+        name: "Toggle GitHub",
+        stackItem: githubStack,
+      },
+      {
+        cardSize: "350,350",
+        caustic: "#847c70",
+        glass: false,
+        label: "Wealthsimple",
+        name: "Toggle Wealthsimple",
+        stackItem: wealthsimpleStack,
+      },
+      {
+        cardSize: "350,350",
+        caustic: "#379685",
+        glass: true,
+        label: "Mintlify",
+        name: "Toggle Mintlify",
+        stackItem: mintlifyStack,
+      },
+      {
+        cardSize: "350,350",
+        caustic: "#3d64b8",
+        glass: false,
+        label: "RBC",
+        name: "Toggle RBC",
+        stackItem: rbcStack,
+      },
+      {
+        cardSize: "350,350",
+        caustic: "#6d8262",
+        glass: false,
+        label: "Mosaic",
+        name: "Toggle Mosaic",
+        stackItem: mosaicStack,
+      },
+      {
+        cardSize: "240,360",
+        caustic: "#cc8638",
+        glass: false,
+        label: "Thoughts",
+        name: "Toggle Thoughts folder",
+        stackItem: realWritingStack,
+      },
+    ];
+
+    for (const entry of folderCases) {
+      const actions = callbacks();
+      const { container } = render(
+        <Provider>
+          <CardStack
+            {...base}
+            {...actions}
+            isExpanded={false}
+            stack={entry.stackItem}
+          />
+        </Provider>
+      );
+      const cover = screen.getByRole("button", { name: entry.name });
+      expect(cover.getAttribute("data-lamp-caustic")).toBe(entry.caustic);
+      expect(cover.hasAttribute("data-lamp-glass")).toBe(entry.glass);
+      expect(container.querySelector("canvas")).toBeNull();
+      expect(screen.getByText(entry.label).closest(".z-20")).not.toBeNull();
+      // Real physical FolderBack assembly (back sheet, pastel divider tab, Sheet A & B).
+      expect(container.querySelector("[data-folder-back]")).not.toBeNull();
+      expect(container.querySelector("[data-folder-tab]")).not.toBeNull();
+      expect(container.querySelector('[data-folder-sheet="a"]')).not.toBeNull();
+      expect(container.querySelector('[data-folder-sheet="b"]')).not.toBeNull();
+      // Live DOM card sync attributes on tucked cards.
+      const card0 = container.querySelector<HTMLElement>(
+        '[data-folder-card="0"]'
+      );
+      expect(card0?.dataset.folderCardSize).toBe(entry.cardSize);
+      cleanup();
+    }
+  });
+
+  it("preserves non-optics fallback behavior for folders without optics", () => {
+    const actions = callbacks();
+    const { container } = render(
+      <Provider>
+        <CardStack {...base} {...actions} isExpanded={false} />
+      </Provider>
+    );
+    const cover = screen.getByRole("button", { name: "Toggle Test Company" });
+    expect(cover.getAttribute("data-lamp-caustic")).toBeNull();
+    expect(cover.hasAttribute("data-lamp-glass")).toBe(false);
+    expect(screen.getByText("Test Company").closest(".z-20")).toBeNull();
+    expect(container.querySelector("[data-folder-tab]")).toBeNull();
+    cleanup();
+
+    if (stack.cover.kind !== "cover") {
+      throw new Error("Expected cover");
+    }
+    const { container: coverContainer } = render(
+      <FolderSurfaceReadyContext.Provider value={true}>
+        <CoverCard content={stack.cover.content} />
+      </FolderSurfaceReadyContext.Provider>
+    );
+    expect(
+      (coverContainer.firstElementChild as HTMLElement | null)?.style.background
+    ).not.toBe("transparent");
+    expect(coverContainer.querySelector("img")?.className).not.toContain(
+      "opacity-0"
+    );
+  });
+
+  it("suppresses transmissive CSS surfaces once WebGPU is ready and keeps warm amber fallback without WebGPU", () => {
+    const writingCover = realWritingStack.cover;
+    if (writingCover.kind !== "folder-cover") {
+      throw new Error("Expected folder-cover");
+    }
+    const { container } = render(
+      <FolderSurfaceReadyContext.Provider value={true}>
+        <FolderCoverCard content={writingCover.content} />
+      </FolderSurfaceReadyContext.Provider>
+    );
+    const labelBox = screen.getByText("Thoughts").parentElement;
+    expect(labelBox?.className).not.toContain("dark:ring-1");
+    expect(labelBox?.className).toContain("bg-[#fbf7ee]");
+    expect(labelBox?.className).toContain("dark:bg-[#ece4d4]");
+    expect(container.firstElementChild?.className).toContain("bg-transparent");
+    expect(container.querySelector("img")?.className).toContain("opacity-0");
+    cleanup();
+
+    const { container: fallbackContainer } = render(
+      <FolderSurfaceReadyContext.Provider value={false}>
+        <FolderCoverCard content={writingCover.content} />
+      </FolderSurfaceReadyContext.Provider>
+    );
+    expect(fallbackContainer.firstElementChild?.className).toContain(
+      "bg-[#cc8638]"
+    );
+    cleanup();
+
+    const mintlifyCover = mintlifyStack.cover;
+    if (mintlifyCover.kind !== "cover") {
+      throw new Error("Expected cover");
+    }
+    const { container: coverContainer } = render(
+      <FolderSurfaceReadyContext.Provider value={true}>
+        <CoverCard content={mintlifyCover.content} />
+      </FolderSurfaceReadyContext.Provider>
+    );
+    expect(
+      (coverContainer.firstElementChild as HTMLElement | null)?.style.background
+    ).toBe("transparent");
+    expect(coverContainer.querySelector("img")?.className).toContain(
+      "opacity-0"
+    );
+    expect(screen.getByText("Mintlify").closest(".z-20")).not.toBeNull();
+  });
+
+  it("mounts FolderLighting strictly inset-0 (zero overhang) while keeping live DOM cards visible", () => {
+    const store = createStore();
+    store.set(deskLampAtom, true);
+    const actions = callbacks();
+    const { container } = render(
+      <Provider store={store}>
+        <CardStack
+          {...base}
+          {...actions}
+          isExpanded={false}
+          stack={mintlifyStack}
+        />
+      </Provider>
+    );
+    const coverBtn = screen.getByRole("button", { name: "Toggle Mintlify" });
+    const canvas = coverBtn.querySelector<HTMLCanvasElement>(
+      "canvas[data-folder-lighting]"
+    );
+    expect(canvas).not.toBeNull();
+    expect(canvas?.className).toContain("inset-0");
+    expect(canvas?.className).toContain("h-full");
+    expect(canvas?.className).toContain("w-full");
+    expect(canvas?.style.left).toBe("");
+    expect(canvas?.style.top).toBe("");
+    // Masked foreground wrapper sits at z-20 above the z-10 WebGPU canvas.
+    const maskedSibling = canvas?.nextElementSibling as HTMLElement | null;
+    expect(maskedSibling?.className).toContain("z-20");
+    // Live DOM cards remain visible (never hidden with opacity: 0 on repulsion frames).
+    const cards = container.querySelectorAll<HTMLElement>("[data-folder-card]");
+    expect(cards).toHaveLength(2);
+    expect(cards[0]?.parentElement?.style.opacity).toBe("");
+    cleanup();
+  });
+
+  it("renders ProjectCard as an archival print with clean off-white tucked borders", () => {
+    const { container, rerender } = render(
+      <Provider>
+        <ProjectCard
+          content={{
+            description: "Archival caption detail",
+            image: "/project.webp",
+            title: "Studio print",
+          }}
+          isExpanded
+        />
+      </Provider>
+    );
+    const frame = container.querySelector<HTMLElement>("[data-lamp-contact]");
+    expect(frame?.className).toContain("rounded-[4px]");
+    expect(frame?.className).not.toContain("rounded-4xl");
+    const img = screen.getByRole("img", { name: "Studio print" });
+    expect(img.className).toContain("dark:brightness-[0.86]");
+    const caption = screen.getByText("Studio print").parentElement;
+    expect(caption?.className).toContain("rounded-[3px]");
+    expect(caption?.className).not.toContain("rounded-full");
+
+    rerender(
+      <Provider>
+        <ProjectCard
+          content={{
+            image: "/project.webp",
+            title: "Studio print",
+          }}
+          isExpanded={false}
+        />
+      </Provider>
+    );
+    const tuckedFrame = container.querySelector<HTMLElement>(
+      "[data-lamp-contact]"
+    );
+    expect(tuckedFrame?.className).toContain("border-[#eef3f8]");
+    expect(tuckedFrame?.className).toContain("dark:border-[#cfd8e3]");
   });
 });

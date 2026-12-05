@@ -1,6 +1,8 @@
 import { render, screen } from "@testing-library/react";
+import { createStore, Provider } from "jotai";
 import { describe, expect, it } from "vitest";
 import type { StreetmapCardContent } from "@/cards/registry";
+import { deskLampAtom } from "@/context/atoms";
 import { StreetmapCard } from "./streetmap-card";
 
 const content: StreetmapCardContent = {
@@ -27,5 +29,18 @@ describe("StreetmapCard", () => {
     ).toBeTruthy();
     // No canvas here to bake the sheet with: the cover stays on the desk.
     expect(screen.getByAltText("Tiny Toronto street map")).toBeTruthy();
+  });
+
+  it("attaches Cycles map lighting without a translucent caustic when the lamp is on", () => {
+    const store = createStore();
+    store.set(deskLampAtom, true);
+    const { container } = render(
+      <Provider store={store}>
+        <StreetmapCard content={content} />
+      </Provider>
+    );
+    const caster = container.querySelector<HTMLElement>("[data-lamp-shadow]");
+    expect(caster?.getAttribute("data-lamp-caustic")).toBeNull();
+    expect(caster?.querySelector("canvas")).not.toBeNull();
   });
 });

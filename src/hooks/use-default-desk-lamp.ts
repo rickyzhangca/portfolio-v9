@@ -1,8 +1,9 @@
 import { useSetAtom } from "jotai";
 import { useEffect, useState } from "react";
 import { isDeskLampSupported } from "@/components/lighting/desk-lamp";
-import { deskLampAtom } from "@/context/atoms";
+import { lightingModeAtom } from "@/context/atoms";
 import type { CanvasEntrancePhase } from "@/hooks/use-canvas-entrance";
+import type { LightingMode } from "@/lib/lamp-config";
 
 /**
  * Whether the desk lamp is coming on by default: `pending` while WebGPU is
@@ -14,6 +15,14 @@ export type DeskLampProbe = "pending" | "found" | "none";
 // Once per page load: after that the lamp stays as the visitor left it, even
 // when the canvas remounts.
 let hasSwitchedOn = false;
+
+const getRequestedLightingMode = (): LightingMode => {
+  if (typeof window === "undefined") {
+    return "lamp";
+  }
+  const requested = new URLSearchParams(window.location.search).get("lighting");
+  return requested === "nocturne" ? "nocturne" : "lamp";
+};
 
 /**
  * Asks desktop Chromium for a WebGPU adapter that can actually draw.
@@ -52,7 +61,8 @@ export const useDeskLampProbe = (enabled: boolean): DeskLampProbe => {
 };
 
 /**
- * Switches the desk lamp on once the probe finds an adapter.
+ * Switches studio lighting on once the probe finds an adapter (defaulting to
+ * Desk Lamp mode, or Nocturne when `?lighting=nocturne` is present).
  *
  * The adapter usually answers while the scene still waits, hidden, for its
  * first view; the lamp then comes on unseen and the cards rise already lit.
@@ -63,12 +73,12 @@ export const useDefaultDeskLamp = (
   probe: DeskLampProbe,
   entrance: CanvasEntrancePhase
 ) => {
-  const setLampOn = useSetAtom(deskLampAtom);
+  const setLightingMode = useSetAtom(lightingModeAtom);
 
   useEffect(() => {
     if (probe === "found" && entrance !== "playing" && !hasSwitchedOn) {
       hasSwitchedOn = true;
-      setLampOn(true);
+      setLightingMode(getRequestedLightingMode());
     }
-  }, [entrance, probe, setLampOn]);
+  }, [entrance, probe, setLightingMode]);
 };

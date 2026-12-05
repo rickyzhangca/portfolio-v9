@@ -39,6 +39,8 @@ struct Keyboard {
   // x: how far a keycap's top is inset from its foot (its sloped sides),
   // y: depth of the cylindrical dish across its top, z: 1 to draw desk shadow.
   cap: vec4f,
+  // World-consistent StudioRig in surface-local px.
+  rig: StudioRig,
   // Up to 4 elevated neighbor proxies casting soft shadows onto the keyboard.
   casters: array<ShadowCaster, 4>,
 }
@@ -67,6 +69,7 @@ const LAMP_COLOR = vec3f(1.0, 0.97, 0.92);
 // is left. A tint darkens less than black, so its opacity is raised to keep
 // shadows as deep. Both match the DOM shadows (lamp-shadow.ts).
 const SHADOW_TINT = vec3f(0.11, 0.14, 0.23);
+const NOCTURNE_SHADOW_TINT = vec3f(0.008, 0.016, 0.031);
 const SHADOW_DEPTH = 1.16;
 // Towards the viewer of the oblique view: up the screen as much as out of it.
 const VIEW = vec3f(0.0, 0.70710678, 0.70710678);
@@ -363,8 +366,9 @@ fn visiblePast(p: vec3f, lamp: vec3f, rect: vec4f, radius: f32, z0: f32, z1: f32
 // (lamp-shadow.ts), so a distant lamp does not stretch them across the desk.
 fn shadowLamp(p: vec3f) -> vec3f {
   let lamp = kb.light.xyz;
+  let nocturne = clamp(kb.rig.stripA.w, 0.0, 1.0);
   let away = lamp.xy - p.xy;
-  let reach = 1.6 * (lamp.z - p.z);
+  let reach = mix(1.6, 3.8, nocturne) * (lamp.z - p.z);
   let distance = length(away);
   if (distance <= reach) {
     return lamp;
@@ -405,7 +409,9 @@ fn visibility(p: vec3f, part: i32, index: i32) -> f32 {
 
 fn falloffAt(p: vec3f) -> f32 {
   let lamp = kb.light.xyz;
-  return 1.0 / (1.0 + pow(length(lamp - p) / (lamp.z * 1.9), 2.0));
+  let nocturne = clamp(kb.rig.stripA.w, 0.0, 1.0);
+  let span = mix(lamp.z * 1.9, max(lamp.z * 6.4, 900.0), nocturne);
+  return 1.0 / (1.0 + pow(length(lamp - p) / max(span, 1.0), 2.0));
 }
 
 struct Finish {
@@ -635,24 +641,90 @@ fn lit(
   occlusion: f32,
 ) -> vec3f {
   let lamp = kb.light.xyz;
+  let nocturne = clamp(kb.rig.stripA.w, 0.0, 1.0);
+  let nocturneGlow = max(kb.rig.stripB.w, 0.0);
   let l = normalize(lamp - p);
   let falloff = falloffAt(p);
-  let rShadow = evalReceiverShadow(p.xy, p.z, lamp, kb.casters);
+  let rShadow = evalReceiverShadowNocturne(p.xy, p.z, lamp, kb.casters, nocturne);
   let shadow = visibility(p, part, index) * grooveLight(p) * rShadow.x;
-  // Faces turned from the room's light (the walls) see less of it.
-  let room = (0.55 + 0.45 * n.z) * occlusion * (1.0 - rShadow.y);
-  let diffuse = max(dot(n, l), 0.0) * falloff * shadow;
-  let nh = max(dot(n, normalize(l + VIEW)), 0.0);
-  let lobes = finish.lobes;
-  let shine = (pow(nh, lobes.y) * lobes.x + pow(nh, lobes.w) * lobes.z) * falloff * shadow;
   var refl = Reflection(vec3f(0.0), 0.0);
   if (part == PART_CHASSIS && face != 1) {
     refl = chassisReflection(p, n, face, lamp, rShadow);
   }
-  let base = toLinear(finish.albedo) * (ROOM_LIGHT * room * (1.0 - refl.block) + LAMP_LIGHT * diffuse);
-  let spec = toLinear(LAMP_COLOR) * shine * (1.0 - refl.block * 0.45);
-  let light = (base + spec + refl.radiance) * EXPOSURE;
-  let color = toSrgb(light * (1.0 + light / (WHITE_POINT * WHITE_POINT)) / (1.0 + light));
+
+  // Desk Lamp path (preserved for nocturne == 0).
+  var lampColor = finish.albedo;
+  if (nocturne < 0.999) {
+    let room = (0.55 + 0.45 * n.z) * occlusion * (1.0 - rShadow.y);
+    let diffuse = max(dot(n, l), 0.0) * falloff * shadow;
+    let nh = max(dot(n, normalize(l + VIEW)), 0.0);
+    let lobes = finish.lobes;
+    let shine = (pow(nh, lobes.y) * lobes.x + pow(nh, lobes.w) * lobes.z) * falloff * shadow;
+    let albedoLin = toLinear(finish.albedo);
+    let base = albedoLin * (ROOM_LIGHT * room * (1.0 - refl.block) + LAMP_LIGHT * diffuse);
+    let spec = toLinear(LAMP_COLOR) * shine * (1.0 - refl.block * 0.45);
+    let light = (base + spec + refl.radiance) * EXPOSURE;
+    lampColor = toSrgb(light * (1.0 + light / (WHITE_POINT * WHITE_POINT)) / (1.0 + light));
+  }
+
+  // Nocturne Linear-HDR StudioRig + AgX path: sleek dark gunmetal aluminium
+  // chassis, razor-sharp metallic glints on the bevel, milled groove lip, and
+  // cylindrical brushed-steel knob, and sculpted low-key keycaps.
+  var nocturneColor = lampColor;
+  if (nocturne > 0.001) {
+    let albedoLin = rigSrgbToLinear(finish.albedo);
+    var roughness = 0.28;
+    var metallic = 0.78;
+    var f0 = mix(vec3f(0.04), clamp(albedoLin * 1.45 + vec3f(0.18), vec3f(0.0), vec3f(0.95)), 0.78);
+    if (part == PART_CHASSIS && face == 3) {
+      roughness = 0.14;
+      metallic = 0.92;
+      f0 = vec3f(0.68, 0.71, 0.76);
+    } else if (part == PART_CHASSIS && face == 2) {
+      roughness = 0.36;
+      metallic = 0.55;
+      f0 = mix(vec3f(0.04), clamp(albedoLin * 1.3 + vec3f(0.08), vec3f(0.0), vec3f(0.95)), 0.55);
+    } else if (part == PART_KNOB) {
+      roughness = 0.16;
+      metallic = 0.94;
+      f0 = vec3f(0.72, 0.75, 0.80);
+    } else if (part == PART_KEY) {
+      roughness = 0.34;
+      metallic = 0.0;
+      f0 = vec3f(0.045);
+    }
+    let studio = evalNocturneIrradiance(
+      p.xy,
+      p.z,
+      n,
+      VIEW,
+      kb.rig,
+      roughness,
+      f0,
+      shadow,
+    );
+    let glowGain = 0.72 + 0.28 * clamp(nocturneGlow, 0.0, 2.0);
+    // Clean overhead dark-studio environment sheen on anodized graphite chassis
+    // and brushed-steel knob (0 on matte keycaps where metallic == 0).
+    let metalEnv = f0 * (0.068 * metallic * occlusion * (1.0 - rShadow.y) * (1.0 - refl.block));
+    // Keep printed keycap legends & stop tick marks cleanly legible, and lift
+    // matte charcoal keycaps subtly so sculpted dishes stay distinct from black.
+    let legendLuma = dot(finish.albedo, vec3f(0.299, 0.587, 0.114));
+    let legendLift = albedoLin * smoothstep(0.55, 0.85, legendLuma) * 0.042 * (1.0 - rShadow.y);
+    let keyDiffLift = select(1.0, 1.18, part == PART_KEY);
+    let diffWeight = (1.0 - metallic * 0.58) * keyDiffLift;
+    let hdr = albedoLin * diffWeight * (
+      studio.ambient * occlusion * (1.0 - rShadow.y) * (1.0 - refl.block)
+      + studio.directDiffuse * select(1.0, 0.84, part == PART_KEY)
+    )
+      + metalEnv
+      + studio.specular * (0.85 * glowGain) * (1.0 - refl.block * 0.45) * (0.45 + 0.55 * occlusion)
+      + refl.radiance * 0.22
+      + legendLift;
+    nocturneColor = rigToneMapLinearToSrgb(hdr);
+  }
+
+  let color = mix(lampColor, nocturneColor, nocturne);
   return mix(finish.albedo, color, kb.intensity);
 }
 
@@ -793,10 +865,13 @@ fn shadeKnob(p: vec3f, wall: bool) -> vec3f {
 // The keyboard's shadow on the desk at p: the lamp's, and the soft dark at
 // the chassis's foot where the room's light cannot reach.
 fn deskShadow(p: vec3f) -> f32 {
+  let nocturne = clamp(kb.rig.stripA.w, 0.0, 1.0);
   let hidden = 1.0 - visibility(p, PART_DESK, 0);
-  let strength = (0.08 + 0.16 * falloffAt(p)) * 0.9;
-  let lamp = hidden * hidden * strength;
-  let foot = (1.0 - smoothstep(0.0, 7.0, sdRoundRect(p.xy, chassisRect(), kb.shape.y))) * 0.16;
+  let lampStrength = (0.08 + 0.16 * falloffAt(p)) * 0.9;
+  let nocturneStrength = clamp(0.32 + 0.44 * falloffAt(p), 0.0, 0.86);
+  let lamp = hidden * hidden * mix(lampStrength, nocturneStrength, nocturne);
+  let foot = (1.0 - smoothstep(0.0, 7.0, sdRoundRect(p.xy, chassisRect(), kb.shape.y)))
+    * mix(0.16, 0.34, nocturne);
   return (1.0 - (1.0 - lamp) * (1.0 - foot)) * kb.intensity;
 }
 
@@ -836,8 +911,10 @@ fn shade(s: vec2f, hit: Hit, footprint: f32) -> vec4f {
     if (kb.cap.z < 0.5) {
       return vec4f(0.0);
     }
+    let nocturne = clamp(kb.rig.stripA.w, 0.0, 1.0);
+    let shadowTint = mix(SHADOW_TINT, NOCTURNE_SHADOW_TINT, nocturne);
     let shadow = min(deskShadow(vec3f(s, 0.0)) * SHADOW_DEPTH, 1.0);
-    return vec4f(SHADOW_TINT * shadow, shadow);
+    return vec4f(shadowTint * shadow, shadow);
   }
   let p = vec3f(s.x, s.y + hit.z, hit.z);
   if (hit.part == PART_CHASSIS) {

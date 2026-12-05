@@ -31,6 +31,7 @@ describe("article card navigation", () => {
   it("provides a real URL and passes the nested card and focus target", () => {
     const { activate, link } = setup();
     expect(link.getAttribute("href")).toBe("/writing/en/ephemeral-design");
+    expect(link.classList.contains("rounded-[3px]")).toBe(true);
     fireEvent.click(link);
     expect(activate).toHaveBeenCalledWith(card.id, link);
   });

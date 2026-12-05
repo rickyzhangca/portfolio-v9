@@ -151,6 +151,7 @@ export const LitEmail = ({ onReady }: LitEmailProps) => {
 
     const unregisterCaster = registerDeskCaster(element, () => ({
       bottomZ: 0,
+      caustic: "#ff9238",
       depth: 0.75,
       planeOwned: true,
       radius: Math.max(1, element.offsetHeight / 2),
@@ -166,7 +167,15 @@ export const LitEmail = ({ onReady }: LitEmailProps) => {
       },
       draw: (
         surface,
-        { height: cardHeight, intensity, light, pixelScale, shadows, width }
+        {
+          height: cardHeight,
+          intensity,
+          light,
+          pixelScale,
+          rig,
+          shadows,
+          width,
+        }
       ) =>
         surface.render({
           button: box,
@@ -182,6 +191,7 @@ export const LitEmail = ({ onReady }: LitEmailProps) => {
             (cardHeight + SHADOW_MARGIN * 2) * pixelScale
           ),
           pixelWidth: Math.round((width + SHADOW_MARGIN * 2) * pixelScale),
+          rig,
           screen: screenBox,
           screenDepth: SCREEN_DEPTH,
           screenGlow: glow,

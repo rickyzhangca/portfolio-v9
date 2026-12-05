@@ -51,10 +51,34 @@ export type CoverLogoFinish =
 export type FolderMaterial =
   | "cardstock"
   | "frosted-metal"
+  | "frosted-poly"
   | "glass"
   | "kraft"
   | "leather"
   | "silicone";
+
+/**
+ * Optical transmission profile for frosted or smoked translucent folders under
+ * WebGPU studio lighting (Desk Lamp and Nocturne Backlit Mode).
+ */
+export interface FolderOptics {
+  /** Backlit desk caustic hex tint (`data-lamp-caustic`), e.g. "#10b981". */
+  caustic?: string;
+  /**
+   * Polymer opacity / optical density in [0, 1].
+   * Lower (~0.42–0.50) yields translucent frosted sage/emerald;
+   * higher (~0.82) yields stealth smoked matte polycarbonate.
+   */
+  density: number;
+  /** Maximum inner-stack frost blur radius at dome peak (`airGap = 1`), in local px. */
+  maxFrostPx: number;
+  /** Subsurface spine seam & thumb-notch edge light-piping gain (0..1.5). */
+  pipeGlow: number;
+  /** Vertical start position of the protruding die-cut right index tab, in local px. */
+  tabY?: number;
+  /** Optical body/absorption tint hex (e.g. "#e5822e", "#10b981", "#141518"). */
+  tint: string;
+}
 
 /**
  * A pool of coloured light in a board, as an elliptical radial gradient
@@ -75,6 +99,8 @@ export interface CoverBoard {
   background: string;
   /** Solid colour standing in for the board, e.g. its back panel. */
   base: string;
+  /** Optional backlit desk caustic tint (`#rrggbb`) for Nocturne desk caustics. */
+  caustic?: string;
   /**
    * Coloured light pooled in the board, also drawn into `background` (see
    * getBoardGlowGradients); the desk lamp brightens them as it nears.
@@ -88,6 +114,8 @@ export interface CoverBoard {
   logoFit?: { scale?: number; x?: number; y?: number };
   /** Folder material under the lamp. */
   material: FolderMaterial;
+  /** Optional optical transmission profile for frosted/smoked polymer covers. */
+  optics?: FolderOptics;
   /** A printed grid that fades down the board. */
   pattern?: "grid";
 }
@@ -95,6 +123,8 @@ export interface CoverBoard {
 export interface CoverCardContent {
   board: CoverBoard;
   company: string;
+  /** Optional printed archival folio index stamp (e.g. "01"). */
+  index?: string;
   /**
    * `logo` pre-rendered as a bitmap for the desk lamp's relief, for artwork
    * Safari's canvas draws wrongly: it drops SVG masks when it rasterizes one.
@@ -110,9 +140,15 @@ export interface ArticleCardContent {
 }
 
 export interface FolderCoverCardContent {
+  /** Optional backlit desk caustic tint (`#rrggbb`) for Nocturne desk caustics. */
+  caustic?: string;
   count: number;
   image?: string;
   label: string;
+  /** Folder material under WebGPU lighting (defaults to "cardstock"). */
+  material?: FolderMaterial;
+  /** Optional optical transmission profile for frosted sleeve folders. */
+  optics?: FolderOptics;
 }
 
 export interface ProjectCardContent {

@@ -1,8 +1,8 @@
 import { motion } from "framer-motion";
 import { useAtomValue } from "jotai";
 import {
-  type FocusEvent as ReactFocusEvent,
   lazy,
+  type FocusEvent as ReactFocusEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   Suspense,
@@ -117,17 +117,17 @@ const loadSwagLabel = () =>
 const SwagLabel = lazy(loadSwagLabel);
 
 interface SwagGroupProps {
-  item: CanvasSwagStackItem;
-  scale: number;
-  isExpanded: boolean;
   dragDisabled: boolean;
-  repulsionOffset: Position;
+  isExpanded: boolean;
+  item: CanvasSwagStackItem;
   onBringToFront: () => void;
-  onToggleExpanded: () => void;
-  onPositionUpdate: (position: Position) => void;
-  onDragStart?: () => void;
-  onDragEnd?: () => void;
   onCardHeightMeasured?: (cardId: string, height: number) => void;
+  onDragEnd?: () => void;
+  onDragStart?: () => void;
+  onPositionUpdate: (position: Position) => void;
+  onToggleExpanded: () => void;
+  repulsionOffset: Position;
+  scale: number;
   setRootRef?: (el: HTMLDivElement | null) => void;
 }
 

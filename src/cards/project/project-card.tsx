@@ -10,8 +10,8 @@ import { PaperLighting } from "@/components/lighting/lit-paper";
 import { deskLampAtom } from "@/context/atoms";
 import { tw } from "@/lib/utils";
 
-/** rounded-4xl: the print's corner radius, in CSS px. */
-const PRINT_RADIUS = 32;
+/** Crisp physical darkroom photo print corner radius, in CSS px. */
+const PRINT_RADIUS = 4;
 
 const DEFAULT_CAPTION_DELAY_S = 0.08;
 
@@ -50,10 +50,9 @@ const ProjectCardComponent = ({
       <div className="relative isolate">
         <div
           className={tw(
-            "no-pan overflow-hidden rounded-4xl border-6 bg-white transition-shadow",
-            "border-white",
-            isExpanded && !isLampOn && "shadow-3xl",
-            !isExpanded && "drop-shadow-[0_2px_6px_rgba(0,0,0,0.12)]"
+            "no-pan overflow-hidden rounded-[4px] border-[5px] border-[#eef3f8] bg-[#eef3f8] transition-shadow dark:border-[#cfd8e3] dark:bg-[#12161f]",
+            !isExpanded && "drop-shadow-[0_2px_6px_rgba(0,0,0,0.14)]",
+            isExpanded && !isLampOn && "shadow-3xl"
           )}
           data-lamp-contact
           data-lamp-shadow={isExpanded ? LAMP_LIFT.card : LAMP_LIFT.screenshot}
@@ -68,7 +67,10 @@ const ProjectCardComponent = ({
               alt={content.title}
               className={tw(
                 // FIXME: should support maintaining aspect ratio
-                "aspect-square w-full object-cover transition-opacity duration-300",
+                "aspect-square w-full object-cover transition-[opacity,filter] duration-300",
+                isExpanded
+                  ? "dark:brightness-[0.86] dark:contrast-[1.03]"
+                  : "dark:brightness-[0.80] dark:saturate-[0.92]",
                 imageLoaded ? "opacity-100" : "opacity-0"
               )}
               height="200"
@@ -117,7 +119,7 @@ const ProjectCardComponent = ({
         {isExpanded ? <LampSprite outline="box" /> : null}
         <div
           className={tw(
-            "no-pan flex w-fit items-center gap-4 rounded-full bg-white px-5 py-3",
+            "no-pan dark:text-foreground1/90 flex w-fit items-center gap-3 rounded-[3px] bg-[#faf9f6] px-3.5 py-2 text-[13px] dark:bg-[#151a24] dark:ring-1 dark:ring-white/[0.06]",
             !isLampOn && "shadow-2xl"
           )}
         >
@@ -136,7 +138,7 @@ const ProjectCardComponent = ({
                   />
                 )}
                 {content.link.label ? (
-                  <span className="text-sm">{content.link.label}</span>
+                  <span className="text-xs">{content.link.label}</span>
                 ) : null}
               </a>
             </div>
@@ -173,7 +175,7 @@ const ProjectCardComponent = ({
           {isExpanded ? <LampSprite outline="box" /> : null}
           <p
             className={tw(
-              "no-pan rounded-3xl bg-white px-5 py-4 text-sm",
+              "no-pan dark:text-foreground1/90 rounded-[3px] bg-[#faf9f6] px-3.5 py-2.5 text-[13px] leading-relaxed dark:bg-[#151a24] dark:ring-1 dark:ring-white/[0.06]",
               !isLampOn && "shadow-2xl"
             )}
           >

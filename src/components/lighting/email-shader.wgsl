@@ -27,8 +27,11 @@ struct Email {
   shape: vec4f,
   // The screen, as the DOM lays it out on the top face.
   screen: vec4f,
-  // x: 1 to draw the card's own z = 0 desk shadow, 0 when DeskShadowPlane owns it.
+  // x: 1 to draw the card's own z = 0 desk shadow, 0 when DeskShadowPlane owns it;
+  // yzw: unused.
   shadowFlags: vec4f,
+  // World-consistent StudioRig in surface-local px.
+  rig: StudioRig,
   // Up to 4 elevated neighbor proxies casting soft shadows onto the email card.
   casters: array<ShadowCaster, 4>,
 }
@@ -57,6 +60,7 @@ const LAMP_COLOR = vec3f(1.0, 0.97, 0.92);
 // is left. A tint darkens less than black, so its opacity is raised to keep
 // shadows as deep. Both match the DOM shadows (lamp-shadow.ts).
 const SHADOW_TINT = vec3f(0.11, 0.14, 0.23);
+const NOCTURNE_SHADOW_TINT = vec3f(0.008, 0.016, 0.031);
 const SHADOW_DEPTH = 1.16;
 // Towards the viewer of the oblique view: up the screen as much as out of it.
 const VIEW = vec3f(0.0, 0.70710678, 0.70710678);
@@ -188,29 +192,74 @@ fn screenRadius() -> f32 {
 }
 
 // The screen's glass at p, depth inside its edge: dark, darker towards its
-// edge as a tube's face is, holding a faint glow, and reflecting the lamp
-// and, along its top, the room.
+// edge as a tube's face is, holding a warm amber CRT phosphor glow and
+// reflecting the lamp or studio softbox.
 fn shadeGlass(p: vec3f, depth: f32, footprint: f32) -> vec3f {
   let rect = screenRect();
   let lamp = email.light.xyz;
+  let nocturne = clamp(email.rig.stripA.w, 0.0, 1.0);
+  let nocturneGlow = max(email.rig.stripB.w, 0.0);
   let l = normalize(lamp - p);
   let falloff = falloffAt(p);
   let shadow = visibility(p, PART_PILL);
-  let rShadow = evalReceiverShadow(p.xy, p.z, lamp, email.casters);
-  let nh = max(dot(vec3f(0.0, 0.0, 1.0), normalize(l + VIEW)), 0.0);
+  let rShadow = evalReceiverShadowNocturne(p.xy, p.z, lamp, email.casters, nocturne);
+  let nGlass = vec3f(0.0, 0.0, 1.0);
   let vignette = mix(0.55, 1.0, smoothstep(0.0, 10.0, depth));
-  // External pass holds only the resting phosphor; hover glow is added cheaply
-  // in fsComposite so hovering the screen never re-runs the 3D ray-marcher.
-  let glow = PHOSPHOR * 0.025 * vignette;
-  let room = (1.0 - clamp((p.y - rect.y) / rect.w, 0.0, 1.0)) * 0.035 * (1.0 - rShadow.y);
-  let reflection = (pow(nh, 40.0) * 0.18 + pow(nh, 8.0) * 0.03) * falloff * shadow * rShadow.x;
   // A 1px dark line every SCANLINE, faded out where it would be finer than
   // the display's pixels.
   let fromLine = abs(fract((p.y - rect.y) / SCANLINE) - 0.5) * SCANLINE;
   let line = 1.0 - smoothstep(0.5 - footprint * 0.5, 0.5 + footprint * 0.5, fromLine);
   let scan = 1.0 - 0.45 * line * smoothstep(1.0, 2.0, SCANLINE / footprint);
-  let lit = (GLASS_COLOR * vignette + glow) * scan + LAMP_COLOR * (reflection + room);
-  return mix((GLASS_COLOR + glow) * scan, lit, email.intensity);
+  let baseRest = (GLASS_COLOR + PHOSPHOR * 0.025 * vignette) * scan;
+
+  // Desk Lamp path (preserved for nocturne == 0; hover boost runs in fsComposite).
+  var lampLit = baseRest;
+  if (nocturne < 0.999) {
+    let nh = max(dot(nGlass, normalize(l + VIEW)), 0.0);
+    let glow = PHOSPHOR * 0.025 * vignette;
+    let room = (1.0 - clamp((p.y - rect.y) / rect.w, 0.0, 1.0)) * 0.035 * (1.0 - rShadow.y);
+    let reflection = (pow(nh, 40.0) * 0.18 + pow(nh, 8.0) * 0.03) * falloff * shadow * rShadow.x;
+    lampLit = (GLASS_COLOR * vignette + glow) * scan + LAMP_COLOR * (reflection + room);
+  }
+
+  // Nocturne Linear-HDR smoked CRT path: deep smoked obsidian glass with crisp
+  // scanlines, warm amber phosphor glow (1.4 at rest -> 3.2 on hover) backing
+  // the dot-matrix address, and a subtle curved-glass studio softbox sheen.
+  var nocturneLit = lampLit;
+  if (nocturne > 0.001) {
+    let glowGain = 0.65 + 0.35 * clamp(nocturneGlow, 0.0, 2.0);
+    let crtPower = mix(1.4, 3.2, email.glow) * glowGain;
+    let screenCenter = rect.xy + rect.zw * 0.5;
+    let middle = 1.0 - smoothstep(0.0, rect.z * 0.5, abs(p.x - screenCenter.x));
+    let glassLin = vec3f(0.0022, 0.0024, 0.0030) * vignette;
+    let phosphorLin = rigSrgbToLinear(PHOSPHOR);
+    let crtFaceplate = phosphorLin * crtPower * (0.006 + 0.011 * middle) * vignette;
+    let scanNocturne = 1.0 - 0.52 * line * smoothstep(1.0, 2.0, SCANLINE / footprint);
+    let screenRel = (p.xy - screenCenter) / max(rect.zw * 0.5, vec2f(1.0));
+    let nGlassCurve = normalize(vec3f(screenRel * vec2f(0.06, 0.12), 1.0));
+    let studioGlass = evalNocturneIrradiance(
+      p.xy,
+      p.z,
+      nGlassCurve,
+      VIEW,
+      email.rig,
+      0.10,
+      vec3f(0.048),
+      shadow * rShadow.x,
+    );
+    let sbGlass = evalStudioSoftboxDir(nGlassCurve, VIEW, email.rig.softbox.xyz, 0.085);
+    let glassSoftbox = vec3f(0.90, 0.95, 1.0)
+      * sbGlass
+      * 0.065
+      * (0.35 + 0.65 * shadow * rShadow.x);
+    let hdrGlass = (glassLin + crtFaceplate) * scanNocturne
+      + studioGlass.specular * 0.68
+      + glassSoftbox;
+    nocturneLit = rigToneMapLinearToSrgb(hdrGlass);
+  }
+
+  let lit = mix(lampLit, nocturneLit, nocturne);
+  return mix(baseRest, lit, email.intensity);
 }
 
 // The button, face and side together, is as tall as the screen.
@@ -233,8 +282,9 @@ fn hash(p: vec2f) -> f32 {
 // times as long as the caster is tall, as the DOM shadows are capped.
 fn shadowLamp(p: vec3f) -> vec3f {
   let lamp = email.light.xyz;
+  let nocturne = clamp(email.rig.stripA.w, 0.0, 1.0);
   let away = lamp.xy - p.xy;
-  let reach = 1.6 * (lamp.z - p.z);
+  let reach = mix(1.6, 3.8, nocturne) * (lamp.z - p.z);
   let distance = length(away);
   if (distance <= reach) {
     return lamp;
@@ -295,7 +345,9 @@ fn expose(albedo: vec3f, room: f32, lamp: f32, reflected: vec3f) -> vec3f {
 
 fn falloffAt(p: vec3f) -> f32 {
   let lamp = email.light.xyz;
-  return 1.0 / (1.0 + pow(length(lamp - p) / (lamp.z * 1.9), 2.0));
+  let nocturne = clamp(email.rig.stripA.w, 0.0, 1.0);
+  let span = mix(lamp.z * 1.9, max(lamp.z * 6.4, 900.0), nocturne);
+  return 1.0 / (1.0 + pow(length(lamp - p) / max(span, 1.0), 2.0));
 }
 
 // Spatial profile of CRT phosphor spill across the recessed screen wall and
@@ -339,16 +391,15 @@ fn shadePill(p: vec3f, wall: bool, footprint: f32) -> vec3f {
     occlusion *= 1.0 - (1.0 - smoothstep(0.0, 4.0, dBtn)) * 0.2 * smoothstep(0.0, 2.0, email.shape.y);
   }
   let lamp = email.light.xyz;
+  let nocturne = clamp(email.rig.stripA.w, 0.0, 1.0);
+  let nocturneGlow = max(email.rig.stripB.w, 0.0);
   let l = normalize(lamp - p);
   let falloff = falloffAt(p);
-  let rShadow = evalReceiverShadow(p.xy, p.z, lamp, email.casters);
+  let rShadow = evalReceiverShadowNocturne(p.xy, p.z, lamp, email.casters, nocturne);
   let shadow = visibility(p, PART_PILL) * rShadow.x;
-  // The room's light comes from above, so faces turned down see less.
-  let room = (0.55 + 0.45 * n.z) * occlusion * (1.0 - rShadow.y);
-  let diffuse = max(dot(n, l), 0.0) * falloff * shadow;
-  let nh = max(dot(n, normalize(l + VIEW)), 0.0);
-  // Soft-touch: a wide, faint sheen of the lamp.
-  let sheen = toLinear(LAMP_COLOR) * pow(nh, 6.0) * 0.08 * falloff * shadow;
+  let depth = -inScreen - SCREEN_WALL;
+  let glass = smoothstep(-0.5, 0.5, depth);
+
   // 1-bounce colour bleeding from the lit orange anodised button wall onto the
   // surrounding white pill top face, bevel and nearby screen lip.
   var buttonBounce = vec3f(0.0);
@@ -369,14 +420,79 @@ fn shadePill(p: vec3f, wall: bool, footprint: f32) -> vec3f {
     buttonBounce = bounceColor * LAMP_LIGHT * 0.55 * distAtten * btnLitSide
       * btnFalloff * btnExposed * rShadow.x * faceBtn * topWeight;
   }
-  // Resting CRT phosphor amber spill onto the recessed screen wall and rim.
-  let depth = -inScreen - SCREEN_WALL;
-  let glass = smoothstep(-0.5, 0.5, depth);
-  var phosphorSpill = vec3f(0.0);
-  if (!wall && inScreen < 4.0) {
-    phosphorSpill = toLinear(PHOSPHOR) * (0.025 * 4.5) * screenWallSpill(inScreen, glass);
+
+  // Desk Lamp path (preserved for nocturne == 0).
+  var lampPill = PILL_COLOR;
+  if (nocturne < 0.999) {
+    let room = (0.55 + 0.45 * n.z) * occlusion * (1.0 - rShadow.y);
+    let diffuse = max(dot(n, l), 0.0) * falloff * shadow;
+    let nh = max(dot(n, normalize(l + VIEW)), 0.0);
+    let sheen = toLinear(LAMP_COLOR) * pow(nh, 6.0) * 0.08 * falloff * shadow;
+    var phosphorSpill = vec3f(0.0);
+    if (!wall && inScreen < 4.0) {
+      phosphorSpill = toLinear(PHOSPHOR) * (0.025 * 4.5) * screenWallSpill(inScreen, glass);
+    }
+    lampPill = expose(PILL_COLOR, room, diffuse, sheen + buttonBounce + phosphorSpill);
   }
-  let color = expose(PILL_COLOR, room, diffuse, sheen + buttonBounce + phosphorSpill);
+
+  // Nocturne 2-light dark-studio Linear-HDR + AgX path: sleek bead-blasted
+  // satin aluminum body (~55-66% smooth directional gradient, refined 75-88%
+  // horizon chamfer catch without harsh wire outlines) and warm amber CRT spill
+  // across the recessed chamfer wall.
+  var nocturnePill = lampPill;
+  if (nocturne > 0.001) {
+    let pillLin = rigSrgbToLinear(PILL_COLOR);
+    let glowGain = 0.65 + 0.35 * clamp(nocturneGlow, 0.0, 2.0);
+    let pillCenter = rect.xy + rect.zw * 0.5;
+    let relPill = (p.xy - pillCenter) / max(rect.zw * 0.5, vec2f(1.0));
+    let nPill = select(
+      normalize(n + vec3f(relPill * 0.055, 0.0)),
+      n,
+      wall || inScreen < 0.0,
+    );
+    let bevelMask = smoothstep(0.18, 0.88, length(n.xy));
+    let studio = evalNocturneIrradiance(
+      p.xy,
+      p.z,
+      nPill,
+      VIEW,
+      email.rig,
+      mix(0.32, 0.26, bevelMask),
+      vec3f(0.085, 0.090, 0.096),
+      shadow,
+    );
+    // Inverse-square warm orange-amber light from the CRT screen (1.4 linear HDR
+    // at rest, 3.2 on hover) onto the recessed SCREEN_WALL bevel and lip.
+    var crtWallHdr = vec3f(0.0);
+    if (!wall && inScreen < 6.0) {
+      let crtPower = mix(1.4, 3.2, email.glow) * glowGain;
+      let middle = 1.0 - smoothstep(0.0, scrRect.z * 0.5, abs(p.x - (scrRect.x + scrRect.z * 0.5)));
+      let dFromGlass = max(inScreen + SCREEN_WALL, 0.0);
+      let invSq = 1.0 / (1.0 + dFromGlass * dFromGlass * 0.42);
+      let wallDir = -edgeNormal(p.xy, scrRect, scrR);
+      let facingCrt = clamp(dot(n.xy, wallDir) * 0.65 + 0.35, 0.0, 1.0);
+      let spillMask = screenWallSpill(inScreen, glass);
+      crtWallHdr = rigSrgbToLinear(PHOSPHOR)
+        * crtPower
+        * 0.34
+        * invSq
+        * facingCrt
+        * (0.68 + 0.32 * middle)
+        * spillMask;
+    }
+    let bevelDiffScale = mix(1.04, 0.72, bevelMask);
+    let bevelSpecScale = mix(0.85, 0.62, bevelMask);
+    let hdrPill = pillLin * (
+      studio.ambient * occlusion * (1.0 - rShadow.y)
+      + studio.directDiffuse * bevelDiffScale
+    )
+      + studio.specular * bevelSpecScale * (0.45 + 0.55 * occlusion)
+      + buttonBounce * 0.34
+      + crtWallHdr;
+    nocturnePill = rigToneMapLinearToSrgb(hdrPill);
+  }
+
+  let color = mix(lampPill, nocturnePill, nocturne);
   let pill = mix(PILL_COLOR, color, email.intensity);
   if (wall) {
     return pill;
@@ -406,33 +522,86 @@ fn shadeButton(p: vec3f, wall: bool) -> vec3f {
     chamfer = along;
   }
   let lamp = email.light.xyz;
+  let nocturne = clamp(email.rig.stripA.w, 0.0, 1.0);
+  let nocturneGlow = max(email.rig.stripB.w, 0.0);
   let l = normalize(lamp - p);
   let falloff = falloffAt(p);
-  let rShadow = evalReceiverShadow(p.xy, p.z, lamp, email.casters);
+  let rShadow = evalReceiverShadowNocturne(p.xy, p.z, lamp, email.casters, nocturne);
   let shadow = visibility(p, PART_BUTTON) * rShadow.x;
-  let halfway = normalize(l + VIEW);
-  let nh = max(dot(n, halfway), 0.0);
-  let room = (0.55 + 0.45 * n.z) * (1.0 - rShadow.y);
-  let diffuse = max(dot(n, l), 0.0) * falloff * shadow;
   // Each tiny dent in the blasted face is a facet tipped its own way.
   let cell = floor(p.xy / 0.7);
   let facet = normalize(n + vec3f((vec2f(hash(cell), hash(cell + 19.19)) - 0.5) * 0.25, 0.0));
-  let glint = pow(max(dot(facet, halfway), 0.0), 60.0) * pow(hash(cell + 3.7), 3.0) * 0.12;
-  let tint = mix(vec3f(1.0), BUTTON_COLOR, 0.45);
-  let sheen = (pow(nh, 10.0) * 0.35 + pow(nh, 36.0) * 0.15 + glint * 2.0) * falloff * shadow;
-  let edgeLight = chamfer * pow(max(dot(n, l), 0.0), 2.0) * 0.5 * falloff * shadow;
-  let reflected = toLinear(LAMP_COLOR * tint) * (sheen + edgeLight);
-  let color = expose(BUTTON_COLOR, room, diffuse, reflected);
+
+  // Desk Lamp path (preserved for nocturne == 0).
+  var lampBtn = BUTTON_COLOR;
+  if (nocturne < 0.999) {
+    let halfway = normalize(l + VIEW);
+    let nh = max(dot(n, halfway), 0.0);
+    let room = (0.55 + 0.45 * n.z) * (1.0 - rShadow.y);
+    let diffuse = max(dot(n, l), 0.0) * falloff * shadow;
+    let glint = pow(max(dot(facet, halfway), 0.0), 60.0) * pow(hash(cell + 3.7), 3.0) * 0.12;
+    let tint = mix(vec3f(1.0), BUTTON_COLOR, 0.45);
+    let sheen = (pow(nh, 10.0) * 0.35 + pow(nh, 36.0) * 0.15 + glint * 2.0) * falloff * shadow;
+    let edgeLight = chamfer * pow(max(dot(n, l), 0.0), 2.0) * 0.5 * falloff * shadow;
+    let reflected = toLinear(LAMP_COLOR * tint) * (sheen + edgeLight);
+    lampBtn = expose(BUTTON_COLOR, room, diffuse, reflected);
+  }
+
+  // Nocturne Linear-HDR metallic aluminium path (`f0 = buttonLin`), plus
+  // inverse-square warm amber CRT light spilling onto the screen-facing side.
+  var nocturneBtn = lampBtn;
+  if (nocturne > 0.001) {
+    let buttonLin = rigSrgbToLinear(BUTTON_COLOR);
+    let glowGain = 0.65 + 0.35 * clamp(nocturneGlow, 0.0, 2.0);
+    let roughness = mix(0.26, 0.14, chamfer);
+    let studio = evalNocturneIrradiance(
+      p.xy,
+      p.z,
+      n,
+      VIEW,
+      email.rig,
+      roughness,
+      buttonLin,
+      shadow,
+    );
+    let stripMid = (email.rig.stripA.xyz + email.rig.stripB.xyz) * 0.5;
+    let toStrip = normalize(stripMid - p);
+    let halfStrip = normalize(toStrip + VIEW);
+    let microGlint = pow(max(dot(facet, halfStrip), 0.0), 48.0)
+      * pow(hash(cell + 3.7), 3.0)
+      * 0.28
+      * shadow;
+    // Realistic inverse-square CRT light on the button's screen-facing wall & chamfer.
+    let scrRect = screenRect();
+    let scrR = screenRadius();
+    let dScr = max(sdRoundRect(p.xy, scrRect, scrR), 0.0);
+    let toScr = -edgeNormal(p.xy, scrRect, scrR);
+    let faceScr = clamp(dot(n.xy, toScr) * 0.85 + n.z * 0.22, 0.0, 1.0);
+    let invSqScr = 1.0 / (1.0 + (dScr / 10.0) * (dScr / 10.0));
+    let crtPower = mix(1.4, 3.2, email.glow) * glowGain;
+    let crtBtnHdr = buttonLin * rigSrgbToLinear(PHOSPHOR) * crtPower * 0.42 * invSqScr * faceScr;
+    let hdrBtn = buttonLin * 0.72 * (studio.ambient * (1.0 - rShadow.y) + studio.directDiffuse * 0.90)
+      + buttonLin * (0.065 * (1.0 - rShadow.y))
+      + studio.specular * (0.72 + 0.35 * chamfer) * glowGain
+      + buttonLin * microGlint
+      + crtBtnHdr;
+    nocturneBtn = rigToneMapLinearToSrgb(hdrBtn);
+  }
+
+  let color = mix(lampBtn, nocturneBtn, nocturne);
   return mix(BUTTON_COLOR, color, email.intensity);
 }
 
 // The card's shadow on the desk at p: the lamp's, and the soft dark at the
 // pill's foot where the room's light cannot reach.
 fn deskShadow(p: vec3f) -> f32 {
+  let nocturne = clamp(email.rig.stripA.w, 0.0, 1.0);
   let hidden = 1.0 - visibility(p, PART_DESK);
-  let strength = (0.08 + 0.16 * falloffAt(p)) * 0.55;
-  let lampShadow = hidden * hidden * strength;
-  let foot = (1.0 - smoothstep(0.0, 10.0, sdRoundRect(p.xy, pillRect(), pillRadius()))) * 0.06;
+  let lampStrength = (0.08 + 0.16 * falloffAt(p)) * 0.55;
+  let nocturneStrength = clamp(0.30 + 0.42 * falloffAt(p), 0.0, 0.84);
+  let lampShadow = hidden * hidden * mix(lampStrength, nocturneStrength, nocturne);
+  let foot = (1.0 - smoothstep(0.0, 10.0, sdRoundRect(p.xy, pillRect(), pillRadius())))
+    * mix(0.06, 0.26, nocturne);
   return (1.0 - (1.0 - lampShadow) * (1.0 - foot)) * email.intensity;
 }
 
@@ -462,8 +631,10 @@ fn shade(s: vec2f, hit: Hit, footprint: f32) -> vec4f {
     if (email.shadowFlags.x < 0.5) {
       return vec4f(0.0);
     }
+    let nocturne = clamp(email.rig.stripA.w, 0.0, 1.0);
+    let shadowTint = mix(SHADOW_TINT, NOCTURNE_SHADOW_TINT, nocturne);
     let shadow = min(deskShadow(vec3f(s, 0.0)) * SHADOW_DEPTH, 1.0);
-    return vec4f(SHADOW_TINT * shadow, shadow);
+    return vec4f(shadowTint * shadow, shadow);
   }
   let p = vec3f(s.x, s.y + hit.z, hit.z);
   if (hit.part == PART_PILL) {
@@ -507,7 +678,12 @@ fn fsComposite(in: VertexOut) -> @location(0) vec4f {
   let margin = email.light.w;
   let uv = (in.local + vec2f(margin)) / (email.size + vec2f(margin * 2.0));
   var out = textureSampleLevel(externalTex, externalSampler, uv, 0.0);
-  if (email.glow <= 0.001) {
+  let nocturne = clamp(email.rig.stripA.w, 0.0, 1.0);
+  // In Nocturne mode the full Linear-HDR CRT phosphor (1.4 -> 3.2) and wall/
+  // button spill are evaluated directly in fs() before AgX tone-mapping.
+  // Desk Lamp mode keeps its zero-raymarch hover glow composite here.
+  let lampHover = email.glow * (1.0 - nocturne);
+  if (lampHover <= 0.001) {
     return out;
   }
   let rect = screenRect();
@@ -519,7 +695,7 @@ fn fsComposite(in: VertexOut) -> @location(0) vec4f {
   let depth = -inScreen - SCREEN_WALL;
   let glass = smoothstep(-0.5, 0.5, depth);
   let middle = 1.0 - smoothstep(0.0, rect.z * 0.5, abs(p.x - (rect.x + rect.z * 0.5)));
-  // Dynamic hover phosphor spill onto the recessed screen wall and lip:
+  // Dynamic phosphor spill onto the recessed screen wall and lip:
   // invert expose()'s tone curve so amber radiance adds in linear light and
   // rolls off naturally without clipping the white rim to flat white.
   if (out.a > 0.5 && glass < 1.0 && email.intensity > 0.001) {
@@ -527,7 +703,7 @@ fn fsComposite(in: VertexOut) -> @location(0) vec4f {
     if (btnHit < 0.0) {
       let spill = screenWallSpill(inScreen, glass);
       if (spill > 0.0) {
-        let wallGlow = 0.5 * email.glow * email.intensity * (0.65 + 0.35 * middle) * spill;
+        let wallGlow = 0.5 * lampHover * email.intensity * (0.65 + 0.35 * middle) * spill;
         let srgb = clamp(out.rgb / out.a, vec3f(0.0), vec3f(1.0));
         let mapped = toLinear(srgb);
         let b = vec3f(1.0) - mapped;
@@ -545,7 +721,7 @@ fn fsComposite(in: VertexOut) -> @location(0) vec4f {
   let fromLine = abs(fract((p.y - rect.y) / SCANLINE) - 0.5) * SCANLINE;
   let line = 1.0 - smoothstep(0.5 - footprint * 0.5, 0.5 + footprint * 0.5, fromLine);
   let scan = 1.0 - 0.45 * line * smoothstep(1.0, 2.0, SCANLINE / footprint);
-  let boost = PHOSPHOR * email.glow * (0.08 + 0.1 * middle) * vignette * scan * glass;
+  let boost = PHOSPHOR * lampHover * (0.08 + 0.1 * middle) * vignette * scan * glass;
   out = vec4f(min(out.rgb + boost, vec3f(out.a)), out.a);
   return out;
 }

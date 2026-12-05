@@ -13,10 +13,16 @@ import {
   UNIFORM_USAGE,
 } from "./gpu";
 import shaderSource from "./keyboard-shader.wgsl?raw";
-import { RECEIVER_SHADOW_WGSL } from "./receiver-shadows";
+import {
+  type LocalStudioRig,
+  packStudioRig,
+  STUDIO_RIG_FLOATS,
+} from "./lighting-rig";
+import { buildLitShaderCode } from "./receiver-shadows";
 
 const KEYBOARD_HEADER_FLOATS = 44;
-const KEYBOARD_FLOATS = KEYBOARD_HEADER_FLOATS + RECEIVER_PROXIES_FLOATS;
+const KEYBOARD_CASTERS_OFFSET = KEYBOARD_HEADER_FLOATS + STUDIO_RIG_FLOATS;
+const KEYBOARD_FLOATS = KEYBOARD_CASTERS_OFFSET + RECEIVER_PROXIES_FLOATS;
 /** Legend texels on a side: crisp at the camera's closest zoom. */
 const LEGEND_TEXELS = 144;
 /** A legend's box on its keycap, in local px (keyboard-shader.wgsl). */
@@ -39,9 +45,9 @@ export interface KeyboardLayout {
 }
 
 export interface KeyboardFrame {
-  /** Corner radii of the chassis and the keycaps. */
-  chassisRadius: number;
+  /** Corner radii of the keycaps and the chassis. */
   capRadius: number;
+  chassisRadius: number;
   /** Depth of the keycaps' round dish; zero for flat caps. */
   dish: number;
   /** Whether the shader draws the keyboard's own z = 0 desk shadow. */
@@ -58,6 +64,8 @@ export interface KeyboardFrame {
   mode: number;
   pixelHeight: number;
   pixelWidth: number;
+  /** World-consistent StudioRig in surface-local px. */
+  rig: LocalStudioRig;
   shadows: readonly LocalShadowProxy[];
   /** How far a keycap's top is inset from its foot: its sloped sides. */
   taper: number;
@@ -76,7 +84,7 @@ export interface KeyboardSurface {
 const getPipeline = cachePerDevice(async (gpu) => ({
   pipeline: await createQuadPipeline(
     gpu,
-    await compileShader(gpu.device, `${RECEIVER_SHADOW_WGSL}\n${shaderSource}`)
+    await compileShader(gpu.device, buildLitShaderCode(shaderSource))
   ),
   sampler: gpu.device.createSampler({
     magFilter: "linear",
@@ -193,7 +201,8 @@ export const attachKeyboard = async (
         frame.drawDeskShadow ? 1 : 0,
         0,
       ]);
-      packReceiverProxies(frame.shadows, data, KEYBOARD_HEADER_FLOATS);
+      packStudioRig(frame.rig, data, KEYBOARD_HEADER_FLOATS);
+      packReceiverProxies(frame.shadows, data, KEYBOARD_CASTERS_OFFSET);
       gpu.device.queue.writeBuffer(buffer, 0, data);
       drawQuad(gpu, canvas, context, pipeline, bindGroup, {
         height: frame.pixelHeight,

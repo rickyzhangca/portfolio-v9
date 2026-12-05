@@ -1,11 +1,16 @@
+import { DEFAULT_LAMP_CONFIG } from "@/lib/lamp-config";
 import {
   areLampShadowsHeld,
+  getEffectiveLampHeight,
   getLampConfig,
+  getNocturneMix,
+  getStudioRig,
   isLampSceneHidden,
   subscribeLamp,
   wakeLamp,
 } from "./desk-lamp";
 import {
+  DEFAULT_GLASS_CAUSTIC,
   type DeskProxy,
   getDeskProxies,
   setDeskShadowPlaneReady,
@@ -20,10 +25,11 @@ import {
   UNIFORM_USAGE,
 } from "./gpu";
 import { cancelGpuDraw, enqueueGpuDraw } from "./lit-surface";
+import { STUDIO_RIG_WGSL } from "./studio-rig-wgsl";
 
 const MAX_CASTERS = 64;
-const HEADER_FLOATS = 8;
-const CASTER_FLOATS = 12;
+const HEADER_FLOATS = 24;
+const CASTER_FLOATS = 16;
 const TOTAL_FLOATS = HEADER_FLOATS + MAX_CASTERS * CASTER_FLOATS;
 /** 0.5 backing px per CSS px: soft shadows need no full-Retina resolution. */
 const PLANE_SCALE = 0.5;
@@ -35,7 +41,10 @@ const ENTRANCE_RISE_MS = 820;
 const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
 
 const getPipeline = cachePerDevice(async (gpu) =>
-  createQuadPipeline(gpu, await compileShader(gpu.device, shaderSource))
+  createQuadPipeline(
+    gpu,
+    await compileShader(gpu.device, `${STUDIO_RIG_WGSL}\n${shaderSource}`)
+  )
 );
 
 const readEntranceDelay = (
@@ -65,7 +74,11 @@ const readEntranceDelay = (
  */
 export const runDeskShadowPlane = (
   canvas: HTMLCanvasElement,
-  getCameraScale: () => number
+  getCameraScale: () => number,
+  getCameraOrigin: () => { left: number; top: number } = () => ({
+    left: 0,
+    top: 0,
+  })
 ) => {
   const abort = new AbortController();
   const owner = {};
@@ -127,8 +140,16 @@ export const runDeskShadowPlane = (
       }
 
       const proxies = getDeskProxies();
-      const { heightPx } = getLampConfig();
+      const lampConfig = getLampConfig();
+      const heightPx = getEffectiveLampHeight();
+      const nocturneMix = getNocturneMix();
+      const studioRig = getStudioRig();
+      const nocturneGlow =
+        lampConfig.nocturneGlow ?? DEFAULT_LAMP_CONFIG.nocturneGlow;
+      const nocturneAngleDeg =
+        lampConfig.nocturneAngleDeg ?? DEFAULT_LAMP_CONFIG.nocturneAngleDeg;
       const cameraScale = getCameraScale();
+      const cameraOrigin = getCameraOrigin();
       const pixelWidth = Math.max(
         1,
         Math.min(MAX_PLANE_DIM, Math.round(vw * PLANE_SCALE))
@@ -139,7 +160,11 @@ export const runDeskShadowPlane = (
       );
 
       let count = 0;
-      let sig = `${pixelWidth}x${pixelHeight}|${Math.round(lamp.x * 2)},${Math.round(lamp.y * 2)},${Math.round(heightPx)}|${Math.round(intensity * 100)}|`;
+      const originSig =
+        nocturneMix > 0.001
+          ? `${Math.round(cameraOrigin.left * 2)},${Math.round(cameraOrigin.top * 2)}|${Math.round(studioRig.horizon.z * 2)}`
+          : "";
+      let sig = `${pixelWidth}x${pixelHeight}|${Math.round(lamp.x * 2)},${Math.round(lamp.y * 2)},${Math.round(heightPx * 2)}|${Math.round(intensity * 100)}|${Math.round(nocturneMix * 1000)},${Math.round(nocturneGlow * 100)},${Math.round(nocturneAngleDeg * 10)}|${originSig}|`;
 
       const writeCaster = (
         proxy: DeskProxy,
@@ -155,6 +180,23 @@ export const runDeskShadowPlane = (
         const topZ = proxy.topZ + riseLift;
         const extraLift = proxy.extraLift + riseLift;
         const glass = proxy.glass ? 1 : 0;
+        const hasExplicitCaustic =
+          proxy.causticR !== undefined &&
+          proxy.causticG !== undefined &&
+          proxy.causticB !== undefined;
+        let causticR = 0;
+        let causticG = 0;
+        let causticB = 0;
+        let causticStrength = 0;
+        if (hasExplicitCaustic) {
+          causticR = proxy.causticR ?? 0;
+          causticG = proxy.causticG ?? 0;
+          causticB = proxy.causticB ?? 0;
+          causticStrength = causticR + causticG + causticB > 0.001 ? 1 : 0;
+        } else if (proxy.glass) {
+          [causticR, causticG, causticB] = DEFAULT_GLASS_CAUSTIC;
+          causticStrength = 1;
+        }
         data[base] = proxy.cx;
         data[base + 1] = proxy.cy;
         data[base + 2] = proxy.halfW;
@@ -167,8 +209,12 @@ export const runDeskShadowPlane = (
         data[base + 9] = topZ;
         data[base + 10] = extraLift;
         data[base + 11] = glass;
+        data[base + 12] = causticR;
+        data[base + 13] = causticG;
+        data[base + 14] = causticB;
+        data[base + 15] = causticStrength;
         count += 1;
-        sig += `${Math.round(proxy.cx * 4)},${Math.round(proxy.cy * 4)},${Math.round(proxy.halfW * 4)},${Math.round(proxy.halfH * 4)},${Math.round(proxy.cosA * 100)},${Math.round(bottomZ * 4)},${Math.round(topZ * 4)},${Math.round(depthOpacity * 100)},${glass};`;
+        sig += `${Math.round(proxy.cx * 4)},${Math.round(proxy.cy * 4)},${Math.round(proxy.halfW * 4)},${Math.round(proxy.halfH * 4)},${Math.round(proxy.cosA * 100)},${Math.round(bottomZ * 4)},${Math.round(topZ * 4)},${Math.round(depthOpacity * 100)},${glass},${Math.round(causticR * 255)},${Math.round(causticG * 255)},${Math.round(causticB * 255)};`;
       };
 
       if (!hidden) {
@@ -202,6 +248,22 @@ export const runDeskShadowPlane = (
       data[5] = lamp.y;
       data[6] = heightPx;
       data[7] = cameraScale;
+      data[8] = nocturneMix;
+      data[9] = nocturneGlow;
+      data[10] = studioRig.horizon.angleRad;
+      data[11] = 0;
+      data[12] = cameraOrigin.left;
+      data[13] = cameraOrigin.top;
+      data[14] = 0;
+      data[15] = 0;
+      data[16] = studioRig.horizon.ax;
+      data[17] = studioRig.horizon.ay;
+      data[18] = studioRig.horizon.z;
+      data[19] = 0;
+      data[20] = studioRig.horizon.bx;
+      data[21] = studioRig.horizon.by;
+      data[22] = studioRig.horizon.z;
+      data[23] = 0;
 
       const submitCount = count;
       return () => {

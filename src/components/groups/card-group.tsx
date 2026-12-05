@@ -17,11 +17,16 @@ import {
 } from "@/cards/article/article-card";
 import { getCoverLogoRect } from "@/cards/cover/cover-layout";
 import { RenderCard } from "@/cards/render-card";
+import { getResponsiveImageSources } from "@/cards/responsive-image";
 import { PaperCardProjection } from "@/components/documents/paper-card-projection";
 import { FolderBack } from "@/components/lighting/folder-back";
+import type { FolderCardPreview } from "@/components/lighting/folder-renderer";
 import { LAMP_DEPTH, LAMP_LIFT } from "@/components/lighting/lamp-shadows";
 import { LampSprite } from "@/components/lighting/lamp-sprite";
-import { FolderLighting } from "@/components/lighting/lit-folder";
+import {
+  FolderLighting,
+  FolderSurfaceReadyContext,
+} from "@/components/lighting/lit-folder";
 import { deskLampAtom, fanConfigAtom } from "@/context/atoms";
 import { useItemEntrance } from "@/context/canvas-entrance";
 import { useCanvasEnvironment } from "@/context/canvas-layout";
@@ -38,6 +43,11 @@ import {
   type StackFlight,
   TRANSITIONS,
 } from "@/lib/animation";
+import {
+  getArticle,
+  getArticleDate,
+  getArticleLocale,
+} from "@/lib/articles/catalogue";
 import { ENTRANCE_LANDED_MS } from "@/lib/canvas-entrance";
 import {
   COLLAPSED_POSITIONS,
@@ -49,23 +59,38 @@ import {
   WRITING_COLLAPSED_HOVER_GAP_PX,
 } from "@/lib/card-layout";
 import { getDocumentLayoutId } from "@/lib/document-motion";
-import { FOLDER_MASK_IMAGE } from "@/lib/folder-shape";
+import { FOLDER_CORNER_RADIUS, FOLDER_MASK_IMAGE } from "@/lib/folder-shape";
 import { tw } from "@/lib/utils";
 import type { CanvasStackItem, Position } from "@/types/canvas";
 import { StackArticleLink } from "./stack-article-link";
 
-/** Matches DeskShadowPlane's full rounded-rectangle folder silhouette (back panel fills notch). */
-const FOLDER_OUTLINE = { radius: 26 } as const;
+/** Matches the crisp physical stationery folder silhouette for shadow casting. */
+const FOLDER_OUTLINE = { radius: FOLDER_CORNER_RADIUS } as const;
 const ZERO_REPULSION_OFFSET = { x: 0, y: 0 } as const;
 /** How far a folder gives under a press, and how quickly. */
 const COVER_PRESS_SCALE = 0.975;
 const COVER_PRESS = { damping: 50, stiffness: 700, type: "spring" } as const;
-/** FolderCoverCard's board colour, for its back panel. */
-const FOLDER_COVER_COLOR = "#d7e4d4";
-/** The back panel appears as the lamp's lighting warms up. */
-const LAMP_PANEL_FADE = { duration: 0.5, ease: "easeOut" } as const;
+/** FolderCoverCard's warm sunlit amber colour, for its fallback back panel. */
+const FOLDER_COVER_COLOR = "#cc8638";
 /** The camera move after a toggle, plus time for the cards to settle. */
 const PEEK_LOCK_AFTER_TOGGLE_MS = 700;
+/** Physical hover peek offsets for closed company folder cards (Card 0, Card 1). */
+const COLLAPSED_HOVER_OFFSET = [
+  { x: 10, y: -7 },
+  { x: 6, y: -3 },
+] as const;
+/** Resting poses placing tucked project prints behind the 235px cover with exposed white borders. */
+const TUCKED_PROJECT_POSES = [
+  { rotate: 1.6, scaleFactor: 0.89, x: 24, y: 16 },
+  { rotate: -1.8, scaleFactor: 0.88, x: 22, y: 102 },
+] as const;
+/** Smooth damped spring for calm physical folder hover peeks (zero twitch/bounce). */
+const FOLDER_PEEK_SPRING = {
+  damping: 32,
+  mass: 1,
+  stiffness: 260,
+  type: "spring",
+} as const;
 
 interface CardRepulsionFrameProps {
   cardId: string;
@@ -234,6 +259,63 @@ export const CardStack = ({
     () => getCoverLogoRect(coverLogoFit),
     [coverLogoFit]
   );
+  const coverMaterial =
+    coverWithSize?.kind === "folder-cover"
+      ? (coverWithSize.content.material ?? "cardstock")
+      : coverWithSize?.content.board.material;
+  const coverOptics =
+    coverWithSize?.kind === "folder-cover"
+      ? coverWithSize.content.optics
+      : coverWithSize?.content.board.optics;
+  const hasOptics = Boolean(coverOptics);
+  const [isFolderLitReady, setFolderLitReady] = useState(false);
+  useEffect(() => {
+    if (!(isLampOn && hasOptics)) {
+      setFolderLitReady(false);
+    }
+  }, [hasOptics, isLampOn]);
+  const isTransmissiveLitReady = isLampOn && hasOptics && isFolderLitReady;
+  const coverCaustic =
+    coverWithSize?.kind === "folder-cover"
+      ? (coverWithSize.content.caustic ?? coverWithSize.content.optics?.caustic)
+      : (coverWithSize?.content.board.caustic ??
+        coverWithSize?.content.board.optics?.caustic);
+  const cardPreviews = useMemo<FolderCardPreview[]>(() => {
+    if (!(coverWithSize && coverOptics)) {
+      return [];
+    }
+    const items: FolderCardPreview[] = [];
+    for (const card of stackPage.cards) {
+      if (items.length >= 3) {
+        break;
+      }
+      if (card.kind === "article") {
+        const article = getArticle(card.content.slug);
+        const locale = getArticleLocale(article);
+        const translation = article?.translations[locale];
+        items.push({
+          date: article ? getArticleDate(article.published, locale) : undefined,
+          kind: "article",
+          readingMinutes: translation?.readingMinutes,
+          subtitle: translation?.description,
+          title:
+            translation?.title ??
+            (coverWithSize.kind === "folder-cover"
+              ? coverWithSize.content.label
+              : "Article"),
+        });
+      } else if (card.kind === "project") {
+        items.push({
+          imageSrc: card.content.image
+            ? getResponsiveImageSources(card.content.image).src
+            : "",
+          kind: "project",
+          title: card.content.title,
+        });
+      }
+    }
+    return items;
+  }, [coverOptics, coverWithSize, stackPage.cards]);
   const coverPressOrigin = `${(coverWithSize?.size.width ?? 240) / 2}px ${
     (coverWithSize?.size.height ?? 340) / 2
   }px`;
@@ -273,7 +355,6 @@ export const CardStack = ({
     cardRepulsionOffsets?.get(stack.cover.id) ?? ZERO_REPULSION_OFFSET;
 
   const [isPeeking, setIsPeeking] = useState(false);
-  const peekTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isWritingFolder = stack.cover.kind === "folder-cover";
   const peekLockedUntilRef = useRef(0);
@@ -282,10 +363,6 @@ export const CardStack = ({
     // Opening or closing moves the camera. A cover that slides under or away
     // from a still pointer is not a hover, and reading it as one makes the
     // tucked cards shift again once the camera settles.
-    if (peekTimeoutRef.current) {
-      clearTimeout(peekTimeoutRef.current);
-      peekTimeoutRef.current = null;
-    }
     peekLockedUntilRef.current = performance.now() + PEEK_LOCK_AFTER_TOGGLE_MS;
     setIsPeeking(false);
   }, [isExpanded]);
@@ -293,45 +370,22 @@ export const CardStack = ({
     if (performance.now() < peekLockedUntilRef.current) {
       return;
     }
-    if (isWritingFolder) {
-      setIsPeeking(true);
-      return;
-    }
-    if (peekTimeoutRef.current) {
-      clearTimeout(peekTimeoutRef.current);
-    }
     setIsPeeking(true);
-    peekTimeoutRef.current = setTimeout(() => {
-      setIsPeeking(false);
-    }, 200);
-  }, [isWritingFolder]);
-  const releaseWritingPeek = useCallback(() => {
-    if (isWritingFolder) {
-      setIsPeeking(false);
-    }
-  }, [isWritingFolder]);
-  // Leaving the cover mid-press releases it, as a pointer cancel would.
-  const handleCoverHoverEnd = useCallback(() => {
-    if (peekTimeoutRef.current) {
-      clearTimeout(peekTimeoutRef.current);
-      peekTimeoutRef.current = null;
-    }
-    releaseWritingPeek();
-    if (!isWritingFolder) {
-      setIsPeeking(false);
-    }
-    setCoverPressed(false);
-  }, [isWritingFolder, releaseWritingPeek]);
-
-  // Cleanup timeout on unmount
-  useEffect(
-    () => () => {
-      if (peekTimeoutRef.current) {
-        clearTimeout(peekTimeoutRef.current);
+  }, []);
+  const handleCoverPointerEnter = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      if (event.pointerType === "touch") {
+        return;
       }
+      triggerPeek();
     },
-    []
+    [triggerPeek]
   );
+  // Leaving the cover mid-press releases both hover peek and press cleanly.
+  const handleCoverHoverEnd = useCallback(() => {
+    setIsPeeking(false);
+    setCoverPressed(false);
+  }, []);
 
   const { isDragging, isDragged, handleMouseDown, currentPosition } =
     useDraggable({
@@ -404,13 +458,6 @@ export const CardStack = ({
         return;
       }
 
-      // Hold any active hover peek through the press so its 200ms timer does
-      // not snap card 0 backward right before opening.
-      if (peekTimeoutRef.current) {
-        clearTimeout(peekTimeoutRef.current);
-        peekTimeoutRef.current = null;
-      }
-
       coverPointerDownRef.current = {
         clientX: e.clientX,
         clientY: e.clientY,
@@ -462,10 +509,6 @@ export const CardStack = ({
     [onToggleExpanded]
   );
   const handleCoverPointerCancel = useCallback(() => {
-    if (peekTimeoutRef.current) {
-      clearTimeout(peekTimeoutRef.current);
-      peekTimeoutRef.current = null;
-    }
     setIsPeeking(false);
     setCoverPressed(false);
     coverPointerDownRef.current = null;
@@ -514,46 +557,46 @@ export const CardStack = ({
           style={{ transformOrigin: coverPressOrigin }}
           transition={COVER_PRESS}
         >
-          {coverWithSize && isLampOn ? (
-            // Under the lamp the papers sit inside the folder, on its back
-            // panel, which fades in as the lamp warms up and moves with it.
-            <CardRepulsionFrame
-              cardId={`${coverWithSize.id}-back`}
-              offset={cardRepulsionOffsets?.get(coverWithSize.id)}
-              zIndex={0}
+          {coverWithSize ? (
+            // Real physical rear assembly (back cover sheet, pastel divider tab,
+            // and crooked archival backing sheets) at zIndex = 0 behind live cards.
+            <motion.div
+              animate={{
+                x: coverRepulsionOffset.x,
+                y: coverRepulsionOffset.y,
+              }}
+              className="absolute top-0 left-0 will-change-transform"
+              initial={false}
+              style={{ zIndex: 0 }}
+              transition={SPRING_PRESETS.smooth}
             >
               <motion.div
-                animate={{ opacity: 1 }}
-                className="absolute top-0 left-0"
-                initial={{ opacity: 0 }}
-                transition={LAMP_PANEL_FADE}
+                animate={{ scale: isPanelPressed ? COVER_PRESS_SCALE : 1 }}
+                initial={false}
+                style={{ transformOrigin: coverPressOrigin }}
+                transition={COVER_PRESS}
               >
-                <motion.div
-                  animate={{ scale: isPanelPressed ? COVER_PRESS_SCALE : 1 }}
-                  initial={false}
-                  style={{ transformOrigin: coverPressOrigin }}
-                  transition={COVER_PRESS}
-                >
-                  <FolderBack
-                    color={
-                      coverWithSize.kind === "folder-cover"
-                        ? FOLDER_COVER_COLOR
-                        : coverWithSize.content.board.base
-                    }
-                    image={
-                      coverWithSize.kind === "folder-cover"
-                        ? coverWithSize.content.image
-                        : undefined
-                    }
-                    size={{
-                      height: coverWithSize.size.height ?? 340,
-                      width: coverWithSize.size.width ?? 240,
-                    }}
-                    tucked={!isExpanded}
-                  />
-                </motion.div>
+                <FolderBack
+                  color={
+                    coverWithSize.kind === "folder-cover"
+                      ? FOLDER_COVER_COLOR
+                      : coverWithSize.content.board.base
+                  }
+                  hasOptics={hasOptics}
+                  image={
+                    coverWithSize.kind === "folder-cover"
+                      ? coverWithSize.content.image
+                      : undefined
+                  }
+                  size={{
+                    height: coverWithSize.size.height ?? 340,
+                    width: coverWithSize.size.width ?? 240,
+                  }}
+                  tabY={coverOptics?.tabY}
+                  tint={coverOptics?.tint}
+                />
               </motion.div>
-            </CardRepulsionFrame>
+            </motion.div>
           ) : null}
           {coverWithSize && (
             <CardRepulsionFrame
@@ -576,6 +619,7 @@ export const CardStack = ({
                     : `Toggle ${stack.cover.content.company}`
                 }
                 className="absolute top-0 left-0 drop-shadow-[0_8px_16px_rgba(0,0,0,0.16)] transition-[filter] will-change-transform hover:drop-shadow-[0_12px_20px_rgba(0,0,0,0.32)]"
+                data-lamp-caustic={coverCaustic}
                 data-lamp-depth={LAMP_DEPTH.folder}
                 data-lamp-glass={
                   coverWithSize.kind === "cover" &&
@@ -590,11 +634,11 @@ export const CardStack = ({
                 // The scene's entrance moves the whole item; see canvas-item.
                 initial={false}
                 key={coverWithSize.id}
-                onHoverEnd={handleCoverHoverEnd}
-                onHoverStart={triggerPeek}
                 onKeyDown={handleCoverKeyDown}
                 onPointerCancel={handleCoverPointerCancel}
                 onPointerDown={handleCoverPointerDown}
+                onPointerEnter={handleCoverPointerEnter}
+                onPointerLeave={handleCoverHoverEnd}
                 onPointerUp={handleCoverPointerUp}
                 role="button"
                 style={{
@@ -610,11 +654,53 @@ export const CardStack = ({
                   folder. */}
                 <motion.div
                   animate={{ scale: isPanelPressed ? COVER_PRESS_SCALE : 1 }}
+                  className="relative"
                   initial={false}
                   transition={COVER_PRESS}
                 >
+                  <FolderLighting
+                    boardBase={
+                      coverWithSize.kind === "cover"
+                        ? coverWithSize.content.board.base
+                        : FOLDER_COVER_COLOR
+                    }
+                    cardPreviews={cardPreviews}
+                    glows={
+                      coverWithSize.kind === "cover"
+                        ? coverWithSize.content.board.glows
+                        : undefined
+                    }
+                    isExpanded={isExpanded}
+                    isPeeking={isPeeking}
+                    logo={
+                      coverWithSize.kind === "cover"
+                        ? {
+                            finish: coverWithSize.content.board.logoFinish,
+                            rect: coverLogoRect,
+                            src:
+                              coverWithSize.content.litLogo ??
+                              coverWithSize.content.logo,
+                          }
+                        : undefined
+                    }
+                    material={coverMaterial ?? "cardstock"}
+                    onReadyChange={setFolderLitReady}
+                    optics={coverOptics}
+                    papers={isExpanded ? 0 : stack.stack.length}
+                    pattern={
+                      coverWithSize.kind === "cover"
+                        ? coverWithSize.content.board.pattern
+                        : undefined
+                    }
+                    showCards={showProjects}
+                    tint={
+                      coverWithSize.kind === "cover"
+                        ? coverWithSize.content.board.accent
+                        : coverWithSize.content.optics?.tint
+                    }
+                  />
                   <div
-                    className="relative"
+                    className={tw("relative", hasOptics && "z-20")}
                     style={{
                       maskImage: FOLDER_MASK_IMAGE,
                       maskPosition: "center",
@@ -626,44 +712,19 @@ export const CardStack = ({
                       WebkitMaskSize: `${coverWithSize.size.width}px ${coverWithSize.size.height ?? 0}px`,
                     }}
                   >
-                    <RenderCard
-                      card={coverWithSize}
-                      className="shadow-none hover:shadow-none"
-                      onMeasure={
-                        coverWithSize.kind === "folder-cover"
-                          ? undefined
-                          : (h) => handleCardMeasure(coverWithSize.id, h)
-                      }
-                    />
-                    <FolderLighting
-                      glows={
-                        coverWithSize.kind === "cover"
-                          ? coverWithSize.content.board.glows
-                          : undefined
-                      }
-                      logo={
-                        coverWithSize.kind === "cover"
-                          ? {
-                              finish: coverWithSize.content.board.logoFinish,
-                              rect: coverLogoRect,
-                              src:
-                                coverWithSize.content.litLogo ??
-                                coverWithSize.content.logo,
-                            }
-                          : undefined
-                      }
-                      material={
-                        coverWithSize.kind === "folder-cover"
-                          ? "cardstock"
-                          : coverWithSize.content.board.material
-                      }
-                      papers={isExpanded ? 0 : stack.stack.length}
-                      tint={
-                        coverWithSize.kind === "cover"
-                          ? coverWithSize.content.board.accent
-                          : undefined
-                      }
-                    />
+                    <FolderSurfaceReadyContext.Provider
+                      value={isTransmissiveLitReady}
+                    >
+                      <RenderCard
+                        card={coverWithSize}
+                        className="shadow-none hover:shadow-none"
+                        onMeasure={
+                          coverWithSize.kind === "folder-cover"
+                            ? undefined
+                            : (h) => handleCardMeasure(coverWithSize.id, h)
+                        }
+                      />
+                    </FolderSurfaceReadyContext.Provider>
                   </div>
                 </motion.div>
               </motion.div>
@@ -686,6 +747,7 @@ export const CardStack = ({
 
             const collapsedSlot = Math.min(index, COLLAPSED_VISIBLE_COUNT - 1);
             const collapsedPos = COLLAPSED_POSITIONS[collapsedSlot];
+            const tuckedProjectPose = TUCKED_PROJECT_POSES[collapsedSlot];
             const isTuckedPeeking = isPeeking && !isExpanded;
             const writingPose = isWritingFolder
               ? getWritingCollapsedPose(
@@ -704,28 +766,20 @@ export const CardStack = ({
                 )
               : null;
 
-            // Company covers still nudge their previews on hover.
+            // Subtle, steady physical hover peek while pointer stays on the cover.
             let jigX = 0;
             let jigY = 0;
-            let jigRotate = 0;
 
             if (!writingPose && isTuckedPeeking && index < 2) {
-              if (index === 0) {
-                jigX = 12;
-                jigY = -8;
-                jigRotate = 0;
-              } else {
-                jigX = 4;
-                jigY = 8;
-                jigRotate = 0;
+              const hoverOffset = COLLAPSED_HOVER_OFFSET[index];
+              if (hoverOffset) {
+                jigX = hoverOffset.x;
+                jigY = hoverOffset.y;
               }
             }
 
             // Calculate collapsed opacity - hidden cards get 0, visible cards get gradual reduction
             const collapsedOpacity = isHiddenWhenCollapsed ? 0 : 1;
-
-            // Calculate collapsed scale based on index (for visible cards)
-            const collapsedScaleIndex = isHiddenWhenCollapsed ? 1 : index;
 
             // Compute animation values to avoid nested ternaries
             const opacity = (() => {
@@ -737,7 +791,10 @@ export const CardStack = ({
 
             const cardScale = (() => {
               if (!showProjects) {
-                return (writingPose?.scale ?? collapsedScale) * 0.5;
+                return (
+                  (writingPose?.scale ??
+                    collapsedScale * tuckedProjectPose.scaleFactor) * 0.5
+                );
               }
               if (isExpanded) {
                 return 1;
@@ -745,29 +802,26 @@ export const CardStack = ({
               if (writingPose) {
                 return writingPose.scale;
               }
-              return (
-                collapsedScale *
-                Math.max(0.94, 1 - (collapsedScaleIndex + 1) * 0.02)
-              );
+              return collapsedScale * tuckedProjectPose.scaleFactor;
             })();
 
             const rotate = isExpanded
               ? placement.rotate
-              : (writingPose?.rotate ?? collapsedPos.rotate + jigRotate);
+              : (writingPose?.rotate ?? tuckedProjectPose.rotate);
 
             const x = (() => {
               if (!showProjects) {
-                return (writingPose?.x ?? collapsedPos.x) - 12;
+                return (writingPose?.x ?? tuckedProjectPose.x) - 12;
               }
               if (isExpanded) {
                 return placement.x;
               }
-              return writingPose?.x ?? collapsedPos.x + jigX;
+              return writingPose?.x ?? tuckedProjectPose.x + jigX;
             })();
 
             const y = isExpanded
               ? placement.y
-              : (writingPose?.y ?? collapsedPos.y + jigY);
+              : (writingPose?.y ?? tuckedProjectPose.y + jigY);
             // Cards past the visible pair are unmounted while collapsed.
             // Without a collapsed start, the first expand paints them at the fan position.
             const collapsedStackPose = writingPose
@@ -788,7 +842,10 @@ export const CardStack = ({
 
             const openPath = {
               coverWidth,
-              from: collapsedStackPose,
+              from:
+                !writingPose && index < COLLAPSED_VISIBLE_COUNT
+                  ? { x: tuckedProjectPose.x, y: tuckedProjectPose.y }
+                  : collapsedStackPose,
               to: placement,
             };
             const captionDelay =
@@ -815,6 +872,12 @@ export const CardStack = ({
               />
             );
 
+            const cardBoxWidth = card.size.width ?? 350;
+            const cardBoxHeight =
+              card.kind === "project"
+                ? cardBoxWidth
+                : (card.size.height ?? 360);
+
             return (
               <CardRepulsionFrame
                 cardId={card.id}
@@ -832,6 +895,8 @@ export const CardStack = ({
                   }}
                   aria-hidden={!isExpanded}
                   className={tw("absolute top-0 left-0 will-change-transform")}
+                  data-folder-card={index}
+                  data-folder-card-size={`${cardBoxWidth},${cardBoxHeight}`}
                   data-lamp-stack-card=""
                   data-lamp-tucked={
                     isExpanded || flight !== null ? undefined : ""
@@ -854,13 +919,11 @@ export const CardStack = ({
                           flight,
                           {
                             coverWidth,
-                            from:
-                              flight === "out" ? collapsedStackPose : placement,
-                            to:
-                              flight === "out" ? placement : collapsedStackPose,
+                            from: flight === "out" ? openPath.from : placement,
+                            to: flight === "out" ? placement : openPath.from,
                           }
                         )
-                      : SPRING_PRESETS.snappy
+                      : FOLDER_PEEK_SPRING
                   }
                 >
                   {card.kind === "article" ? (
@@ -896,7 +959,7 @@ export const CardStack = ({
           <motion.nav
             animate={{ x: coverRepulsionOffset.x, y: coverRepulsionOffset.y }}
             aria-label="Folder pages"
-            className="no-drag no-pan absolute flex items-center gap-3 rounded-full bg-white px-4 py-2 text-sm shadow-lg"
+            className="no-drag no-pan dark:text-foreground1 absolute flex items-center gap-3 rounded-full bg-white px-4 py-2 text-sm shadow-lg dark:bg-[#161b26]"
             initial={false}
             // The compact layout hides the cover, so the pager sits under the cards.
             style={

@@ -4,6 +4,8 @@ import {
   type Linear2D,
   lampBoxShadow,
   lampShadowFilter,
+  lampShadowOpacity,
+  lampShadowRgb,
   projectLampShadow,
 } from "./lamp-shadow";
 
@@ -128,5 +130,53 @@ describe("projectLampShadow", () => {
         linear: { a: 0, b: 0, c: 0, d: 0 },
       })
     ).toBeNull();
+  });
+
+  it("stretches shadow reach, softens blur, and darkens shadow color in Nocturne mode", () => {
+    const lampShadow = projectLampShadow({
+      center: { x: 5000, y: 0 },
+      lamp: { x: 0, y: 0 },
+      lampHeight: 72,
+      lift: 10,
+      linear: IDENTITY,
+      nocturne: 0,
+    });
+    const nocturneShadow = projectLampShadow({
+      center: { x: 5000, y: 0 },
+      lamp: { x: 0, y: 0 },
+      lampHeight: 72,
+      lift: 10,
+      linear: IDENTITY,
+      nocturne: 1,
+    });
+
+    expect(lampShadow?.x).toBeCloseTo(16);
+    expect(nocturneShadow?.x).toBeCloseTo(38);
+    expect(nocturneShadow?.blur).toBeGreaterThan(lampShadow?.blur ?? 0);
+    expect(nocturneShadow?.opacity).toBeGreaterThan(lampShadow?.opacity ?? 0);
+    expect(nocturneShadow ? lampShadowFilter(nocturneShadow) : "").toContain(
+      "rgb(2 4 8 /"
+    );
+  });
+
+  it("exposes shared shadow color and depth helpers and preserves Nocturne shadow strength across the desk at 64px elevation", () => {
+    expect(lampShadowRgb(0)).toBe("rgb(28 36 59)");
+    expect(lampShadowRgb(1)).toBe("rgb(2 4 8)");
+    expect(lampShadowOpacity(0.2, 0)).toBeCloseTo(0.232, 4);
+    expect(lampShadowOpacity(0.4, 1)).toBeCloseTo(0.62, 4);
+    expect(lampShadowOpacity(0.9, 1)).toBeCloseTo(0.92, 4);
+
+    // At 64px Nocturne grazing elevation, a caster 1000px from the horizon
+    // still casts a deep nocturnal shadow matching DeskShadowPlane.
+    const acrossDesk = projectLampShadow({
+      center: { x: 1000, y: 0 },
+      lamp: { x: 0, y: 0 },
+      lampHeight: 64,
+      lift: 12,
+      linear: IDENTITY,
+      nocturne: 1,
+    });
+    expect(acrossDesk?.x).toBeCloseTo(12 * 3.8);
+    expect(acrossDesk?.opacity).toBeGreaterThan(0.35);
   });
 });

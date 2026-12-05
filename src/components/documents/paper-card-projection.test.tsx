@@ -1,7 +1,7 @@
-import { CanvasSessionContext } from "@/context/canvas-session";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import type { CSSProperties, ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { CanvasSessionContext } from "@/context/canvas-session";
 import { PaperCardProjection } from "./paper-card-projection";
 
 const reducedMotion = vi.hoisted(() => vi.fn(() => false));
@@ -105,7 +105,11 @@ describe("paper card projection", () => {
         ?.querySelector("[data-paper-surface]")?.className
     ).toContain("drop-shadow-[0_6px_10px_rgba(0,0,0,0.06)]");
     expect(content?.classList.contains("pointer-events-none")).toBe(true);
-    expect(surface?.style).toMatchObject({ height: "360px", width: "240px" });
+    expect(surface?.style).toMatchObject({
+      borderRadius: "3px",
+      height: "360px",
+      width: "240px",
+    });
     expect(content?.style).toMatchObject({
       height: "312px",
       left: "16px",
@@ -199,7 +203,7 @@ describe("paper card projection", () => {
     const label = screen.getByText("Resume");
     // Class order is the linter's business; the set is what matters.
     expect([...label.classList].sort()).toEqual(
-      "mx-2 mt-2 mb-1 w-fit rounded-full bg-background2 px-5 py-2 font-medium text-foreground1/50 text-sm"
+      "mx-3 mt-2.5 mb-1 w-fit rounded-[2px] bg-background2 px-2.5 py-1 text-[11px] font-semibold tracking-[0.08em] uppercase text-foreground1/60"
         .split(" ")
         .sort()
     );
@@ -213,7 +217,7 @@ describe("paper card projection", () => {
     expect(content?.style).toMatchObject({
       height: "312px",
       left: "16px",
-      top: "48px",
+      top: "39px",
       width: "208px",
     });
     expect(
@@ -221,7 +225,7 @@ describe("paper card projection", () => {
         content?.querySelector<HTMLElement>("[data-paper-preview]")?.style
           .height ?? ""
       )
-    ).toBeCloseTo(288 / (208 / 240));
+    ).toBeCloseTo(297 / (208 / 240));
   });
 
   it("returns the label at once, held at its own size while the paper scales", () => {

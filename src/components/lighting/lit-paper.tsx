@@ -210,7 +210,7 @@ const LitPaper = ({
       canvases: (stock.shade ? 1 : 0) + (stock.gloss > 0 ? 1 : 0),
       draw: (
         surface,
-        { height, intensity, light, pixelScale, shadows, width }
+        { height, intensity, light, pixelScale, rig, shadows, width }
       ) =>
         surface.render({
           curl: curlLift,
@@ -229,6 +229,7 @@ const LitPaper = ({
           radius,
           receiverZ: readReceiverHeight(),
           relief: RELIEF,
+          rig,
           seed,
           shadows,
           texture: stock.texture,

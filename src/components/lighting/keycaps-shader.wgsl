@@ -37,6 +37,8 @@ struct Scene {
   // x: the footprint's corner radius, y: the radius the top rolls over
   // with, z: the radius the foot tucks under with. w: unused.
   shape: vec4f,
+  // World-consistent StudioRig in local px (stripA, stripB, softbox).
+  rig: StudioRig,
   caps: array<Cap, MAX_CAPS>,
   // Up to 4 elevated neighbor proxies casting soft shadows onto the keycaps.
   casters: array<ShadowCaster, 4>,
@@ -66,6 +68,7 @@ const LAMP_COLOR = vec3f(1.0, 0.97, 0.92);
 // is left. A tint darkens less than black, so its opacity is raised to keep
 // shadows as deep. Both match the DOM shadows (lamp-shadow.ts).
 const SHADOW_TINT = vec3f(0.11, 0.14, 0.23);
+const NOCTURNE_SHADOW_TINT = vec3f(0.008, 0.016, 0.031);
 const SHADOW_DEPTH = 1.16;
 // Towards the viewer of the oblique view: up the screen as much as out of it.
 const VIEW = vec3f(0.0, 0.70710678, 0.70710678);
@@ -296,8 +299,9 @@ fn visiblePast(p: vec3f, lamp: vec3f, rect: vec4f, radius: f32, z0: f32, z1: f32
 // (lamp-shadow.ts).
 fn shadowLamp(p: vec3f) -> vec3f {
   let lamp = scene.light.xyz;
+  let nocturne = clamp(scene.rig.stripA.w, 0.0, 1.0);
   let away = lamp.xy - p.xy;
-  let reach = 1.6 * (lamp.z - p.z);
+  let reach = mix(1.6, 3.8, nocturne) * (lamp.z - p.z);
   let distance = length(away);
   if (distance <= reach) {
     return lamp;
@@ -311,6 +315,8 @@ fn shadowLamp(p: vec3f) -> vec3f {
 // further from what it shades, it blocks less of the lamp's glow.
 fn visibility(p: vec3f, own: i32) -> f32 {
   let lamp = shadowLamp(p);
+  let nocturne = clamp(scene.rig.stripA.w, 0.0, 1.0);
+  let reachMult = mix(1.6, 3.8, nocturne);
   var visible = 1.0;
   for (var i = 0; i < capCount(); i++) {
     let top = capTop(i);
@@ -321,7 +327,7 @@ fn visibility(p: vec3f, own: i32) -> f32 {
     let rect = outline(i, inset);
     let radius = outlineRadius(i, inset);
     // No shadow reaches further than its length plus its blur.
-    let maxReach = 1.6 * top + MAX_PENUMBRA;
+    let maxReach = reachMult * top + MAX_PENUMBRA;
     if (
       p.x < rect.x - maxReach ||
       p.x > rect.x + rect.z + maxReach ||
@@ -342,7 +348,9 @@ fn visibility(p: vec3f, own: i32) -> f32 {
 
 fn falloffAt(p: vec3f) -> f32 {
   let lamp = scene.light.xyz;
-  return 1.0 / (1.0 + pow(length(lamp - p) / (lamp.z * 1.9), 2.0));
+  let nocturne = clamp(scene.rig.stripA.w, 0.0, 1.0);
+  let span = mix(lamp.z * 1.9, max(lamp.z * 6.4, 900.0), nocturne);
+  return 1.0 / (1.0 + pow(length(lamp - p) / max(span, 1.0), 2.0));
 }
 
 fn toLinear(c: vec3f) -> vec3f {
@@ -353,30 +361,116 @@ fn toSrgb(c: vec3f) -> vec3f {
   return pow(clamp(c, vec3f(0.0), vec3f(1.0)), vec3f(1.0 / 2.2));
 }
 
-// A point on cap `own` lit by the room and the lamp.
-fn lit(p: vec3f, n: vec3f, albedo: vec3f, own: i32, occlusion: f32, thinness: f32) -> vec3f {
-  let l = normalize(scene.light.xyz - p);
+// A point on cap `own` lit by the room and the lamp, or in Nocturne mode by
+// the unified 2-light dark-studio Linear-HDR StudioRig + AgX pipeline.
+fn lit(
+  p: vec3f,
+  n: vec3f,
+  albedo: vec3f,
+  own: i32,
+  occlusion: f32,
+  thinness: f32,
+  dishRimMask: f32,
+) -> vec3f {
+  let lamp = scene.light.xyz;
+  let nocturne = clamp(scene.rig.stripA.w, 0.0, 1.0);
+  let nocturneGlow = max(scene.rig.stripB.w, 0.0);
+  let l = normalize(lamp - p);
   let falloff = falloffAt(p);
-  let rShadow = evalReceiverShadow(p.xy, p.z, scene.light.xyz, scene.casters);
+  let rShadow = evalReceiverShadowNocturne(p.xy, p.z, lamp, scene.casters, nocturne);
   let shadow = visibility(p, own) * rShadow.x;
-  // Faces turned from the room's light (the sides, the foot) see less of it.
-  let room = (0.55 + 0.45 * n.z) * occlusion * (1.0 - rShadow.y);
-  let diffuse = max(dot(n, l), 0.0) * falloff * shadow;
-  let nh = max(dot(n, normalize(l + VIEW)), 0.0);
-  let lobes = PLASTIC_LOBES;
-  let shine = (pow(nh, lobes.y) * lobes.x + pow(nh, lobes.w) * lobes.z) * falloff * shadow;
-  let albedoLin = toLinear(albedo);
-  let lampLin = toLinear(LAMP_COLOR);
-  // Restrained double-shot subsurface backlit wrap and grazing translucency.
-  let wrapBack = pow(clamp(dot(-n, l) * 0.5 + 0.5, 0.0, 1.0), 2.4);
-  let fresnel = pow(clamp(1.0 - max(dot(n, VIEW), 0.0), 0.0, 1.0), 1.8);
-  let sssTint = albedoLin * (vec3f(0.45) + 0.55 * albedoLin) * lampLin;
-  let subsurface = sssTint * (wrapBack * SSS_WRAP + fresnel * SSS_FRESNEL)
-    * falloff * thinness * rShadow.x * scene.intensity;
-  let light = (albedoLin * (ROOM_LIGHT * room + LAMP_LIGHT * diffuse)
-    + lampLin * shine
-    + subsurface) * EXPOSURE;
-  let color = toSrgb(light * (1.0 + light / (WHITE_POINT * WHITE_POINT)) / (1.0 + light));
+
+  // Desk Lamp path (preserved for nocturne == 0).
+  var lampColor = albedo;
+  if (nocturne < 0.999) {
+    let room = (0.55 + 0.45 * n.z) * occlusion * (1.0 - rShadow.y);
+    let diffuse = max(dot(n, l), 0.0) * falloff * shadow;
+    let nh = max(dot(n, normalize(l + VIEW)), 0.0);
+    let lobes = PLASTIC_LOBES;
+    let shine = (pow(nh, lobes.y) * lobes.x + pow(nh, lobes.w) * lobes.z) * falloff * shadow;
+    let albedoLin = toLinear(albedo);
+    let lampLin = toLinear(LAMP_COLOR);
+    let wrapBack = pow(clamp(dot(-n, l) * 0.5 + 0.5, 0.0, 1.0), 2.4);
+    let fresnel = pow(clamp(1.0 - max(dot(n, VIEW), 0.0), 0.0, 1.0), 1.8);
+    let sssTint = albedoLin * (vec3f(0.45) + 0.55 * albedoLin) * lampLin;
+    let lampSubsurface = sssTint * (wrapBack * SSS_WRAP + fresnel * SSS_FRESNEL)
+      * falloff * thinness * rShadow.x * scene.intensity;
+    let light = (albedoLin * (ROOM_LIGHT * room + LAMP_LIGHT * diffuse)
+      + lampLin * shine
+      + lampSubsurface) * EXPOSURE;
+    lampColor = toSrgb(light * (1.0 + light / (WHITE_POINT * WHITE_POINT)) / (1.0 + light));
+  }
+
+  // Nocturne 2-light dark-studio Linear-HDR + AgX path: concave top dish and
+  // printed glyphs sit at vivid ~62-72% studio exposure with tactile PBT
+  // micro-texture, side-wall highlights stay proportional to the cap's plastic
+  // colour (zero harsh white ring), a refined 0.8px catch-light traces the
+  // horizon-facing dish rim, and coloured skirts glow softly on the lit side.
+  var nocturneColor = lampColor;
+  if (nocturne > 0.001) {
+    let albedoLin = rigSrgbToLinear(albedo);
+    let rimEdge = smoothstep(0.18, 0.88, length(n.xy));
+    let capLocal = (p.xy - footprint(own).xy) * 1.35;
+    let pbtCell = floor(capLocal);
+    let pbtJitter = (vec2f(hash(pbtCell), hash(pbtCell + vec2f(17.3, 9.1))) - 0.5) * 0.045;
+    let nPbt = normalize(n + vec3f(pbtJitter * (1.0 - rimEdge * 0.5), 0.0));
+    let roughness = mix(0.42, 0.32, rimEdge);
+    let studio = evalNocturneIrradiance(
+      p.xy,
+      p.z,
+      nPbt,
+      VIEW,
+      scene.rig,
+      roughness,
+      vec3f(0.04),
+      shadow,
+    );
+
+    let stripMid = (scene.rig.stripA.xyz + scene.rig.stripB.xyz) * 0.5;
+    let toStripVec = stripMid - p;
+    let toStripDist = length(toStripVec);
+    let toStrip = toStripVec / max(toStripDist, 0.0001);
+    let distScreen = toStripDist * max(scene.rig.softbox.w, 0.01);
+    let stripAtten = 1.0 / (1.0 + rigSafePow(distScreen / 1350.0, 1.5));
+    let sideFacing = max(dot(n.xy, toStrip.xy), 0.0);
+    let backWrap = rigSafePow(clamp(dot(-n, toStrip) * 0.5 + 0.5, 0.0, 1.0), 2.8);
+
+    // Keep white/neutral caps free of white edge blowout while giving coloured
+    // translucent skirts a subtle horizon-facing subsurface glow.
+    let chroma = max(albedo.r, max(albedo.g, albedo.b)) - min(albedo.r, min(albedo.g, albedo.b));
+    let chromaWeight = 0.24 + 0.76 * smoothstep(0.05, 0.45, chroma);
+    let sssTint = albedoLin * (vec3f(0.18) + 1.15 * albedoLin)
+      * mix(RIG_STRIP_COOL, RIG_STRIP_WARM, 0.5);
+    let litSkirt = (sideFacing * 0.85 + backWrap * 0.22) * thinness * rimEdge;
+    let sssLinear = sssTint * litSkirt * chromaWeight * stripAtten * (0.34 * nocturneGlow)
+      * (0.25 + 0.75 * shadow);
+
+    // Refined 0.8px concave dish-rim catch-light strictly on the horizon-lit arc.
+    let capCenter = footprint(own).xy + footprint(own).zw * 0.5;
+    let fromCenter = p.xy - capCenter;
+    let outRadial = fromCenter / max(length(fromCenter), 1e-4);
+    let dishFacing = max(dot(outRadial, toStrip.xy), 0.0);
+    let dishCatch = mix(RIG_STRIP_COOL, RIG_STRIP_WARM, 0.5)
+      * mix(vec3f(1.0), albedoLin, 0.28)
+      * dishRimMask
+      * (0.06 + 0.20 * dishFacing)
+      * stripAtten
+      * (0.35 + 0.65 * shadow);
+
+    let topAmbientLift = mix(vec3f(1.02, 1.00, 0.97) * 1.58, vec3f(0.86), rimEdge);
+    let directScale = mix(1.22, 0.66, rimEdge);
+    let plasticSpecTint = mix(vec3f(1.0), albedoLin * 0.50 + vec3f(0.50), 0.42);
+    let hdr = albedoLin * (
+      studio.ambient * topAmbientLift * occlusion * (1.0 - rShadow.y)
+      + studio.directDiffuse * directScale
+    )
+      + studio.specular * plasticSpecTint * mix(0.68, 0.46, rimEdge) * (0.40 + 0.60 * occlusion)
+      + dishCatch
+      + sssLinear;
+    nocturneColor = rigToneMapLinearToSrgb(hdr);
+  }
+
+  let color = mix(lampColor, nocturneColor, nocturne);
   return mix(albedo, color, scene.intensity);
 }
 
@@ -428,11 +522,10 @@ fn shadeCap(p: vec3f, i: i32, pixel: f32, drawnY: f32) -> vec3f {
   var n = normalize(vec3f(dome, 1.0));
   // Thin-wall mask: quiet on the thick flat top center, stronger along the
   // rolled top shoulder and upper sidewalls, and tapering towards the foot.
-  let topRim = smoothstep(
-    -roll * 1.5,
-    0.0,
-    sdRoundRect(p.xy, outline(i, roll), outlineRadius(i, roll)),
-  );
+  let dishSd = sdRoundRect(p.xy, outline(i, roll), outlineRadius(i, roll));
+  let topRim = smoothstep(-roll * 1.5, 0.0, dishSd);
+  let dishRimMask = exp(-(dishSd * dishSd) / (0.8 * 0.8))
+    * smoothstep(top - roll * 0.35, top - 0.05, p.z);
   var thinness = mix(0.16, 0.85, topRim);
   if (p.z < top - 0.01) {
     let inset = insetAt(i, p.z);
@@ -468,14 +561,17 @@ fn shadeCap(p: vec3f, i: i32, pixel: f32, drawnY: f32) -> vec3f {
     glyphAlpha = glyph.a;
   }
   thinness *= 1.0 - glyphAlpha * 0.75;
-  return lit(p, n, albedo, i, occlusion, thinness);
+  return lit(p, n, albedo, i, occlusion, thinness, dishRimMask);
 }
 
 // The caps' shadow on the desk at p: the lamp's, and the soft dark where a
 // cap meets the desk, which fades and spreads as the cap lifts off it.
 fn deskShadow(p: vec3f) -> f32 {
+  let nocturne = clamp(scene.rig.stripA.w, 0.0, 1.0);
   let hidden = 1.0 - visibility(p, -1);
-  let strength = (0.08 + 0.16 * falloffAt(p)) * 0.9;
+  let lampStrength = (0.08 + 0.16 * falloffAt(p)) * 0.9;
+  let nocturneStrength = clamp(0.32 + 0.44 * falloffAt(p), 0.0, 0.86);
+  let strength = mix(lampStrength, nocturneStrength, nocturne);
   let lamp = hidden * hidden * strength;
   var contact = 0.0;
   for (var i = 0; i < capCount(); i++) {
@@ -499,7 +595,7 @@ fn deskShadow(p: vec3f) -> f32 {
     // bottom-out tightens and deepens its contact shadow.
     let inner = mix(-4.0, -2.5, seat);
     let outer = mix(5.0, 2.6, seat) + lift;
-    let depth = mix(0.2, 0.34, seat);
+    let depth = mix(0.2, 0.34, seat) * mix(1.0, 1.85, nocturne);
     let footShadow = (1.0 - smoothstep(inner, outer, d)) * depth / (1.0 + lift * 0.15)
       * min(capScale(i), 1.0);
     contact = max(contact, footShadow);
@@ -510,8 +606,10 @@ fn deskShadow(p: vec3f) -> f32 {
 // Premultiplied colour at screen point s, for what the ray there meets.
 fn shade(s: vec2f, hit: Hit, pixel: f32) -> vec4f {
   if (hit.index < 0) {
+    let nocturne = clamp(scene.rig.stripA.w, 0.0, 1.0);
+    let shadowTint = mix(SHADOW_TINT, NOCTURNE_SHADOW_TINT, nocturne);
     let shadow = min(deskShadow(vec3f(s, 0.0)) * SHADOW_DEPTH, 1.0);
-    return vec4f(SHADOW_TINT * shadow, shadow);
+    return vec4f(shadowTint * shadow, shadow);
   }
   let p = vec3f(s.x, s.y + hit.z, hit.z);
   return vec4f(shadeCap(p, hit.index, pixel, s.y), 1.0);

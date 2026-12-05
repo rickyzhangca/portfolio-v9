@@ -2,9 +2,9 @@ import { EnvelopeSimpleIcon } from "@phosphor-icons/react";
 import { AnimatePresence, motion, type Variants } from "framer-motion";
 import { useAtomValue } from "jotai";
 import { lazy, memo, Suspense, useCallback, useEffect, useState } from "react";
-import { SPRING_PRESETS } from "@/lib/animation";
 import type { EmailCardContent } from "@/cards/registry";
 import { deskLampAtom } from "@/context/atoms";
+import { SPRING_PRESETS } from "@/lib/animation";
 import { tw } from "@/lib/utils";
 
 // Loaded only when the desk lamp is switched on, outside the first view's JS.
@@ -127,7 +127,8 @@ const EmailCardComponent = ({ content }: EmailCardProps) => {
       <div
         className={tw(
           "relative flex h-full items-center justify-center gap-1 overflow-hidden rounded-full p-2",
-          !isDomHidden && "to-background2 bg-linear-to-b from-white"
+          !isDomHidden &&
+            "to-background2 bg-linear-to-b from-white dark:from-[#1a202c] dark:to-[#11151e]"
         )}
       >
         <motion.button
@@ -139,7 +140,7 @@ const EmailCardComponent = ({ content }: EmailCardProps) => {
             isDomHidden
               ? // Under the lamp the address glows on the screen, centred on
                 // it, and brightens under the pointer.
-                "text-[#FFB86B] [text-shadow:0_0_4px_rgba(255,160,60,0.7),0_0_12px_rgba(255,140,40,0.3)] hover:text-[#FFE0B0] hover:[text-shadow:0_0_3px_rgba(255,220,160,1),0_0_10px_rgba(255,170,70,0.95),0_0_24px_rgba(255,140,40,0.7)] active:opacity-80"
+                "text-[#FFB86B] [text-shadow:0_0_4px_rgba(255,160,60,0.7),0_0_12px_rgba(255,140,40,0.3)] hover:text-[#FFE0B0] hover:[text-shadow:0_0_3px_rgba(255,220,160,1),0_0_10px_rgba(255,170,70,0.95),0_0_24px_rgba(255,140,40,0.7)] active:opacity-80 dark:text-[#FFC98A] dark:[text-shadow:0_0_4px_rgba(255,176,82,0.9),0_0_14px_rgba(255,146,56,0.55)]"
               : "hover:bg-background2 active:bg-background3"
           )}
           disabled={isAnimating}

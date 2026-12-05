@@ -2,7 +2,9 @@ import { useAtom } from "jotai";
 import {
   type ComponentType,
   type FocusEvent,
+  lazy,
   type MouseEvent,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -11,13 +13,19 @@ import {
 } from "react";
 import type { TimecarCardContent } from "@/cards/registry";
 import { createCarGlow } from "@/components/lighting/car-glow";
-import { LitCar } from "@/components/lighting/lit-car";
 import { warmTimeMachine } from "@/components/time-machine/load-time-machine";
 import { deskLampAtom } from "@/context/atoms";
 import { useCanvasSession } from "@/context/canvas-session";
 import { AnalyticsEvents, track } from "@/lib/analytics";
 import { tw } from "@/lib/utils";
 import type { FluxCharge as FluxChargeComponent, Trip } from "./flux-charge";
+
+// Loaded only when WebGPU lighting is active, outside the first view's JS.
+const LitCar = lazy(() =>
+  import("@/components/lighting/lit-car").then((module) => ({
+    default: module.LitCar,
+  }))
+);
 
 const WIDTH = 248;
 const HEIGHT = 117;
@@ -215,13 +223,15 @@ export const TimecarCard = ({
           width={WIDTH}
         />
         {isLampOn ? (
-          <LitCar
-            glow={glow}
-            maps={maps}
-            onFail={handleLitFail}
-            onReady={handleLitReady}
-            parked={trip === "parked"}
-          />
+          <Suspense fallback={null}>
+            <LitCar
+              glow={glow}
+              maps={maps}
+              onFail={handleLitFail}
+              onReady={handleLitReady}
+              parked={trip === "parked"}
+            />
+          </Suspense>
         ) : null}
       </div>
       {FluxCharge ? (

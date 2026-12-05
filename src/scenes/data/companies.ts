@@ -1,12 +1,13 @@
 // Served as files, not inlined: data URIs would land in the home page's JS.
+
+import releases from "@/assets/github/releases.webp";
+import storybook from "@/assets/github/storybook.webp";
 import githubLogo from "@/assets/logos/github.svg?no-inline";
-import mintlifyLitLogo from "@/assets/logos/mintlify-lit.webp?no-inline";
 import mintlifyLogo from "@/assets/logos/mintlify.svg?no-inline";
+import mintlifyLitLogo from "@/assets/logos/mintlify-lit.webp?no-inline";
 import mosaicLogo from "@/assets/logos/mosaic.svg?no-inline";
 import rbcLogo from "@/assets/logos/rbc.svg?no-inline";
 import wealthsimpleLogo from "@/assets/logos/wealthsimple.svg?no-inline";
-import releases from "@/assets/github/releases.webp";
-import storybook from "@/assets/github/storybook.webp";
 import auth from "@/assets/mintlify/auth.webp";
 import chat from "@/assets/mintlify/chat.webp";
 import editor from "@/assets/mintlify/editor.webp";
@@ -42,70 +43,77 @@ import { getBoardGlowGradients } from "@/cards/cover/cover-layout";
 import type { BoardGlow, CoverBoard } from "@/cards/registry";
 import type { CanvasStackItem } from "@/types/canvas";
 
-// Boards sampled from the covers' original artwork: vertical gradients, the
-// title colour, and how each logo was applied. Each folder is made of its own
-// material, which the desk lamp brings out.
-const DARK_BOARD = {
-  accent: "#bbbbbb",
-  logoFinish: "foil",
-} as const;
-
 // Mintlify's green light, pooled along the top and bottom of the board.
 const MINTLIFY_GLOWS: BoardGlow[] = [
   { at: { x: 0.5, y: 0 }, color: "#016642", size: { x: 1.3, y: 0.22 } },
   { at: { x: 0.5, y: 1 }, color: "#047343", size: { x: 1.4, y: 0.26 } },
 ];
 
+const frostedOptics = (
+  tint: string,
+  tabY: number,
+  density = 0.5,
+  pipeGlow = 1
+) => ({
+  caustic: tint,
+  density,
+  maxFrostPx: 8,
+  pipeGlow,
+  tabY,
+  tint,
+});
+
 const BOARDS = {
   github: {
-    ...DARK_BOARD,
-    // A solid disc outweighs the other marks; drawn a little smaller.
-    logoFit: { scale: 0.93 },
-    // The disc is pressed into the silicone around the cat, which stays
-    // part of the surface.
-    logoFinish: "deboss",
+    accent: "#cfd8df",
     background:
-      "linear-gradient(180deg, #0f0f0f 0%, #171717 50%, #212121 100%)",
-    base: "#171717",
-    material: "silicone",
+      "linear-gradient(180deg, #4b5760 0%, #3d4850 55%, #323c43 100%)",
+    base: "#3d4850",
+    logoFinish: "deboss",
+    logoFit: { scale: 0.92, x: 8 },
+    material: "frosted-poly",
+    optics: frostedOptics("#64727c", 42, 0.52),
   },
   mintlify: {
-    accent: "#3be6a9",
-    background: `${getBoardGlowGradients(MINTLIFY_GLOWS)}, #020f12`,
-    base: "#031a15",
+    accent: "#9be8d8",
+    background: `${getBoardGlowGradients(MINTLIFY_GLOWS)}, #184e45`,
+    base: "#1f6156",
     glows: MINTLIFY_GLOWS,
     logoFinish: "glass",
+    logoFit: { x: 8 },
     material: "glass",
+    optics: frostedOptics("#379685", 184, 0.48, 1.08),
   },
   mosaic: {
-    ...DARK_BOARD,
-    // The mark starts 15px into its artwork; pulled back to the text's edge.
-    logoFit: { x: -15 },
+    accent: "#d1dfc9",
     background:
-      "linear-gradient(180deg, #0a0a0a 0%, #1c1c1c 50%, #2b2b2b 100%)",
-    base: "#1c1c1c",
+      "linear-gradient(180deg, #576a4e 0%, #485840 55%, #3c4a35 100%)",
+    base: "#485840",
     logoFinish: "print",
-    material: "kraft",
+    logoFit: { x: -7 },
+    material: "frosted-poly",
+    optics: frostedOptics("#6d8262", 152),
     pattern: "grid",
   },
   rbc: {
-    accent: "#9be4ff",
+    accent: "#b8d6ff",
     background:
-      "linear-gradient(180deg, #347eca 0%, #2a6cb6 50%, #205ca5 100%)",
-    base: "#2a6cb6",
-    // Gold leaf stamped into the leather.
+      "linear-gradient(180deg, #3259ab 0%, #274891 55%, #1f3a78 100%)",
+    base: "#274891",
     logoFinish: "hot-foil",
-    material: "leather",
+    logoFit: { x: 8 },
+    material: "frosted-poly",
+    optics: frostedOptics("#3d64b8", 76, 0.5, 1.02),
   },
   wealthsimple: {
-    ...DARK_BOARD,
-    // A short W in the middle of its artwork: larger, and raised to the
-    // other marks' top edge.
-    logoFit: { scale: 1.08, y: -10 },
+    accent: "#e2dcd2",
     background:
-      "linear-gradient(180deg, #0a0a0a 0%, #212121 55%, #1b1b1b 100%)",
-    base: "#1b1b1b",
-    material: "frosted-metal",
+      "linear-gradient(180deg, #6b6459 0%, #595248 55%, #4a443c 100%)",
+    base: "#595248",
+    logoFinish: "foil",
+    logoFit: { scale: 1.06, x: 6, y: -10 },
+    material: "frosted-poly",
+    optics: frostedOptics("#847c70", 118),
   },
 } satisfies Record<string, CoverBoard>;
 
@@ -126,6 +134,7 @@ export const githubStack: CanvasStackItem = {
     content: {
       board: BOARDS.github,
       company: "GitHub",
+      index: "01",
       title: "Senior Design Engineer, DS",
       logo: githubLogo,
     },
@@ -164,6 +173,7 @@ export const wealthsimpleStack: CanvasStackItem = {
     content: {
       board: BOARDS.wealthsimple,
       company: "Wealthsimple",
+      index: "02",
       title: "Design Engineer, DS",
       logo: wealthsimpleLogo,
     },
@@ -310,6 +320,7 @@ export const mintlifyStack: CanvasStackItem = {
     content: {
       board: BOARDS.mintlify,
       company: "Mintlify",
+      index: "03",
       title: "Design Engineer",
       logo: mintlifyLogo,
       litLogo: mintlifyLitLogo,
@@ -394,6 +405,7 @@ export const rbcStack: CanvasStackItem = {
     content: {
       board: BOARDS.rbc,
       company: "RBC",
+      index: "04",
       title: "UX Engineer, AIOps",
       logo: rbcLogo,
     },
@@ -450,6 +462,7 @@ export const mosaicStack: CanvasStackItem = {
     content: {
       board: BOARDS.mosaic,
       company: "Mosaic",
+      index: "05",
       title: "UI/UX Designer",
       logo: mosaicLogo,
     },

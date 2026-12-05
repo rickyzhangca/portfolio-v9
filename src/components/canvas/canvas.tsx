@@ -30,6 +30,7 @@ import { watchLampScene } from "@/components/lighting/lamp-scene";
 import {
   deskLampAtom,
   fanConfigAtom,
+  lightingModeAtom,
   repulsionConfigAtom,
 } from "@/context/atoms";
 import {
@@ -79,10 +80,14 @@ const ZERO_OFFSET = { x: 0, y: 0 } as const;
 /** Subtle dark peripheral lens vignetting only (zero milky frosted-glass tint). */
 const DOF_VIGNETTE_LIT =
   "radial-gradient(ellipse 70% 70% at 50% 50%, rgba(0, 0, 0, 0) 40%, rgba(10, 14, 24, 0.2) 100%)";
+const DOF_VIGNETTE_NOCTURNE =
+  "radial-gradient(ellipse 70% 70% at 50% 50%, rgba(4, 6, 10, 0.18) 38%, rgba(2, 4, 8, 0.62) 100%)";
 const DOF_VIGNETTE_DAYLIGHT =
   "radial-gradient(ellipse 70% 70% at 50% 50%, rgba(0, 0, 0, 0) 44%, rgba(16, 20, 28, 0.1) 100%)";
 const DOF_VIGNETTE_STACK_LIT =
   "radial-gradient(ellipse 75% 75% at 50% 50%, rgba(0, 0, 0, 0) 48%, rgba(10, 14, 24, 0.1) 100%)";
+const DOF_VIGNETTE_STACK_NOCTURNE =
+  "radial-gradient(ellipse 75% 75% at 50% 50%, rgba(4, 6, 10, 0.12) 45%, rgba(2, 4, 8, 0.45) 100%)";
 const DOF_VIGNETTE_STACK_DAYLIGHT =
   "radial-gradient(ellipse 75% 75% at 50% 50%, rgba(0, 0, 0, 0) 50%, rgba(16, 20, 28, 0.06) 100%)";
 const DOF_ENTER_EASE = [0.33, 1, 0.68, 1] as const;
@@ -178,6 +183,7 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
   const fanConfig = useAtomValue(fanConfigAtom);
   const repulsionConfig = useAtomValue(repulsionConfigAtom);
   const isLampOn = useAtomValue(deskLampAtom);
+  const lightingMode = useAtomValue(lightingModeAtom);
   // Phones show one column and reveal content at its own width, so sideways
   // drags only reach empty canvas. The focused laptop is wider than the screen.
   const lockAxisX = layout.compact && state.focusedItemId === null;
@@ -583,9 +589,15 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
                     const blurPx = isFocusOverlay ? 8 : 4.5;
                     let vignette = DOF_VIGNETTE_STACK_DAYLIGHT;
                     if (isFocusOverlay) {
-                      vignette = isLampOn
-                        ? DOF_VIGNETTE_LIT
-                        : DOF_VIGNETTE_DAYLIGHT;
+                      if (lightingMode === "nocturne") {
+                        vignette = DOF_VIGNETTE_NOCTURNE;
+                      } else if (isLampOn) {
+                        vignette = DOF_VIGNETTE_LIT;
+                      } else {
+                        vignette = DOF_VIGNETTE_DAYLIGHT;
+                      }
+                    } else if (lightingMode === "nocturne") {
+                      vignette = DOF_VIGNETTE_STACK_NOCTURNE;
                     } else if (isLampOn) {
                       vignette = DOF_VIGNETTE_STACK_LIT;
                     }
@@ -669,7 +681,7 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
                     key="close"
                   >
                     <button
-                      className="bg-foreground1/80 active:bg-foreground1 pointer-events-auto flex items-center gap-2 rounded-full px-5 py-3.5 font-medium text-white shadow-lg backdrop-blur"
+                      className="bg-foreground1/80 active:bg-foreground1 dark:text-foreground1 pointer-events-auto flex items-center gap-2 rounded-full px-5 py-3.5 font-medium text-white shadow-lg backdrop-blur dark:bg-[#1a202c]/90 dark:ring-1 dark:ring-white/15"
                       data-no-collapse
                       onClick={interaction.closeActive}
                       type="button"

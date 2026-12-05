@@ -1,130 +1,105 @@
 import { useAtomValue } from "jotai";
-import { useEffect, useRef, useState } from "react";
-import type {
-  BoardGlow,
-  CoverLogoFinish,
-  FolderMaterial,
-} from "@/cards/registry";
+import { createContext, useEffect, useRef, useState } from "react";
+import type { BoardGlow, FolderMaterial, FolderOptics } from "@/cards/registry";
 import { deskLampAtom } from "@/context/atoms";
 import { FOLDER_SHAPE_SIZE } from "@/lib/folder-shape";
 import { wakeLamp } from "./desk-lamp";
 import { getLiveCasterHeight } from "./desk-proxies";
-import type { FolderLogo } from "./folder-renderer";
+import type {
+  FolderCardPreview,
+  FolderLogoInput,
+  FolderSurface,
+} from "./folder-renderer";
 import { LAMP_LIFT, LAMP_SHADOW_ATTRIBUTE } from "./lamp-shadows";
 import { runLitSurface } from "./lit-surface";
 
+/**
+ * True when a transmissive folder's WebGPU cover has drawn its first frame and
+ * owns the frosted surface + logo, so `CoverCard` / `FolderCoverCard` hide
+ * their CSS board while keeping foreground DOM text and labels sharp at `z-20`.
+ */
+export const FolderSurfaceReadyContext = createContext(false);
+
 interface FolderLightingProps {
-  /** Coloured light pooled in the board, brightened by the lamp. */
+  boardBase?: string;
+  cardPreviews?: readonly FolderCardPreview[];
   glows?: BoardGlow[];
-  /** A logo printed or stamped on the board, given relief by the lamp. */
-  logo?: {
-    finish: CoverLogoFinish;
-    rect: FolderLogo["rect"];
-    src: string;
-  };
+  isExpanded?: boolean;
+  isPeeking?: boolean;
+  logo?: FolderLogoInput;
   material: FolderMaterial;
-  /** Papers inside the folder right now; zero while they are laid out. */
+  onReadyChange?: (ready: boolean) => void;
+  optics?: FolderOptics;
   papers: number;
-  /**
-   * The board's own colour, as a hex string, for materials whose reflection
-   * takes it (metal, glass). White when absent.
-   */
+  pattern?: "grid";
+  showCards?: boolean;
   tint?: string;
 }
 
-/**
- * How far the papers inside push the front panel up, in local px: an empty
- * folder lies almost flat, and each sheet adds a little, up to a ceiling.
- */
 const EMPTY_BULGE = 0.6;
 const BULGE_PER_PAPER = 0.9;
 const MAX_BULGE = 6;
-/** How quickly the panel follows its contents, per second. */
 const BULGE_RATE = 7;
-
-/**
- * Foil is stamped slightly proud and mirrors the lamp in its own colour;
- * hot foil is metal leaf pressed into the board, deep gold until it catches
- * the lamp; a deboss presses the mark's light parts into the board while its
- * dark parts stay level with it; glass catches a tight highlight and lights
- * up in its own colour as the lamp nears; print is ink, nearly flat and
- * matte.
- */
-const LOGO_FINISHES: Record<CoverLogoFinish, FolderLogo["finish"]> = {
-  deboss: {
-    gloss: 0.04,
-    glow: 0,
-    lightness: 1,
-    metal: 0,
-    relief: -1.5,
-    shininess: 10,
-    tint: 0,
-  },
-  foil: {
-    gloss: 0.55,
-    glow: 0,
-    lightness: 0,
-    metal: 0,
-    relief: 0.45,
-    shininess: 60,
-    tint: 1,
-  },
-  glass: {
-    gloss: 0.45,
-    glow: 0.9,
-    lightness: 0,
-    metal: 0,
-    relief: 0.6,
-    shininess: 140,
-    tint: 0.4,
-  },
-  "hot-foil": {
-    gloss: 0,
-    glow: 0,
-    lightness: 0,
-    metal: 1,
-    relief: -0.4,
-    shininess: 1,
-    tint: 1,
-  },
-  print: {
-    gloss: 0.06,
-    glow: 0,
-    lightness: 0,
-    metal: 0,
-    relief: 0.08,
-    shininess: 10,
-    tint: 0,
-  },
-};
+const MOTION_WAKE_MS = 750;
+const POSE_SETTLE_MS = 120;
 
 const bulgeFor = (papers: number) =>
   papers > 0 ? Math.min(MAX_BULGE, 2 + papers * BULGE_PER_PAPER) : EMPTY_BULGE;
 
-/**
- * Lights a folder's front panel with WebGPU: its material, the rounded cut
- * edge of the board and the bulge of the papers inside. It must sit inside
- * the cover's masked container, which clips it to the outline.
- */
+const easeToward = (current: number, target: number, elapsed: number) => {
+  const next =
+    current + (target - current) * (1 - Math.exp(-elapsed * BULGE_RATE));
+  return Math.abs(target - next) <= 0.01 ? target : next;
+};
+
 const LitFolder = ({
+  boardBase,
+  cardPreviews = [],
   glows,
+  isExpanded = false,
+  isPeeking = false,
   logo,
   material,
+  onReadyChange,
+  optics,
   papers,
+  pattern,
+  showCards = true,
   tint,
 }: FolderLightingProps) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [isReady, setReady] = useState(false);
+  const hasOptics = Boolean(optics);
+
   const targetBulgeRef = useRef(bulgeFor(papers));
+  const activeUntilRef = useRef(0);
+  const onReadyChangeRef = useRef(onReadyChange);
+  const opticsRef = useRef(optics);
+  const previewsRef = useRef(cardPreviews);
+  onReadyChangeRef.current = onReadyChange;
+  opticsRef.current = optics;
+  previewsRef.current = cardPreviews;
+
   const logoSrc = logo?.src;
   const logoFinish = logo?.finish;
   const logoRect = logo?.rect;
+  const opticsKey = optics
+    ? `${optics.tint}:${optics.density}:${optics.maxFrostPx}:${optics.pipeGlow}:${optics.tabY ?? ""}`
+    : "";
+  const previewKey = cardPreviews
+    .map((card) =>
+      card.kind === "project" ? `p:${card.imageSrc}` : `a:${card.title}`
+    )
+    .join("|");
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: triggers wake window whenever folder/card spring targets change
   useEffect(() => {
     targetBulgeRef.current = bulgeFor(papers);
+    activeUntilRef.current = performance.now() + MOTION_WAKE_MS;
     wakeLamp();
-  }, [papers]);
+  }, [isExpanded, isPeeking, papers, showCards]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: opticsKey and previewKey track structural changes cleanly
   useEffect(() => {
     const canvas = canvasRef.current;
     const element = canvas?.parentElement;
@@ -136,9 +111,14 @@ const LitFolder = ({
       width: element.offsetWidth || FOLDER_SHAPE_SIZE.width,
     };
     const seed = { x: Math.random() * 400, y: Math.random() * 400 };
-    // The panel eases toward its contents: it sinks as the papers leave and
-    // swells as they slide back in.
+    const stackRootEl = element.closest<HTMLElement>("[data-card-stack-id]");
+    const coverRepulsionEl = element.closest<HTMLElement>(
+      "[data-repulsion-card-id]"
+    );
     let bulge = targetBulgeRef.current;
+    let poseRevision = 0;
+    let settleUntil = 0;
+    let attached: FolderSurface | null = null;
 
     const readReceiverHeight = () => {
       const caster = element.closest<HTMLElement>(`[${LAMP_SHADOW_ATTRIBUTE}]`);
@@ -148,72 +128,110 @@ const LitFolder = ({
       return getLiveCasterHeight(caster, base);
     };
 
-    return runLitSurface({
+    const cleanup = runLitSurface({
       attach: async (signal) => {
         const { attachFolder } = await import("./folder-renderer");
-        return attachFolder(
+        const surface = await attachFolder({
           canvas,
-          size,
-          logoSrc && logoFinish && logoRect
-            ? {
-                finish: LOGO_FINISHES[logoFinish],
-                rect: logoRect,
-                src: logoSrc,
-              }
-            : null,
+          cardPreviews: previewsRef.current,
+          coverRepulsionEl,
+          glows: glows ?? [],
+          logo:
+            logoSrc && logoFinish && logoRect
+              ? { finish: logoFinish, rect: logoRect, src: logoSrc }
+              : null,
           material,
-          glows ?? [],
-          signal
-        );
+          optics: opticsRef.current ?? null,
+          pattern,
+          signal,
+          size,
+          stackRootEl,
+        });
+        attached = surface;
+        return surface;
       },
       canvases: 1,
-      draw: (
-        surface,
-        { height, intensity, light: lamp, pixelScale, shadows, width }
-      ) =>
+      draw: (surface, view) => {
         surface.render({
+          boardBase,
           bulge,
-          height,
-          intensity,
-          light: lamp,
-          pixelHeight: Math.round(height * pixelScale),
-          pixelWidth: Math.round(width * pixelScale),
+          height: view.height,
+          intensity: view.intensity,
+          light: view.light,
+          nocturne: view.nocturne,
+          nocturneGlow: view.nocturneGlow,
+          pixelHeight: Math.round(view.height * view.pixelScale),
+          pixelWidth: Math.round(view.width * view.pixelScale),
           receiverZ: readReceiverHeight(),
+          rig: view.rig,
           seed,
-          shadows,
+          shadows: view.shadows,
           tint,
-          width,
-        }),
+          viewCenter: view.viewCenter,
+          width: view.width,
+        });
+      },
       element,
       label: "Folder lighting",
-      // Board relief and sheen are soft: half resolution while the lamp sweeps
-      // keeps every cover relit each frame; full detail returns as it slows.
-      motionScale: 0.5,
-      onReady: () => setReady(true),
+      motionScale: hasOptics ? 1 : 0.5,
+      onFail: () => {
+        setReady(false);
+        onReadyChangeRef.current?.(false);
+      },
+      onReady: () => {
+        setReady(true);
+        onReadyChangeRef.current?.(true);
+      },
       receiverHeight: readReceiverHeight,
       step: (elapsed) => {
-        bulge +=
-          (targetBulgeRef.current - bulge) *
-          (1 - Math.exp(-elapsed * BULGE_RATE));
-        if (Math.abs(targetBulgeRef.current - bulge) > 0.01) {
+        const now = performance.now();
+        bulge = easeToward(bulge, targetBulgeRef.current, elapsed);
+        if (attached?.syncLiveCards()) {
+          poseRevision += 1;
+          settleUntil = Math.max(settleUntil, now + POSE_SETTLE_MS);
+          wakeLamp();
+        } else if (
+          bulge !== targetBulgeRef.current ||
+          now < activeUntilRef.current ||
+          now < settleUntil
+        ) {
           wakeLamp();
         }
-        return [Math.round(bulge)];
+        return [bulge, poseRevision];
       },
     });
-  }, [glows, logoFinish, logoRect, logoSrc, material, tint]);
 
-  const style = { opacity: isReady ? 1 : 0 };
+    return () => {
+      attached = null;
+      cleanup();
+      setReady(false);
+      onReadyChangeRef.current?.(false);
+    };
+  }, [
+    boardBase,
+    glows,
+    hasOptics,
+    logoFinish,
+    logoRect,
+    logoSrc,
+    material,
+    opticsKey,
+    pattern,
+    previewKey,
+    tint,
+  ]);
+
   return (
     <canvas
       className="pointer-events-none absolute inset-0 z-10 h-full w-full"
+      data-folder-lighting=""
       ref={canvasRef}
-      style={style}
+      style={{ opacity: isReady ? 1 : 0 }}
     />
   );
 };
 
-/** Folder material and relief, drawn only while the desk lamp is on. */
+/** Folder material and optical pocket compositor, active while WebGPU lighting is on. */
 export const FolderLighting = (props: FolderLightingProps) => {
   const isLampOn = useAtomValue(deskLampAtom);
   return isLampOn ? <LitFolder {...props} /> : null;

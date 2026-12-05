@@ -14,10 +14,16 @@ import {
   drawQuad,
   UNIFORM_USAGE,
 } from "./gpu";
-import { RECEIVER_SHADOW_WGSL } from "./receiver-shadows";
+import {
+  type LocalStudioRig,
+  packStudioRig,
+  STUDIO_RIG_FLOATS,
+} from "./lighting-rig";
+import { buildLitShaderCode } from "./receiver-shadows";
 
 const BADGE_HEADER_FLOATS = 32;
-const BADGE_FLOATS = BADGE_HEADER_FLOATS + RECEIVER_PROXIES_FLOATS;
+const BADGE_CASTERS_OFFSET = BADGE_HEADER_FLOATS + STUDIO_RIG_FLOATS;
+const BADGE_FLOATS = BADGE_CASTERS_OFFSET + RECEIVER_PROXIES_FLOATS;
 /** Photo texels on a side: crisp at the camera's closest zoom. */
 const PHOTO_SIZE = 512;
 
@@ -48,6 +54,8 @@ export interface BadgeFrame {
   perspective: number;
   pixelHeight: number;
   pixelWidth: number;
+  /** World-consistent StudioRig in surface-local px. */
+  rig: LocalStudioRig;
   /** Orthonormal 3x3 local-to-world rotation matrix (flip + landing wobble). */
   rotation: BadgeRotationMatrix;
   shadows: readonly LocalShadowProxy[];
@@ -63,7 +71,7 @@ export interface BadgeSurface {
 const getPipeline = cachePerDevice(async (gpu) => ({
   pipeline: await createQuadPipeline(
     gpu,
-    await compileShader(gpu.device, `${RECEIVER_SHADOW_WGSL}\n${shaderSource}`)
+    await compileShader(gpu.device, buildLitShaderCode(shaderSource))
   ),
   sampler: gpu.device.createSampler({
     magFilter: "linear",
@@ -188,7 +196,8 @@ export const attachBadge = async (
         rotZ[2],
         0,
       ]);
-      packReceiverProxies(frame.shadows, data, BADGE_HEADER_FLOATS);
+      packStudioRig(frame.rig, data, BADGE_HEADER_FLOATS);
+      packReceiverProxies(frame.shadows, data, BADGE_CASTERS_OFFSET);
       gpu.device.queue.writeBuffer(buffer, 0, data);
       drawQuad(gpu, canvas, context, pipeline, bindGroup, {
         height: frame.pixelHeight,

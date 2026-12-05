@@ -12,8 +12,13 @@ import {
   TEXTURE_USAGE,
   UNIFORM_USAGE,
 } from "./gpu";
+import {
+  type LocalStudioRig,
+  packStudioRig,
+  STUDIO_RIG_FLOATS,
+} from "./lighting-rig";
 import shaderSource from "./macbook-shader.wgsl?raw";
-import { RECEIVER_SHADOW_WGSL } from "./receiver-shadows";
+import { buildLitShaderCode } from "./receiver-shadows";
 
 export interface LitImage {
   kind: "lid" | "sticker";
@@ -44,6 +49,8 @@ export interface MacbookFrame {
   quads: LitQuad[];
   /** Lid top height above z = 0 in local px. */
   receiverZ: number;
+  /** World-consistent StudioRig shifted into canvas-local px. */
+  rig: LocalStudioRig;
   /** Canvas margin offset to shift container-local proxies into canvas space. */
   shadowOffset: number;
   shadows: readonly LocalShadowProxy[];
@@ -59,7 +66,8 @@ export interface MacbookRenderer {
 }
 
 const GLOBALS_HEADER_FLOATS = 12;
-const GLOBALS_FLOATS = GLOBALS_HEADER_FLOATS + RECEIVER_PROXIES_FLOATS;
+const GLOBALS_CASTERS_OFFSET = GLOBALS_HEADER_FLOATS + STUDIO_RIG_FLOATS;
+const GLOBALS_FLOATS = GLOBALS_CASTERS_OFFSET + RECEIVER_PROXIES_FLOATS;
 const QUAD_FLOATS = 12;
 /** GPUTextureUsage.TEXTURE_BINDING | RENDER_ATTACHMENT */
 const BAKE_TEXTURE_USAGE = 0x14;
@@ -115,7 +123,7 @@ const createPaddedTexture = async (device: GPUDevice, src: string) => {
 const getPipelines = cachePerDevice(async (gpu) => {
   const module = await compileShader(
     gpu.device,
-    `${RECEIVER_SHADOW_WGSL}\n${shaderSource}`
+    buildLitShaderCode(shaderSource)
   );
   const blend: GPUBlendComponent = {
     dstFactor: "one-minus-src-alpha",
@@ -291,10 +299,11 @@ export const createMacbookRenderer = async (
       0,
       0,
     ]);
+    packStudioRig(frame.rig, globals, GLOBALS_HEADER_FLOATS);
     packReceiverProxies(
       frame.shadows,
       globals,
-      GLOBALS_HEADER_FLOATS,
+      GLOBALS_CASTERS_OFFSET,
       frame.shadowOffset,
       frame.shadowOffset
     );

@@ -3,8 +3,10 @@ import {
   DEFAULT_LAMP_CONFIG,
   LAMP_FOLLOW_RATE,
   type LampConfig,
+  type LightingMode,
 } from "@/lib/lamp-config";
 import { createTransformCache } from "./lamp-shadows";
+import { computeScreenStudioRig, type ScreenStudioRig } from "./lighting-rig";
 
 /** Lamp position in client px. It trails the pointer like a hand-held lamp. */
 export interface LampPosition {
@@ -25,13 +27,75 @@ type LampListener = (
 ) => (() => void) | undefined;
 
 let config: LampConfig = DEFAULT_LAMP_CONFIG;
+let lightingMode: LightingMode = "lamp";
+let nocturneMix = 0;
+let effectiveHeightPx = DEFAULT_LAMP_CONFIG.heightPx;
+
+/** Smoothly glides between Desk Lamp and Nocturne in ~450ms. */
+const NOCTURNE_TRANSITION_RATE = 7;
+const NOCTURNE_EPSILON = 0.002;
+
+const smoothStep = (t: number) => t * t * (3 - 2 * t);
+
+const viewportSize = () => ({
+  height: typeof window === "undefined" ? 900 : window.innerHeight || 900,
+  width: typeof window === "undefined" ? 1440 : window.innerWidth || 1440,
+});
+
+const computeEffectiveHeight = (mix: number) => {
+  const smooth = smoothStep(mix);
+  return (
+    config.heightPx + (config.nocturneElevationPx - config.heightPx) * smooth
+  );
+};
+
+let studioRig: ScreenStudioRig = computeScreenStudioRig({
+  config,
+  lamp: { x: 0, y: 0 },
+  nocturne: 0,
+  viewportHeight: 900,
+  viewportWidth: 1440,
+});
 
 /** The lamp's tunable settings; listeners read them every frame. */
 export const getLampConfig = () => config;
 
 export const setLampConfig = (next: LampConfig) => {
   config = next;
+  effectiveHeightPx = computeEffectiveHeight(nocturneMix);
+  updateStudioRig();
   wakeLamp();
+};
+
+/** Current studio lighting mode ("off", "lamp", or "nocturne"). */
+export const getLightingMode = (): LightingMode => lightingMode;
+
+/** Smooth 0..1 blend from Desk Lamp (0) to Nocturne Backlit Mode (1). */
+export const getNocturneMix = (): number => nocturneMix;
+
+/** Effective primary light height in screen px (blends Desk Lamp height -> Nocturne grazing elevation). */
+export const getEffectiveLampHeight = (): number => effectiveHeightPx;
+
+/** Authoritative per-frame screen-space StudioRig (handheld lamp, horizon strip, studio softbox). */
+export const getStudioRig = (): ScreenStudioRig => studioRig;
+
+/**
+ * Switches the active lighting mode. Switching between "lamp" and "nocturne"
+ * while visible eases smoothly over ~450ms; starting fresh or while hidden
+ * snaps immediately so Nocturne never flashes a bright Desk Lamp frame.
+ */
+export const setLightingMode = (next: LightingMode) => {
+  const previous = lightingMode;
+  lightingMode = next;
+  const targetMix = next === "nocturne" ? 1 : 0;
+  if (!hasListeners() || sceneHidden || previous === "off" || next === "off") {
+    nocturneMix = targetMix;
+    effectiveHeightPx = computeEffectiveHeight(nocturneMix);
+    updateStudioRig();
+  }
+  if (previous !== next) {
+    wakeLamp();
+  }
 };
 
 /**
@@ -80,6 +144,20 @@ let flare: LampFlare | null = null;
 const FLARE_SHADOW_GAIN = 2;
 let intensity = 1;
 
+const updateStudioRig = () => {
+  const { height: vh, width: vw } = viewportSize();
+  const weight = flare ? Math.min(1, flare.weight) : 0;
+  const pointX = lamp.x + ((flare?.x ?? 0) - lamp.x) * weight;
+  const pointY = lamp.y + ((flare?.y ?? 0) - lamp.y) * weight;
+  studioRig = computeScreenStudioRig({
+    config,
+    lamp: { x: pointX, y: pointY },
+    nocturne: nocturneMix,
+    viewportHeight: vh,
+    viewportWidth: vw,
+  });
+};
+
 /**
  * A light brighter than the lamp burning on the desk (the time machine's
  * plasma), or null once it is out. While it burns the room is lit from
@@ -101,6 +179,7 @@ export const setLampFlare = (next: LampFlare | null) => {
     return;
   }
   flare = active;
+  updateStudioRig();
   wakeLamp();
 };
 
@@ -247,6 +326,7 @@ export const pauseLamp = (isPaused: boolean, reason = "time-machine") => {
   } else if (wasPaused) {
     resumeGeneration += 1;
     Object.assign(lamp, target ?? restingPosition());
+    updateStudioRig();
     catchingUp = true;
     catchUpSince = 0;
     lastTime = performance.now();
@@ -260,12 +340,12 @@ let catchUpSince = 0;
 const MAX_CATCH_UP_MS = 600;
 
 /**
- * Whether the lamp is gliding back to the pointer after a pause. That glide
- * is not the hand sweeping the lamp: lit surfaces keep full resolution
- * through it, since dropping and restoring it reallocated every canvas on
- * the desk as the time machine closed.
+ * Whether the lamp is gliding back to the pointer after a pause or smoothly
+ * transitioning between Desk Lamp and Nocturne modes. Lit surfaces keep full
+ * resolution through these glides instead of dropping to motionScale.
  */
-export const isLampCatchingUp = () => catchingUp;
+export const isLampCatchingUp = () =>
+  catchingUp || (nocturneMix > 0 && nocturneMix < 1);
 
 /** Transforms measured during the current lamp frame. */
 export const getFrameTransformCache = () => transformCache;
@@ -278,6 +358,15 @@ const restingPosition = (): LampPosition => ({
 
 const handlePointerMove = (event: PointerEvent) => {
   target = { x: event.clientX, y: event.clientY };
+  // In settled Nocturne mode the horizon strip is stationary: pointer motion
+  // over empty desk space performs zero global DOM reads and zero GPU redraws.
+  if (
+    lightingMode === "nocturne" &&
+    nocturneMix >= 1 - NOCTURNE_EPSILON &&
+    !flare
+  ) {
+    return;
+  }
   wakeLamp();
 };
 
@@ -342,29 +431,62 @@ const tick = (time: number) => {
     ? Math.max(0, Math.min((time - lastTime) / 1000, 0.1))
     : 1 / 60;
   lastTime = time;
-  const follow = 1 - Math.exp(-elapsed * LAMP_FOLLOW_RATE);
-  lamp.x += (goal.x - lamp.x) * follow;
-  lamp.y += (goal.y - lamp.y) * follow;
-  const moving =
-    Math.hypot(goal.x - lamp.x, goal.y - lamp.y) >= POSITION_EPSILON;
-  if (!moving) {
+
+  const targetNocturne = lightingMode === "nocturne" ? 1 : 0;
+  let transitioningNocturne = false;
+  if (Math.abs(targetNocturne - nocturneMix) >= NOCTURNE_EPSILON) {
+    const mixFollow = 1 - Math.exp(-elapsed * NOCTURNE_TRANSITION_RATE);
+    nocturneMix += (targetNocturne - nocturneMix) * mixFollow;
+    if (Math.abs(targetNocturne - nocturneMix) < NOCTURNE_EPSILON) {
+      nocturneMix = targetNocturne;
+    } else {
+      transitioningNocturne = true;
+    }
+  } else {
+    nocturneMix = targetNocturne;
+  }
+
+  let moving = false;
+  if (nocturneMix < 1) {
+    const follow = 1 - Math.exp(-elapsed * LAMP_FOLLOW_RATE);
+    lamp.x += (goal.x - lamp.x) * follow;
+    lamp.y += (goal.y - lamp.y) * follow;
+    moving = Math.hypot(goal.x - lamp.x, goal.y - lamp.y) >= POSITION_EPSILON;
+    if (!moving) {
+      Object.assign(lamp, goal);
+    }
+  } else {
     Object.assign(lamp, goal);
   }
+
   if (catchingUp) {
     catchUpSince ||= time;
     if (
+      nocturneMix >= 1 ||
       Math.hypot(goal.x - lamp.x, goal.y - lamp.y) < 2 ||
       time - catchUpSince > MAX_CATCH_UP_MS
     ) {
       catchingUp = false;
     }
   }
+
+  effectiveHeightPx = computeEffectiveHeight(nocturneMix);
+  updateStudioRig();
+
+  let rigX = lamp.x;
+  let rigY = lamp.y;
+  if (nocturneMix > 0) {
+    const smooth = smoothStep(nocturneMix);
+    rigX = lamp.x + (studioRig.horizon.cx - lamp.x) * smooth;
+    rigY = lamp.y + (studioRig.horizon.cy - lamp.y) * smooth;
+  }
+
   const weight = flare ? Math.min(1, flare.weight) : 0;
   intensity = 1 + FLARE_SHADOW_GAIN * (flare?.brightness ?? 0);
-  lit.x = lamp.x + ((flare?.x ?? 0) - lamp.x) * weight;
-  lit.y = lamp.y + ((flare?.y ?? 0) - lamp.y) * weight;
+  lit.x = rigX + ((flare?.x ?? 0) - rigX) * weight;
+  lit.y = rigY + ((flare?.y ?? 0) - rigY) * weight;
   markPrePaint?.();
-  if (moving) {
+  if (moving || transitioningNocturne) {
     wakeLamp();
   }
   runListeners(time, elapsed);
@@ -405,6 +527,9 @@ export const subscribeLamp = (
   bucket.add(listener);
   if (wasEmpty) {
     Object.assign(lamp, target ?? restingPosition());
+    nocturneMix = lightingMode === "nocturne" ? 1 : 0;
+    effectiveHeightPx = computeEffectiveHeight(nocturneMix);
+    updateStudioRig();
     lastTime = 0;
     window.addEventListener("pointermove", handlePointerMove, {
       passive: true,

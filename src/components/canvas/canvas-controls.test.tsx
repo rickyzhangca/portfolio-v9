@@ -263,4 +263,48 @@ describe("CanvasControls", () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it("toggles Nocturne backlit mode and switches cleanly with Realistic lighting", () => {
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      gpu: {},
+      userAgentData: {
+        brands: [{ brand: "Chromium" }, { brand: "Google Chrome" }],
+        mobile: false,
+        platform: "macOS",
+      },
+    });
+    try {
+      render(
+        <Provider>
+          <CanvasControls onReset={vi.fn()} onResetPositions={vi.fn()} />
+        </Provider>
+      );
+
+      const lamp = screen.getByRole("button", { name: "Realistic lighting" });
+      const nocturne = screen.getByRole("button", {
+        name: "Nocturne backlit mode",
+      });
+      expect(lamp.getAttribute("aria-pressed")).toBe("false");
+      expect(nocturne.getAttribute("aria-pressed")).toBe("false");
+
+      fireEvent.click(nocturne);
+      expect(nocturne.getAttribute("aria-pressed")).toBe("true");
+      expect(lamp.getAttribute("aria-pressed")).toBe("false");
+
+      // Switching directly to Realistic lighting turns Nocturne off.
+      fireEvent.click(lamp);
+      expect(lamp.getAttribute("aria-pressed")).toBe("true");
+      expect(nocturne.getAttribute("aria-pressed")).toBe("false");
+
+      // Switching back to Nocturne, then clicking Nocturne again turns lighting off.
+      fireEvent.click(nocturne);
+      expect(nocturne.getAttribute("aria-pressed")).toBe("true");
+      fireEvent.click(nocturne);
+      expect(nocturne.getAttribute("aria-pressed")).toBe("false");
+      expect(lamp.getAttribute("aria-pressed")).toBe("false");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

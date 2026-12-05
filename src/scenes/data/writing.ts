@@ -6,9 +6,19 @@ import type { CanvasStackItem } from "@/types/canvas";
 export const writingStack: CanvasStackItem = {
   cover: {
     content: {
+      caustic: "#cc8638",
       count: articles.length,
       image: thoughtsCover,
       label: "Thoughts",
+      material: "frosted-poly",
+      optics: {
+        caustic: "#cc8638",
+        density: 0.46,
+        maxFrostPx: 8,
+        pipeGlow: 1.05,
+        tabY: 64,
+        tint: "#cc8638",
+      },
     },
     id: "writing-cover",
     kind: "folder-cover",

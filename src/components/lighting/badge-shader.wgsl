@@ -20,12 +20,14 @@ struct Badge {
   // x: height of the badge's middle above the desk, y: perspective distance
   // (CSS perspective), z: photo layer on the front, w: on the back.
   params: vec4f,
-  // x: 1 to draw the badge's own z = 0 desk shadow (while flipping/wobbling or plane unavailable).
+  // x: 1 to draw the badge's own z = 0 desk shadow, yzw: unused.
   shadowFlags: vec4f,
   // Orthonormal 3x3 rotation matrix R (local -> world), stored by rows in xyz.
   rotX: vec4f,
   rotY: vec4f,
   rotZ: vec4f,
+  // World-consistent StudioRig in surface-local px.
+  rig: StudioRig,
   // Up to 4 elevated neighbor proxies casting soft shadows onto the badge.
   casters: array<ShadowCaster, 4>,
 }
@@ -54,6 +56,7 @@ const LAMP_COLOR = vec3f(1.0, 0.97, 0.92);
 // is left. A tint darkens less than black, so its opacity is raised to keep
 // shadows as deep. Both match the DOM shadows (lamp-shadow.ts).
 const SHADOW_TINT = vec3f(0.11, 0.14, 0.23);
+const NOCTURNE_SHADOW_TINT = vec3f(0.008, 0.016, 0.031);
 const SHADOW_DEPTH = 1.16;
 // The rolled edge, in local px.
 const EDGE_ROUND = 3.0;
@@ -74,6 +77,9 @@ const MAX_REACH_PER_LIFT = 1.6;
 // Room kept between the blurred shadow's end and the canvas edge, in local px.
 const EDGE_CLEARANCE = 4.0;
 const RIM_WHITE = vec3f(1.0);
+// Tamed brushed silver-enamel rim in Nocturne so curved edge highlights stay
+// sculptural instead of clipping into a flat white ring.
+const NOCTURNE_RIM_SILVER = vec3f(0.88, 0.90, 0.94);
 
 // Transforms a vector from the badge's local frame into world space (R * v).
 fn toWorld(v: vec3f) -> vec3f {
@@ -159,11 +165,12 @@ fn lampAt() -> vec3f {
 // rim side on, throws no further than the cap or the margin allows.
 fn shadowLampAt() -> vec3f {
   let lamp = lampAt();
+  let nocturne = clamp(badge.rig.stripA.w, 0.0, 1.0);
   let lift = badge.params.x;
   let maxExtentZ = badge.shape.x * length(badge.rotZ.xy);
   let top = lift + maxExtentZ + badge.shape.y + badge.shape.z;
   let reach = min(
-    lift * MAX_REACH_PER_LIFT,
+    lift * mix(MAX_REACH_PER_LIFT, 3.8, nocturne),
     badge.light.w - MAX_PENUMBRA - EDGE_CLEARANCE
   );
   // Similar triangles: a point `top` above the desk, under a lamp `lampZ`
@@ -180,7 +187,9 @@ fn shadowLampAt() -> vec3f {
 
 fn falloffAt(p: vec3f) -> f32 {
   let lamp = lampAt();
-  return 1.0 / (1.0 + pow(length(lamp - p) / (lamp.z * 1.9), 2.0));
+  let nocturne = clamp(badge.rig.stripA.w, 0.0, 1.0);
+  let span = mix(lamp.z * 1.9, max(lamp.z * 6.4, 900.0), nocturne);
+  return 1.0 / (1.0 + pow(length(lamp - p) / max(span, 1.0), 2.0));
 }
 
 // The badge lit at a point of its surface, in world space.
@@ -188,30 +197,96 @@ fn shade(world: vec3f, eye: vec3f, footprint: f32) -> vec3f {
   let local = toLocal(world);
   let n = toWorld(normalAt(local));
   let lamp = lampAt();
+  let nocturne = clamp(badge.rig.stripA.w, 0.0, 1.0);
+  let nocturneGlow = max(badge.rig.stripB.w, 0.0);
   let l = normalize(lamp - world);
+  let v = normalize(eye - world);
   let falloff = falloffAt(world);
   let cardPoint = world.xy + badge.size * 0.5;
   let cardZ = max(badge.params.x + world.z, 0.0);
-  let rShadow = evalReceiverShadow(cardPoint, cardZ, badge.light.xyz, badge.casters);
-  // The change in light against a face lying flat, as the folders are lit:
-  // facing the camera and the lamp, the photo keeps its own colours.
-  let flatLight = normalize(lamp - vec3f(world.xy, 0.0));
-  let delta = (max(dot(n, l), 0.0) - flatLight.z) * rShadow.x;
-  // The rolled edge turned from the lamp still catches the room's light, so
-  // it shades softly rather than outlining the badge, even with the lamp
-  // overhead, when the whole edge turns from it.
-  let tone = max(0.97 + delta * falloff * 0.5, 0.82) * (1.0 - rShadow.y);
-  // The glossy film: a tight highlight over a wide, faint sheen.
-  let halfway = normalize(l + normalize(eye - world));
-  let nh = max(dot(n, halfway), 0.0);
-  let film = (pow(nh, 90.0) * 0.16 + pow(nh, 12.0) * 0.02) * falloff * rShadow.x;
-  let lit = albedo(local, footprint) * tone + LAMP_COLOR * film;
-  return mix(albedo(local, footprint), lit, badge.intensity);
+  let rShadow = evalReceiverShadowNocturne(cardPoint, cardZ, badge.light.xyz, badge.casters, nocturne);
+  let baseAlbedo = albedo(local, footprint);
+
+  // Desk Lamp path (preserved for nocturne == 0).
+  var lampLit = baseAlbedo;
+  if (nocturne < 0.999) {
+    let flatLight = normalize(lamp - vec3f(world.xy, 0.0));
+    let delta = (max(dot(n, l), 0.0) - flatLight.z) * rShadow.x;
+    let lampTone = max(0.97 + delta * falloff * 0.5, 0.82) * (1.0 - rShadow.y);
+    let halfway = normalize(l + v);
+    let nh = max(dot(n, halfway), 0.0);
+    let film = (pow(nh, 90.0) * 0.16 + pow(nh, 12.0) * 0.02) * falloff * rShadow.x;
+    lampLit = baseAlbedo * lampTone + LAMP_COLOR * film;
+  }
+
+  // Nocturne 2-light dark-studio Linear-HDR + AgX path: Ricky's portrait sits
+  // at warm, crisp ~64-72% studio exposure with a 0.8px inner bezel shadow,
+  // curved acrylic crescent softbox reflection, and brushed silver-enamel rim.
+  var lit = lampLit;
+  if (nocturne > 0.001) {
+    let inner = badge.shape.x - badge.shape.w;
+    let r = length(local.xy);
+    let isRim = smoothstep(inner - footprint, inner + 1.0, r);
+    let rimEdge = smoothstep(0.16, 0.88, length(n.xy));
+    let glowGain = 0.72 + 0.28 * clamp(nocturneGlow, 0.0, 2.0);
+    let nocturneAlbedo = baseAlbedo * mix(vec3f(1.0), NOCTURNE_RIM_SILVER, isRim);
+    let albedoLin = rigSrgbToLinear(nocturneAlbedo);
+
+    // Subtle 0.8px inner bezel micro-step shadow between metal/enamel rim and
+    // the inset portrait print beneath the domed acrylic cover.
+    let distInsideBezel = inner - r;
+    let inBezelCrevice = exp(-max(distInsideBezel, 0.0) / 0.85)
+      * smoothstep(-0.25, 0.35, distInsideBezel)
+      * (1.0 - isRim);
+    let bezelShadow = 1.0 - 0.34 * inBezelCrevice;
+
+    let studio = evalNocturneIrradiance(
+      cardPoint,
+      cardZ,
+      n,
+      v,
+      badge.rig,
+      mix(0.11, 0.24, isRim),
+      mix(vec3f(0.045), vec3f(0.18, 0.20, 0.23), isRim),
+      rShadow.x,
+    );
+
+    // Exaggerate dome tangent curvature for the glossy acrylic clear-coat so a
+    // photographic crescent softbox sweeps cleanly across the curved lens.
+    let faceAxis = toWorld(vec3f(0.0, 0.0, select(-1.0, 1.0, local.z >= 0.0)));
+    let domeTangent = n - faceAxis * dot(n, faceAxis);
+    let domeCoatN = normalize(n + domeTangent * 0.48);
+    let sbFilm = evalStudioSoftboxDir(domeCoatN, v, badge.rig.softbox.xyz, 0.08);
+    let ndv = max(dot(domeCoatN, v), 0.001);
+    let filmFresnel = 0.045 + 0.955 * rigPow5(1.0 - ndv);
+    let domeSoftbox = vec3f(0.92, 0.96, 1.0)
+      * sbFilm
+      * (0.09 + 0.38 * filmFresnel)
+      * (1.0 - isRim * 0.62)
+      * (0.35 + 0.65 * rShadow.x);
+
+    // Warm flattering studio portrait fill on the inset photo (~64-72% sRGB)
+    // paired with smooth satin silver-enamel shading on the rolled rim.
+    let portraitKey = mix(vec3f(1.05, 1.00, 0.94) * 1.52, vec3f(0.76), isRim);
+    let directTint = mix(vec3f(1.03, 1.00, 0.96), vec3f(1.0), isRim);
+    let directScale = mix(1.18, 0.72 * glowGain, max(isRim, rimEdge));
+    let specScale = mix(0.82, 0.76 * glowGain, isRim);
+    let hdr = albedoLin * bezelShadow * (
+      studio.ambient * portraitKey * (1.0 - rShadow.y)
+      + studio.directDiffuse * directTint * directScale
+    )
+      + studio.specular * specScale
+      + domeSoftbox;
+    let nocturneLit = rigToneMapLinearToSrgb(hdr);
+    lit = mix(lampLit, nocturneLit, nocturne);
+  }
+  return mix(baseAlbedo, lit, badge.intensity);
 }
 
 // How much of the lamp the badge hides from a point on the desk, softened by
 // how near the shadow ray passes to its surface for how far it has come.
 fn shadowAt(desk: vec3f) -> f32 {
+  let nocturne = clamp(badge.rig.stripA.w, 0.0, 1.0);
   let toLamp = normalize(shadowLampAt() - desk);
   // Rays that pass within a penumbra of the badge still darken the desk; a
   // tighter bound would cut the falloff off in a hard edge.
@@ -231,8 +306,10 @@ fn shadowAt(desk: vec3f) -> f32 {
     t += max(d, 0.3);
   }
   // Fainter further from the lamp, as the DOM shadows are (lamp-shadow.ts),
-  // and a little lighter, since theirs spread their darkness by blurring.
-  let strength = (0.08 + 0.16 * falloffAt(desk)) * 0.75;
+  // and matched to DeskShadowPlane's deep #020408 Nocturne umbra.
+  let lampStrength = (0.08 + 0.16 * falloffAt(desk)) * 0.75;
+  let nocturneStrength = clamp(0.32 + 0.44 * falloffAt(desk), 0.0, 0.84);
+  let strength = mix(lampStrength, nocturneStrength, nocturne);
   // Eased at the umbra's edge, so it leaves no crease, and quickly faded
   // after it, so the darkness gathers at the badge's edge, not in a halo.
   let hidden = 1.0 - smoothstep(0.0, 1.0, visible);
@@ -288,6 +365,8 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     shadow = shadowAt(desk) * badge.intensity;
   }
   // Premultiplied: the badge over its shadow.
+  let nocturne = clamp(badge.rig.stripA.w, 0.0, 1.0);
+  let shadowTint = mix(SHADOW_TINT, NOCTURNE_SHADOW_TINT, nocturne);
   let tinted = min(shadow * SHADOW_DEPTH, 1.0) * (1.0 - coverage);
-  return vec4f(color * coverage + SHADOW_TINT * tinted, coverage + tinted);
+  return vec4f(color * coverage + shadowTint * tinted, coverage + tinted);
 }

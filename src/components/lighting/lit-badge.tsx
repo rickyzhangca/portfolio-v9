@@ -22,8 +22,8 @@ interface LitBadgeProps {
   rotation: MotionValue<number>;
 }
 
-/** Room around the badge for its shadow, in local px. */
-const SHADOW_MARGIN = 72;
+/** Room around the badge for its shadow, in local px (covers 3.8x Nocturne reach). */
+const SHADOW_MARGIN = 108;
 /** Matches the DOM flip's CSS perspective. */
 const PERSPECTIVE = 1000;
 /** Shadows expand only on flips/wobbles, not stationary hover. */
@@ -105,7 +105,7 @@ export const LitBadge = ({
       },
       draw: (
         surface,
-        { height, intensity, light, pixelScale, shadows, width }
+        { height, intensity, light, pixelScale, rig, shadows, width }
       ) =>
         surface.render({
           back: (front + 1) % photos.length,
@@ -119,6 +119,7 @@ export const LitBadge = ({
           perspective: PERSPECTIVE,
           pixelHeight: Math.round((height + SHADOW_MARGIN * 2) * pixelScale),
           pixelWidth: Math.round((width + SHADOW_MARGIN * 2) * pixelScale),
+          rig,
           rotation: buildBadgeRotation(
             (angle * Math.PI) / 180,
             wobble.theta,

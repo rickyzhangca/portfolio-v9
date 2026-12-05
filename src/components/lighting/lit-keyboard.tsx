@@ -318,7 +318,7 @@ export const LitKeyboard = ({ mode, onReady }: LitKeyboardProps) => {
       },
       draw: (
         surface,
-        { height, intensity, light, pixelScale, shadows, width }
+        { height, intensity, light, pixelScale, rig, shadows, width }
       ) =>
         surface.render({
           capRadius: byLook(look, (shape) => shape.cap),
@@ -334,6 +334,7 @@ export const LitKeyboard = ({ mode, onReady }: LitKeyboardProps) => {
           mode: look,
           pixelHeight: Math.round((height + SHADOW_MARGIN * 2) * pixelScale),
           pixelWidth: Math.round((width + SHADOW_MARGIN * 2) * pixelScale),
+          rig,
           shadows,
           taper: byLook(look, (shape) => shape.taper),
           travel,

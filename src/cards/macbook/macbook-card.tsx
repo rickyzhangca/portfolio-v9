@@ -2,7 +2,9 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useAtom } from "jotai";
 import type { MouseEvent, PointerEvent } from "react";
 import {
+  lazy,
   memo,
+  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -10,11 +12,17 @@ import {
   useState,
 } from "react";
 import type { MacbookCardContent } from "@/cards/registry";
-import { LitMacbook } from "@/components/lighting/lit-macbook";
 import { deskLampAtom } from "@/context/atoms";
 import { fitSpan } from "@/lib/fit-span";
 import { tw } from "@/lib/utils";
 import macbookImage from "@/assets/macbook/macbook.webp";
+
+// Loaded only when WebGPU lighting is active, outside the first view's JS.
+const LitMacbook = lazy(() =>
+  import("@/components/lighting/lit-macbook").then((module) => ({
+    default: module.LitMacbook,
+  }))
+);
 
 interface MacbookCardProps {
   content: MacbookCardContent;
@@ -331,14 +339,16 @@ const MacbookCardComponent = ({
         />
       ))}
       {isLampOn ? (
-        <LitMacbook
-          hoveredSticker={isFocused ? (tooltip?.stickerSrc ?? null) : null}
-          isFocused={isFocused}
-          lidSrc={macbookImage}
-          onFail={handleLitFail}
-          onReady={handleLitReady}
-          stickers={content.stickers}
-        />
+        <Suspense fallback={null}>
+          <LitMacbook
+            hoveredSticker={isFocused ? (tooltip?.stickerSrc ?? null) : null}
+            isFocused={isFocused}
+            lidSrc={macbookImage}
+            onFail={handleLitFail}
+            onReady={handleLitReady}
+            stickers={content.stickers}
+          />
+        </Suspense>
       ) : null}
       <AnimatePresence>
         {isFocused && tooltip ? (

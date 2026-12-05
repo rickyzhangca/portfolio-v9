@@ -6,7 +6,8 @@ import {
   stepKeycapPress,
 } from "@/lib/keycap-press";
 import type { IconLiftEffect } from "@/lib/magnetic-lift";
-import { wakeLamp } from "./desk-lamp";
+import { getNocturneMix, wakeLamp } from "./desk-lamp";
+import { registerDeskCaster } from "./desk-proxies";
 import type { KeycapFrame } from "./keycaps-renderer";
 import { runLitSurface } from "./lit-surface";
 
@@ -210,6 +211,25 @@ export const LitKeycaps = ({
     let layoutVersion = 0;
     let stop: (() => void) | null = null;
 
+    const unregisterCaster = registerDeskCaster(element, () => {
+      const nocturne = getNocturneMix();
+      const capThickness = layout?.[0]?.thickness ?? 14;
+      return {
+        bottomZ: 0,
+        // Subtle indigo/violet translucent backlit desk caustic in Nocturne mode.
+        caustic: "#7c6ef6",
+        depth: nocturne > 0.01 ? 0.36 * nocturne : 0.75,
+        glass: nocturne > 0.01,
+        // Keep individual per-cap shadows in Desk Lamp mode; emit a soft
+        // backlit caustic pool via DeskShadowPlane in Nocturne mode.
+        planeOwned: nocturne > 0.01,
+        radius: 14,
+        restZ: capThickness,
+        shape: "box",
+        topZ: capThickness,
+      };
+    });
+
     const start = () => {
       if (stop || !layout) {
         return;
@@ -225,7 +245,7 @@ export const LitKeycaps = ({
         },
         draw: (
           surface,
-          { height, intensity, light, pixelScale, shadows, width }
+          { height, intensity, light, pixelScale, rig, shadows = [], width }
         ) => {
           const current = layout ?? [];
           const size = current[0]?.top[2] ?? 0;
@@ -269,6 +289,7 @@ export const LitKeycaps = ({
             margin: SHADOW_MARGIN,
             pixelHeight: Math.round((height + SHADOW_MARGIN * 2) * pixelScale),
             pixelWidth: Math.round((width + SHADOW_MARGIN * 2) * pixelScale),
+            rig,
             roll: size * ROLL_SHARE,
             shadows,
             width,
@@ -333,6 +354,7 @@ export const LitKeycaps = ({
     start();
 
     return () => {
+      unregisterCaster();
       resize.disconnect();
       stop?.();
     };

@@ -6,6 +6,63 @@ export const MAX_RECEIVER_PROXIES = 4;
 export const PROXY_FLOATS = 12;
 export const RECEIVER_PROXIES_FLOATS = MAX_RECEIVER_PROXIES * PROXY_FLOATS;
 
+/**
+ * Optional hex colour attribute on DOM casters (e.g. `data-lamp-caustic="#10b981"`)
+ * used by DeskShadowPlane to project transmitted backlit caustics onto the dark
+ * obsidian desk in Nocturne mode.
+ */
+export const LAMP_CAUSTIC_ATTRIBUTE = "data-lamp-caustic";
+
+/** Default emerald caustic tint for frosted-glass casters (`#10b981`). */
+export const DEFAULT_GLASS_CAUSTIC = [16 / 255, 185 / 255, 129 / 255] as const;
+
+const HEX_SHORT_PATTERN = /^#([0-9a-f]{3})$/iu;
+const HEX_FULL_PATTERN = /^#([0-9a-f]{6})$/iu;
+
+/**
+ * Parses a hex colour (`#rgb` or `#rrggbb`) or normalized RGB tuple (`0..1`)
+ * into a clamped `[r, g, b]` tuple in `0..1`, or `null` when absent/invalid.
+ */
+export const parseCausticColor = (
+  value: string | readonly [number, number, number] | null | undefined
+): readonly [number, number, number] | null => {
+  if (!value) {
+    return null;
+  }
+  if (typeof value !== "string") {
+    const [r, g, b] = value;
+    if (!(Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b))) {
+      return null;
+    }
+    return [
+      Math.min(Math.max(r, 0), 1),
+      Math.min(Math.max(g, 0), 1),
+      Math.min(Math.max(b, 0), 1),
+    ];
+  }
+  const trimmed = value.trim();
+  const full = HEX_FULL_PATTERN.exec(trimmed);
+  if (full?.[1]) {
+    const [, hex] = full;
+    return [
+      Number.parseInt(hex.slice(0, 2), 16) / 255,
+      Number.parseInt(hex.slice(2, 4), 16) / 255,
+      Number.parseInt(hex.slice(4, 6), 16) / 255,
+    ];
+  }
+  const short = HEX_SHORT_PATTERN.exec(trimmed);
+  if (short?.[1]) {
+    const [, shortHex] = short;
+    const [r = "0", g = "0", b = "0"] = shortHex;
+    return [
+      Number.parseInt(r + r, 16) / 255,
+      Number.parseInt(g + g, 16) / 255,
+      Number.parseInt(b + b, 16) / 255,
+    ];
+  }
+  return null;
+};
+
 export type DeskCasterKind = "box" | "circle" | "folder";
 
 const SHAPE_CODE: Record<DeskCasterKind, number> = {
@@ -18,6 +75,8 @@ const SHAPE_CODE: Record<DeskCasterKind, number> = {
 export interface DeskCasterState {
   /** Height of the caster's bottom face above z = 0, in local px. */
   bottomZ: number;
+  /** Optional backlit caustic tint (`#rrggbb` or normalized `[r, g, b]`) for Nocturne desk caustics. */
+  caustic?: readonly [number, number, number] | string;
   /** Shadow opacity multiplier (1 default). */
   depth?: number;
   /** True for frosted-glass casters that transmit tinted light and rim caustics. */
@@ -39,6 +98,12 @@ export interface DeskCasterState {
 /** One visible caster on the desk for the current lamp frame, in screen px. */
 export interface DeskProxy {
   bottomZ: number;
+  /** Normalized blue channel (0..1) of optional Nocturne backlit caustic tint. */
+  causticB?: number;
+  /** Normalized green channel (0..1) of optional Nocturne backlit caustic tint. */
+  causticG?: number;
+  /** Normalized red channel (0..1) of optional Nocturne backlit caustic tint. */
+  causticR?: number;
   cosA: number;
   cx: number;
   cy: number;
@@ -191,7 +256,8 @@ export const queryReceiverProxies = (
   screenScale: number,
   lamp: { x: number; y: number },
   lampHeightPx: number,
-  proxies: readonly DeskProxy[] = currentProxies
+  proxies: readonly DeskProxy[] = currentProxies,
+  maxReachMultiplier = 1.6
 ): ReceiverShadowQuery => {
   if (proxies.length === 0 || screenScale <= 1e-4) {
     return EMPTY_RECEIVER_SHADOWS;
@@ -240,7 +306,7 @@ export const queryReceiverProxies = (
     const dist = Math.hypot(awayX, awayY);
     const reach = Math.min(
       dist * (dz / Math.max(lampHeightPx - effectiveTopZ, 1)),
-      dz * 1.6
+      dz * maxReachMultiplier
     );
     const dirX = dist > 0.001 ? awayX / dist : 0;
     const dirY = dist > 0.001 ? awayY / dist : 0;

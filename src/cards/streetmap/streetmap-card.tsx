@@ -2,7 +2,7 @@ import { useAtomValue } from "jotai";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import type { StreetmapCardContent } from "@/cards/registry";
 import { LAMP_LIFT } from "@/components/lighting/lamp-shadows";
-import { PaperLighting } from "@/components/lighting/lit-paper";
+import { MapLighting } from "@/components/lighting/lit-map";
 import { deskLampAtom } from "@/context/atoms";
 import { useCanvasEnvironment } from "@/context/canvas-layout";
 import { whenPageIdle } from "@/hooks/page-idle";
@@ -104,7 +104,7 @@ export const StreetmapCard = ({
           {STACK_LAYERS.map((layer) => (
             <div
               aria-hidden
-              className="absolute inset-0 rounded-[1px] bg-[linear-gradient(135deg,#f6f2e7,#e6dfcd)] shadow-[0_0_0_0.5px_rgba(60,48,30,0.22)]"
+              className="absolute inset-0 rounded-[1px] bg-[linear-gradient(135deg,#f6f2e7,#e6dfcd)] shadow-[0_0_0_0.5px_rgba(60,48,30,0.22)] dark:brightness-[0.58]"
               key={layer.key}
               style={{
                 transform: `translate(${layer.x}px, ${layer.y}px) rotate(${layer.turn}deg)`,
@@ -151,7 +151,7 @@ export const StreetmapCard = ({
               className="absolute inset-y-0 right-0 w-px bg-[rgba(40,28,10,0.14)]"
             />
           </div>
-          <PaperLighting kind="smooth" radius={1} />
+          <MapLighting />
         </div>
       )}
       {isUnfolding ? (

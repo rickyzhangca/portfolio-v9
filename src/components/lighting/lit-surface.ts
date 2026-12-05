@@ -1,7 +1,11 @@
+import { DEFAULT_LAMP_CONFIG } from "@/lib/lamp-config";
 import {
+  getEffectiveLampHeight,
   getFrameTransformCache,
   getLampConfig,
   getLampPointer,
+  getNocturneMix,
+  getStudioRig,
   isLampCatchingUp,
   type LampPosition,
   subscribeLamp,
@@ -12,20 +16,37 @@ import {
   type LocalShadowProxy,
   queryReceiverProxies,
 } from "./desk-proxies";
-import { withGpuFrame } from "./gpu";
+import { withGpuFrame } from "./gpu-frame";
 import { screenBounds, screenLinear } from "./lamp-shadows";
+import {
+  type LocalStudioRig,
+  projectStudioRigToLocal,
+  type ScreenStudioRig,
+} from "./lighting-rig";
+
+export type { LocalStudioRig } from "./lighting-rig";
 
 /** What a lit surface needs each frame, in its own untransformed CSS px. */
 export interface SurfaceView {
   height: number;
   /** 0 to 1 as the lamp warms up after the surface mounts. */
   intensity: number;
-  /** Lamp position; z is its height above the surface. */
+  /** Lamp or Nocturne horizon strip position; z is its effective height above the surface. */
   light: { x: number; y: number; z: number };
+  /** Smooth 0..1 blend from Desk Lamp (0) to Nocturne Backlit Mode (1). */
+  nocturne: number;
+  /** Nocturne subsurface backlight & caustic intensity multiplier (0..2). */
+  nocturneGlow: number;
   /** Device pixels per local px for the canvas backing store. */
   pixelScale: number;
+  /** World-consistent StudioRig projected into this surface's local CSS px. */
+  rig: LocalStudioRig;
   /** Up to 4 elevated neighbor proxies casting onto this surface, in local px. */
   shadows: readonly LocalShadowProxy[];
+  /** Viewport center mapped into this surface's local CSS px. */
+  viewCenter: { x: number; y: number };
+  /** Surface top-left origin in viewport CSS px. */
+  viewOrigin: { x: number; y: number };
   width: number;
 }
 
@@ -378,7 +399,7 @@ const requestDraw = (
  */
 export const lightStaleness = (
   drawn: SurfaceView["light"],
-  view: SurfaceView
+  view: Pick<SurfaceView, "height" | "light" | "width">
 ) => {
   const { light, width, height } = view;
   const travel = Math.hypot(
@@ -392,6 +413,14 @@ export const lightStaleness = (
   return reach > 0 ? travel * (light.z / reach) ** 2 : travel;
 };
 
+const screenRigSignature = (rig: ScreenStudioRig): string => {
+  if (rig.nocturne <= 0.001) {
+    return "";
+  }
+  const { horizon } = rig;
+  return `${Math.round(horizon.ax * 2)},${Math.round(horizon.ay * 2)},${Math.round(horizon.bx * 2)},${Math.round(horizon.by * 2)},${Math.round(horizon.z * 2)}`;
+};
+
 const measure = (
   element: HTMLElement,
   lamp: LampPosition,
@@ -402,6 +431,7 @@ const measure = (
   receiverTopZ: number | undefined
 ): {
   origin: { x: number; y: number };
+  rigSignature: string;
   screenScale: number;
   shadowKey: string;
   view: SurfaceView;
@@ -427,10 +457,27 @@ const measure = (
   const screenScale = Math.sqrt(Math.abs(det));
 
   // The bounding box's center is the element's center under any affine
-  // transform, so the lamp maps into the element's own (rotated) space.
-  const awayX = lamp.x - (rect.left + rect.width / 2);
-  const awayY = lamp.y - (rect.top + rect.height / 2);
-  const { heightPx } = getLampConfig();
+  // transform, so the lamp and viewport center map into the element's own space.
+  const rectCenterX = rect.left + rect.width / 2;
+  const rectCenterY = rect.top + rect.height / 2;
+  const awayX = lamp.x - rectCenterX;
+  const awayY = lamp.y - rectCenterY;
+  const centerAwayX = window.innerWidth * 0.5 - rectCenterX;
+  const centerAwayY = window.innerHeight * 0.5 - rectCenterY;
+  const lampConfig = getLampConfig();
+  const nocturne = getNocturneMix();
+  const nocturneGlow =
+    lampConfig.nocturneGlow ?? DEFAULT_LAMP_CONFIG.nocturneGlow;
+  const heightPx = getEffectiveLampHeight();
+  const screenRig = getStudioRig();
+  const rig = projectStudioRigToLocal({
+    height,
+    linear,
+    rectCenterX,
+    rectCenterY,
+    rig: screenRig,
+    width,
+  });
   const fullScale = Math.min(
     Math.ceil((screenScale * window.devicePixelRatio) / PIXEL_SCALE_STEP) *
       PIXEL_SCALE_STEP,
@@ -459,10 +506,14 @@ const measure = (
           rect,
           screenScale,
           lamp,
-          heightPx
+          heightPx,
+          undefined,
+          1.6 + nocturne * 2.2
         );
+  const origin = { x: rect.left, y: rect.top };
   return {
-    origin: { x: rect.left, y: rect.top },
+    origin,
+    rigSignature: screenRigSignature(screenRig),
     screenScale,
     shadowKey: shadowQuery.key,
     view: {
@@ -475,11 +526,20 @@ const measure = (
         y: height / 2 + (-linear.b * awayX + linear.a * awayY) / det,
         z: heightPx / screenScale,
       },
+      nocturne,
+      nocturneGlow,
       pixelScale: Math.min(
         scale,
         MAX_CANVAS_PIXELS / (Math.max(width, height) + overhang * 2)
       ),
+      rig,
       shadows: shadowQuery.proxies,
+      viewCenter: {
+        x: width / 2 + (linear.d * centerAwayX - linear.c * centerAwayY) / det,
+        y:
+          height / 2 + (-linear.b * centerAwayX + linear.a * centerAwayY) / det,
+      },
+      viewOrigin: origin,
       width,
     },
   };
@@ -529,15 +589,18 @@ export const runLitSurface = <Surface extends { destroy: () => void }>({
     let drawn: SurfaceView | null = null;
     let drawnOrigin: { x: number; y: number } | null = null;
     let drawnAt = Number.NEGATIVE_INFINITY;
+    let drawnNocturne = -1;
+    let drawnNocturneGlow = -1;
+    let drawnRigSignature = "";
     let drawnOwn = "";
     let drawnShadows = "";
     let announced = false;
     let previousOwn = "";
 
     unsubscribe = subscribeLamp((lamp, time, elapsed) => {
-      // Paced by the hand's lamp: a flare's jumps and flicker are not a
-      // sweep, and dropping resolution for them reallocated every canvas.
-      paceFrame(time, getLampPointer());
+      // Paced by the hand's lamp in Desk Lamp mode, or stationary horizon rig
+      // in Nocturne mode so pointer motion never trips motion resolution drops.
+      paceFrame(time, getNocturneMix() >= 1 ? lamp : getLampPointer());
       const now = performance.now();
       const own = step?.(elapsed) ?? [];
       const shown = prominence?.() ?? 1;
@@ -559,7 +622,7 @@ export const runLitSurface = <Surface extends { destroy: () => void }>({
         pending.delete(owner);
         return;
       }
-      const { origin, screenScale, shadowKey, view } = measured;
+      const { origin, rigSignature, screenScale, shadowKey, view } = measured;
       const motionKey = own.map((value) => value.toFixed(4)).join();
       if (
         motionKey !== previousOwn ||
@@ -572,6 +635,10 @@ export const runLitSurface = <Surface extends { destroy: () => void }>({
       const ownKey = own.map((value) => value.toFixed(2)).join();
       const ownAnimating = ownKey !== drawnOwn;
       const shadowChanged = shadowKey !== drawnShadows;
+      const nocturneChanged =
+        Math.abs(view.nocturne - drawnNocturne) > 0.002 ||
+        Math.abs(view.nocturneGlow - drawnNocturneGlow) > 0.005 ||
+        rigSignature !== drawnRigSignature;
       const animating = ownAnimating || shadowChanged;
       let staleness = RESHAPED;
       if (
@@ -581,12 +648,17 @@ export const runLitSurface = <Surface extends { destroy: () => void }>({
         drawn.pixelScale === view.pixelScale &&
         drawn.intensity.toFixed(2) === view.intensity.toFixed(2)
       ) {
-        const cardTravel = drawnOrigin
-          ? Math.hypot(origin.x - drawnOrigin.x, origin.y - drawnOrigin.y) /
-            Math.max(screenScale, 0.01)
-          : 0;
-        staleness =
-          Math.max(lightStaleness(drawn.light, view), cardTravel * 0.5) * shown;
+        if (nocturneChanged) {
+          staleness = shown > 0 ? RESHAPED : 0;
+        } else {
+          const cardTravel = drawnOrigin
+            ? Math.hypot(origin.x - drawnOrigin.x, origin.y - drawnOrigin.y) /
+              Math.max(screenScale, 0.01)
+            : 0;
+          staleness =
+            Math.max(lightStaleness(drawn.light, view), cardTravel * 0.5) *
+            shown;
+        }
       }
       const priority = (() => {
         if (ownAnimating) {
@@ -635,6 +707,9 @@ export const runLitSurface = <Surface extends { destroy: () => void }>({
           drawn = view;
           drawnOrigin = origin;
           drawnAt = time;
+          drawnNocturne = view.nocturne;
+          drawnNocturneGlow = view.nocturneGlow;
+          drawnRigSignature = rigSignature;
           drawnOwn = ownKey;
           drawnShadows = shadowKey;
           if (!announced) {

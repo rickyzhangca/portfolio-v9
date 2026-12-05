@@ -9,8 +9,11 @@ struct Globals {
   time: f32,
   // xyz: lamp position in local px (z is height above the desk).
   light: vec4f,
-  // x: lid top height above z = 0 in local px, y: 1 to draw lid's z = 0 desk shadow.
+  // x: lid top height above z = 0 in local px, y: 1 to draw lid's z = 0 desk shadow,
+  // zw: unused.
   shadowParams: vec4f,
+  // World-consistent StudioRig shifted into canvas-local px.
+  rig: StudioRig,
   // Up to 4 elevated neighbor proxies casting soft shadows onto the lid & stickers.
   casters: array<ShadowCaster, 4>,
 }
@@ -71,6 +74,7 @@ const CHAMFER_TINT = vec3f(0.97, 0.985, 1.0);
 // is left. A tint darkens less than black, so its opacity is raised to keep
 // shadows as deep. Both match the DOM shadows (lamp-shadow.ts).
 const SHADOW_TINT = vec3f(0.11, 0.14, 0.23);
+const NOCTURNE_SHADOW_TINT = vec3f(0.008, 0.016, 0.031);
 const SHADOW_DEPTH = 1.16;
 const LUMA = vec3f(0.299, 0.587, 0.114);
 // Safe upper bound on |-edge * 0.45 - lumaGrad * 3.5| with exact zero at 127/255.
@@ -173,11 +177,16 @@ fn valueNoise(p: vec2f) -> f32 {
 // lamp shadow replaces as intensity rises.
 fn shadowAt(p: vec2f, lift: f32, strength: f32, isSticker: bool) -> f32 {
   let lamp = g.light.xyz;
+  let nocturne = clamp(g.rig.stripA.w, 0.0, 1.0);
   let projected = lamp.xy + (p - lamp.xy) * (lamp.z - lift) / max(lamp.z, lift + 1.0);
   let delta = projected - p;
   let len = length(delta);
+  // Stretch lid shadow up to 3.8x lift along the grazing horizon vector in
+  // Nocturne mode while capping cleanly inside LID_PAD so edges never clip.
+  let maxReachMult = select(mix(1.6, 3.8, nocturne), mix(1.6, 2.2, nocturne), isSticker);
+  let maxReach = select(min(lift * maxReachMult, 128.0), lift * maxReachMult, isSticker);
   // Clamped without branching: textureSample needs uniform control flow.
-  let lampDelta = delta * min(1.0, lift * 1.6 / max(len, 0.0001));
+  let lampDelta = delta * min(1.0, maxReach / max(len, 0.0001));
   let clampedLen = length(lampDelta);
   let domDelta = select(vec2f(0.0, -16.0), vec2f(0.0, -1.0), isSticker);
   let offset = mix(domDelta, lampDelta, g.intensity);
@@ -185,7 +194,7 @@ fn shadowAt(p: vec2f, lift: f32, strength: f32, isSticker: bool) -> f32 {
   // Use clampedLen so distant lamp positions never blow the blur past LID_PAD.
   let domRadius = select(16.0, 1.0, isSticker);
   let lampRadius = select(
-    1.5 + lift * 0.45 + clampedLen * 0.15,
+    1.5 + lift * (0.45 + nocturne * 0.14) + clampedLen * (0.15 + nocturne * 0.05),
     0.4 + lift * 0.45 + clampedLen * 0.08,
     isSticker,
   );
@@ -195,7 +204,11 @@ fn shadowAt(p: vec2f, lift: f32, strength: f32, isSticker: bool) -> f32 {
     return 0.0;
   }
   let domOpacity = select(0.12, 0.14, isSticker);
-  let opacity = mix(domOpacity, strength, g.intensity);
+  let nocturneStrength = min(
+    strength * select(mix(1.0, 2.1, nocturne), mix(1.0, 1.55, nocturne), isSticker),
+    0.88,
+  );
+  let opacity = mix(domOpacity, nocturneStrength, g.intensity);
   return blurredAlpha(samplePos, radius) * opacity;
 }
 
@@ -264,6 +277,7 @@ fn fsBake(in: VertexOut) -> @location(0) vec4f {
 
 fn lidColor(p: vec2f, base: vec4f) -> vec3f {
   let lamp = g.light.xyz;
+  let nocturne = clamp(g.rig.stripA.w, 0.0, 1.0);
   let uv = toUv(p);
   let baked = textureSampleLevel(bakedLid, linearSampler, uv, 0.0);
   let normalSlope = (baked.rg - vec2f(LID_SLOPE_ZERO)) * LID_SLOPE_DECODE;
@@ -274,74 +288,144 @@ fn lidColor(p: vec2f, base: vec4f) -> vec3f {
   let nFlat = vec3f(0.0, 0.0, 1.0);
   let toLight = lamp - vec3f(p, 0.0);
   let dist = length(toLight);
-  let l = toLight / dist;
+  let l = toLight / max(dist, 0.0001);
   let h = normalize(l + nFlat);
-  let falloff = 1.0 / (1.0 + pow(dist / (lamp.z * 1.9), 2.0));
-
-  // Half-Lambert keeps the far side from going grey.
-  let diffuse = dot(n, l) * 0.5 + 0.5;
-  let nh = max(dot(n, h), 0.0);
-  let nhFlat = max(dot(nFlat, h), 0.0);
-
-  // Silky bead-blasted anodised aluminium: smooth wide scatter + soft satin
-  // sheen without noisy grain modulation.
-  let wideLobe = pow(nh, 3.8);
-  let sheenLobe = pow(nh, 16.0);
-  let metalSpecTint = mix(LAMP_COLOR, ALUMINUM_TINT, 0.22);
+  let falloffSpan = mix(lamp.z * 1.9, max(lamp.z * 6.4, 900.0), nocturne);
+  let falloff = 1.0 / (1.0 + pow(dist / max(falloffSpan, 1.0), 2.0));
 
   let bodyAlbedo = base.rgb * (1.0 + grain * 0.006 * (1.0 - logo));
-  let rShadow = evalReceiverShadow(p, g.shadowParams.x, lamp, g.casters);
-  let roomFill = 0.84 * (1.0 - rShadow.y);
-  let directLight = 0.24 * diffuse * falloff * rShadow.x;
-  var bodyColor = bodyAlbedo * (roomFill + directLight);
-  let bodySpec = wideLobe * 0.044 + sheenLobe * 0.022;
-  bodyColor += metalSpecTint * bodySpec * falloff * rShadow.x;
-
-  // Flush-inlaid dark-chrome mirror Apple logo: reflects a dimmed overhead room
-  // ceiling and a soft diagonal studio skylight/window gradient so it stays
-  // unmistakably legible even when the desk lamp is far away, then flashes
-  // bright warm-silver as the lamp's shade and core sweep near it.
+  let rShadow = evalReceiverShadowNocturne(p, g.shadowParams.x, lamp, g.casters, nocturne);
   let logoRel = (uv - vec2f(0.5, 0.5)) * vec2f(1.35, 1.0);
-  let skyGrad = clamp(0.55 - logoRel.y * 1.6 - logoRel.x * 0.9, 0.0, 1.0);
-  let roomEnvBase = mix(vec3f(0.18, 0.21, 0.26), vec3f(0.32, 0.36, 0.42), skyGrad);
-  let bandCoord = logoRel.x * 0.72 + logoRel.y * 0.68 - dot(l.xy, vec2f(0.07, 0.06));
-  let windowBand = smoothstep(-0.075, -0.01, bandCoord) * (1.0 - smoothstep(0.025, 0.11, bandCoord));
-  let secondaryStreak = smoothstep(0.09, 0.135, bandCoord) * (1.0 - smoothstep(0.145, 0.20, bandCoord)) * 0.35;
-  let envReflect = mix(roomEnvBase, vec3f(0.68, 0.73, 0.80), clamp(windowBand * 0.58 + secondaryStreak, 0.0, 1.0));
-  let logoFresnel = 0.68 + 0.32 * pow(1.0 - nhFlat, 5.0);
-  let lampAreaReflect = (pow(nhFlat, 16.0) * 0.26 + pow(nhFlat, 52.0) * 0.38 + pow(nhFlat, 150.0) * 0.36) * logoFresnel;
-  let logoSpecTint = mix(LAMP_COLOR, CHAMFER_TINT, 0.35);
-  let logoColor = envReflect * (1.0 - rShadow.y * 0.65)
-    + logoSpecTint * lampAreaReflect * falloff * rShadow.x;
-
-  // Subtle hairline inlay seam on the flush anti-aliased boundary suppresses
-  // pale edge ringing from the source photo's bright-to-lid transition.
   let inlaySeam = logo * (1.0 - logo) * 4.0;
-  var color = mix(bodyColor, logoColor, logo) * (1.0 - inlaySeam * 0.06);
-
-  // Hairline CNC chamfer catch-light restricted to the outer ~2px bevel.
   let perimeterMask = smoothstep(0.42, 0.47, max(abs(uv.x - 0.5), abs(uv.y - 0.5)));
   let rimSlope = normalSlope * (1.0 - logo) * perimeterMask;
   let rimLen = length(rimSlope);
-  let rimMag = smoothstep(0.06, 0.36, rimLen);
   let rimDir = rimSlope / max(rimLen, 1e-5);
-  let lxyLen = length(l.xy);
-  let rimFacing = clamp(dot(rimDir, l.xy / max(lxyLen, 1e-4)), 0.0, 1.0)
-    * smoothstep(0.02, 0.14, lxyLen);
-  let chamferN = normalize(vec3f(rimDir * min(rimLen, 0.5), 1.0));
-  let chamferNh = max(dot(chamferN, h), 0.0);
-  let chamferGlint = pow(chamferNh, 64.0) * rimMag * (0.35 + 0.65 * rimFacing);
-  let chamferRim = rimMag * pow(rimFacing, 1.5) * 0.05;
-  let chamferColor = mix(LAMP_COLOR, CHAMFER_TINT, 0.5);
-  color += chamferColor * (chamferGlint * 0.14 + chamferRim) * falloff * rShadow.x;
 
-  // Subtle cool tint matching DeskShadowPlane where shadowed.
-  color = mix(color, SHADOW_TINT * 0.55 + color * 0.45, rShadow.y * 0.45);
-  return color;
+  // Desk Lamp path (preserved for nocturne == 0).
+  var lampLid = base.rgb;
+  if (nocturne < 0.999) {
+    let diffuse = dot(n, l) * 0.5 + 0.5;
+    let nh = max(dot(n, h), 0.0);
+    let nhFlat = max(dot(nFlat, h), 0.0);
+    let wideLobe = pow(nh, 3.8);
+    let sheenLobe = pow(nh, 16.0);
+    let metalSpecTint = mix(LAMP_COLOR, ALUMINUM_TINT, 0.22);
+    let roomFill = 0.84 * (1.0 - rShadow.y);
+    let directLight = 0.24 * diffuse * falloff * rShadow.x;
+    var bodyColor = bodyAlbedo * (roomFill + directLight);
+    let bodySpec = wideLobe * 0.044 + sheenLobe * 0.022;
+    bodyColor += metalSpecTint * bodySpec * falloff * rShadow.x;
+
+    let skyGrad = clamp(0.55 - logoRel.y * 1.6 - logoRel.x * 0.9, 0.0, 1.0);
+    let roomEnvBase = mix(vec3f(0.18, 0.21, 0.26), vec3f(0.32, 0.36, 0.42), skyGrad);
+    let bandCoord = logoRel.x * 0.72 + logoRel.y * 0.68 - dot(l.xy, vec2f(0.07, 0.06));
+    let windowBand = smoothstep(-0.075, -0.01, bandCoord) * (1.0 - smoothstep(0.025, 0.11, bandCoord));
+    let secondaryStreak = smoothstep(0.09, 0.135, bandCoord) * (1.0 - smoothstep(0.145, 0.20, bandCoord)) * 0.35;
+    let envReflect = mix(roomEnvBase, vec3f(0.68, 0.73, 0.80), clamp(windowBand * 0.58 + secondaryStreak, 0.0, 1.0));
+    let logoFresnel = 0.68 + 0.32 * pow(1.0 - nhFlat, 5.0);
+    let lampAreaReflect = (pow(nhFlat, 16.0) * 0.26 + pow(nhFlat, 52.0) * 0.38 + pow(nhFlat, 150.0) * 0.36) * logoFresnel;
+    let logoSpecTint = mix(LAMP_COLOR, CHAMFER_TINT, 0.35);
+    let logoColor = envReflect * (1.0 - rShadow.y * 0.65)
+      + logoSpecTint * lampAreaReflect * falloff * rShadow.x;
+
+    var color = mix(bodyColor, logoColor, logo) * (1.0 - inlaySeam * 0.06);
+
+    let rimMag = smoothstep(0.06, 0.36, rimLen);
+    let lxyLen = length(l.xy);
+    let lDir = l.xy / max(lxyLen, 1e-4);
+    let rimFacing = clamp(dot(rimDir, lDir), 0.0, 1.0)
+      * smoothstep(0.02, 0.14, lxyLen);
+    let chamferN = normalize(vec3f(rimDir * min(rimLen, 0.5), 1.0));
+    let chamferNh = max(dot(chamferN, h), 0.0);
+    let chamferGlint = pow(chamferNh, 64.0) * rimMag * (0.35 + 0.65 * rimFacing);
+    let chamferRim = rimMag * pow(rimFacing, 1.5) * 0.05;
+    let chamferColor = mix(LAMP_COLOR, CHAMFER_TINT, 0.5);
+    color += chamferColor * (chamferGlint * 0.14 + chamferRim) * falloff * rShadow.x;
+    lampLid = mix(color, SHADOW_TINT * 0.55 + color * 0.45, rShadow.y * 0.45);
+  }
+
+  // Nocturne 2-light dark-studio Linear-HDR + AgX path: sleek bead-blasted
+  // anodized aluminium lid catching the overhead softbox sheen, refined single-
+  // sided CNC diamond-cut chamfer on horizon-facing edges, and flush dark-chrome
+  // mirror Apple logo catching the 45° softbox band.
+  var nocturneLid = lampLid;
+  if (nocturne > 0.001) {
+    let bodyLin = rigSrgbToLinear(bodyAlbedo);
+    let lidF0 = vec3f(0.76, 0.79, 0.82);
+    let studioBody = evalNocturneIrradiance(
+      p,
+      g.shadowParams.x,
+      n,
+      nFlat,
+      g.rig,
+      0.34,
+      lidF0,
+      rShadow.x,
+    );
+    let bodyHdr = bodyLin * 0.52 * (studioBody.ambient * (1.0 - rShadow.y) + studioBody.directDiffuse)
+      + lidF0 * (0.036 * (1.0 - rShadow.y))
+      + studioBody.specular * 0.90;
+
+    var logoHdr = vec3f(0.0);
+    if (logo > 0.001) {
+      let logoStudio = evalNocturneIrradiance(
+        p,
+        g.shadowParams.x,
+        nFlat,
+        nFlat,
+        g.rig,
+        0.06,
+        vec3f(0.88, 0.92, 0.98),
+        rShadow.x,
+      );
+      let sbAxis = normalize(g.rig.softbox.xy + vec2f(1e-5, 0.0));
+      let diagCoord = dot(logoRel, sbAxis);
+      let diagBand = smoothstep(-0.085, -0.015, diagCoord)
+        * (1.0 - smoothstep(0.015, 0.095, diagCoord));
+      let sbLogo = evalStudioSoftboxDir(nFlat, nFlat, g.rig.softbox.xyz, 0.06);
+      let darkChrome = vec3f(0.008, 0.010, 0.014) * (1.0 - rShadow.y * 0.7);
+      logoHdr = darkChrome
+        + logoStudio.specular
+        + vec3f(0.86, 0.92, 1.0) * (sbLogo * 0.45 + diagBand * 0.34) * (0.35 + 0.65 * rShadow.x);
+    }
+
+    let tightPerimeter = smoothstep(0.43, 0.48, max(abs(uv.x - 0.5), abs(uv.y - 0.5)));
+    let tightRimLen = length(normalSlope * (1.0 - logo) * tightPerimeter);
+    let rimMag = smoothstep(0.09, 0.36, tightRimLen);
+    var chamferHdr = vec3f(0.0);
+    if (rimMag > 0.001) {
+      let cutCatch = evalDirectionalCutRim(rimDir, p, g.shadowParams.x, g.rig, rShadow.x) * rimMag;
+      let cutPeak = max(cutCatch.r, max(cutCatch.g, cutCatch.b));
+      if (cutPeak > 0.0001) {
+        let chamferN = normalize(vec3f(rimDir * min(tightRimLen * 1.15, 0.65), 1.0));
+        let chamferStudio = evalNocturneIrradiance(
+          p,
+          g.shadowParams.x,
+          chamferN,
+          nFlat,
+          g.rig,
+          0.08,
+          vec3f(0.92, 0.95, 1.0),
+          rShadow.x,
+        );
+        let chamferFace = smoothstep(0.0, 0.04, cutPeak);
+        chamferHdr = cutCatch * 1.15
+          + (chamferStudio.directDiffuse * 0.35 + chamferStudio.specular * 0.65) * rimMag * chamferFace;
+      }
+    }
+
+    let lidHdr = mix(bodyHdr, logoHdr, logo) * (1.0 - inlaySeam * 0.06) + chamferHdr;
+    nocturneLid = rigToneMapLinearToSrgb(lidHdr);
+    nocturneLid = mix(nocturneLid, NOCTURNE_SHADOW_TINT * 0.55 + nocturneLid * 0.45, rShadow.y * 0.35);
+  }
+
+  return mix(lampLid, nocturneLid, nocturne);
 }
 
 fn stickerColor(p: vec2f, base: vec4f, rShadow: vec2f) -> vec3f {
   let lamp = g.light.xyz;
+  let nocturne = clamp(g.rig.stripA.w, 0.0, 1.0);
   // Vinyl curls slightly at its cut edge.
   let r = 2.5;
   let edge = vec2f(
@@ -349,17 +433,46 @@ fn stickerColor(p: vec2f, base: vec4f, rShadow: vec2f) -> vec3f {
     tapLevel0(p + vec2f(0.0, r)).a - tapLevel0(p - vec2f(0.0, r)).a,
   );
   let n = normalize(vec3f(-edge * 0.6, 1.0));
-  let toLight = lamp - vec3f(p, q.lift);
-  let dist = length(toLight);
-  let l = toLight / dist;
-  let h = normalize(l + vec3f(0.0, 0.0, 1.0));
-  let falloff = 1.0 / (1.0 + pow(dist / (lamp.z * 1.9), 2.0));
-  let nh = max(dot(n, h), 0.0);
+  let v = vec3f(0.0, 0.0, 1.0);
 
-  let roomFill = 0.88 * (1.0 - rShadow.y);
-  var color = base.rgb * (roomFill + 0.18 * (dot(n, l) * 0.5 + 0.5) * falloff * rShadow.x);
-  color += LAMP_COLOR * pow(nh, 70.0) * 0.45 * falloff * rShadow.x;
-  return color;
+  // Desk Lamp path (preserved for nocturne == 0).
+  var lampSticker = base.rgb;
+  if (nocturne < 0.999) {
+    let toLight = lamp - vec3f(p, q.lift);
+    let dist = length(toLight);
+    let l = toLight / max(dist, 0.0001);
+    let h = normalize(l + v);
+    let falloff = 1.0 / (1.0 + pow(dist / max(lamp.z * 1.9, 1.0), 2.0));
+    let nh = max(dot(n, h), 0.0);
+    let roomFill = 0.88 * (1.0 - rShadow.y);
+    lampSticker = base.rgb * (roomFill + 0.18 * (dot(n, l) * 0.5 + 0.5) * falloff * rShadow.x)
+      + LAMP_COLOR * pow(nh, 70.0) * 0.45 * falloff * rShadow.x;
+  }
+
+  // Nocturne Linear-HDR path: moody low-key exposure with directional
+  // evalDirectionalCutRim ONLY on light-facing cut edges (zero on far edges).
+  var nocturneSticker = lampSticker;
+  if (nocturne > 0.001) {
+    let stickerLin = rigSrgbToLinear(base.rgb);
+    let studio = evalNocturneIrradiance(
+      p,
+      g.shadowParams.x + q.lift,
+      n,
+      v,
+      g.rig,
+      0.24,
+      vec3f(0.045),
+      rShadow.x,
+    );
+    let edgeMask = smoothstep(0.06, 0.45, length(edge));
+    let cutRim = evalDirectionalCutRim(-edge, p, g.shadowParams.x + q.lift, g.rig, rShadow.x) * edgeMask;
+    let hdr = stickerLin * (studio.ambient * (1.0 - rShadow.y) + studio.directDiffuse)
+      + studio.specular * 0.85
+      + cutRim * 0.45;
+    nocturneSticker = rigToneMapLinearToSrgb(hdr);
+  }
+
+  return mix(lampSticker, nocturneSticker, nocturne);
 }
 
 @fragment
@@ -368,6 +481,8 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   let texel = tap(p);
   let base = vec4f(texel.rgb / max(texel.a, 0.0001), texel.a);
   let isSticker = q.kind > 0.5;
+  let nocturne = clamp(g.rig.stripA.w, 0.0, 1.0);
+  let shadowTint = mix(SHADOW_TINT, NOCTURNE_SHADOW_TINT, nocturne);
   // A laptop lifted toward the camera casts a wider, softer, fainter shadow on
   // the distant desk below. When DeskShadowPlane owns the z = 0 shadow, skip
   // the lid's own desk shadow (stickers still cast onto the lid).
@@ -393,12 +508,12 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
       base.a < 0.999 &&
       withinRect(p, 8.0)
     ) {
-      lidContact = blurredAlpha(p, 5.0) * 0.14 * lidContactFade * g.intensity;
+      lidContact = blurredAlpha(p, 5.0) * mix(0.14, 0.34, nocturne) * lidContactFade * g.intensity;
     }
     let lidCombined = 1.0 - (1.0 - shadow) * (1.0 - lidContact);
     // Premultiplied: the image over its own cool shadow.
     let tinted = (1.0 - base.a) * min(lidCombined * SHADOW_DEPTH, 1.0);
-    return vec4f(rgb * base.a + SHADOW_TINT * tinted, base.a + tinted);
+    return vec4f(rgb * base.a + shadowTint * tinted, base.a + tinted);
   }
 
   let lamp = g.light.xyz;
@@ -406,7 +521,7 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   var rShadow = vec2f(1.0, 0.0);
   var hasRShadow = false;
   if (base.a > 0.0001) {
-    rShadow = evalReceiverShadow(p, g.shadowParams.x + q.lift * base.a, lamp, g.casters);
+    rShadow = evalReceiverShadowNocturne(p, g.shadowParams.x + q.lift * base.a, lamp, g.casters, nocturne);
     hasRShadow = true;
     let lit = stickerColor(p, base, rShadow);
     rgb = mix(base.rgb, lit, g.intensity);
@@ -423,7 +538,7 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     withinRect(p, 4.0)
   ) {
     let contactEdge = max(blurredAlpha(p, 1.35) - base.a, 0.0);
-    contactAo = contactEdge * 0.16 * contactFade * g.intensity;
+    contactAo = contactEdge * mix(0.16, 0.28, nocturne) * contactFade * g.intensity;
   }
   let combinedShadow = 1.0 - (1.0 - shadow) * (1.0 - contactAo);
   let shadowAlpha = min(combinedShadow * SHADOW_DEPTH, 1.0);
@@ -438,7 +553,7 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     let bCov = bSample.color.a;
     if (bCov > 0.01) {
       if (!hasRShadow) {
-        rShadow = evalReceiverShadow(p, g.shadowParams.x + q.lift * base.a, lamp, g.casters);
+        rShadow = evalReceiverShadowNocturne(p, g.shadowParams.x + q.lift * base.a, lamp, g.casters, nocturne);
       }
       let quadMin = q.rect.xy - vec2f(q.pad);
       let quadMax = q.rect.xy + q.rect.zw + vec2f(q.pad);
@@ -450,7 +565,8 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
       let rimFalloff = bCov * smoothstep(0.01, 0.08, bCov) * quadFade;
 
       let toLight = lamp - vec3f(p, g.shadowParams.x);
-      let falloff = 1.0 / (1.0 + pow(length(toLight) / (lamp.z * 1.9), 2.0));
+      let falloffSpan = mix(lamp.z * 1.9, max(lamp.z * 6.4, 900.0), nocturne);
+      let falloff = 1.0 / (1.0 + pow(length(toLight) / max(falloffSpan, 1.0), 2.0));
       let toLamp2d = toLight.xy;
       let toLampLen = length(toLamp2d);
       let outDir = -bSample.toSticker / max(length(bSample.toSticker), 1e-5);
@@ -469,7 +585,7 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
       let liftedHue = mix(vec3f(bounceLuma), rawBounce, 1.15);
       bounceColor = clamp(mix(liftedHue, vec3f(1.0), 0.32), vec3f(0.0), vec3f(1.0)) * LAMP_COLOR;
       bounceAlpha = clamp(
-        rimFalloff * 0.24 * colorEnergy * litSide * shadowClear * liftAtten * falloff * rShadow.x * g.intensity,
+        rimFalloff * 0.24 * colorEnergy * litSide * shadowClear * liftAtten * falloff * rShadow.x * g.intensity * mix(1.0, 0.55, nocturne),
         0.0,
         0.095,
       );
@@ -479,6 +595,6 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   // Premultiplied source-over: sticker over (subtle bounce over cool shadow).
   let apron = 1.0 - base.a;
   let apronAlpha = min(shadowAlpha + bounceAlpha * (1.0 - shadowAlpha), 1.0);
-  let apronRgb = SHADOW_TINT * shadowAlpha * (1.0 - bounceAlpha) + bounceColor * bounceAlpha;
+  let apronRgb = shadowTint * shadowAlpha * (1.0 - bounceAlpha) + bounceColor * bounceAlpha;
   return vec4f(rgb * base.a + apronRgb * apron, base.a + apronAlpha * apron);
 }

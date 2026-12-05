@@ -1,4 +1,8 @@
-import type { LampShadow } from "@/lib/lamp-shadow";
+import {
+  type LampShadow,
+  lampShadowOpacity,
+  lampShadowRgb,
+} from "@/lib/lamp-shadow";
 import { getFrameTransformCache, subscribeLamp, wakeLamp } from "./desk-lamp";
 import {
   isLampVisible,
@@ -28,17 +32,13 @@ const BLUR_REACH = 3;
  */
 const ZOOM_DRIFT = 0.2;
 const BLUR_DRIFT = 0.35;
+/** Redraw the shadow bitmap as Nocturne tint eases between Desk Lamp and Nocturne. */
+const NOCTURNE_DRIFT = 0.08;
 /** Scale change per frame above which a caster is mid-scale (skip bitmap redraw). */
 const ACTIVE_SCALE_DELTA = 0.002;
 /** Steps too small to show, in screen px, leave the sprite where it is. */
 const SHADOW_STEP = 0.25;
 const OPACITY_STEP = 0.002;
-/**
- * The DOM shadows' tint and depth (lamp-shadow.ts): rgb(28 36 59), with
- * opacity raised 1.16x so the tint darkens as much as black would.
- */
-const SHADOW_COLOR = "rgb(28 36 59)";
-const SHADOW_DEPTH = 1.16;
 /**
  * Bitmaps drawn per frame across every sticker. Opening the collection
  * mounts a hundred at once; drawn in one frame they held it for 100 ms, and
@@ -189,6 +189,8 @@ interface Drawn {
   height: number;
   /** Bitmap's left and top within the caster, in its own px. */
   left: number;
+  /** Nocturne blend baked into the bitmap's shadow colour (0 = Lamp, 1 = Nocturne). */
+  nocturne: number;
   /** Screen px per own px when it was drawn. */
   screenScale: number;
   top: number;
@@ -205,7 +207,8 @@ const drawOutline = (
   canvas: HTMLCanvasElement,
   shape: Shape,
   blur: number,
-  pixelScale: number
+  pixelScale: number,
+  nocturne: number
 ): Drawn | null => {
   if (!(shape.width && shape.height)) {
     return null;
@@ -222,11 +225,12 @@ const drawOutline = (
     return null;
   }
   const away = canvas.width + shape.width * pixelScale;
+  const color = lampShadowRgb(nocturne);
   context.clearRect(0, 0, canvas.width, canvas.height);
-  context.shadowColor = SHADOW_COLOR;
+  context.shadowColor = color;
   context.shadowBlur = blur * 2 * pixelScale;
   context.shadowOffsetX = away;
-  context.fillStyle = SHADOW_COLOR;
+  context.fillStyle = color;
   context.save();
   context.translate(margin * pixelScale - away, margin * pixelScale);
   context.scale(pixelScale, pixelScale);
@@ -236,6 +240,7 @@ const drawOutline = (
     blur,
     height: shape.height,
     left: shape.left - margin,
+    nocturne,
     screenScale: pixelScale / RESOLUTION,
     top: shape.top - margin,
     width: shape.width,
@@ -285,7 +290,7 @@ export const runLampSprite = ({
     }
     const x = Math.round((drawn.left + shadow.x) * screenScale * 4) / 4;
     const y = Math.round((drawn.top + shadow.y) * screenScale * 4) / 4;
-    const opacity = Math.min(shadow.opacity * SHADOW_DEPTH, 1);
+    const opacity = lampShadowOpacity(shadow.opacity, shadow.nocturne ?? 0);
     const key = `${x} ${y} ${opacity}`;
     if (key === written) {
       return;
@@ -359,9 +364,15 @@ export const runLampSprite = ({
         hide();
         return;
       }
+      const nocturne = shadow.nocturne ?? 0;
+      const nocturneDrifted =
+        drawn !== null &&
+        (Math.abs(nocturne - drawn.nocturne) > NOCTURNE_DRIFT ||
+          ((nocturne === 0 || nocturne === 1) && nocturne !== drawn.nocturne));
       const drifted =
         zoomed ||
         reshaped ||
+        nocturneDrifted ||
         (drawn !== null &&
           Math.abs(shadow.blur - drawn.blur) > drawn.blur * BLUR_DRIFT);
       if (drawn && isScaling && !reshaped) {
@@ -389,7 +400,8 @@ export const runLampSprite = ({
           canvas,
           shape,
           shadow.blur,
-          screenScale * RESOLUTION
+          screenScale * RESOLUTION,
+          nocturne
         );
         written = "";
         if (!drawn) {

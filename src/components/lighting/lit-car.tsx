@@ -5,8 +5,8 @@ import { wakeLamp } from "./desk-lamp";
 import { registerDeskCaster } from "./desk-proxies";
 import { runLitSurface } from "./lit-surface";
 
-/** Room around the car for its shadow, in local px. */
-const SHADOW_MARGIN = 64;
+/** Room around the car for its shadow, in local px (covers extended Nocturne reach). */
+const SHADOW_MARGIN = 96;
 /** How high the car's surfaces sit above the desk, on average, in local px. */
 const SURFACE_HEIGHT = 24;
 const NO_GLOW = createCarGlow();
@@ -86,7 +86,7 @@ export const LitCar = ({
       },
       draw: (
         surface,
-        { height, intensity, light, pixelScale, shadows, width }
+        { height, intensity, light, pixelScale, rig, shadows, width }
       ) => {
         const canvasWidth = width + SHADOW_MARGIN * 2;
         const canvasHeight = height + SHADOW_MARGIN * 2;
@@ -108,6 +108,24 @@ export const LitCar = ({
           pixelHeight: Math.round(canvasHeight * pixelScale),
           pixelWidth: Math.round(canvasWidth * pixelScale),
           rect: [SHADOW_MARGIN, SHADOW_MARGIN, width, height],
+          rig: {
+            ...rig,
+            pointLamp: {
+              x: rig.pointLamp.x + SHADOW_MARGIN,
+              y: rig.pointLamp.y + SHADOW_MARGIN,
+              z: rig.pointLamp.z,
+            },
+            stripA: {
+              x: rig.stripA.x + SHADOW_MARGIN,
+              y: rig.stripA.y + SHADOW_MARGIN,
+              z: rig.stripA.z,
+            },
+            stripB: {
+              x: rig.stripB.x + SHADOW_MARGIN,
+              y: rig.stripB.y + SHADOW_MARGIN,
+              z: rig.stripB.z,
+            },
+          },
           shadows,
           surfaceHeight: SURFACE_HEIGHT,
           width: canvasWidth,

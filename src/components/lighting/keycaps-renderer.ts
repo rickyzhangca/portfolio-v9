@@ -13,11 +13,17 @@ import {
   UNIFORM_USAGE,
 } from "./gpu";
 import shaderSource from "./keycaps-shader.wgsl?raw";
-import { RECEIVER_SHADOW_WGSL } from "./receiver-shadows";
+import {
+  type LocalStudioRig,
+  packStudioRig,
+  STUDIO_RIG_FLOATS,
+} from "./lighting-rig";
+import { buildLitShaderCode } from "./receiver-shadows";
 
 /** Caps the shader's uniform holds (keycaps-shader.wgsl). */
 export const MAX_KEYCAPS = 12;
-const HEADER_FLOATS = 12;
+const HEADER_BASE_FLOATS = 12;
+const HEADER_FLOATS = HEADER_BASE_FLOATS + STUDIO_RIG_FLOATS;
 const CAP_FLOATS = 16;
 const CAPS_END_FLOATS = HEADER_FLOATS + CAP_FLOATS * MAX_KEYCAPS;
 const SCENE_FLOATS = CAPS_END_FLOATS + RECEIVER_PROXIES_FLOATS;
@@ -65,6 +71,8 @@ export interface KeycapsFrame {
   margin: number;
   pixelHeight: number;
   pixelWidth: number;
+  /** World-consistent StudioRig in surface-local px. */
+  rig: LocalStudioRig;
   /** The radius the top rolls over into the sides with. */
   roll: number;
   shadows: readonly LocalShadowProxy[];
@@ -79,7 +87,7 @@ export interface KeycapsSurface {
 const getPipeline = cachePerDevice(async (gpu) => ({
   pipeline: await createQuadPipeline(
     gpu,
-    await compileShader(gpu.device, `${RECEIVER_SHADOW_WGSL}\n${shaderSource}`)
+    await compileShader(gpu.device, buildLitShaderCode(shaderSource))
   ),
   sampler: gpu.device.createSampler({
     magFilter: "linear",
@@ -166,6 +174,7 @@ export const attachKeycaps = async (
         frame.foot,
         0,
       ]);
+      packStudioRig(frame.rig, data, HEADER_BASE_FLOATS);
       for (const [index, cap] of caps.entries()) {
         data.set(
           [

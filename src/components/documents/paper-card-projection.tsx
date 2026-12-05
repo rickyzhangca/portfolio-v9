@@ -1,3 +1,7 @@
+import { cancelFrame, frame, motion, useReducedMotion } from "framer-motion";
+import { type ReactNode, useCallback, useEffect, useRef } from "react";
+import { LAMP_LIFT } from "@/components/lighting/lamp-shadows";
+import { PaperLighting } from "@/components/lighting/lit-paper";
 import { useCanvasSession } from "@/context/canvas-session";
 import { SPRING_PRESETS } from "@/lib/animation";
 import {
@@ -6,11 +10,7 @@ import {
   getPaperPreviewLayout,
   type PaperSize,
 } from "@/lib/document-motion";
-import { LAMP_LIFT } from "@/components/lighting/lamp-shadows";
-import { PaperLighting } from "@/components/lighting/lit-paper";
 import { tw } from "@/lib/utils";
-import { cancelFrame, frame, motion, useReducedMotion } from "framer-motion";
-import { type ReactNode, useCallback, useEffect, useRef } from "react";
 
 /**
  * The label rides inside the shared paper, which scales between the reader and
@@ -19,8 +19,11 @@ import { type ReactNode, useCallback, useEffect, useRef } from "react";
  */
 const LABEL_FADE_IN = "opacity 0.16s ease-out";
 
-/** mt-2 + text-sm py-2 + mb-1. The paper starts directly under this block. */
-const DOCUMENT_LABEL_BLOCK = 48;
+/** mt-2.5 (10) + py-1 (8) + text-[11px] (16.5) + mb-1 (4) ≈ 39. The paper starts directly under this block. */
+const DOCUMENT_LABEL_BLOCK = 39;
+
+/** Crisp cotton-bond sheet corner radius (px), shared by DOM and lit paper shader. */
+const PAPER_CORNER_RADIUS = 3;
 
 interface PaperCardProjectionProps {
   children: ReactNode;
@@ -43,11 +46,11 @@ interface PaperCardProjectionProps {
    * shared content box rises with it, so the reader text lands on the preview.
    */
   previewLift?: number;
-  /** Paper stock under the lamp: smooth for documents, fibrous for articles. */
-  stock?: "fibre" | "smooth";
   /** Quieter shadow while a card is tucked in a closed folder. */
   shadow?: "lifted" | "soft";
   size: PaperSize;
+  /** Paper stock under the lamp: smooth for documents, fibrous for articles. */
+  stock?: "fibre" | "smooth";
 }
 
 export function PaperCardProjection({
@@ -124,9 +127,25 @@ export function PaperCardProjection({
       ref={frameRef}
       style={{ height: size.height, width: size.width }}
     >
+      <div
+        aria-hidden="true"
+        className={tw(
+          "pointer-events-none absolute inset-0 hidden rounded-[3px] dark:block",
+          shadow === "soft"
+            ? "shadow-[0_4px_12px_rgba(0,0,0,0.4)]"
+            : "shadow-[0_2px_0_-0.5px_#0d1017,0_3px_0_-0.5px_rgba(255,255,255,0.06),0_5px_0_-1.5px_#0a0c12,0_6px_0_-1.5px_rgba(255,255,255,0.04),0_14px_24px_rgba(0,0,0,0.45)]"
+        )}
+        style={{
+          opacity: isOpening ? 0 : 1,
+          transition: reducedMotion || isOpening ? "none" : LABEL_FADE_IN,
+        }}
+      />
       <motion.div
         className={tw(
-          "pointer-events-none absolute inset-0 bg-white transition-[filter]",
+          "pointer-events-none absolute inset-0 transition-[filter,background-color] duration-300",
+          covered
+            ? "bg-[#eef3f8] dark:bg-[#d4dce6]"
+            : "bg-white dark:bg-[#14171f] dark:outline-1 dark:-outline-offset-1 dark:outline-white/[0.08]",
           shadow === "soft"
             ? "drop-shadow-[0_6px_10px_rgba(0,0,0,0.06)]"
             : "drop-shadow-[0_16px_16px_rgba(0,0,0,0.12)] group-hover:drop-shadow-[0_12px_24px_rgba(0,0,0,0.24)]"
@@ -141,7 +160,11 @@ export function PaperCardProjection({
         onLayoutAnimationComplete={label ? stopCorrectingLabel : undefined}
         onLayoutAnimationStart={label ? startCorrectingLabel : undefined}
         ref={surfaceRef}
-        style={{ borderRadius: 24, height: size.height, width: size.width }}
+        style={{
+          borderRadius: PAPER_CORNER_RADIUS,
+          height: size.height,
+          width: size.width,
+        }}
         transition={SPRING_PRESETS.smooth}
       >
         {label ? (
@@ -154,7 +177,7 @@ export function PaperCardProjection({
               transition: reducedMotion || isOpening ? "none" : LABEL_FADE_IN,
             }}
           >
-            <p className="bg-background2 text-foreground1/50 mx-2 mt-2 mb-1 w-fit rounded-full px-5 py-2 text-sm font-medium">
+            <p className="bg-background2 text-foreground1/60 mx-3 mt-2.5 mb-1 w-fit rounded-[2px] px-2.5 py-1 text-[11px] font-semibold tracking-[0.08em] uppercase">
               {label}
             </p>
           </div>
@@ -200,7 +223,7 @@ export function PaperCardProjection({
         covered={covered}
         hidden={isOpening}
         kind={stock}
-        radius={24}
+        radius={PAPER_CORNER_RADIUS}
       />
     </div>
   );

@@ -128,7 +128,7 @@ function ReaderDialog({
       const right = Math.max(0, (vw - rect.right) * stay);
       const bottom = Math.max(0, (vh - rect.bottom) * stay);
       const left = Math.max(0, rect.left * stay);
-      const radius = 14 * stay;
+      const radius = 3 * stay;
       backdrop.style.clipPath = `inset(${top.toFixed(1)}px ${right.toFixed(1)}px ${bottom.toFixed(1)}px ${left.toFixed(1)}px round ${radius.toFixed(1)}px)`;
     };
     const syncFrame = () => {
@@ -252,7 +252,7 @@ function ReaderDialog({
           aria-modal={isPresent || undefined}
           className={tw(
             "fixed inset-0 z-50 outline-none",
-            !contentLayoutId && "bg-white"
+            !contentLayoutId && "bg-white dark:bg-[#07090d]"
           )}
           finalFocus={
             suppressEscapeFocusRing
@@ -292,7 +292,7 @@ function ReaderDialog({
             <motion.div
               animate={{ opacity: 1 }}
               aria-hidden
-              className="pointer-events-none absolute inset-0 bg-white"
+              className="pointer-events-none absolute inset-0 bg-white dark:bg-[#07090d]"
               data-reader-backdrop
               exit={{
                 opacity: 0,
@@ -320,7 +320,7 @@ function ReaderDialog({
                 tabIndex={-1}
               >
                 <ScrollArea.Content
-                  className="min-h-full px-5 pt-12 pb-24"
+                  className="min-h-full px-5 pt-12 pb-36"
                   ref={contentRef}
                 >
                   <ReaderPaper
@@ -333,10 +333,10 @@ function ReaderDialog({
                   >
                     <div
                       className={tw(
-                        "pb-24",
+                        "pb-36",
                         clipDuringLayout &&
                           paperAspectRatio &&
-                          "absolute top-0 left-0 w-full"
+                          "absolute top-0 left-0 min-h-full w-full rounded-[3px] dark:bg-[#12161f] dark:shadow-[0_24px_80px_rgba(0,0,0,0.65)] dark:outline-1 dark:outline-white/[0.06]"
                       )}
                       data-reader-document
                       ref={documentRef}
@@ -444,7 +444,7 @@ function ReaderPaper({
   return (
     <motion.div
       className={tw(
-        "relative mx-auto w-full max-w-210 bg-white",
+        "relative mx-auto w-full max-w-210 rounded-[3px] bg-white dark:bg-[#12161f] dark:shadow-[0_24px_80px_rgba(0,0,0,0.65)] dark:outline-1 dark:outline-white/[0.06]",
         clipDuringLayout && (isAnimating || !isPresent) && "overflow-hidden",
         className
       )}
@@ -455,7 +455,7 @@ function ReaderPaper({
       // Keep long content inside the card's proportions during projection.
       style={{
         aspectRatio: clipDuringLayout ? paperAspectRatio : undefined,
-        borderRadius: clipDuringLayout ? 0 : undefined,
+        borderRadius: clipDuringLayout ? 3 : undefined,
         height:
           !clipDuringLayout && paperAspectRatio
             ? `calc(min(840px, 100vw - 40px) / ${paperAspectRatio})`
@@ -488,10 +488,10 @@ function ReaderProjectedPaper({
       style={{ aspectRatio: paperAspectRatio }}
     >
       <motion.div
-        className="absolute inset-0 bg-white"
+        className="absolute inset-0 bg-white dark:bg-[#12161f] dark:shadow-[0_24px_80px_rgba(0,0,0,0.65)] dark:outline-1 dark:outline-white/[0.06]"
         data-paper-surface
         layoutId={reducedMotion ? undefined : layoutId}
-        style={{ aspectRatio: paperAspectRatio, borderRadius: 0 }}
+        style={{ aspectRatio: paperAspectRatio, borderRadius: 3 }}
         transition={transition}
       />
       <motion.div

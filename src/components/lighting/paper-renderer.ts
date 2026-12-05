@@ -12,11 +12,17 @@ import {
   getFrameEncoder,
   UNIFORM_USAGE,
 } from "./gpu";
+import {
+  type LocalStudioRig,
+  packStudioRig,
+  STUDIO_RIG_FLOATS,
+} from "./lighting-rig";
 import shaderSource from "./paper-shader.wgsl?raw";
-import { RECEIVER_SHADOW_WGSL } from "./receiver-shadows";
+import { buildLitShaderCode } from "./receiver-shadows";
 
 const PAPER_HEADER_FLOATS = 24;
-const PAPER_FLOATS = PAPER_HEADER_FLOATS + RECEIVER_PROXIES_FLOATS;
+const PAPER_CASTERS_OFFSET = PAPER_HEADER_FLOATS + STUDIO_RIG_FLOATS;
+const PAPER_FLOATS = PAPER_CASTERS_OFFSET + RECEIVER_PROXIES_FLOATS;
 /** GPUTextureUsage.TEXTURE_BINDING | RENDER_ATTACHMENT */
 const BAKE_TEXTURE_USAGE = 0x14;
 /** GPUTextureUsage.COPY_DST | TEXTURE_BINDING */
@@ -51,6 +57,8 @@ export interface PaperFrame {
   receiverZ: number;
   /** Scales every texture layer's relief. */
   relief: number;
+  /** World-consistent StudioRig in surface-local px. */
+  rig: LocalStudioRig;
   seed: { x: number; y: number };
   shadows: readonly LocalShadowProxy[];
   texture: PaperTexture;
@@ -88,7 +96,7 @@ const hasStaticTexture = (texture: PaperTexture) =>
 const getResources = cachePerDevice(async (gpu) => {
   const module = await compileShader(
     gpu.device,
-    `${RECEIVER_SHADOW_WGSL}\n${shaderSource}`
+    buildLitShaderCode(shaderSource)
   );
   const [pipeline, bakePipeline] = await Promise.all([
     createQuadPipeline(gpu, module),
@@ -227,7 +235,8 @@ export const attachPaper = async (
           0,
           0,
         ]);
-        packReceiverProxies(frame.shadows, data, PAPER_HEADER_FLOATS);
+        packStudioRig(frame.rig, data, PAPER_HEADER_FLOATS);
+        packReceiverProxies(frame.shadows, data, PAPER_CASTERS_OFFSET);
         gpu.device.queue.writeBuffer(entry.buffer, 0, data);
 
         if (entry.stage === 0 && hasStaticTexture(frame.texture)) {

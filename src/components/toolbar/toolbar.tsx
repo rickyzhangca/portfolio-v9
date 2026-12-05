@@ -16,7 +16,14 @@ import {
 import { createPortal } from "react-dom";
 
 import { tw } from "@/lib/utils";
-import { GLASS_FILL, GLASS_SHADOW, GLASS_SHADOW_OPEN } from "./glass-tokens";
+import {
+  GLASS_FILL,
+  GLASS_FILL_DARK,
+  GLASS_SHADOW,
+  GLASS_SHADOW_DARK,
+  GLASS_SHADOW_OPEN,
+  GLASS_SHADOW_OPEN_DARK,
+} from "./glass-tokens";
 import { TIP_SPRING } from "./spring-css";
 import { type ToolbarSide, toolbarGeometry } from "./toolbar-geometry";
 import { useFluidHover } from "./use-fluid-hover";
@@ -57,6 +64,8 @@ const isVertical = (side: ToolbarSide) => side === "left" || side === "right";
 interface ToolbarRootProps {
   children?: ReactNode;
   className?: string;
+  /** Switches the liquid goo surface and specular shadow to dark obsidian glass. */
+  dark?: boolean;
   onValueChange: (value: string | null) => void;
   /** The side of the list that panels open on. */
   side: ToolbarSide;
@@ -69,6 +78,7 @@ interface ToolbarRootProps {
  * morphs out of its trigger as a blob of the same liquid.
  */
 export const ToolbarRoot = ({
+  dark = false,
   side,
   value,
   onValueChange,
@@ -207,6 +217,14 @@ export const ToolbarRoot = ({
     [padBottom, padLeft, padRight, padTop]
   );
 
+  const glassFill = dark ? GLASS_FILL_DARK : GLASS_FILL;
+  let glassShadow = GLASS_SHADOW;
+  if (dark) {
+    glassShadow = wantBlob ? GLASS_SHADOW_OPEN_DARK : GLASS_SHADOW_DARK;
+  } else if (wantBlob) {
+    glassShadow = GLASS_SHADOW_OPEN;
+  }
+
   return (
     <div
       className={tw(
@@ -223,11 +241,11 @@ export const ToolbarRoot = ({
           blur={4}
           className="pointer-events-none w-fit"
           contrast={40}
-          fill={GLASS_FILL}
+          fill={glassFill}
           filterPadding={48}
           key={liquidKey}
           ref={liquidRef}
-          shadow={wantBlob ? GLASS_SHADOW_OPEN : GLASS_SHADOW}
+          shadow={glassShadow}
           style={liquidStyle}
         >
           {children}
@@ -404,7 +422,7 @@ export const ToolbarList = ({
       {rect && tip?.label && !hideForPanel ? (
         <div
           aria-hidden
-          className="bg-foreground1 text-background1 pointer-events-none absolute top-0 left-0 z-50 rounded-md px-2 py-1 text-[12px] leading-none whitespace-nowrap opacity-100 starting:opacity-0 pointer-coarse:hidden"
+          className="bg-foreground1 text-background1 pointer-events-none absolute top-0 left-0 z-50 rounded-md px-2 py-1 text-[12px] leading-none whitespace-nowrap opacity-100 dark:bg-[#1e2533] dark:text-[#eef2f8] dark:shadow-lg dark:ring-1 dark:ring-white/14 starting:opacity-0 pointer-coarse:hidden"
           data-slot="toolbar-tip"
           style={{
             transform: tipTransform(rect, side),
@@ -432,7 +450,7 @@ export const ToolbarGroup = ({
       {/* biome-ignore lint/a11y/useSemanticElements: a fieldset cannot lay out as a flex pill in every browser */}
       <div
         className={tw(
-          "relative isolate inline-flex w-fit items-stretch overflow-hidden rounded-full border border-white",
+          "relative isolate inline-flex w-fit items-stretch overflow-hidden rounded-full border border-white dark:border-white/12",
           isVertical(side) && "flex-col",
           className
         )}
@@ -451,7 +469,7 @@ export const ToolbarSeparator = () => (
   <div
     aria-hidden
     className={tw(
-      "relative my-1.5 w-px self-stretch bg-black/10 transition-opacity",
+      "relative my-1.5 w-px self-stretch bg-black/10 transition-opacity dark:bg-white/12",
       "in-data-[orientation=vertical]:mx-1.5 in-data-[orientation=vertical]:my-0 in-data-[orientation=vertical]:h-px in-data-[orientation=vertical]:w-auto",
       // Hide beside a hovered, pressed or active button, whose pill covers it.
       "[[data-slot=toolbar-button]:hover+&]:opacity-0 [[data-slot=toolbar-button][data-active]+&]:opacity-0",
@@ -464,10 +482,10 @@ export const ToolbarSeparator = () => (
 const buttonClassName = tw(
   "text-foreground1 relative z-0 inline-flex size-10 shrink-0 items-center justify-center rounded-none outline-none pointer-coarse:size-11",
   "transition-[background-color,border-radius] duration-150",
-  "hover:z-1 hover:rounded-full hover:not-active:bg-black/5",
-  "active:z-1 active:rounded-full active:bg-black/8",
-  "data-active:z-1 data-active:rounded-full data-active:bg-black/8",
-  "focus-visible:z-1 focus-visible:rounded-full focus-visible:ring-2 focus-visible:ring-black/20 focus-visible:ring-inset",
+  "hover:z-1 hover:rounded-full hover:not-active:bg-black/5 dark:hover:not-active:bg-white/8",
+  "active:z-1 active:rounded-full active:bg-black/8 dark:active:bg-white/14",
+  "data-active:z-1 data-active:rounded-full data-active:bg-black/8 dark:data-active:bg-white/14",
+  "focus-visible:z-1 focus-visible:rounded-full focus-visible:ring-2 focus-visible:ring-black/20 focus-visible:ring-inset dark:focus-visible:ring-white/30",
   "disabled:pointer-events-none disabled:opacity-50",
   "[&_svg]:pointer-events-none [&_svg]:shrink-0"
 );

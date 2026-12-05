@@ -146,7 +146,7 @@ export const LitMacbook = ({
       },
       draw: (
         renderer,
-        { height, intensity, light, pixelScale, shadows, width }
+        { height, intensity, light, pixelScale, rig, shadows, width }
       ) => {
         const [lidSize] = renderer.sizes;
         if (!lidSize) {
@@ -189,6 +189,24 @@ export const LitMacbook = ({
           pixelWidth: Math.round(canvasWidth * pixelScale),
           quads,
           receiverZ: lidLift,
+          rig: {
+            ...rig,
+            pointLamp: {
+              x: rig.pointLamp.x + CANVAS_MARGIN,
+              y: rig.pointLamp.y + CANVAS_MARGIN,
+              z: rig.pointLamp.z,
+            },
+            stripA: {
+              x: rig.stripA.x + CANVAS_MARGIN,
+              y: rig.stripA.y + CANVAS_MARGIN,
+              z: rig.stripA.z,
+            },
+            stripB: {
+              x: rig.stripB.x + CANVAS_MARGIN,
+              y: rig.stripB.y + CANVAS_MARGIN,
+              z: rig.stripB.z,
+            },
+          },
           shadowOffset: CANVAS_MARGIN,
           shadows,
           width: canvasWidth,

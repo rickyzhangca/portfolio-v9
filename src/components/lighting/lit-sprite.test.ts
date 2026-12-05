@@ -62,12 +62,12 @@ const sprite = (x = 0) => {
   cleanups.push(
     runLampSprite({ canvas, caster, inside: false, outline: { radius: 4 } })
   );
-  return { canvas, caster, fill };
+  return { canvas, caster, context, fill };
 };
 
 const frame = (
   casters: HTMLElement[],
-  shadow: typeof SHADOW | null = SHADOW
+  shadow: (typeof SHADOW & { nocturne?: number }) | null = SHADOW
 ) => {
   time += 16;
   const writes = [...lamp.listeners].map((listener) =>
@@ -206,5 +206,24 @@ describe("paper shadow sprites", () => {
     // Next frame displays the drawn sprite cleanly.
     frame([caster]);
     expect(Number(canvas.style.opacity)).toBeGreaterThan(0);
+  });
+
+  it("redraws the sprite bitmap in deep obsidian tint and Nocturne depth when entering Nocturne mode", () => {
+    const { canvas, caster, context, fill } = sprite();
+    frame([caster], SHADOW);
+    expect(fill).toHaveBeenCalledTimes(1);
+    expect(context.shadowColor).toBe("rgb(28 36 59)");
+
+    frame([caster], SHADOW);
+    const lampOpacity = Number(canvas.style.opacity);
+    expect(lampOpacity).toBeCloseTo(0.2 * 1.16, 3);
+
+    // Entering Nocturne mode redraws the outline bitmap in rgb(2 4 8) and
+    // raises shadow depth to 1.55x (matching DeskShadowPlane & lampShadowFilter).
+    frame([caster], { ...SHADOW, nocturne: 1, opacity: 0.4, x: 38 });
+    expect(fill).toHaveBeenCalledTimes(2);
+    expect(context.shadowColor).toBe("rgb(2 4 8)");
+    expect(context.fillStyle).toBe("rgb(2 4 8)");
+    expect(Number(canvas.style.opacity)).toBeCloseTo(0.4 * 1.55, 3);
   });
 });

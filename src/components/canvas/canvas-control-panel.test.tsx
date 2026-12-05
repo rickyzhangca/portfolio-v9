@@ -12,6 +12,7 @@ import {
   deskLampAtom,
   fanConfigAtom,
   lampConfigAtom,
+  lightingModeAtom,
   repulsionConfigAtom,
 } from "@/context/atoms";
 import { DEFAULT_FAN_CONFIG } from "@/lib/fan";
@@ -111,4 +112,39 @@ it("shows the Light tab first only under the desk lamp", async () => {
   expect(
     screen.getByRole("tab", { name: "Repulsion" }).getAttribute("aria-selected")
   ).toBe("true");
+});
+
+it("switches to Nocturne controls inside the Light tab and updates Nocturne settings", async () => {
+  const store = createStore();
+  store.set(lightingModeAtom, "lamp");
+  render(
+    <Provider store={store}>
+      <CanvasControlPanel />
+    </Provider>
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Nocturne" }));
+  expect(store.get(lightingModeAtom)).toBe("nocturne");
+  expect(store.get(deskLampAtom)).toBe(true);
+
+  for (const label of ["Light angle", "Grazing height", "Backlight glow"]) {
+    // biome-ignore lint/performance/noAwaitInLoops: each slider is looked up after the previous change settles
+    fireEvent.keyDown(await screen.findByRole("slider", { name: label }), {
+      key: "ArrowRight",
+    });
+  }
+
+  const config = store.get(lampConfigAtom);
+  expect(config.nocturneAngleDeg).toBe(
+    DEFAULT_LAMP_CONFIG.nocturneAngleDeg + 5
+  );
+  expect(config.nocturneElevationPx).toBe(
+    DEFAULT_LAMP_CONFIG.nocturneElevationPx + 6
+  );
+  expect(config.nocturneGlow).toBeCloseTo(
+    DEFAULT_LAMP_CONFIG.nocturneGlow + 0.05
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+  expect(store.get(lampConfigAtom)).toEqual(DEFAULT_LAMP_CONFIG);
 });

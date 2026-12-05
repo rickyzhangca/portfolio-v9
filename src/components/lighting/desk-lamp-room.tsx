@@ -1,7 +1,13 @@
 import { useAtomValue } from "jotai";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import {
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
-import { lampConfigAtom } from "@/context/atoms";
+import { lampConfigAtom, lightingModeAtom } from "@/context/atoms";
 import type { LampConfig } from "@/lib/lamp-config";
 import {
   contactBoxShadow,
@@ -13,21 +19,26 @@ import {
 import { getRoomGradientStops } from "@/lib/room-gradient";
 import {
   areLampShadowsHeld,
+  getEffectiveLampHeight,
   getFrameTransformCache,
-  getLampConfig,
   getLampIntensity,
   getLampPointer,
   getLampResumeGeneration,
+  getNocturneMix,
   isLampSceneHidden,
   setLampConfig,
+  setLightingMode,
   subscribeLamp,
   wakeLamp,
 } from "./desk-lamp";
 import {
+  DEFAULT_GLASS_CAUSTIC,
   type DeskCasterKind,
   type DeskProxy,
   getRegisteredDeskCasters,
   isDeskShadowPlaneReady,
+  LAMP_CAUSTIC_ATTRIBUTE,
+  parseCausticColor,
   readItemZIndex,
   setDeskProxies,
   setLiveCasterHeight,
@@ -55,6 +66,10 @@ const ROOM_FADE_MS = 700;
 const ROOM_CANVAS_SIZE = 512;
 /** The desk's colour under the lamp, before the room's tone. */
 const LIT_DESK = "#fff";
+/** The obsidian desk colour in Nocturne backlit mode. */
+const NOCTURNE_DESK = "#080a0e";
+/** Top 2D overlay hides completely once faded past this threshold. */
+const ROOM_OVERLAY_EPSILON = 0.002;
 /**
  * Once the entrance lets go of the shadows, they ease round to wherever the
  * lamp has moved meanwhile instead of jumping there.
@@ -115,6 +130,7 @@ const DOM_OBSERVER_ATTRIBUTES = [
   LAMP_TUCKED_ATTRIBUTE,
   LAMP_STACK_CARD_ATTRIBUTE,
   LAMP_GLASS_ATTRIBUTE,
+  LAMP_CAUSTIC_ATTRIBUTE,
   LAMP_DEPTH_ATTRIBUTE,
   LAMP_CUSTOM_SHADOW_ATTRIBUTE,
   LAMP_SHAPE_ATTRIBUTE,
@@ -124,6 +140,7 @@ const DOM_OBSERVER_ATTRIBUTES = [
 ];
 
 interface CasterMetadata {
+  caustic: readonly [number, number, number] | null;
   depth: number;
   height: number;
   isCustomShadow: boolean;
@@ -141,12 +158,17 @@ const readCasterMetadata = (element: HTMLElement): CasterMetadata => {
   const itemRoot = element.closest(".canvas-entrance-item");
   const isStackCard =
     element.closest(`[${LAMP_STACK_CARD_ATTRIBUTE}]`) !== null;
+  const isGlass = element.hasAttribute(LAMP_GLASS_ATTRIBUTE);
+  const explicitCaustic = parseCausticColor(
+    element.getAttribute(LAMP_CAUSTIC_ATTRIBUTE)
+  );
   return {
+    caustic: explicitCaustic ?? (isGlass ? DEFAULT_GLASS_CAUSTIC : null),
     depth: Number(element.getAttribute(LAMP_DEPTH_ATTRIBUTE)) || 1,
     height: Number(element.getAttribute(LAMP_SHADOW_ATTRIBUTE)) || 0,
     isCustomShadow: element.hasAttribute(LAMP_CUSTOM_SHADOW_ATTRIBUTE),
     isDragged: element.closest(`[${LAMP_DRAGGING_ATTRIBUTE}]`) !== null,
-    isGlass: element.hasAttribute(LAMP_GLASS_ATTRIBUTE),
+    isGlass,
     isRounded: element.hasAttribute(LAMP_CONTACT_ATTRIBUTE),
     isStackCard,
     isTucked: element.closest(`[${LAMP_TUCKED_ATTRIBUTE}]`) !== null,
@@ -231,8 +253,8 @@ const isFilterCurrent = (
   Math.abs(shadow.opacity - written.opacity) < FILTER_OPACITY_STEP;
 
 const radiusCache = new WeakMap<HTMLElement, number>();
-/** Matches FOLDER_SHAPE_PATH's cubic-bezier corner curvature (38.4px handle). */
-const FOLDER_CORNER_RADIUS = 26;
+/** Matches the physical archival folder silhouette's corner radius. */
+const FOLDER_CORNER_RADIUS = 4.5;
 
 const cachedCornerRadius = (element: HTMLElement, shape: DeskCasterKind) => {
   if (shape === "folder") {
@@ -320,7 +342,10 @@ const stackEmergence = (
  */
 const startLampShadows = (
   onCast: () => void,
-  onCameraScale: (scale: number) => void
+  onCameraTransform: (
+    scale: number,
+    origin: { left: number; top: number }
+  ) => void
 ) => {
   const states = new Map<HTMLElement, CasterState>();
   const registeredMotion = new Map<HTMLElement, RegisteredCasterMotion>();
@@ -451,11 +476,15 @@ const startLampShadows = (
         cameraLinear.a * cameraLinear.d - cameraLinear.b * cameraLinear.c
       )
     );
-    onCameraScale(cameraScale || 1);
     const cameraOrigin = camera
       ? screenBounds(camera, cache)
       : { left: 0, top: 0 };
-    const { heightPx } = getLampConfig();
+    onCameraTransform(cameraScale || 1, {
+      left: cameraOrigin.left,
+      top: cameraOrigin.top,
+    });
+    const heightPx = getEffectiveLampHeight();
+    const nocturneMix = getNocturneMix();
     const intensity = getLampIntensity();
 
     // Expanded folders and focused items sit above a DOF backdrop: their
@@ -517,6 +546,7 @@ const startLampShadows = (
         state.metadataVersion = metadataVersion;
       }
       const {
+        caustic,
         depth,
         height,
         isCustomShadow,
@@ -595,6 +625,9 @@ const startLampShadows = (
         const radius = cachedCornerRadius(element, shape) * screenScale;
         proxies.push({
           bottomZ: state.lift * cameraScale,
+          causticB: caustic?.[2],
+          causticG: caustic?.[1],
+          causticR: caustic?.[0],
           cosA: linear.a / scaleX,
           cx: rect.left + rect.width / 2,
           cy: rect.top + rect.height / 2,
@@ -640,6 +673,7 @@ const startLampShadows = (
         lampHeight: heightPx,
         lift: state.lift * cameraScale,
         linear,
+        nocturne: nocturneMix,
         rest: height * cameraScale,
       });
       if (!shadow) {
@@ -794,8 +828,14 @@ const startLampShadows = (
       }
       const { dragLift } = motion;
       setLiveCasterHeight(element, caster.topZ + dragLift);
+      const casterCaustic =
+        parseCausticColor(caster.caustic) ??
+        (caster.glass ? DEFAULT_GLASS_CAUSTIC : null);
       proxies.push({
         bottomZ: (caster.bottomZ + dragLift) * screenScale,
+        causticB: casterCaustic?.[2],
+        causticG: casterCaustic?.[1],
+        causticR: casterCaustic?.[0],
         cosA: linear.a / scaleX,
         cx: rect.left + rect.width / 2,
         cy: rect.top + rect.height / 2,
@@ -925,10 +965,12 @@ export const DeskLampRoom = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const planeCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const cameraScaleRef = useRef(1);
+  const cameraOriginRef = useRef({ left: 0, top: 0 });
   const [shadowHost, setShadowHost] = useState<HTMLDivElement | null>(
     () => shadowHostRef?.current ?? null
   );
   const config = useAtomValue(lampConfigAtom);
+  const lightingMode = useAtomValue(lightingModeAtom);
   const onShadowsCastRef = useRef(onShadowsCast);
 
   useEffect(() => {
@@ -938,6 +980,25 @@ export const DeskLampRoom = ({
   useEffect(() => {
     setShadowHost(shadowHostRef?.current ?? null);
   }, [shadowHostRef]);
+
+  // Sync lighting mode and `.dark` document tokens before any shadow or
+  // WebGPU listener reads them on the first frame.
+  useLayoutEffect(() => {
+    setLightingMode(lightingMode);
+    const root = document.documentElement;
+    root.classList.toggle("dark", lightingMode === "nocturne");
+    root.dataset.lighting = lightingMode;
+  }, [lightingMode]);
+
+  useEffect(
+    () => () => {
+      const root = document.documentElement;
+      root.classList.remove("dark");
+      root.dataset.lighting = "off";
+      setLightingMode("off");
+    },
+    []
+  );
 
   // The lamp's loops run outside React; they read the playground's settings
   // every frame.
@@ -962,8 +1023,9 @@ export const DeskLampRoom = ({
     () =>
       startLampShadows(
         () => onShadowsCastRef.current?.(),
-        (scale) => {
+        (scale, origin) => {
           cameraScaleRef.current = scale;
+          cameraOriginRef.current = origin;
         }
       ),
     []
@@ -974,8 +1036,35 @@ export const DeskLampRoom = ({
     if (!(shadowHost && canvas)) {
       return;
     }
-    return runDeskShadowPlane(canvas, () => cameraScaleRef.current);
+    return runDeskShadowPlane(
+      canvas,
+      () => cameraScaleRef.current,
+      () => cameraOriginRef.current
+    );
   }, [shadowHost]);
+
+  useEffect(() => {
+    const { body } = document;
+    const bodyStyle = {
+      background: body.style.backgroundColor,
+      transition: body.style.transition,
+    };
+    body.style.transition = `background-color ${ROOM_FADE_MS}ms`;
+    return () => {
+      body.style.backgroundColor = bodyStyle.background;
+      body.style.transition = bodyStyle.transition;
+    };
+  }, []);
+
+  useEffect(() => {
+    const deskColor = lightingMode === "nocturne" ? NOCTURNE_DESK : LIT_DESK;
+    const fade = requestAnimationFrame(() => {
+      document.body.style.backgroundColor = deskColor;
+    });
+    return () => {
+      cancelAnimationFrame(fade);
+    };
+  }, [lightingMode]);
 
   useEffect(() => {
     const element = ref.current;
@@ -983,47 +1072,68 @@ export const DeskLampRoom = ({
     if (!(element && canvas)) {
       return;
     }
-    // Under the lamp the bare desk is white paper: the room's tone over it is
-    // the tone itself, as the multiply blend this layer replaced drew it,
-    // since the page background never took part in the blend.
-    const { body } = document;
-    const bodyStyle = {
-      background: body.style.backgroundColor,
-      transition: body.style.transition,
-    };
-    body.style.transition = `background-color ${ROOM_FADE_MS}ms`;
     // Fade in after mount so the room dims instead of snapping dark.
     const fade = requestAnimationFrame(() => {
       element.style.opacity = "1";
-      body.style.backgroundColor = LIT_DESK;
     });
     let previous = "";
+    let previousRoomAlpha = "";
+    let previousHidden: boolean | null = null;
     const applyPosition = (x: string, y: string) => {
       canvas.style.transform = `translate3d(${x}px, ${y}px, 0)`;
     };
+    const applyRoomVisibility = (alpha: number) => {
+      const hidden = alpha <= ROOM_OVERLAY_EPSILON;
+      const alphaStr = hidden ? "0" : alpha.toFixed(3);
+      if (alphaStr !== previousRoomAlpha) {
+        previousRoomAlpha = alphaStr;
+        canvas.style.opacity = alphaStr;
+      }
+      if (hidden !== previousHidden) {
+        previousHidden = hidden;
+        const display = hidden ? "none" : "";
+        canvas.style.display = display;
+        element.style.display = display;
+      }
+    };
     const unsubscribe = subscribeLamp((lamp) => {
+      const roomAlpha = Math.max(0, 1 - getNocturneMix());
+      const hidden = roomAlpha <= ROOM_OVERLAY_EPSILON;
+      const alphaStr = hidden ? "0" : roomAlpha.toFixed(3);
       const x = lamp.x.toFixed(1);
       const y = lamp.y.toFixed(1);
-      // The lamp eases forever toward the pointer; skip sub-pixel steps so a
-      // resting lamp stops touching the DOM.
-      if (`${x} ${y}` === previous) {
+      const moved = !hidden && `${x} ${y}` !== previous;
+      const alphaChanged =
+        alphaStr !== previousRoomAlpha || hidden !== previousHidden;
+      // The lamp eases forever toward the pointer; skip sub-pixel steps and
+      // hidden Nocturne frames so a resting rig stops touching the DOM.
+      if (!(moved || alphaChanged)) {
         return;
       }
-      previous = `${x} ${y}`;
+      if (moved) {
+        previous = `${x} ${y}`;
+      }
       return () => {
-        applyPosition(x, y);
+        if (alphaChanged) {
+          applyRoomVisibility(roomAlpha);
+        }
+        if (moved) {
+          applyPosition(x, y);
+        }
       };
     });
-    const initial = getLampPointer();
-    const initialX = initial.x.toFixed(1);
-    const initialY = initial.y.toFixed(1);
-    previous = `${initialX} ${initialY}`;
-    applyPosition(initialX, initialY);
+    const initialAlpha = Math.max(0, 1 - getNocturneMix());
+    applyRoomVisibility(initialAlpha);
+    if (initialAlpha > ROOM_OVERLAY_EPSILON) {
+      const initial = getLampPointer();
+      const initialX = initial.x.toFixed(1);
+      const initialY = initial.y.toFixed(1);
+      previous = `${initialX} ${initialY}`;
+      applyPosition(initialX, initialY);
+    }
     return () => {
       cancelAnimationFrame(fade);
       unsubscribe();
-      body.style.backgroundColor = bodyStyle.background;
-      body.style.transition = bodyStyle.transition;
     };
   }, []);
 

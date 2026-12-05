@@ -48,6 +48,17 @@
   --border: color-mix(in srgb, var(--foreground1) 10%, transparent);
 }
 
+.dark {
+  --background1: #080a0e;
+  --background2: #1b2130;
+  --background3: #22293a;
+  --background4: #2a3347;
+  --foreground1: #eaeef5;
+  --foreground2: color-mix(in srgb, var(--foreground1) 58%, transparent);
+  --border: color-mix(in srgb, var(--foreground1) 12%, transparent);
+  color-scheme: dark;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -182,7 +193,7 @@ body,
  */
 @layer components {
   .reader-paper {
-    @apply px-1 pt-8 antialiased sm:px-14 sm:pt-12 lg:pt-16;
+    @apply px-1 pt-8 antialiased transition-[background-color,color] duration-300 ease-out sm:px-14 sm:pt-12 lg:pt-16;
   }
   .reader-column {
     @apply mx-auto max-w-[34em] text-[17px] lg:text-[19px];

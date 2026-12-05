@@ -1,3 +1,7 @@
+import { getFrameEncoder } from "./gpu-frame";
+
+export { getFrameEncoder, withGpuFrame } from "./gpu-frame";
+
 // TypeScript's DOM lib types the WebGPU interfaces but not the usage flag
 // namespaces, so these are the spec's values, pre-combined.
 /** GPUTextureUsage.COPY_DST | TEXTURE_BINDING | RENDER_ATTACHMENT */
@@ -97,46 +101,6 @@ export const configureCanvas = (canvas: HTMLCanvasElement, gpu: Gpu) => {
     format: gpu.format,
   });
   return context;
-};
-
-let frameEncoders: Map<GPUDevice, GPUCommandEncoder> | null = null;
-
-/**
- * Returns the active frame's shared command encoder for `device`, creating one
- * on first use, or null when called outside `withGpuFrame`.
- */
-export const getFrameEncoder = (
-  device: GPUDevice
-): GPUCommandEncoder | null => {
-  if (!frameEncoders) {
-    return null;
-  }
-  let encoder = frameEncoders.get(device);
-  if (!encoder) {
-    encoder = device.createCommandEncoder();
-    frameEncoders.set(device, encoder);
-  }
-  return encoder;
-};
-
-/**
- * Batches every WebGPU draw inside `fn` into one command encoder and one
- * `queue.submit()` per device. Nested calls join the outer batch.
- */
-export const withGpuFrame = <T>(fn: () => T): T => {
-  if (frameEncoders) {
-    return fn();
-  }
-  const encoders = new Map<GPUDevice, GPUCommandEncoder>();
-  frameEncoders = encoders;
-  try {
-    return fn();
-  } finally {
-    frameEncoders = null;
-    for (const [device, encoder] of encoders) {
-      device.queue.submit([encoder.finish()]);
-    }
-  }
 };
 
 /** Resizes the backing store, then draws one quad into it. */

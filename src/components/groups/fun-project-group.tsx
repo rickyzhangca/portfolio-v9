@@ -474,11 +474,11 @@ export const FunProjectGroup = ({
                         className={tw(
                           "inline-block rounded-full px-2.5 py-1 text-xs font-medium outline",
                           funItem.status === "Active" &&
-                            "bg-green-500/10 text-green-700 outline-green-700/30",
+                            "bg-green-500/10 text-green-700 outline-green-700/30 dark:text-emerald-300 dark:outline-emerald-400/30",
                           funItem.status === "Maintaining" &&
-                            "bg-blue-500/10 text-blue-700 outline-blue-700/30",
+                            "bg-blue-500/10 text-blue-700 outline-blue-700/30 dark:text-sky-300 dark:outline-sky-400/30",
                           funItem.status === "Archived" &&
-                            "bg-gray-500/10 text-gray-700 outline-gray-700/30"
+                            "bg-gray-500/10 text-gray-700 outline-gray-700/30 dark:text-slate-300 dark:outline-slate-400/30"
                         )}
                       >
                         {funItem.status}

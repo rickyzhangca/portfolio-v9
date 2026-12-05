@@ -1,6 +1,8 @@
 import { render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FunProjectKeycap } from "@/cards/registry";
+import { setLightingMode } from "./desk-lamp";
+import { getRegisteredDeskCasters } from "./desk-proxies";
 import { LitKeycaps } from "./lit-keycaps";
 
 const surface = vi.hoisted(() => ({ run: vi.fn(() => () => undefined) }));
@@ -19,6 +21,16 @@ const NO_LIFTS = new Map();
 
 const CAP: FunProjectKeycap = { body: ["#f2f2f2", "#f2f2f2"], glyph: "a.webp" };
 
+const makeRig = (nocturne = 0, glow = 1) => ({
+  glow,
+  nocturne,
+  pointLamp: { x: 0, y: 0, z: 320 },
+  scale: 1,
+  softboxDir: { x: -0.34, y: -0.42, z: 0.84 },
+  stripA: { x: -400, y: 600, z: 72 },
+  stripB: { x: 400, y: 900, z: 72 },
+});
+
 const renderKeycaps = (
   table: Record<string, FunProjectKeycap>,
   popAt?: (index: number) => number
@@ -35,10 +47,10 @@ const renderKeycaps = (
         width={64}
       />
       <LitKeycaps
+        items={ITEMS}
         lifts={NO_LIFTS}
         loadCaps={loadCaps}
         onReady={vi.fn()}
-        items={ITEMS}
         popAt={popAt}
       />
     </div>
@@ -53,6 +65,7 @@ describe("LitKeycaps", () => {
   });
 
   afterEach(() => {
+    setLightingMode("lamp");
     surface.run.mockClear();
     vi.restoreAllMocks();
   });
@@ -91,6 +104,7 @@ describe("LitKeycaps", () => {
         intensity: 1,
         light: { x: 0, y: 0, z: 1 },
         pixelScale: 1,
+        rig: makeRig(),
         width: 128,
       }
     );
@@ -101,5 +115,49 @@ describe("LitKeycaps", () => {
     expect(frame.caps[0]?.scale).toBe(0.5);
     expect(frame.caps[0]?.top[2]).toBe(32);
     expect(frame.caps[1]?.scale).toBe(0);
+  });
+
+  it("forwards StudioRig nocturne parameters and registers a Nocturne desk caustic caster", async () => {
+    const { container } = renderKeycaps({ First: CAP, Second: CAP });
+    await waitFor(() => {
+      expect(surface.run).toHaveBeenCalledTimes(1);
+    });
+
+    const [options] = surface.run.mock.calls[0] as unknown as [
+      { draw: (surface: { render: () => void }, view: object) => void },
+    ];
+    const renderFrame = vi.fn();
+    const rig = makeRig(1, 1.4);
+    options.draw(
+      { render: renderFrame },
+      {
+        height: 72,
+        intensity: 1,
+        light: { x: 0, y: 0, z: 72 },
+        nocturne: 1,
+        nocturneGlow: 1.4,
+        pixelScale: 1,
+        rig,
+        shadows: [],
+        width: 128,
+      }
+    );
+    const [frame] = renderFrame.mock.calls[0] as [
+      { rig: { glow: number; nocturne: number } },
+    ];
+    expect(frame.rig.nocturne).toBe(1);
+    expect(frame.rig.glow).toBe(1.4);
+
+    const host = container.firstElementChild as HTMLElement;
+    const readCaster = getRegisteredDeskCasters().get(host);
+    expect(readCaster).toBeDefined();
+
+    setLightingMode("lamp");
+    expect(readCaster?.()?.planeOwned).toBe(false);
+
+    setLightingMode("nocturne");
+    const nocturneCaster = readCaster?.();
+    expect(nocturneCaster?.planeOwned).toBe(true);
+    expect(nocturneCaster?.caustic).toBe("#7c6ef6");
   });
 });

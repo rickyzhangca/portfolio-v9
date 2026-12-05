@@ -15,10 +15,16 @@ import {
   TEXTURE_USAGE,
   UNIFORM_USAGE,
 } from "./gpu";
-import { RECEIVER_SHADOW_WGSL } from "./receiver-shadows";
+import {
+  type LocalStudioRig,
+  packStudioRig,
+  STUDIO_RIG_FLOATS,
+} from "./lighting-rig";
+import { buildLitShaderCode } from "./receiver-shadows";
 
 const GLOBALS_HEADER_FLOATS = 32;
-const GLOBALS_FLOATS = GLOBALS_HEADER_FLOATS + RECEIVER_PROXIES_FLOATS;
+const GLOBALS_CASTERS_OFFSET = GLOBALS_HEADER_FLOATS + STUDIO_RIG_FLOATS;
+const GLOBALS_FLOATS = GLOBALS_CASTERS_OFFSET + RECEIVER_PROXIES_FLOATS;
 /** 6 directional ring lights + zenith + hemispherical ambient sky. */
 const PRT_TILES = 8;
 
@@ -43,6 +49,8 @@ export interface CarFrame {
   pixelWidth: number;
   /** The photo's rectangle in the canvas, in local px. */
   rect: readonly [x: number, y: number, width: number, height: number];
+  /** World-consistent StudioRig shifted into canvas-local px. */
+  rig: LocalStudioRig;
   shadows: readonly LocalShadowProxy[];
   surfaceHeight: number;
   width: number;
@@ -56,7 +64,7 @@ export interface CarSurface {
 const getPipeline = cachePerDevice(async (gpu) =>
   createQuadPipeline(
     gpu,
-    await compileShader(gpu.device, `${RECEIVER_SHADOW_WGSL}\n${shaderSource}`)
+    await compileShader(gpu.device, buildLitShaderCode(shaderSource))
   )
 );
 
@@ -276,7 +284,8 @@ export const attachCar = async (
           16 + index * 8
         );
       }
-      packReceiverProxies(frame.shadows, data, GLOBALS_HEADER_FLOATS, x, y);
+      packStudioRig(frame.rig, data, GLOBALS_HEADER_FLOATS);
+      packReceiverProxies(frame.shadows, data, GLOBALS_CASTERS_OFFSET, x, y);
       gpu.device.queue.writeBuffer(buffer, 0, data);
       drawQuad(gpu, canvas, context, pipeline, bindGroup, {
         height: frame.pixelHeight,

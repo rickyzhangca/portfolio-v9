@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   type DeskProxy,
   MAX_RECEIVER_PROXIES,
-  packReceiverProxies,
   PROXY_FLOATS,
+  packReceiverProxies,
+  parseCausticColor,
   queryReceiverProxies,
   RECEIVER_PROXIES_FLOATS,
 } from "./desk-proxies";
@@ -158,5 +159,21 @@ describe("desk-proxies", () => {
       const offset = 4 + slot * PROXY_FLOATS;
       expect(buffer[offset + 7]).toBe(0);
     }
+  });
+
+  it("parses hex strings and RGB tuples for backlit caustic tints", () => {
+    const emerald = parseCausticColor("#10b981");
+    expect(emerald?.[0]).toBeCloseTo(16 / 255, 4);
+    expect(emerald?.[1]).toBeCloseTo(185 / 255, 4);
+    expect(emerald?.[2]).toBeCloseTo(129 / 255, 4);
+
+    const shortHex = parseCausticColor("#f80");
+    expect(shortHex?.[0]).toBeCloseTo(1, 4);
+    expect(shortHex?.[1]).toBeCloseTo(136 / 255, 4);
+    expect(shortHex?.[2]).toBeCloseTo(0, 4);
+
+    expect(parseCausticColor([1.5, -0.2, 0.5])).toEqual([1, 0, 0.5]);
+    expect(parseCausticColor("not-a-color")).toBeNull();
+    expect(parseCausticColor(null)).toBeNull();
   });
 });

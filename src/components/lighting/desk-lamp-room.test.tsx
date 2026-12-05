@@ -1,9 +1,12 @@
 import { cleanup, render } from "@testing-library/react";
+import { createStore, Provider } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { lightingModeAtom } from "@/context/atoms";
 import { DEFAULT_LAMP_CONFIG } from "@/lib/lamp-config";
 import { DeskLampRoom } from "./desk-lamp-room";
 import {
   getDeskProxies,
+  LAMP_CAUSTIC_ATTRIBUTE,
   setDeskProxies,
   setDeskShadowPlaneReady,
 } from "./desk-proxies";
@@ -18,19 +21,25 @@ type LampListener = (
 
 const lamp = vi.hoisted(() => ({
   early: new Set<LampListener>(),
+  heightPx: 240,
+  nocturneMix: 0,
   normal: new Set<LampListener>(),
+  setLightingMode: vi.fn(),
   wake: vi.fn(),
 }));
 
 vi.mock("./desk-lamp", () => ({
   areLampShadowsHeld: () => false,
+  getEffectiveLampHeight: () => lamp.heightPx,
   getFrameTransformCache: () => createTransformCache(),
   getLampConfig: () => DEFAULT_LAMP_CONFIG,
   getLampIntensity: () => 1,
   getLampPointer: () => ({ x: 400, y: 200 }),
   getLampResumeGeneration: () => 0,
+  getNocturneMix: () => lamp.nocturneMix,
   isLampSceneHidden: () => false,
   setLampConfig: vi.fn(),
+  setLightingMode: lamp.setLightingMode,
   subscribeLamp: (
     listener: LampListener,
     phase: "early" | "late" | "normal" = "normal"
@@ -104,6 +113,9 @@ describe("DeskLampRoom shadow loop", () => {
     time = 0;
     lamp.early.clear();
     lamp.normal.clear();
+    lamp.heightPx = DEFAULT_LAMP_CONFIG.heightPx;
+    lamp.nocturneMix = 0;
+    lamp.setLightingMode.mockClear();
     lamp.wake.mockClear();
     setDeskShadowPlaneReady(false);
     setDeskProxies([]);
@@ -113,6 +125,8 @@ describe("DeskLampRoom shadow loop", () => {
     cleanup();
     setDeskShadowPlaneReady(false);
     setDeskProxies([]);
+    document.documentElement.classList.remove("dark");
+    delete document.documentElement.dataset.lighting;
     document.body.innerHTML = "";
     vi.restoreAllMocks();
   });
@@ -263,6 +277,43 @@ describe("DeskLampRoom shadow loop", () => {
 
     unmount();
     backdrop.remove();
+    camera.remove();
+    wrapper.remove();
+  });
+
+  it("syncs .dark class, data-lighting, caustic proxies, and hides the 2D room overlay in Nocturne mode", () => {
+    const camera = createCamera();
+    const { caster, wrapper } = createCaster({ zIndex: 10 });
+    caster.setAttribute(LAMP_CAUSTIC_ATTRIBUTE, "#10b981");
+
+    const store = createStore();
+    store.set(lightingModeAtom, "nocturne");
+    lamp.nocturneMix = 1;
+    lamp.heightPx = DEFAULT_LAMP_CONFIG.nocturneElevationPx;
+
+    const { container, unmount } = render(
+      <Provider store={store}>
+        <DeskLampRoom />
+      </Provider>
+    );
+
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    expect(document.documentElement.dataset.lighting).toBe("nocturne");
+    expect(lamp.setLightingMode).toHaveBeenCalledWith("nocturne");
+
+    stepFrame();
+    const proxy = getDeskProxies().find((entry) => entry.element === caster);
+    expect(proxy?.causticR).toBeCloseTo(16 / 255, 4);
+    expect(proxy?.causticG).toBeCloseTo(185 / 255, 4);
+    expect(proxy?.causticB).toBeCloseTo(129 / 255, 4);
+
+    const overlayCanvas = container.querySelector("canvas");
+    expect(overlayCanvas?.style.display).toBe("none");
+    expect(overlayCanvas?.style.opacity).toBe("0");
+
+    unmount();
+    expect(document.documentElement.classList.contains("dark")).toBe(false);
+    expect(document.documentElement.dataset.lighting).toBe("off");
     camera.remove();
     wrapper.remove();
   });

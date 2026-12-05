@@ -11,10 +11,16 @@ import {
   getFrameEncoder,
   UNIFORM_USAGE,
 } from "./gpu";
-import { RECEIVER_SHADOW_WGSL } from "./receiver-shadows";
+import {
+  type LocalStudioRig,
+  packStudioRig,
+  STUDIO_RIG_FLOATS,
+} from "./lighting-rig";
+import { buildLitShaderCode } from "./receiver-shadows";
 
 const EMAIL_HEADER_FLOATS = 24;
-const EMAIL_FLOATS = EMAIL_HEADER_FLOATS + RECEIVER_PROXIES_FLOATS;
+const EMAIL_CASTERS_OFFSET = EMAIL_HEADER_FLOATS + STUDIO_RIG_FLOATS;
+const EMAIL_FLOATS = EMAIL_CASTERS_OFFSET + RECEIVER_PROXIES_FLOATS;
 /** GPUTextureUsage.TEXTURE_BINDING | RENDER_ATTACHMENT */
 const CACHE_TEXTURE_USAGE = 0x14;
 
@@ -35,6 +41,8 @@ export interface EmailFrame {
   pillHeight: number;
   pixelHeight: number;
   pixelWidth: number;
+  /** World-consistent StudioRig in surface-local px. */
+  rig: LocalStudioRig;
   /** The screen, as the DOM lays it out, and how far it is set in. */
   screen: readonly [x: number, y: number, width: number, height: number];
   screenDepth: number;
@@ -52,7 +60,7 @@ export interface EmailSurface {
 const getPipelines = cachePerDevice(async (gpu) => {
   const module = await compileShader(
     gpu.device,
-    `${RECEIVER_SHADOW_WGSL}\n${shaderSource}`
+    buildLitShaderCode(shaderSource)
   );
   const blend: GPUBlendComponent = {
     dstFactor: "one-minus-src-alpha",
@@ -157,7 +165,8 @@ export const attachEmail = async (
         0,
         0,
       ]);
-      packReceiverProxies(frame.shadows, data, EMAIL_HEADER_FLOATS);
+      packStudioRig(frame.rig, data, EMAIL_HEADER_FLOATS);
+      packReceiverProxies(frame.shadows, data, EMAIL_CASTERS_OFFSET);
       gpu.device.queue.writeBuffer(buffer, 0, data);
 
       const resized =
@@ -188,7 +197,11 @@ export const attachEmail = async (
       for (const s of frame.shadows) {
         proxySig += `${Math.round(s.cx * 2)},${Math.round(s.cy * 2)},${Math.round(s.topZ * 2)},${Math.round(s.depthOpacity * 100)};`;
       }
-      const externalKey = `${frame.pixelWidth}x${frame.pixelHeight}|${frame.intensity.toFixed(3)}|${frame.light.x.toFixed(2)},${frame.light.y.toFixed(2)},${frame.light.z.toFixed(2)}|${frame.buttonHeight.toFixed(3)}|${frame.drawDeskShadow ? 1 : 0}|${proxySig}`;
+      const { rig } = frame;
+      const rigSig = `${rig.stripA.x.toFixed(1)},${rig.stripA.y.toFixed(1)},${rig.stripA.z.toFixed(1)}|${rig.stripB.x.toFixed(1)},${rig.stripB.y.toFixed(1)},${rig.stripB.z.toFixed(1)}|${rig.softboxDir.x.toFixed(3)},${rig.softboxDir.y.toFixed(3)},${rig.scale.toFixed(3)}`;
+      const nocturneHoverSig =
+        rig.nocturne > 0.001 ? frame.screenGlow.toFixed(3) : "0";
+      const externalKey = `${frame.pixelWidth}x${frame.pixelHeight}|${frame.intensity.toFixed(3)}|${rig.nocturne.toFixed(3)},${rig.glow.toFixed(3)}|${rigSig}|${nocturneHoverSig}|${frame.light.x.toFixed(2)},${frame.light.y.toFixed(2)},${frame.light.z.toFixed(2)}|${frame.buttonHeight.toFixed(3)}|${frame.drawDeskShadow ? 1 : 0}|${proxySig}`;
 
       if (
         canvas.width !== frame.pixelWidth ||
