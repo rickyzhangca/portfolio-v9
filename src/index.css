@@ -249,10 +249,10 @@ html,
   }
   /* Glyphs still scrambling during a language switch: wet ink, not yet set. */
   .language-morph-unsettled {
-    opacity: 0.38;
+    opacity: 0.3;
   }
   /* One meaning chunk of a drafted translation: lit while read, pale while
-     drafted, full ink once polished. Boxes only while moving (transforms). */
+     drafted, full ink once polished. Words are boxes only while they move. */
   .translation-chunk {
     border-radius: 0.2em;
     transition:
@@ -263,9 +263,9 @@ html,
     background-color: color-mix(in srgb, currentColor 9%, transparent);
   }
   .translation-chunk:is([data-phase="literal"], [data-phase="reorder"]) {
-    opacity: 0.45;
+    opacity: 0.3;
   }
-  .translation-chunk[data-moving] {
+  .translation-token {
     display: inline-block;
   }
   .reader-meta {

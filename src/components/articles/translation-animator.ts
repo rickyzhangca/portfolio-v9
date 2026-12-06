@@ -20,21 +20,26 @@ import type { ArticleLocale } from "@/types/article";
 export type TranslationPhase = "read" | "literal" | "reorder" | "polish";
 
 /** Gap between chunks starting to be read, at most; long blocks read faster. */
-const CHUNK_STEP_MS = 70;
-const READ_SPAN_MS = 900;
-const READ_MS = 220;
+const CHUNK_STEP_MS = 60;
+const READ_SPAN_MS = 650;
+const READ_MS = 180;
 /** A quick scramble between two wordings of the same chunk. */
-const SWAP_MS = 150;
-const LITERAL_HOLD_MS = 380;
-const CANDIDATE_MS = 230;
+const SWAP_MS = 140;
+const LITERAL_HOLD_MS = 260;
+const CANDIDATE_MS = 190;
 const CANDIDATE_COUNT = 2;
-const REORDER_MS = 620;
-const POLISH_MS = 320;
+const REORDER_MS = 560;
+/** Time for the ink to darken once a chunk lands on its final wording. */
+const POLISH_MS = 280;
 const GLYPH_RATE_MS = 45;
 const REORDER_EASING = "cubic-bezier(0.2, 0.9, 0.25, 1.05)";
 const HAN = /\p{Script=Han}/u;
 /** Characters that sit flush against their neighbours, without a space. */
 const FLUSH = /[\p{Script=Han}，。、；：？！（）《》「」]/u;
+const SPACE = /^\s/u;
+/** Words, single Han characters (with any punctuation after), and spaces. */
+const TOKEN =
+  /\s+|\p{Script=Han}[，。、；：？！）》」]*|[^\s\p{Script=Han}]+[，。、；：？！）》」]*/gu;
 
 interface ChunkPlan {
   candidates: string[];
@@ -57,6 +62,28 @@ interface LiveChunk extends ChunkPlan {
   element: HTMLSpanElement;
   phase: TranslationPhase | "waiting";
   shown: ShownText;
+}
+
+/**
+ * Splits a chunk into one box per word (per character in Chinese) so it can
+ * move while still wrapping like text: a chunk-sized box cannot break across
+ * lines, and the paragraph turned ragged while it moved.
+ */
+function tokenize(element: HTMLElement) {
+  const text = element.textContent ?? "";
+  const tokens: HTMLSpanElement[] = [];
+  const nodes = (text.match(TOKEN) ?? []).map((part) => {
+    if (SPACE.test(part)) {
+      return document.createTextNode(part);
+    }
+    const token = document.createElement("span");
+    token.className = "translation-token";
+    token.textContent = part;
+    tokens.push(token);
+    return token;
+  });
+  element.replaceChildren(...nodes);
+  return tokens;
 }
 
 function flip(
@@ -131,7 +158,8 @@ export class TranslationAnimator {
       SWAP_MS +
       LITERAL_HOLD_MS +
       CANDIDATE_MS * CANDIDATE_COUNT;
-    this.polishAt = this.reorderAt + REORDER_MS;
+    // A block whose order already reads right goes straight to polishing.
+    this.polishAt = this.reorderAt + (this.moves ? REORDER_MS : 0);
     this.duration = this.polishAt + POLISH_MS + SWAP_MS;
     this.chunks = plans.map((plan) => {
       const element = document.createElement("span");
@@ -186,24 +214,13 @@ export class TranslationAnimator {
     });
   }
 
-  /** The phase the block as a whole is in, for the step labels. */
-  phaseAt(elapsed: number): TranslationPhase {
-    if (elapsed >= this.polishAt) {
-      return "polish";
-    }
-    if (elapsed >= this.reorderAt) {
-      return "reorder";
-    }
-    return elapsed >= (this.chunks[0]?.readAt ?? 0) + READ_MS
-      ? "literal"
-      : "read";
-  }
-
   private wording(chunk: LiveChunk, elapsed: number) {
     if (elapsed >= this.polishAt) {
       return chunk.final;
     }
-    const drafted = elapsed - (chunk.readAt + READ_MS);
+    // The draft holds still while the chunks move.
+    const drafted =
+      Math.min(elapsed, this.reorderAt) - (chunk.readAt + READ_MS);
     if (drafted < 0) {
       return chunk.source;
     }
@@ -219,7 +236,7 @@ export class TranslationAnimator {
     if (elapsed >= this.polishAt) {
       return "polish";
     }
-    if (elapsed >= this.reorderAt) {
+    if (this.moves && elapsed >= this.reorderAt) {
       return "reorder";
     }
     if (elapsed >= chunk.readAt + READ_MS) {
@@ -235,17 +252,13 @@ export class TranslationAnimator {
       const target = [...this.chunks].sort(
         (a, b) => a.targetIndex - b.targetIndex
       );
+      for (const chunk of this.chunks) {
+        chunk.phase = "reorder";
+        chunk.element.dataset.phase = "reorder";
+      }
       flip(
-        this.chunks.map((chunk) => chunk.element),
-        () => {
-          // Transforms need boxes: chunks become inline blocks as they move.
-          for (const chunk of this.chunks) {
-            chunk.phase = "reorder";
-            chunk.element.dataset.phase = "reorder";
-            chunk.element.dataset.moving = "";
-          }
-          this.lay(target);
-        },
+        this.chunks.flatMap((chunk) => tokenize(chunk.element)),
+        () => this.lay(target),
         REORDER_MS * this.scale
       );
     }
@@ -260,7 +273,9 @@ export class TranslationAnimator {
         chunk.phase = phase;
         chunk.element.dataset.phase = phase;
         if (phase === "polish") {
-          delete chunk.element.dataset.moving;
+          // Back to plain text: the word boxes were only there to move.
+          const { textContent } = chunk.element;
+          chunk.element.textContent = textContent;
         }
       }
       const wording = this.wording(chunk, elapsed);

@@ -7,10 +7,7 @@ import {
 import { findDraft } from "@/lib/translation-drafts";
 import type { ArticleLocale } from "@/types/article";
 import { getDrafts, preloadDrafts } from "./article-drafts";
-import {
-  TranslationAnimator,
-  type TranslationPhase,
-} from "./translation-animator";
+import { TranslationAnimator } from "./translation-animator";
 
 /** Leaf text blocks, paired by index between translations. */
 const BLOCK_SELECTOR =
@@ -28,15 +25,6 @@ const MAX_ANIMATED_BLOCKS = 32;
 const SLOW_MOTION = 4;
 const RELEASE_EVENTS = ["wheel", "touchstart", "keydown"] as const;
 const UNSETTLED_CLASS = "language-morph-unsettled";
-
-/** Fired on `window` as a drafted switch moves through its steps. */
-export const LANGUAGE_MORPH_EVENT = "language-morph";
-export interface LanguageMorphEventDetail {
-  locale: ArticleLocale;
-  /** The step under way, or null once the switch has landed. */
-  phase: TranslationPhase | null;
-  slow: boolean;
-}
 
 interface Origin {
   slow: boolean;
@@ -172,9 +160,6 @@ export class LanguageMorph extends Component<LanguageMorphProps> {
   private scroller: HTMLElement | null = null;
   private anchor: { element: HTMLElement; top: number } | null = null;
   private busy: HTMLElement | null = null;
-  /** The drafted block that starts first narrates the steps. */
-  private narrator: RunningBlock | null = null;
-  private phase: TranslationPhase | null = null;
 
   componentDidMount() {
     preloadDrafts(this.props.slug);
@@ -309,10 +294,6 @@ export class LanguageMorph extends Component<LanguageMorphProps> {
         visual,
       };
     });
-    this.narrator =
-      this.running
-        .filter((block) => block.translator)
-        .sort((a, b) => a.delay - b.delay)[0] ?? null;
     const anchor = snapshot.anchor && blocks[snapshot.anchor.index];
     const scroller =
       (anchor && getScrollParent(anchor)) ?? document.scrollingElement;
@@ -362,18 +343,6 @@ export class LanguageMorph extends Component<LanguageMorphProps> {
     this.anchor = null;
   };
 
-  private announce(phase: TranslationPhase | null) {
-    if (phase === this.phase) {
-      return;
-    }
-    this.phase = phase;
-    window.dispatchEvent(
-      new CustomEvent<LanguageMorphEventDetail>(LANGUAGE_MORPH_EVENT, {
-        detail: { locale: this.props.locale, phase, slow: this.scale > 1 },
-      })
-    );
-  }
-
   private land(block: RunningBlock) {
     block.landed = true;
     block.element.replaceChildren(...block.restore);
@@ -417,13 +386,6 @@ export class LanguageMorph extends Component<LanguageMorphProps> {
           unsettled.textContent = run.text;
           return unsettled;
         })
-      );
-    }
-    const { narrator } = this;
-    if (narrator?.translator) {
-      const local = elapsed - narrator.delay;
-      this.announce(
-        narrator.landed || local < 0 ? null : narrator.translator.phaseAt(local)
       );
     }
     // Then one read of every natural height, then the eased heights.
@@ -470,8 +432,6 @@ export class LanguageMorph extends Component<LanguageMorphProps> {
     }
     this.holdAnchor();
     this.running = [];
-    this.narrator = null;
-    this.announce(null);
     for (const type of RELEASE_EVENTS) {
       window.removeEventListener(type, this.releaseAnchor);
     }

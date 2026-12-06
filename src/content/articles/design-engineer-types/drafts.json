@@ -1,0 +1,2423 @@
+{
+  "blocks": [
+    {
+      "chunks": [
+        {
+          "cn": "Design engineer 的",
+          "en": "of design engineers",
+          "enOrder": 1,
+          "enLiteral": "design engineer of",
+          "cnLiteral": "的 design engineer 们",
+          "enAlternates": [
+            "of design engineering roles",
+            "of the design engineer role"
+          ],
+          "cnAlternates": ["设计工程师的", "design engineer 相关的"]
+        },
+        {
+          "cn": "三种类型",
+          "en": "Three kinds",
+          "enOrder": 0,
+          "enLiteral": "three kinds types",
+          "cnLiteral": "三 种 类型",
+          "enAlternates": ["Three types", "Three sorts"],
+          "cnAlternates": ["三类", "三种类别"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "经常有人找我聊",
+          "en": "People often reach out to me",
+          "enOrder": 0,
+          "enLiteral": "often have people find me to chat",
+          "cnLiteral": "人们 经常 联系 我",
+          "enAlternates": [
+            "People often contact me",
+            "I often hear from people"
+          ],
+          "cnAlternates": ["常有人来找我聊", "经常有人找我聊天"]
+        },
+        {
+          "cn": "design engineer 的 career path，",
+          "en": "about a career in design engineering,",
+          "enOrder": 1,
+          "enLiteral": "design engineer 's career path,",
+          "cnLiteral": "关于 设计工程 的 职业 发展，",
+          "enAlternates": [
+            "about career paths in design engineering,",
+            "about building a career in design engineering,"
+          ],
+          "cnAlternates": [
+            "design engineer 的职业路径，",
+            "design engineer 的职业发展，"
+          ]
+        },
+        {
+          "cn": "最常问的就是我们到底是做什么的。",
+          "en": "and the first question is usually what we actually do.",
+          "enOrder": 2,
+          "enLiteral": "most asked is exactly we really do what.",
+          "cnLiteral": "而 最 先 被 问 的 通常 是 我们 实际 做 什么。",
+          "enAlternates": [
+            "and the question people ask most is what we really do.",
+            "and the most common question is what we actually do."
+          ],
+          "cnAlternates": [
+            "最常被问的，就是我们到底做什么。",
+            "被问得最多的，是我们究竟在做什么。"
+          ]
+        },
+        {
+          "cn": "我很难用一句话回答，",
+          "en": "I find it hard to answer in one sentence.",
+          "enOrder": 3,
+          "enLiteral": "I very hard with one sentence answer,",
+          "cnLiteral": "我 发现 很 难 用 一 句 话 回答。",
+          "enAlternates": [
+            "It's hard for me to answer in a single sentence.",
+            "I struggle to answer in one sentence."
+          ],
+          "cnAlternates": ["一句话很难说清楚，", "我很难一句话讲清。"]
+        },
+        {
+          "cn": "因为同样叫 design engineer，",
+          "en": "People with the same title",
+          "enOrder": 4,
+          "enLiteral": "because same called design engineer,",
+          "cnLiteral": "拥有 相同 头衔 的 人",
+          "enAlternates": [
+            "People who share the same title",
+            "Those with the same job title"
+          ],
+          "cnAlternates": [
+            "同样叫 design engineer 的人，",
+            "因为头衔同样叫 design engineer，"
+          ]
+        },
+        {
+          "cn": "有人做 product feature，",
+          "en": "might build product features,",
+          "enOrder": 5,
+          "enLiteral": "some do product feature,",
+          "cnLiteral": "可能 构建 产品 功能，",
+          "enAlternates": [
+            "may build product features,",
+            "could be building product features,"
+          ],
+          "cnAlternates": [
+            "有人负责 product feature，",
+            "有人去做 product feature，"
+          ]
+        },
+        {
+          "cn": "有人做 design system，",
+          "en": "work on a design system,",
+          "enOrder": 6,
+          "enLiteral": "some do design system,",
+          "cnLiteral": "致力于 设计系统，",
+          "enAlternates": [
+            "may work on a design system,",
+            "might be on a design system team,"
+          ],
+          "cnAlternates": ["有人负责 design system，", "有人做设计系统，"]
+        },
+        {
+          "cn": "有人做 3D 和 motion。",
+          "en": "or make 3D and motion.",
+          "enOrder": 7,
+          "enLiteral": "some do 3D and motion.",
+          "cnLiteral": "或者 做 3D 和 动效。",
+          "enAlternates": [
+            "or create 3D and motion work.",
+            "or do 3D and motion design."
+          ],
+          "cnAlternates": ["有人做 3D 和动效。", "还有人做 3D 与 motion。"]
+        },
+        {
+          "cn": "三份工作需要的能力、",
+          "en": "Those are three jobs that need different skills,",
+          "enOrder": 8,
+          "enLiteral": "three jobs need 's abilities,",
+          "cnLiteral": "这些 是 三 份 工作 需要 不同 的 技能，",
+          "enAlternates": [
+            "These are three roles that call for different skills,",
+            "They are three jobs requiring different skills,"
+          ],
+          "cnAlternates": ["三类工作所需的能力，", "这三份工作各自需要的能力，"]
+        },
+        {
+          "cn": "交付的东西、",
+          "en": "ship different things",
+          "enOrder": 9,
+          "enLiteral": "delivered 's things,",
+          "cnLiteral": "交付 不同 的 东西",
+          "enAlternates": [
+            "deliver different outputs",
+            "release different things"
+          ],
+          "cnAlternates": ["交付的成果、", "产出的东西、"]
+        },
+        {
+          "cn": "被评价的方式都不一样。",
+          "en": "and get judged in different ways.",
+          "enOrder": 10,
+          "enLiteral": "evaluated 's ways all not same.",
+          "cnLiteral": "并且 以 不同 方式 被 评判。",
+          "enAlternates": [
+            "and are evaluated in different ways.",
+            "and are assessed in different ways."
+          ],
+          "cnAlternates": ["被评判的方式也各不相同。", "评价标准都不一样。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "虽然这几年逐渐流行起来，",
+          "en": "Design engineering has caught on over the last few years,",
+          "enOrder": 0,
+          "enLiteral": "although these few years gradually become popular,",
+          "cnLiteral": "设计工程 在 过去 几年 逐渐 流行 起来，",
+          "enAlternates": [
+            "Design engineering has become popular over the last few years,",
+            "Over the past few years, design engineering has caught on,"
+          ],
+          "cnAlternates": ["尽管这几年逐渐走红，", "虽说这几年逐渐流行起来，"]
+        },
+        {
+          "cn": "但 design engineer 相对还是一个比较新、比较小众的职业，",
+          "en": "but it's still a fairly new and niche role,",
+          "enOrder": 1,
+          "enLiteral": "but design engineer relatively still one fairly new fairly niche occupation,",
+          "cnLiteral": "但 它 仍然 是 一个 相当 新 且 小众 的 角色，",
+          "enAlternates": [
+            "but it remains a fairly new and niche role,",
+            "though it's still a relatively new and niche job,"
+          ],
+          "cnAlternates": [
+            "但它相对来说仍是较新、较小众的职业，",
+            "不过 design engineer 仍是比较新、比较小众的职业，"
+          ]
+        },
+        {
+          "cn": "大家对它缺少共同的认知。",
+          "en": "and there isn't a shared understanding of it yet.",
+          "enOrder": 2,
+          "enLiteral": "everyone toward it lacks shared understanding.",
+          "cnLiteral": "并且 对 它 还 没有 共同 的 理解。",
+          "enAlternates": [
+            "and there's no shared understanding of it yet.",
+            "and people don't yet share an understanding of it."
+          ],
+          "cnAlternates": ["人们对它还缺少共识。", "大家对它尚无统一的认知。"]
+        },
+        {
+          "cn": "每家公司、每个 team 的 design engineer 都很不一样，",
+          "en": "It looks different at every company and on every team.",
+          "enOrder": 3,
+          "enLiteral": "every company, every team 's design engineer all very different,",
+          "cnLiteral": "它 在 每 家 公司 和 每 个 团队 看起来 都 不 一样。",
+          "enAlternates": [
+            "It differs at every company and on every team.",
+            "Each company and each team does it differently."
+          ],
+          "cnAlternates": [
+            "各家公司、各个团队的情况都不一样，",
+            "每家公司、每个团队的 design engineer 都大不相同，"
+          ]
+        },
+        {
+          "cn": "一些比较 generic 的 job posting 说不清楚自己要什么，",
+          "en": "Some job postings are generic and don't say what they want,",
+          "enOrder": 4,
+          "enLiteral": "some relatively generic job posting say unclear self want what,",
+          "cnLiteral": "一些 招聘 信息 很 笼统 没有 说 清楚 它们 要 什么，",
+          "enAlternates": [
+            "Some job listings are generic and don't spell out what they need,",
+            "Some job ads are vague about what they're after,"
+          ],
+          "cnAlternates": [
+            "有些通用型的招聘启事说不清楚要什么，",
+            "一些泛泛的 job posting 没说明自己要什么，"
+          ]
+        },
+        {
+          "cn": "正在观望的人也看不出 design engineering 适不适合自己。",
+          "en": "and people thinking about the field can't tell whether it's right for them.",
+          "enOrder": 5,
+          "enLiteral": "those watching also cannot see design engineering suits not suit self.",
+          "cnLiteral": "并且 考虑 这个 领域 的 人 也 无法 判断 它 是否 适合 他们。",
+          "enAlternates": [
+            "and people weighing the field can't tell if it suits them.",
+            "and anyone on the fence can't see whether it fits them."
+          ],
+          "cnAlternates": [
+            "还在犹豫的人也分不清它适不适合自己。",
+            "观望中的人也判断不了它是否适合自己。"
+          ]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "我的看法是，",
+          "en": "The way I see it,",
+          "enOrder": 0,
+          "enLiteral": "my view is,",
+          "cnLiteral": "我 看 的 方式 是，",
+          "enAlternates": ["In my view,", "As I see it,"],
+          "cnAlternates": ["在我看来，", "我的理解是，"]
+        },
+        {
+          "cn": "这个 title 下面其实有三种不同的工作：",
+          "en": "the title covers three different jobs:",
+          "enOrder": 1,
+          "enLiteral": "this title under actually has three kinds different jobs:",
+          "cnLiteral": "这个 头衔 涵盖 三 种 不同 的 工作：",
+          "enAlternates": [
+            "that title actually spans three different jobs:",
+            "the title really holds three different jobs:"
+          ],
+          "cnAlternates": [
+            "这个头衔底下其实有三种不同的工作：",
+            "这一头衔其实包含三类工作："
+          ]
+        },
+        {
+          "cn": "product、systems 和 creative。",
+          "en": "product, systems and creative.",
+          "enOrder": 2,
+          "enLiteral": "product, systems and creative.",
+          "cnLiteral": "产品、系统 和 创意。",
+          "enAlternates": [
+            "product, systems and creative roles.",
+            "product, systems, and creative work."
+          ],
+          "cnAlternates": ["产品、系统和创意类。", "产品类、系统类与创意类。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "共同点",
+          "en": "What they share",
+          "enOrder": 0,
+          "enLiteral": "common points",
+          "cnLiteral": "他们 共享 的 东西",
+          "enAlternates": ["What they have in common", "Their common ground"],
+          "cnAlternates": ["共通之处", "共同之处"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "先说它们的共同点。Design engineer",
+          "en": "Every design engineer",
+          "enOrder": 0,
+          "enLiteral": "first say their common points. Design engineer",
+          "cnLiteral": "每 一 位 设计 工程师",
+          "enAlternates": ["All design engineers", "Each design engineer"],
+          "cnAlternates": [
+            "先谈它们的共同点。Design engineer",
+            "先讲它们的共通之处。Design engineer"
+          ]
+        },
+        {
+          "cn": "都在 design 和 engineering 之间工作。",
+          "en": "works between design and engineering.",
+          "enOrder": 1,
+          "enLiteral": "all in design and engineering between work.",
+          "cnLiteral": "工作 在 设计 和 工程 之间。",
+          "enAlternates": [
+            "works in the space between design and engineering.",
+            "sits between design and engineering."
+          ],
+          "cnAlternates": [
+            "都活跃在设计与工程之间。",
+            "都在设计和工程之间开展工作。"
+          ]
+        },
+        {
+          "cn": "既有设计师对 quality 的要求，",
+          "en": "They hold a designer's bar for quality",
+          "enOrder": 2,
+          "enLiteral": "both have designer toward quality 's requirement,",
+          "cnLiteral": "他们 坚守 设计师 对 质量 的 标准",
+          "enAlternates": [
+            "They keep a designer's standard for quality",
+            "They uphold a designer's quality bar"
+          ],
+          "cnAlternates": [
+            "既有设计师对品质的要求，",
+            "既坚持设计师对 quality 的要求，"
+          ]
+        },
+        {
+          "cn": "也有工程师对 implementation 的掌控。",
+          "en": "and have an engineer's control over implementation.",
+          "enOrder": 3,
+          "enLiteral": "also have engineer toward implementation 's control.",
+          "cnLiteral": "并且 拥有 工程师 对 实现 的 掌控。",
+          "enAlternates": [
+            "and have an engineer's command of implementation.",
+            "and command implementation the way an engineer does."
+          ],
+          "cnAlternates": [
+            "也掌握工程师对 implementation 的把控。",
+            "同时也有工程师对 implementation 的掌控力。"
+          ]
+        },
+        {
+          "cn": "日常工作内容大致有两种：",
+          "en": "Day to day, the work falls into two kinds:",
+          "enOrder": 4,
+          "enLiteral": "daily work content roughly has two kinds:",
+          "cnLiteral": "日常 工作 大致 分为 两 种：",
+          "enAlternates": [
+            "In daily practice, the work comes in two kinds:",
+            "Day to day, the work splits into two kinds:"
+          ],
+          "cnAlternates": ["日常工作大致分两种：", "每天的工作大致有两类："]
+        },
+        {
+          "cn": "design with code，",
+          "en": "designing with code,",
+          "enOrder": 5,
+          "enLiteral": "design with code,",
+          "cnLiteral": "用 代码 做 设计，",
+          "enAlternates": ["designing with code,", "building designs in code,"],
+          "cnAlternates": ["用代码做设计，", "以代码进行 design，"]
+        },
+        {
+          "cn": "和解决",
+          "en": "and solving",
+          "enOrder": 6,
+          "enLiteral": "and solve",
+          "cnLiteral": "并且 解决",
+          "enAlternates": ["and tackling", "as well as solving"],
+          "cnAlternates": ["以及解决", "与解决"]
+        },
+        {
+          "cn": "design-specific 的",
+          "en": "that are specific to design,",
+          "enOrder": 8,
+          "enLiteral": "design-specific 's",
+          "cnLiteral": "专属 于 设计 的",
+          "enAlternates": [
+            "that are particular to design,",
+            "unique to design,"
+          ],
+          "cnAlternates": ["design 专属的", "针对 design 的"]
+        },
+        {
+          "cn": "工程问题",
+          "en": "engineering problems",
+          "enOrder": 7,
+          "enLiteral": "engineering problems",
+          "cnLiteral": "工程 问题",
+          "enAlternates": ["engineering challenges", "technical problems"],
+          "cnAlternates": ["工程难题", "工程上的问题"]
+        },
+        {
+          "cn": "（比如复杂的动效和手势、",
+          "en": "like layout animations, gestures,",
+          "enOrder": 9,
+          "enLiteral": "(for example complex motion and gestures,",
+          "cnLiteral": "比如 布局 动画、手势，",
+          "enAlternates": [
+            "such as layout animations, gestures,",
+            "for instance layout animations, gestures,"
+          ],
+          "cnAlternates": ["（例如复杂动效与手势、", "（比如复杂的动画和手势、"]
+        },
+        {
+          "cn": "多主题 token，",
+          "en": "multi-theme tokens",
+          "enOrder": 10,
+          "enLiteral": "multi-theme token,",
+          "cnLiteral": "多 主题 token",
+          "enAlternates": [
+            "multi-theme design tokens",
+            "multi-theme token sets"
+          ],
+          "cnAlternates": ["多套主题 token，", "多主题的 token，"]
+        },
+        {
+          "cn": "或者渲染性能）。",
+          "en": "or rendering performance.",
+          "enOrder": 11,
+          "enLiteral": "or rendering performance).",
+          "cnLiteral": "或 渲染 性能。",
+          "enAlternates": ["or rendering speed.", "or render performance."],
+          "cnAlternates": ["或渲染性能）。", "或者渲染效率）。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "Product design engineer",
+          "en": "Product design engineer",
+          "enOrder": 0,
+          "enLiteral": "Product design engineer",
+          "cnLiteral": "产品 设计 工程师",
+          "enAlternates": [
+            "Product design engineering",
+            "The product design engineer"
+          ],
+          "cnAlternates": ["Product design 工程师", "产品设计工程师"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "Product design engineer 服务 end users。",
+          "en": "Product design engineers serve end users.",
+          "enOrder": 0,
+          "enLiteral": "Product design engineer serves end users.",
+          "cnLiteral": "产品 设计 工程师 服务 终端 用户。",
+          "enAlternates": [
+            "Product design engineers serve end users.",
+            "Product design engineers work for end users."
+          ],
+          "cnAlternates": [
+            "Product design engineer 为终端用户服务。",
+            "Product design engineer 服务于终端用户。"
+          ]
+        },
+        {
+          "cn": "它们通常在 product team 里，",
+          "en": "They usually sit on a product team",
+          "enOrder": 1,
+          "enLiteral": "they usually at product team inside,",
+          "cnLiteral": "他们 通常 坐 在 产品 团队 里",
+          "enAlternates": [
+            "They usually sit on a product team",
+            "They are usually placed on a product team"
+          ],
+          "cnAlternates": [
+            "它们通常身处 product team 之中，",
+            "它们通常在 product team 工作，"
+          ]
+        },
+        {
+          "cn": "和 PM、designer、engineer 一起，",
+          "en": "and work with PMs, designers and engineers",
+          "enOrder": 2,
+          "enLiteral": "and PM, designer, engineer together,",
+          "cnLiteral": "并且 与 PM、设计师 和 工程师 一起 工作",
+          "enAlternates": [
+            "and work alongside PMs, designers and engineers",
+            "and collaborate with PMs, designers and engineers"
+          ],
+          "cnAlternates": [
+            "与 PM、designer、engineer 一起，",
+            "跟 PM、designer 和 engineer 共事，"
+          ]
+        },
+        {
+          "cn": "把一个想法做成用户手里的体验：",
+          "en": "to turn an idea into something in users' hands:",
+          "enOrder": 3,
+          "enLiteral": "make one idea into user hand 's experience:",
+          "cnLiteral": "把 一个 想法 变成 用户 手中 的 东西：",
+          "enAlternates": [
+            "to turn an idea into something users can hold:",
+            "to take an idea and turn it into an experience in users' hands:"
+          ],
+          "cnAlternates": [
+            "把一个想法变成用户手里的体验：",
+            "把一个点子做成用户手中的体验："
+          ]
+        },
+        {
+          "cn": "prototype、iterate、polish、ship。",
+          "en": "prototype, iterate, polish, ship.",
+          "enOrder": 4,
+          "enLiteral": "prototype, iterate, polish, ship.",
+          "cnLiteral": "原型、迭代、打磨、发布。",
+          "enAlternates": [
+            "prototype, iterate, polish, and ship.",
+            "build a prototype, iterate, polish, ship."
+          ],
+          "cnAlternates": [
+            "原型、迭代、打磨、上线。",
+            "做原型、迭代、打磨、发布。"
+          ]
+        },
+        {
+          "cn": "只做 prototype、不负责 ship 的",
+          "en": "that only prototype and don't ship",
+          "enOrder": 6,
+          "enLiteral": "only do prototype, not responsible ship 's",
+          "cnLiteral": "只 做 原型 而 不 负责 发布 的",
+          "enAlternates": [
+            "that only prototype and never ship",
+            "which only prototype and do not ship"
+          ],
+          "cnAlternates": [
+            "只做原型、不管上线的",
+            "只做 prototype、不负责 ship 的"
+          ]
+        },
+        {
+          "cn": "角色",
+          "en": "Roles",
+          "enOrder": 5,
+          "enLiteral": "roles",
+          "cnLiteral": "角色",
+          "enAlternates": ["Positions", "Jobs"],
+          "cnAlternates": ["职位", "岗位"]
+        },
+        {
+          "cn": "也属于这一类，",
+          "en": "belong here too,",
+          "enOrder": 7,
+          "enLiteral": "also belong to this kind,",
+          "cnLiteral": "也 属于 这 一 类，",
+          "enAlternates": [
+            "also belong in this group,",
+            "fall into this category too,"
+          ],
+          "cnAlternates": ["同样属于这一类，", "也归在这一类里，"]
+        },
+        {
+          "cn": "因为它们工作的对象仍然是产品体验。",
+          "en": "because what they work on is still the product experience.",
+          "enOrder": 8,
+          "enLiteral": "because they work 's object still is product experience.",
+          "cnLiteral": "因为 他们 工作 的 对象 仍然 是 产品 体验。",
+          "enAlternates": [
+            "since what they work on is still the product experience.",
+            "as the thing they work on is still the product experience."
+          ],
+          "cnAlternates": [
+            "因为他们做的仍是产品体验。",
+            "由于其工作对象依旧是产品体验。"
+          ]
+        },
+        {
+          "cn": "这是目前比较 trending 和最 visible 的",
+          "en": "This is the most visible",
+          "enOrder": 9,
+          "enLiteral": "this is currently fairly trending and most visible 's",
+          "cnLiteral": "这 是 最 显眼 的",
+          "enAlternates": [
+            "This is the most noticeable",
+            "This is the most prominent"
+          ],
+          "cnAlternates": [
+            "这是目前比较 trending 且最 visible 的",
+            "这目前是比较 trending 也最 visible 的"
+          ]
+        },
+        {
+          "cn": "design engineer 角色，",
+          "en": "kind of design engineer right now, and the one people talk about most.",
+          "enOrder": 10,
+          "enLiteral": "design engineer role,",
+          "cnLiteral": "一 种 design engineer 角色，人们 最 常 谈论 的 那 个。",
+          "enAlternates": [
+            "kind of design engineer right now, and the one people discuss most.",
+            "type of design engineer right now, and the one people talk about most."
+          ],
+          "cnAlternates": [
+            "design engineer 这一角色，",
+            "design engineer 的这一类角色，"
+          ]
+        },
+        {
+          "cn": "我在 Mintlify 和 Wealthsimple 的",
+          "en": "at Mintlify and Wealthsimple.",
+          "enOrder": 12,
+          "enLiteral": "I in Mintlify and Wealthsimple 's",
+          "cnLiteral": "在 Mintlify 和 Wealthsimple 的。",
+          "enAlternates": [
+            "at Mintlify and at Wealthsimple.",
+            "during my time at Mintlify and Wealthsimple."
+          ],
+          "cnAlternates": [
+            "在 Mintlify 和 Wealthsimple 工作时，",
+            "我在 Mintlify 与 Wealthsimple 期间，"
+          ]
+        },
+        {
+          "cn": "一小部分时间是这个角色。",
+          "en": "I did this for a small part of my time",
+          "enOrder": 11,
+          "enLiteral": "small part time is this role.",
+          "cnLiteral": "我 做 这件事 占 了 我 时间 的 一 小 部分",
+          "enAlternates": [
+            "I did this for a small share of my time",
+            "I spent a small part of my time doing this"
+          ],
+          "cnAlternates": [
+            "我把一小部分时间用在这个角色上。",
+            "这个角色只占了我一小部分时间。"
+          ]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "做得好的标准是",
+          "en": "Doing it well means",
+          "enOrder": 0,
+          "enLiteral": "do well's standard is",
+          "cnLiteral": "做 得 好 意味 着",
+          "enAlternates": ["Doing well means", "Doing it right means"],
+          "cnAlternates": ["做好的标准是", "做得好，意味着"]
+        },
+        {
+          "cn": "产品体验的质量，",
+          "en": "a high-quality product experience",
+          "enOrder": 1,
+          "enLiteral": "product experience's quality,",
+          "cnLiteral": "一个 高质量 的 产品 体验",
+          "enAlternates": [
+            "product experience of high quality",
+            "the quality of the product experience"
+          ],
+          "cnAlternates": ["产品体验的品质，", "产品体验的质量水平，"]
+        },
+        {
+          "cn": "以及从想法到用户手里的速度。",
+          "en": "and a short path from idea to users.",
+          "enOrder": 2,
+          "enLiteral": "and from idea to user's hands' speed.",
+          "cnLiteral": "以及 一 条 从 想法 到 用户 的 短 路径。",
+          "enAlternates": [
+            "and how quickly ideas reach users.",
+            "and how fast it gets from idea to users."
+          ],
+          "cnAlternates": [
+            "以及想法到达用户手里的速度。",
+            "以及从想法到用户的速度。"
+          ]
+        },
+        {
+          "cn": "核心能力是",
+          "en": "The core skill is",
+          "enOrder": 3,
+          "enLiteral": "core ability is",
+          "cnLiteral": "这 核心 能力 是",
+          "enAlternates": ["The key skill is", "The central skill is"],
+          "cnAlternates": ["核心技能是", "关键能力是"]
+        },
+        {
+          "cn": "在真实的数据、真实的约束下",
+          "en": "against real data and real constraints:",
+          "enOrder": 5,
+          "enLiteral": "at real data, real constraints under",
+          "cnLiteral": "对 真实 数据 和 真实 约束 之下",
+          "enAlternates": [
+            "given real data and real constraints:",
+            "with real data and real constraints in view:"
+          ],
+          "cnAlternates": ["基于真实数据和真实约束，", "在真实数据与约束之下，"]
+        },
+        {
+          "cn": "判断体验：",
+          "en": "judging an experience",
+          "enOrder": 4,
+          "enLiteral": "judge experience:",
+          "cnLiteral": "判断 体验",
+          "enAlternates": [
+            "assessing an experience",
+            "evaluating an experience"
+          ],
+          "cnAlternates": ["评判体验", "评估体验"]
+        },
+        {
+          "cn": "交互细节、",
+          "en": "interaction details,",
+          "enOrder": 6,
+          "enLiteral": "interaction details,",
+          "cnLiteral": "交互 细节，",
+          "enAlternates": [
+            "interaction specifics,",
+            "interaction design details,"
+          ],
+          "cnAlternates": ["交互的细节，", "互动细节，"]
+        },
+        {
+          "cn": "状态、",
+          "en": "states,",
+          "enOrder": 7,
+          "enLiteral": "states,",
+          "cnLiteral": "状态，",
+          "enAlternates": ["UI states,", "state variations,"],
+          "cnAlternates": ["各种状态，", "界面状态，"]
+        },
+        {
+          "cn": "边界情况、",
+          "en": "edge cases,",
+          "enOrder": 8,
+          "enLiteral": "boundary situations,",
+          "cnLiteral": "边界 情况，",
+          "enAlternates": ["corner cases,", "boundary conditions,"],
+          "cnAlternates": ["边缘情况，", "极端情况，"]
+        },
+        {
+          "cn": "性能给人的感受。",
+          "en": "and how fast it feels.",
+          "enOrder": 9,
+          "enLiteral": "performance gives people's feeling.",
+          "cnLiteral": "以及 它 感觉 多快。",
+          "enAlternates": [
+            "and how snappy it feels.",
+            "and how responsive it is."
+          ],
+          "cnAlternates": ["以及它的性能手感。", "以及响应速度的体感。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "常见的失败方式有两种：",
+          "en": "There are two common ways it goes wrong.",
+          "enOrder": 0,
+          "enLiteral": "common failure ways have two:",
+          "cnLiteral": "有 两 种 常见 的 出错 方式。",
+          "enAlternates": [
+            "There are two typical ways things go wrong.",
+            "Two common failure modes exist."
+          ],
+          "cnAlternates": ["最常见的失败有两类：", "常见的失败方式有两种："]
+        },
+        {
+          "cn": "慢慢变成一个只是 blindly implement UI 的工程师，",
+          "en": "You slowly turn into an engineer who just implements UI without questioning it,",
+          "enOrder": 1,
+          "enLiteral": "slowly become one only is blindly implement UI's engineer,",
+          "cnLiteral": "你 慢慢 变成 一 个 只 会 实现 UI 而 不 质疑 的 工程师，",
+          "enAlternates": [
+            "You gradually become an engineer who just builds UI without questioning it,",
+            "Slowly, you become an engineer who implements UI without question,"
+          ],
+          "cnAlternates": [
+            "你慢慢变成只管实现UI、不加质疑的工程师，",
+            "你会慢慢沦为一个只会照做UI的工程师，"
+          ]
+        },
+        {
+          "cn": "或者一直在做 demo 但做的东西从来没有进入产品（",
+          "en": "or you keep making demos that never make it into the product,",
+          "enOrder": 2,
+          "enLiteral": "or always in do demo but made things never entered product (",
+          "cnLiteral": "或者 你 一直 在 做 演示，但 这些 东西 从 来 没 能 进入 产品，",
+          "enAlternates": [
+            "or you keep building demos that never ship to the product,",
+            "or you keep making demos that never reach the product,"
+          ],
+          "cnAlternates": [
+            "或者你一直在做demo，结果从来没能进入产品，",
+            "或者一直做演示，却从未真正进入产品，"
+          ]
+        },
+        {
+          "cn": "只做 prototype 的角色",
+          "en": "in prototyping-only roles",
+          "enOrder": 4,
+          "enLiteral": "only do prototype's roles",
+          "cnLiteral": "在 只 做 原型 的 角色 里",
+          "enAlternates": [
+            "for people who only prototype",
+            "in prototype-only roles"
+          ],
+          "cnAlternates": ["在只做原型的岗位上", "对纯原型类角色而言"]
+        },
+        {
+          "cn": "如果离工程团队太远，",
+          "en": "if you stay too far from engineering.",
+          "enOrder": 5,
+          "enLiteral": "if away from engineering team too far,",
+          "cnLiteral": "如果 你 留 得 离 工程 太 远。",
+          "enAlternates": [
+            "if you drift too far from engineering.",
+            "if you keep too much distance from engineering."
+          ],
+          "cnAlternates": ["要是离工程团队太远，", "如果与工程团队距离太远，"]
+        },
+        {
+          "cn": "尤其容易这样）。",
+          "en": "which is an easy trap",
+          "enOrder": 3,
+          "enLiteral": "especially easy this way).",
+          "cnLiteral": "这 是 一 个 容易 陷入 的 陷阱。",
+          "enAlternates": [
+            "which is an easy trap to fall into",
+            "a trap that is easy to fall into"
+          ],
+          "cnAlternates": ["这一点尤其容易出现", "这尤其容易发生"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "Systems design engineer",
+          "en": "Systems design engineer",
+          "enOrder": 0,
+          "enLiteral": "Systems design engineer",
+          "cnLiteral": "系统 设计 工程师",
+          "enAlternates": [
+            "Systems design engineer role",
+            "Design systems engineer"
+          ],
+          "cnAlternates": ["系统设计工程师岗位", "设计系统工程师"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "Systems design engineer",
+          "en": "Systems design engineers",
+          "enOrder": 0,
+          "enLiteral": "Systems design engineer",
+          "cnLiteral": "系统 设计 工程师们",
+          "enAlternates": [
+            "Design systems engineers",
+            "Engineers who do systems design"
+          ],
+          "cnAlternates": ["系统设计工程师", "做系统设计的工程师"]
+        },
+        {
+          "cn": "服务的是",
+          "en": "serve",
+          "enOrder": 1,
+          "enLiteral": "serve is",
+          "cnLiteral": "服务",
+          "enAlternates": ["work for", "support"],
+          "cnAlternates": ["为……服务", "服务于"]
+        },
+        {
+          "cn": "内部的 team：",
+          "en": "internal teams:",
+          "enOrder": 2,
+          "enLiteral": "internal's team:",
+          "cnLiteral": "内部 的 团队：",
+          "enAlternates": ["in-house teams:", "teams inside the company:"],
+          "cnAlternates": ["内部团队：", "公司内部的团队："]
+        },
+        {
+          "cn": "designer、",
+          "en": "designers,",
+          "enOrder": 3,
+          "enLiteral": "designer,",
+          "cnLiteral": "设计师，",
+          "enAlternates": ["design staff,", "product designers,"],
+          "cnAlternates": ["设计人员、", "设计者、"]
+        },
+        {
+          "cn": "engineer 和 agent。",
+          "en": "engineers and agents.",
+          "enOrder": 4,
+          "enLiteral": "engineer and agent.",
+          "cnLiteral": "工程师 和 智能体。",
+          "enAlternates": [
+            "engineers and AI agents.",
+            "developers and agents."
+          ],
+          "cnAlternates": ["工程师与 agent。", "工程师和智能代理。"]
+        },
+        {
+          "cn": "产出是",
+          "en": "They make",
+          "enOrder": 5,
+          "enLiteral": "output is",
+          "cnLiteral": "他们 制作",
+          "enAlternates": ["They build", "They produce"],
+          "cnAlternates": ["它们产出的是", "他们做出的是"]
+        },
+        {
+          "cn": "别人用来做产品的东西：",
+          "en": "what other people use to build the product:",
+          "enOrder": 6,
+          "enLiteral": "others use to make product's things:",
+          "cnLiteral": "其他 人 用来 构建 产品 的 东西：",
+          "enAlternates": [
+            "the things others use to build the product:",
+            "whatever others use to build the product:"
+          ],
+          "cnAlternates": [
+            "别人拿来造产品的东西：",
+            "其他人用于构建产品的工具："
+          ]
+        },
+        {
+          "cn": "design system、",
+          "en": "design systems,",
+          "enOrder": 7,
+          "enLiteral": "design system,",
+          "cnLiteral": "设计 系统，",
+          "enAlternates": [
+            "design system libraries,",
+            "design-system frameworks,"
+          ],
+          "cnAlternates": ["设计系统、", "设计体系、"]
+        },
+        {
+          "cn": "组件、",
+          "en": "components,",
+          "enOrder": 8,
+          "enLiteral": "components,",
+          "cnLiteral": "组件，",
+          "enAlternates": ["UI components,", "building blocks,"],
+          "cnAlternates": ["元件、", "UI 组件、"]
+        },
+        {
+          "cn": "token、",
+          "en": "tokens,",
+          "enOrder": 9,
+          "enLiteral": "token,",
+          "cnLiteral": "令牌，",
+          "enAlternates": ["design tokens,", "style tokens,"],
+          "cnAlternates": ["设计令牌、", "样式变量、"]
+        },
+        {
+          "cn": "文档、",
+          "en": "docs,",
+          "enOrder": 10,
+          "enLiteral": "documents,",
+          "cnLiteral": "文档，",
+          "enAlternates": ["documentation,", "guides,"],
+          "cnAlternates": ["说明文档、", "文档资料、"]
+        },
+        {
+          "cn": "设计工具，",
+          "en": "design tools,",
+          "enOrder": 11,
+          "enLiteral": "design tools,",
+          "cnLiteral": "设计 工具，",
+          "enAlternates": ["design utilities,", "design software,"],
+          "cnAlternates": ["设计工具类、", "设计用的工具、"]
+        },
+        {
+          "cn": "以及相关的 agentic",
+          "en": "and the agentic",
+          "enOrder": 12,
+          "enLiteral": "and related's agentic",
+          "cnLiteral": "以及 相关 的 agentic",
+          "enAlternates": ["and the agent-driven", "and the AI-driven"],
+          "cnAlternates": ["以及那些 agentic", "以及与之相关的 agentic"]
+        },
+        {
+          "cn": "workflows。",
+          "en": "workflows around them.",
+          "enOrder": 13,
+          "enLiteral": "workflows.",
+          "cnLiteral": "工作流 周围 它们。",
+          "enAlternates": [
+            "workflows that surround them.",
+            "processes built around them."
+          ],
+          "cnAlternates": ["围绕它们的工作流程。", "它们周边的工作流。"]
+        },
+        {
+          "cn": "我在 Wealthsimple 的大多数时间",
+          "en": "for most of my time at Wealthsimple",
+          "enOrder": 15,
+          "enLiteral": "I at Wealthsimple's most time",
+          "cnLiteral": "对 我 在 Wealthsimple 的 大部分 时间",
+          "enAlternates": [
+            "during most of my time at Wealthsimple",
+            "across most of my years at Wealthsimple"
+          ],
+          "cnAlternates": [
+            "我在Wealthsimple待的大部分时间",
+            "在Wealthsimple的大部分时间"
+          ]
+        },
+        {
+          "cn": "和在 GitHub",
+          "en": "and at GitHub,",
+          "enOrder": 16,
+          "enLiteral": "and at GitHub",
+          "cnLiteral": "和 在 GitHub",
+          "enAlternates": ["and while at GitHub,", "as well as at GitHub,"],
+          "cnAlternates": ["以及在GitHub", "还有在GitHub的时候，"]
+        },
+        {
+          "cn": "都是这种角色，",
+          "en": "That was my role",
+          "enOrder": 14,
+          "enLiteral": "all are this kind of role,",
+          "cnLiteral": "那 是 我 的 角色",
+          "enAlternates": ["That was my job", "That's the role I held"],
+          "cnAlternates": ["那都是我的这种角色", "这些都是我承担的角色"]
+        },
+        {
+          "cn": "这也是",
+          "en": "and it's",
+          "enOrder": 17,
+          "enLiteral": "this also is",
+          "cnLiteral": "而且 这 是",
+          "enAlternates": ["and it is", "and that's"],
+          "cnAlternates": ["而这也是", "并且这也是"]
+        },
+        {
+          "cn": "我对自己的定位。",
+          "en": "how I think of myself.",
+          "enOrder": 18,
+          "enLiteral": "my self's positioning.",
+          "cnLiteral": "我 怎样 看待 自己。",
+          "enAlternates": ["how I see myself.", "how I position myself."],
+          "cnAlternates": ["我对自己的定位。", "我如何看待自己。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "做得好的标准是",
+          "en": "Doing it well means",
+          "enOrder": 0,
+          "enLiteral": "do well's standard is",
+          "cnLiteral": "做 得 好 意味 着",
+          "enAlternates": ["Doing well means", "Doing it right means"],
+          "cnAlternates": ["做好的标准是", "做得好，意味着"]
+        },
+        {
+          "cn": "DX、adoption、consistency，",
+          "en": "good DX, adoption, consistency,",
+          "enOrder": 1,
+          "enLiteral": "DX, adoption, consistency,",
+          "cnLiteral": "好 的 DX、采用、一致性，",
+          "enAlternates": [
+            "strong DX, adoption, consistency,",
+            "good developer experience, adoption, consistency,"
+          ],
+          "cnAlternates": [
+            "开发者体验、采用率、一致性，",
+            "DX、普及度、一致性，"
+          ]
+        },
+        {
+          "cn": "以及让其他人更快。",
+          "en": "and making other people faster.",
+          "enOrder": 2,
+          "enLiteral": "and let other people faster.",
+          "cnLiteral": "以及 使 其他 人 更 快。",
+          "enAlternates": [
+            "and helping other people move faster.",
+            "and speeding up everyone else."
+          ],
+          "cnAlternates": ["以及让别人更快", "还有让别人效率更高。"]
+        },
+        {
+          "cn": "一个 systems design engineer 的影响力",
+          "en": "A systems design engineer's impact",
+          "enOrder": 3,
+          "enLiteral": "one systems design engineer's influence",
+          "cnLiteral": "一 个 systems design engineer 的 影响",
+          "enAlternates": [
+            "The impact of a systems design engineer",
+            "A systems design engineer's influence"
+          ],
+          "cnAlternates": ["系统设计工程师的影响力", "一名系统设计工程师的影响"]
+        },
+        {
+          "cn": "是被放大的，",
+          "en": "is multiplied:",
+          "enOrder": 4,
+          "enLiteral": "is amplified,",
+          "cnLiteral": "被 成倍 放大：",
+          "enAlternates": ["gets multiplied:", "is amplified:"],
+          "cnAlternates": ["被成倍放大，", "会被放大，"]
+        },
+        {
+          "cn": "一次改动",
+          "en": "one change",
+          "enOrder": 5,
+          "enLiteral": "one change",
+          "cnLiteral": "一 次 改动",
+          "enAlternates": ["a single change", "one edit"],
+          "cnAlternates": ["一项改动", "一处修改"]
+        },
+        {
+          "cn": "会出现",
+          "en": "shows up",
+          "enOrder": 6,
+          "enLiteral": "will appear",
+          "cnLiteral": "会 出现",
+          "enAlternates": ["appears", "surfaces"],
+          "cnAlternates": ["就会出现", "会呈现"]
+        },
+        {
+          "cn": "在整个产品里。",
+          "en": "across the whole product.",
+          "enOrder": 7,
+          "enLiteral": "in whole product inside.",
+          "cnLiteral": "遍及 整个 产品。",
+          "enAlternates": [
+            "throughout the whole product.",
+            "in every part of the product."
+          ],
+          "cnAlternates": ["贯穿整个产品。", "遍布整个产品里。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "核心能力围绕",
+          "en": "The core skills are",
+          "enOrder": 0,
+          "enLiteral": "core ability around",
+          "cnLiteral": "核心 技能 是",
+          "enAlternates": ["The key skills are", "The core abilities are"],
+          "cnAlternates": ["核心能力是", "关键技能包括"]
+        },
+        {
+          "cn": "abstraction 的 API design、",
+          "en": "designing abstractions and component APIs,",
+          "enOrder": 1,
+          "enLiteral": "abstraction's API design,",
+          "cnLiteral": "设计 抽象 和 组件 API，",
+          "enAlternates": [
+            "designing abstractions and component interfaces,",
+            "abstraction and component API design,"
+          ],
+          "cnAlternates": ["抽象与组件 API 的设计，", "设计抽象和组件的 API，"]
+        },
+        {
+          "cn": "migration、",
+          "en": "running migrations,",
+          "enOrder": 2,
+          "enLiteral": "migration,",
+          "cnLiteral": "执行 迁移，",
+          "enAlternates": ["carrying out migrations,", "handling migrations,"],
+          "cnAlternates": ["迁移工作，", "做迁移，"]
+        },
+        {
+          "cn": "maintenance，",
+          "en": "and maintenance,",
+          "enOrder": 3,
+          "enLiteral": "maintenance,",
+          "cnLiteral": "维护，",
+          "enAlternates": ["and upkeep,", "and ongoing maintenance,"],
+          "cnAlternates": ["维护工作，", "以及维护，"]
+        },
+        {
+          "cn": "以及对整个产品的理解：",
+          "en": "plus an understanding of the whole product:",
+          "enOrder": 4,
+          "enLiteral": "and of whole product's understanding:",
+          "cnLiteral": "加上 对 整个 产品 的 理解：",
+          "enAlternates": [
+            "as well as an understanding of the whole product:",
+            "along with a grasp of the whole product:"
+          ],
+          "cnAlternates": ["还有对整个产品的理解：", "以及对整体产品的把握："]
+        },
+        {
+          "cn": "知道哪些 pattern 值得 consolidate，",
+          "en": "knowing which patterns are worth consolidating",
+          "enOrder": 5,
+          "enLiteral": "knowing which patterns worth consolidate,",
+          "cnLiteral": "知道 哪些 模式 值得 整合",
+          "enAlternates": [
+            "recognizing which patterns merit consolidation",
+            "knowing which patterns deserve consolidating"
+          ],
+          "cnAlternates": ["识别哪些模式值得统一", "判断哪些模式值得合并"]
+        },
+        {
+          "cn": "哪些只是个例。",
+          "en": "and which are one-offs.",
+          "enOrder": 6,
+          "enLiteral": "which ones only are one-off cases.",
+          "cnLiteral": "以及 哪些 是 一次性 的。",
+          "enAlternates": [
+            "and which are just exceptions.",
+            "and which are isolated cases."
+          ],
+          "cnAlternates": ["哪些只是特例。", "哪些只算偶发。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "常见的失败方式有两种。一种是",
+          "en": "One common failure is",
+          "enOrder": 0,
+          "enLiteral": "common failure ways have two. one kind is",
+          "cnLiteral": "一 种 常见 的 失败 是",
+          "enAlternates": ["A common failure is", "One typical failure is"],
+          "cnAlternates": ["最常见的失败是", "一种常见的失败是"]
+        },
+        {
+          "cn": "做出一个设计上很完美、",
+          "en": "a beautifully designed",
+          "enOrder": 1,
+          "enLiteral": "make a design-wise very perfect,",
+          "cnLiteral": "一个 被 精心 设计 的",
+          "enAlternates": ["a gorgeously designed", "a beautifully crafted"],
+          "cnAlternates": ["设计得非常漂亮的", "做得很完美的"]
+        },
+        {
+          "cn": "自己非常满意，但其实没人用的系统。",
+          "en": "system that you're very happy with and nobody uses.",
+          "enOrder": 2,
+          "enLiteral": "self very satisfied, but actually no one uses system.",
+          "cnLiteral": "你 非常 满意，却 没人 用 的 系统。",
+          "enAlternates": [
+            "system you love but nobody uses.",
+            "system you're proud of that nobody uses."
+          ],
+          "cnAlternates": [
+            "你很满意、却没人用的系统。",
+            "自己很满意但无人使用的系统。"
+          ]
+        },
+        {
+          "cn": "另一种是",
+          "en": "Another is",
+          "enOrder": 3,
+          "enLiteral": "another kind is",
+          "cnLiteral": "另 一 个 是",
+          "enAlternates": ["The other is", "A second is"],
+          "cnAlternates": ["另一类是", "还有一种是"]
+        },
+        {
+          "cn": "违背 just-in-time 的原则，",
+          "en": "not working just in time,",
+          "enOrder": 4,
+          "enLiteral": "violate just-in-time's principle,",
+          "cnLiteral": "不 按 及时 的 原则 工作，",
+          "enAlternates": [
+            "not operating just in time,",
+            "not acting just in time,"
+          ],
+          "cnAlternates": ["违背及时介入的原则，", "违反just-in-time原则，"]
+        },
+        {
+          "cn": "介入得太早或太晚：",
+          "en": "moving too early or too late.",
+          "enOrder": 5,
+          "enLiteral": "intervene too early or too late:",
+          "cnLiteral": "介入 得 太早 或 太晚。",
+          "enAlternates": [
+            "jumping in too early or too late.",
+            "intervening too early or too late."
+          ],
+          "cnAlternates": ["入场太早或太晚。", "介入太早或太晚。"]
+        },
+        {
+          "cn": "太早是",
+          "en": "Too early means",
+          "enOrder": 6,
+          "enLiteral": "too early is",
+          "cnLiteral": "太早 意味着",
+          "enAlternates": ["Too early is", "Going too early means"],
+          "cnAlternates": ["太早，意味着", "过早则是"]
+        },
+        {
+          "cn": "在 pattern 还没浮现时",
+          "en": "before it has really emerged.",
+          "enOrder": 8,
+          "enLiteral": "at pattern not yet emerged time",
+          "cnLiteral": "在 模式 还 没 浮现 之前。",
+          "enAlternates": [
+            "before it has truly emerged.",
+            "before the pattern has really surfaced."
+          ],
+          "cnAlternates": ["在模式还没浮现时", "在它尚未真正浮现之前。"]
+        },
+        {
+          "cn": "就把它加入 system，",
+          "en": "adding a pattern to the system",
+          "enOrder": 7,
+          "enLiteral": "then put it add to system,",
+          "cnLiteral": "就 把 它 加入 到 系统 里",
+          "enAlternates": [
+            "putting a pattern into the system",
+            "adding a pattern into the system"
+          ],
+          "cnAlternates": ["就把它加到系统里，", "就把它纳入系统，"]
+        },
+        {
+          "cn": "太晚是",
+          "en": "Too late means",
+          "enOrder": 9,
+          "enLiteral": "too late is",
+          "cnLiteral": "太晚 意味着",
+          "enAlternates": ["Being too late means", "Going too late is"],
+          "cnAlternates": ["太晚，意味着", "过晚则是"]
+        },
+        {
+          "cn": "等 UI 已经分裂了",
+          "en": "after the UI has already split apart.",
+          "enOrder": 11,
+          "enLiteral": "wait UI already split",
+          "cnLiteral": "在 UI 已经 分裂 之后。",
+          "enAlternates": [
+            "once the UI has already split apart.",
+            "after the UI has already fragmented."
+          ],
+          "cnAlternates": ["等UI已经分裂之后", "在UI已经分叉之后"]
+        },
+        {
+          "cn": "才试图整合。",
+          "en": "trying to consolidate",
+          "enOrder": 10,
+          "enLiteral": "only then try to integrate.",
+          "cnLiteral": "才 尝试 整合。",
+          "enAlternates": ["attempting to consolidate", "trying to unify"],
+          "cnAlternates": ["才去尝试整合", "才想办法整合"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "Creative design engineer",
+          "en": "Creative design engineer",
+          "enOrder": 0,
+          "enLiteral": "Creative design engineer",
+          "cnLiteral": "创意 设计 工程师",
+          "enAlternates": [
+            "Creative design engineers",
+            "Creative design engineer role"
+          ],
+          "cnAlternates": ["创意设计工程师", "创意型设计工程师"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "Creative design engineer",
+          "en": "Creative design engineers",
+          "enOrder": 0,
+          "enLiteral": "creative design engineer",
+          "cnLiteral": "创意 设计 工程师们",
+          "enAlternates": [
+            "design engineers focused on creative work",
+            "creative engineers who design"
+          ],
+          "cnAlternates": ["创意设计工程师", "做创意的设计工程师"]
+        },
+        {
+          "cn": "服务",
+          "en": "serve",
+          "enOrder": 1,
+          "enLiteral": "serve",
+          "cnLiteral": "服务",
+          "enAlternates": ["work for", "cater to"],
+          "cnAlternates": ["为……服务", "服务于"]
+        },
+        {
+          "cn": "brand 和 audience。",
+          "en": "the brand and its audience.",
+          "enOrder": 2,
+          "enLiteral": "brand and audience.",
+          "cnLiteral": "品牌 和 它的 受众。",
+          "enAlternates": [
+            "the brand and its viewers.",
+            "the brand and its public."
+          ],
+          "cnAlternates": ["品牌和受众。", "品牌及其受众。"]
+        },
+        {
+          "cn": "产出是",
+          "en": "They make",
+          "enOrder": 3,
+          "enLiteral": "output is",
+          "cnLiteral": "它们 制作",
+          "enAlternates": ["They produce", "They create"],
+          "cnAlternates": ["它们制作", "它们产出"]
+        },
+        {
+          "cn": "motion、graphics、3D、WebGL、",
+          "en": "motion, graphics, 3D, WebGL,",
+          "enOrder": 4,
+          "enLiteral": "motion, graphics, 3D, WebGL,",
+          "cnLiteral": "动效、图形、3D、WebGL、",
+          "enAlternates": [
+            "motion design, graphics, 3D, WebGL,",
+            "animation, graphics, 3D, WebGL,"
+          ],
+          "cnAlternates": [
+            "动效、图形、三维、WebGL、",
+            "动画、图形、3D、WebGL、"
+          ]
+        },
+        {
+          "cn": "marketing pages、announcement、interactive storytelling。",
+          "en": "marketing pages, announcements and interactive storytelling.",
+          "enOrder": 5,
+          "enLiteral": "marketing pages, announcement, interactive storytelling.",
+          "cnLiteral": "营销 页面、公告 和 互动 叙事。",
+          "enAlternates": [
+            "marketing sites, announcements and interactive storytelling.",
+            "marketing pages, launches and interactive storytelling."
+          ],
+          "cnAlternates": [
+            "营销页面、公告和互动叙事。",
+            "营销页、发布公告和互动叙事。"
+          ]
+        },
+        {
+          "cn": "很多 creative developer",
+          "en": "Plenty of creative developers",
+          "enOrder": 6,
+          "enLiteral": "many creative developer",
+          "cnLiteral": "很多 创意 开发者",
+          "enAlternates": [
+            "Many creative developers",
+            "A lot of creative developers"
+          ],
+          "cnAlternates": ["许多创意开发者", "很多做创意的开发者"]
+        },
+        {
+          "cn": "其实就是这一类，",
+          "en": "do exactly this work",
+          "enOrder": 7,
+          "enLiteral": "actually is this category,",
+          "cnLiteral": "做 正是 这 类 工作",
+          "enAlternates": [
+            "actually do this work",
+            "are doing exactly this kind of work"
+          ],
+          "cnAlternates": ["其实就是做这一类工作", "本质上就是这类工作"]
+        },
+        {
+          "cn": "只是 title 不一样。",
+          "en": "under a different title.",
+          "enOrder": 8,
+          "enLiteral": "just title not same.",
+          "cnLiteral": "在 不同 头衔 之下。",
+          "enAlternates": [
+            "with a different job title.",
+            "just under another title."
+          ],
+          "cnAlternates": ["只是头衔不同。", "只是叫法不一样。"]
+        },
+        {
+          "cn": "它们的技术往往非常强，",
+          "en": "They tend to be very strong technically:",
+          "enOrder": 9,
+          "enLiteral": "their technology often very strong,",
+          "cnLiteral": "它们 倾向于 在技术上 非常 强：",
+          "enAlternates": [
+            "They are usually very strong technically:",
+            "Technically they tend to be very strong:"
+          ],
+          "cnAlternates": ["它们在技术上往往很强：", "技术上它们通常非常强："]
+        },
+        {
+          "cn": "在图形、渲染和性能上，",
+          "en": "on graphics, rendering and performance.",
+          "enOrder": 12,
+          "enLiteral": "in graphics, rendering and performance,",
+          "cnLiteral": "在 图形、渲染 和 性能 上。",
+          "enAlternates": [
+            "in graphics, rendering, and performance.",
+            "when it comes to graphics, rendering and performance."
+          ],
+          "cnAlternates": ["在图形、渲染和性能方面，", "图形、渲染与性能上，"]
+        },
+        {
+          "cn": "是三种 design engineer 里",
+          "en": "of the three kinds,",
+          "enOrder": 10,
+          "enLiteral": "is among three kinds design engineer in",
+          "cnLiteral": "在 三种 设计 工程师 之中",
+          "enAlternates": ["among the three kinds,", "of the three types,"],
+          "cnAlternates": ["三种设计工程师里的", "三类之中"]
+        },
+        {
+          "cn": "钻得最深的。",
+          "en": "they go deepest",
+          "enOrder": 11,
+          "enLiteral": "drill most deep.",
+          "cnLiteral": "他们 走得 最 深",
+          "enAlternates": ["they go the deepest", "they dig deepest"],
+          "cnAlternates": ["钻研得最深", "走得最深入"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "做得好的标准是",
+          "en": "Doing it well means",
+          "enOrder": 0,
+          "enLiteral": "do well's standard is",
+          "cnLiteral": "做得好 意味着",
+          "enAlternates": ["Doing it well is", "Doing it right means"],
+          "cnAlternates": ["做得好意味着", "做好就是"]
+        },
+        {
+          "cn": "impression：",
+          "en": "leaving an impression.",
+          "enOrder": 1,
+          "enLiteral": "impression:",
+          "cnLiteral": "留下 一个 印象。",
+          "enAlternates": ["making an impression.", "leaving a mark."],
+          "cnAlternates": ["留下印象。", "给人留下印象。"]
+        },
+        {
+          "cn": "让人记住，",
+          "en": "People remember it,",
+          "enOrder": 2,
+          "enLiteral": "let people remember,",
+          "cnLiteral": "人们 记住 它，",
+          "enAlternates": ["Folks remember it,", "People keep it in mind,"],
+          "cnAlternates": ["人们记得它，", "大家会记住它，"]
+        },
+        {
+          "cn": "让人想分享，",
+          "en": "want to share it,",
+          "enOrder": 3,
+          "enLiteral": "let people want to share,",
+          "cnLiteral": "想要 分享 它，",
+          "enAlternates": [
+            "they want to share it,",
+            "people feel like sharing it,"
+          ],
+          "cnAlternates": ["想要分享它，", "人们想把它分享出去，"]
+        },
+        {
+          "cn": "让一个产品第一次被看到时就给人深刻印象。",
+          "en": "and are struck by a product the first time they see it.",
+          "enOrder": 4,
+          "enLiteral": "let a product the first time is seen then give people deep impression.",
+          "cnLiteral": "并且 被 一个 产品 打动，在 他们 第一次 看到 它 的 时候。",
+          "enAlternates": [
+            "and a product strikes them the first time they see it.",
+            "and they are impressed by a product the first time they see it."
+          ],
+          "cnAlternates": [
+            "第一次看到一个产品时便为之折服。",
+            "一个产品第一次映入眼帘时就令人印象深刻。"
+          ]
+        },
+        {
+          "cn": "核心能力是视觉和动效的敏感度，",
+          "en": "The core skills are a feel for visuals and motion,",
+          "enOrder": 5,
+          "enLiteral": "core ability is visuals and motion's sensitivity,",
+          "cnLiteral": "核心 技能 是 对 视觉 和 动效 的 敏感度，",
+          "enAlternates": [
+            "Core skills come down to a feel for visuals and motion,",
+            "The key skills are sensitivity to visuals and motion,"
+          ],
+          "cnAlternates": [
+            "核心能力在于对视觉和动效的感受力，",
+            "关键技能是对视觉与动效的敏感。"
+          ]
+        },
+        {
+          "cn": "以及把它们实现出来、跑得流畅的技术。",
+          "en": "and the technical depth to build them and make them run smoothly.",
+          "enOrder": 6,
+          "enLiteral": "and make them realize, run smoothly's technology.",
+          "cnLiteral": "以及 技术 深度 来 构建 它们 并 让 它们 运行 流畅。",
+          "enAlternates": [
+            "and the technical skill to build them and make them run smoothly.",
+            "plus the technical depth to build them so they run smoothly."
+          ],
+          "cnAlternates": [
+            "以及把它们做出来并跑得顺畅的技术功底。",
+            "以及让它们做得出、跑得顺的技术。"
+          ]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "常见的失败方式是",
+          "en": "The common failure is",
+          "enOrder": 0,
+          "enLiteral": "common failure way is",
+          "cnLiteral": "常见 的 失败 是",
+          "enAlternates": ["The usual failure is", "A common failure is"],
+          "cnAlternates": ["常见的失败就是", "常见的失败方式是"]
+        },
+        {
+          "cn": "做得很华丽，",
+          "en": "work that's flashy",
+          "enOrder": 1,
+          "enLiteral": "do very flashy,",
+          "cnLiteral": "工作 是 很 华丽 的",
+          "enAlternates": ["work that looks flashy", "work that's showy"],
+          "cnAlternates": ["做得很花哨，", "做得相当华丽，"]
+        },
+        {
+          "cn": "但没有服务于要传达的东西，形式大于内容。",
+          "en": "but doesn't serve what it's meant to say.",
+          "enOrder": 2,
+          "enLiteral": "but not serve want convey's thing, form greater than content.",
+          "cnLiteral": "但 不 服务 于 它 本该 表达 的 东西。",
+          "enAlternates": [
+            "but it doesn't serve what it's meant to say.",
+            "yet it doesn't serve the message it means to say."
+          ],
+          "cnAlternates": [
+            "但没有服务于它想表达的内容。",
+            "却没能服务于它要传达的东西。"
+          ]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "重叠和",
+          "en": "Overlap and",
+          "enOrder": 0,
+          "enLiteral": "overlap and",
+          "cnLiteral": "重叠 和",
+          "enAlternates": ["Overlapping and", "Overlaps and"],
+          "cnAlternates": ["交叠与", "重合和"]
+        },
+        {
+          "cn": "主类型",
+          "en": "a primary type",
+          "enOrder": 1,
+          "enLiteral": "primary type",
+          "cnLiteral": "一个 主要 类型",
+          "enAlternates": ["a main type", "a core type"],
+          "cnAlternates": ["主要类型", "主类"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "大多数 design engineer 都做过",
+          "en": "Most design engineers have worked across",
+          "enOrder": 0,
+          "enLiteral": "most design engineers all have done",
+          "cnLiteral": "大多数 设计 工程师 已经 做过",
+          "enAlternates": [
+            "Most design engineers have done",
+            "Many design engineers have worked across"
+          ],
+          "cnAlternates": ["大多数设计工程师都做过", "大部分设计工程师都做过"]
+        },
+        {
+          "cn": "其中两种，",
+          "en": "two of the types,",
+          "enOrder": 1,
+          "enLiteral": "among them two kinds,",
+          "cnLiteral": "两 种 类型 的 其中 之 二",
+          "enAlternates": ["two of those types,", "two of the categories,"],
+          "cnAlternates": ["其中两类，", "其中的两种，"]
+        },
+        {
+          "cn": "比如我自己 product 和 systems 都尝试过。",
+          "en": "as I have with product and systems.",
+          "enOrder": 2,
+          "enLiteral": "for example me own product and systems all tried.",
+          "cnLiteral": "像 我 自己 在 product 和 systems 上 都 试过 的 那样。",
+          "enAlternates": [
+            "as I have myself with product and systems.",
+            "the way I did with product and systems."
+          ],
+          "cnAlternates": [
+            "比如我自己做过 product 和 systems。",
+            "就像我自己在 product 和 systems 上的经历。"
+          ]
+        },
+        {
+          "cn": "一些 startup 里",
+          "en": "At some startups,",
+          "enOrder": 3,
+          "enLiteral": "some startups in",
+          "cnLiteral": "在 一些 startup 里",
+          "enAlternates": ["At a few startups,", "In some startups,"],
+          "cnAlternates": ["一些创业公司里", "有些初创公司里"]
+        },
+        {
+          "cn": "一个人三种都做也很常见。",
+          "en": "one person does all three.",
+          "enOrder": 4,
+          "enLiteral": "one person three kinds all do also very common.",
+          "cnLiteral": "一个 人 做 全部 三 种 也 很 常见。",
+          "enAlternates": [
+            "one person does all three of them.",
+            "a single person does all three."
+          ],
+          "cnAlternates": [
+            "一个人三种都做，也很常见。",
+            "一人包揽三种，也并不少见。"
+          ]
+        },
+        {
+          "cn": "但一个人通常有一个主类型，",
+          "en": "Still, almost everyone has a primary type:",
+          "enOrder": 5,
+          "enLiteral": "but one person usually has one main type,",
+          "cnLiteral": "但是 几乎 每个人 都 有 一个 主要 类型：",
+          "enAlternates": [
+            "Even so, almost everyone has a primary type:",
+            "But almost everyone has a primary type:"
+          ],
+          "cnAlternates": [
+            "不过几乎每个人都有一个主类型：",
+            "但几乎人人都有一个主类型："
+          ]
+        },
+        {
+          "cn": "它代表了你最擅长的事、",
+          "en": "what you're best at,",
+          "enOrder": 6,
+          "enLiteral": "it represents you most good at things,",
+          "cnLiteral": "你 最 擅长 的 事，",
+          "enAlternates": ["the things you're best at,", "what you do best,"],
+          "cnAlternates": ["你最擅长的东西，", "你最拿手的事，"]
+        },
+        {
+          "cn": "最有成就感的事，",
+          "en": "what you find most rewarding,",
+          "enOrder": 7,
+          "enLiteral": "most have sense of achievement things,",
+          "cnLiteral": "你 觉得 最 有 回报 的 事，",
+          "enAlternates": [
+            "what feels most rewarding to you,",
+            "what you find most fulfilling,"
+          ],
+          "cnAlternates": ["最有成就感的事情，", "最能带来满足感的事，"]
+        },
+        {
+          "cn": "以及你被评价的方式。",
+          "en": "and how you get evaluated.",
+          "enOrder": 8,
+          "enLiteral": "and you are evaluated's way.",
+          "cnLiteral": "以及 你 被 评估 的 方式。",
+          "enAlternates": [
+            "and how you're judged,",
+            "and how you are evaluated."
+          ],
+          "cnAlternates": ["以及你被评判的方式。", "还有你被评估的方式。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "类型",
+          "en": "Type",
+          "enOrder": 0,
+          "enLiteral": "type",
+          "cnLiteral": "类型",
+          "enAlternates": ["Types", "The type"],
+          "cnAlternates": ["种类", "类型概念"]
+        },
+        {
+          "cn": "× 领域",
+          "en": "× domain",
+          "enOrder": 1,
+          "enLiteral": "times domain",
+          "cnLiteral": "× 领域",
+          "enAlternates": ["× domains", "x domain"],
+          "cnAlternates": ["× 行业领域", "× 领域范围"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "在类型之外，",
+          "en": "Beyond type,",
+          "enOrder": 0,
+          "enLiteral": "at type outside,",
+          "cnLiteral": "超出 类型 之外，",
+          "enAlternates": ["Apart from type,", "Besides type,"],
+          "cnAlternates": ["在类型之外，", "除了类型，"]
+        },
+        {
+          "cn": "还有一个 dimension 是领域（domain）：",
+          "en": "there's a second dimension: domain.",
+          "enOrder": 1,
+          "enLiteral": "still has one dimension is domain (domain):",
+          "cnLiteral": "存在 一个 第二 维度：领域。",
+          "enAlternates": [
+            "there is a second dimension, domain.",
+            "a second dimension exists: domain."
+          ],
+          "cnAlternates": [
+            "还有第二个维度，即领域（domain）：",
+            "还存在第二个维度：领域（domain）："
+          ]
+        },
+        {
+          "cn": "AI、Android、iOS、legal、fintech、dev tools、",
+          "en": "AI, Android, iOS, legal, fintech, dev tools,",
+          "enOrder": 2,
+          "enLiteral": "AI, Android, iOS, legal, fintech, dev tools,",
+          "cnLiteral": "AI、Android、iOS、法律、金融科技、开发工具、",
+          "enAlternates": [
+            "AI, Android, iOS, legal tech, fintech, developer tools,",
+            "AI, Android, iOS, legal, fintech, devtools,"
+          ],
+          "cnAlternates": [
+            "AI、Android、iOS、法律、金融科技、开发者工具、",
+            "人工智能、Android、iOS、法律、金融科技、开发工具、"
+          ]
+        },
+        {
+          "cn": "game 等等。",
+          "en": "games and so on.",
+          "enOrder": 3,
+          "enLiteral": "game and so on.",
+          "cnLiteral": "游戏 等等。",
+          "enAlternates": ["games, and so forth.", "games, etc."],
+          "cnAlternates": ["游戏等等。", "游戏之类。"]
+        },
+        {
+          "cn": "领域和类型是两件不同的事：",
+          "en": "Type and domain are different things.",
+          "enOrder": 4,
+          "enLiteral": "domain and type are two different things:",
+          "cnLiteral": "类型和领域是两件不同的事。",
+          "enAlternates": [
+            "Type and domain are two different things.",
+            "Type and domain differ."
+          ],
+          "cnAlternates": ["类型和领域是两码事。", "类型与领域是两回事。"]
+        },
+        {
+          "cn": "类型是你为谁做什么，",
+          "en": "Type is who you work for and what you make.",
+          "enOrder": 5,
+          "enLiteral": "type is you for whom do what,",
+          "cnLiteral": "类型 是 你 为 谁 工作 和 做 什么。",
+          "enAlternates": [
+            "Type is about who you work for and what you make.",
+            "Type covers who you serve and what you build."
+          ],
+          "cnAlternates": [
+            "类型就是你为谁做、做什么。",
+            "类型关乎你为谁工作、做什么产品。"
+          ]
+        },
+        {
+          "cn": "领域是你在什么 industry 和 context 中做。",
+          "en": "Domain is the industry and context you do it in.",
+          "enOrder": 6,
+          "enLiteral": "domain is you at what industry and context in do.",
+          "cnLiteral": "领域 是 你 做事 所在 的 行业 和 语境。",
+          "enAlternates": [
+            "Domain is the industry and context where you work.",
+            "Domain means the industry and setting you work in."
+          ],
+          "cnAlternates": [
+            "领域是你做事所在的行业和语境。",
+            "领域就是你所处的行业与场景。"
+          ]
+        },
+        {
+          "cn": "所以 AI design engineer 并不是一种新的类型，",
+          "en": "So an AI design engineer isn't a new kind of design engineer.",
+          "enOrder": 7,
+          "enLiteral": "so AI design engineer not is a new type,",
+          "cnLiteral": "所以 AI 设计工程师 不是 一种 新 的 设计工程师。",
+          "enAlternates": [
+            "So an AI design engineer is not a new kind of design engineer.",
+            "So an AI design engineer doesn't form a new kind of design engineer."
+          ],
+          "cnAlternates": [
+            "所以 AI 设计工程师并不算一种新的设计工程师。",
+            "因此，AI 设计工程师不是新类型的设计工程师。"
+          ]
+        },
+        {
+          "cn": "只是领域恰好是 AI。",
+          "en": "The domain just happens to be AI.",
+          "enOrder": 8,
+          "enLiteral": "just domain happens to be AI.",
+          "cnLiteral": "这个 领域 只是 恰好 是 AI。",
+          "enAlternates": [
+            "The domain simply happens to be AI.",
+            "It's just that the domain is AI."
+          ],
+          "cnAlternates": ["只是领域恰好是 AI。", "只不过恰好领域是 AI。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "Domain knowledge 能明显增强竞争力。",
+          "en": "Domain knowledge is a real advantage.",
+          "enOrder": 0,
+          "enLiteral": "domain knowledge can clearly strengthen competitiveness.",
+          "cnLiteral": "领域 知识 是 一个 真正 的 优势。",
+          "enAlternates": [
+            "Domain knowledge is a genuine advantage.",
+            "Domain knowledge gives you a real edge."
+          ],
+          "cnAlternates": [
+            "领域知识是真正的优势。",
+            "领域知识能显著提升竞争力。"
+          ]
+        },
+        {
+          "cn": "同一种类型里，",
+          "en": "Within a type,",
+          "enOrder": 1,
+          "enLiteral": "same kind type in,",
+          "cnLiteral": "在 一种 类型 之内，",
+          "enAlternates": [
+            "Inside a single type,",
+            "Among people of one type,"
+          ],
+          "cnAlternates": ["在同一类型里，", "在同类型之中，"]
+        },
+        {
+          "cn": "能快速上手并深刻理解某个领域的人更少，",
+          "en": "fewer people can pick up a domain quickly and understand it deeply,",
+          "enOrder": 2,
+          "enLiteral": "can quickly get started and deeply understand a domain's people fewer,",
+          "cnLiteral": "更少 的 人 能 快速 上手 并 深入 理解 一个 领域。",
+          "enAlternates": [
+            "there are fewer people who can quickly pick up a domain and understand it deeply,",
+            "fewer people can quickly learn a domain and grasp it deeply,"
+          ],
+          "cnAlternates": [
+            "能快速上手并深入理解某领域的人更少，",
+            "能迅速掌握并深刻理解一个领域的人比较少，"
+          ]
+        },
+        {
+          "cn": "也更难被替代。",
+          "en": "and they're harder to replace.",
+          "enOrder": 3,
+          "enLiteral": "also harder to be replaced.",
+          "cnLiteral": "而且 他们 更 难 被 取代。",
+          "enAlternates": [
+            "and they are harder to replace.",
+            "and they're tougher to replace."
+          ],
+          "cnAlternates": ["也更难被取代。", "而且他们更难被替代。"]
+        },
+        {
+          "cn": "找一个类型和领域都适合你的岗位，",
+          "en": "in a role that fits both your type and your domain.",
+          "enOrder": 5,
+          "enLiteral": "find a type and domain both suit your post,",
+          "cnLiteral": "在 一个 同时 适合 你的 类型 和 领域 的 岗位 里。",
+          "enAlternates": [
+            "in a job that suits both your type and your domain.",
+            "in a position that fits both your type and your domain."
+          ],
+          "cnAlternates": [
+            "在一个既适合你的类型又适合你的领域的岗位中。",
+            "在类型与领域都契合你的岗位上。"
+          ]
+        },
+        {
+          "cn": "你的 impact 最大。",
+          "en": "Your impact is biggest",
+          "enOrder": 4,
+          "enLiteral": "your impact biggest.",
+          "cnLiteral": "你的 影响 是 最大的。",
+          "enAlternates": [
+            "Your impact is greatest",
+            "You have the most impact"
+          ],
+          "cnAlternates": ["你的影响力最大。", "你能产生最大的影响。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "怎么看",
+          "en": "Reading",
+          "enOrder": 0,
+          "enLiteral": "how to look at",
+          "cnLiteral": "阅读",
+          "enAlternates": ["Understanding", "How to read"],
+          "cnAlternates": ["怎样看待", "如何解读"]
+        },
+        {
+          "cn": "job posting",
+          "en": "a job posting",
+          "enOrder": 1,
+          "enLiteral": "job posting",
+          "cnLiteral": "一个 职位 发布",
+          "enAlternates": ["a job listing", "a job ad"],
+          "cnAlternates": ["招聘启事", "职位发布"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "“Bridge design and engineering” 这样的话",
+          "en": "A line like \"bridge design and engineering\"",
+          "enOrder": 0,
+          "enLiteral": "\"Bridge design and engineering\" such a saying",
+          "cnLiteral": "一句 像 “bridge design and engineering” 这样 的 话",
+          "enAlternates": [
+            "A phrase like \"bridge design and engineering\"",
+            "Something like \"bridge design and engineering\""
+          ],
+          "cnAlternates": [
+            "像“bridge design and engineering”这样的说法",
+            "“Bridge design and engineering”这类话"
+          ]
+        },
+        {
+          "cn": "对三种类型都成立，",
+          "en": "is true of all three types,",
+          "enOrder": 1,
+          "enLiteral": "to three types all hold,",
+          "cnLiteral": "是 对 全部 三 种 类型 都 成立，",
+          "enAlternates": [
+            "holds for all three types,",
+            "applies to all three types,"
+          ],
+          "cnAlternates": ["适用于三种类型，", "对三类都适用，"]
+        },
+        {
+          "cn": "所以它不能帮任何人",
+          "en": "so it doesn't help anyone",
+          "enOrder": 2,
+          "enLiteral": "so it cannot help anyone",
+          "cnLiteral": "所以 它 不能 帮 任何人",
+          "enAlternates": [
+            "so it can't help anybody",
+            "so it is no help to anyone"
+          ],
+          "cnAlternates": ["因此它帮不上任何人", "所以它对谁都没用"]
+        },
+        {
+          "cn": "定位。",
+          "en": "figure out what a role is.",
+          "enOrder": 3,
+          "enLiteral": "position.",
+          "cnLiteral": "弄清 一个 角色 是 什么。",
+          "enAlternates": [
+            "pin down what a role is.",
+            "work out what a role is for."
+          ],
+          "cnAlternates": ["搞清楚一个角色的定位。", "说清楚这个角色是什么。"]
+        },
+        {
+          "cn": "看见一个 design engineer 的 job posting 时，",
+          "en": "When you read a design engineer job posting,",
+          "enOrder": 4,
+          "enLiteral": "when seeing a design engineer's job posting,",
+          "cnLiteral": "当 你 读 一 则 design engineer 的 job posting 时，",
+          "enAlternates": [
+            "Whenever you look at a design engineer job posting,",
+            "As you read a design engineer job posting,"
+          ],
+          "cnAlternates": [
+            "读到一则 design engineer 的 job posting 时，",
+            "看到一个 design engineer 职位发布时，"
+          ]
+        },
+        {
+          "cn": "最好可以找到",
+          "en": "try to find",
+          "enOrder": 5,
+          "enLiteral": "best can find",
+          "cnLiteral": "尝试 去 找到",
+          "enAlternates": ["aim to find", "look for"],
+          "cnAlternates": ["最好能找出", "尽量找到"]
+        },
+        {
+          "cn": "这几个问题的答案：",
+          "en": "answers to these questions:",
+          "enOrder": 6,
+          "enLiteral": "these few questions' answers:",
+          "cnLiteral": "对 这些 问题 的 答案：",
+          "enAlternates": [
+            "the answers to these questions:",
+            "responses to these questions:"
+          ],
+          "cnAlternates": ["这些问题的答案：", "这几道题的答案："]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "主要服务谁：",
+          "en": "Who does it mainly serve:",
+          "enOrder": 0,
+          "enLiteral": "mainly serves who:",
+          "cnLiteral": "它 主要 服务 谁：",
+          "enAlternates": [
+            "Who is it mainly for:",
+            "Whom does it primarily serve:"
+          ],
+          "cnAlternates": ["主要为谁服务：", "主要是给谁用："]
+        },
+        {
+          "cn": "end users、",
+          "en": "end users,",
+          "enOrder": 1,
+          "enLiteral": "end users,",
+          "cnLiteral": "终端 用户、",
+          "enAlternates": ["final users,", "end-users,"],
+          "cnAlternates": ["终端用户、", "最终用户、"]
+        },
+        {
+          "cn": "internal teams，",
+          "en": "internal teams",
+          "enOrder": 2,
+          "enLiteral": "internal teams,",
+          "cnLiteral": "内部 团队，",
+          "enAlternates": ["in-house teams", "internal groups"],
+          "cnAlternates": ["内部团队，", "公司内部团队，"]
+        },
+        {
+          "cn": "还是 brand？",
+          "en": "or the brand?",
+          "enOrder": 3,
+          "enLiteral": "or brand?",
+          "cnLiteral": "或者 品牌？",
+          "enAlternates": ["or the brand itself?", "or branding?"],
+          "cnAlternates": ["还是品牌本身？", "或是品牌？"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "主要产出是什么：",
+          "en": "What does it mainly produce:",
+          "enOrder": 0,
+          "enLiteral": "mainly produces what is:",
+          "cnLiteral": "它 主要 产出 什么：",
+          "enAlternates": [
+            "What is its main output:",
+            "What does it primarily produce:"
+          ],
+          "cnAlternates": ["主要交付的是什么：", "最主要的产出是什么："]
+        },
+        {
+          "cn": "feature、",
+          "en": "features,",
+          "enOrder": 1,
+          "enLiteral": "feature,",
+          "cnLiteral": "功能 特性、",
+          "enAlternates": ["product features,", "functionality,"],
+          "cnAlternates": ["功能特性、", "功能、"]
+        },
+        {
+          "cn": "tooling，",
+          "en": "tooling",
+          "enOrder": 2,
+          "enLiteral": "tooling,",
+          "cnLiteral": "工具链，",
+          "enAlternates": ["developer tools", "internal tools"],
+          "cnAlternates": ["工具开发", "工具类产品"]
+        },
+        {
+          "cn": "还是 brand moments？",
+          "en": "or brand moments?",
+          "enOrder": 3,
+          "enLiteral": "or brand moments?",
+          "cnLiteral": "还是 品牌 时刻？",
+          "enAlternates": [
+            "or branding moments?",
+            "or brand-building moments?"
+          ],
+          "cnAlternates": ["还是品牌时刻？", "或是品牌瞬间？"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "用什么",
+          "en": "How is",
+          "enOrder": 0,
+          "enLiteral": "use what",
+          "cnLiteral": "如何 是",
+          "enAlternates": ["How do you", "By what method is"],
+          "cnAlternates": ["靠什么", "借助什么"]
+        },
+        {
+          "cn": "measure success？",
+          "en": "success measured?",
+          "enOrder": 1,
+          "enLiteral": "measure success?",
+          "cnLiteral": "衡量 成功？",
+          "enAlternates": ["success tracked?", "success evaluated?"],
+          "cnAlternates": ["成功如何衡量？", "成功的衡量？"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "在哪个团队，",
+          "en": "Which team is it on,",
+          "enOrder": 0,
+          "enLiteral": "at which team,",
+          "cnLiteral": "哪个 团队 在，",
+          "enAlternates": ["Which team it sits on,", "What team it's on,"],
+          "cnAlternates": ["哪个团队，", "在哪一个团队里，"]
+        },
+        {
+          "cn": "和谁一起工作？",
+          "en": "and who will you work with?",
+          "enOrder": 1,
+          "enLiteral": "and with whom work?",
+          "cnLiteral": "和 谁 将 与 你 一起 工作？",
+          "enAlternates": [
+            "and who you'll work alongside?",
+            "and who you'd collaborate with?"
+          ],
+          "cnAlternates": ["以及和谁共事？", "还有和谁一起合作？"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "如果一个 job posting",
+          "en": "If a posting",
+          "enOrder": 0,
+          "enLiteral": "if one job posting",
+          "cnLiteral": "如果 一个 职位 发布",
+          "enAlternates": ["If a job posting", "When a posting"],
+          "cnAlternates": ["若某个职位发布", "如果某个招聘启事"]
+        },
+        {
+          "cn": "不能很好地体现这几点，",
+          "en": "doesn't answer these well,",
+          "enOrder": 1,
+          "enLiteral": "not can well embody these few points,",
+          "cnLiteral": "不 能 很 好 地 回答 这些",
+          "enAlternates": [
+            "doesn't address these well,",
+            "doesn't cover these well,"
+          ],
+          "cnAlternates": ["没能很好地覆盖这几点，", "无法很好地回应这几点，"]
+        },
+        {
+          "cn": "hiring manager 和这个公司或 team",
+          "en": "the hiring manager or the team",
+          "enOrder": 2,
+          "enLiteral": "hiring manager and this company or team",
+          "cnLiteral": "这个 招聘 经理 或 团队",
+          "enAlternates": [
+            "the hiring lead or the team",
+            "the hiring manager or the company's team"
+          ],
+          "cnAlternates": [
+            "招聘经理和这家公司或团队",
+            "招人的经理，或这家公司或团队"
+          ]
+        },
+        {
+          "cn": "可能还没想清楚",
+          "en": "may not have figured out",
+          "enOrder": 3,
+          "enLiteral": "maybe still not thought clearly",
+          "cnLiteral": "可能 还 没有 想 清楚",
+          "enAlternates": [
+            "may not yet have worked out",
+            "might not have settled"
+          ],
+          "cnAlternates": ["或许还没理清", "可能尚未想明白"]
+        },
+        {
+          "cn": "这个 role 的定位。",
+          "en": "what the role is yet.",
+          "enOrder": 4,
+          "enLiteral": "this role's position.",
+          "cnLiteral": "这个 role 是 什么 还。",
+          "enAlternates": [
+            "what the role actually is yet.",
+            "what the role is supposed to be yet."
+          ],
+          "cnAlternates": ["这个角色到底是什么。", "这一职位究竟怎样定义。"]
+        },
+        {
+          "cn": "这不是 red flag，",
+          "en": "That's not a red flag.",
+          "enOrder": 5,
+          "enLiteral": "this is not red flag,",
+          "cnLiteral": "那 不是 一个 红色 警示。",
+          "enAlternates": [
+            "This isn't a red flag.",
+            "That doesn't mean a red flag."
+          ],
+          "cnAlternates": ["这并不是警示信号，", "这不算红旗，"]
+        },
+        {
+          "cn": "你也可以",
+          "en": "You can",
+          "enOrder": 6,
+          "enLiteral": "you also can",
+          "cnLiteral": "你 可以",
+          "enAlternates": ["You're also able to", "You could"],
+          "cnAlternates": ["你也能", "你还可以"]
+        },
+        {
+          "cn": "在面试里",
+          "en": "in the interview to figure it out together,",
+          "enOrder": 8,
+          "enLiteral": "in the interview",
+          "cnLiteral": "在 面试 里 来 弄清 楚，",
+          "enAlternates": [
+            "during the interview, to figure it out together,",
+            "in the interview, to sort it out together,"
+          ],
+          "cnAlternates": ["在面试中一起弄清楚，", "在面试里一起搞清楚，"]
+        },
+        {
+          "cn": "直接问这些问题，",
+          "en": "ask these questions",
+          "enOrder": 7,
+          "enLiteral": "directly ask these questions,",
+          "cnLiteral": "问 这些 问题，",
+          "enAlternates": [
+            "ask these questions directly",
+            "put these questions directly"
+          ],
+          "cnAlternates": ["直接提出这些问题，", "当面把这些问题问出来，"]
+        },
+        {
+          "cn": "但要确定自己",
+          "en": "just make sure you're",
+          "enOrder": 9,
+          "enLiteral": "but must make sure self",
+          "cnLiteral": "只 要 确保 你 是",
+          "enAlternates": ["but just be sure you're", "only make sure you're"],
+          "cnAlternates": ["只是要确认自己", "不过要确保自己"]
+        },
+        {
+          "cn": "能不能接受一些不确定性。",
+          "en": "comfortable with some uncertainty.",
+          "enOrder": 10,
+          "enLiteral": "can or cannot accept some uncertainty.",
+          "cnLiteral": "舒适 地 对待 一些 不确定性。",
+          "enAlternates": [
+            "okay with some uncertainty.",
+            "at ease with some uncertainty."
+          ],
+          "cnAlternates": [
+            "能否接受一些不确定性。",
+            "是否能接受一定的不确定性。"
+          ]
+        }
+      ]
+    }
+  ]
+}

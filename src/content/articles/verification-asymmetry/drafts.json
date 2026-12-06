@@ -1,0 +1,2928 @@
+{
+  "blocks": [
+    {
+      "chunks": [
+        {
+          "cn": "验证的不对称性",
+          "en": "Verification asymmetry",
+          "enOrder": 0,
+          "enLiteral": "verification of asymmetry",
+          "cnLiteral": "验证 的 不对称 性",
+          "enAlternates": [
+            "The asymmetry of verification",
+            "Asymmetry in verification"
+          ],
+          "cnAlternates": ["验证上的不对称", "验证与做之间的不对称"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "我的第一份工作是",
+          "en": "My first job was",
+          "enOrder": 0,
+          "enLiteral": "my first job is",
+          "cnLiteral": "我 的 第一 份 工作 是",
+          "enAlternates": ["My first role was", "The first job I had was"],
+          "cnAlternates": ["我第一份工作是", "我最早的工作是"]
+        },
+        {
+          "cn": "给好几款 3D 打印机",
+          "en": "for a few 3D printers.",
+          "enOrder": 2,
+          "enLiteral": "for several kinds of 3D printer",
+          "cnLiteral": "给 几 款 3D 打印机。",
+          "enAlternates": [
+            "for several 3D printers.",
+            "for a handful of 3D printers."
+          ],
+          "cnAlternates": ["给几款 3D 打印机", "为好几款 3D 打印机"]
+        },
+        {
+          "cn": "设计界面。",
+          "en": "designing the UI",
+          "enOrder": 1,
+          "enLiteral": "design interface.",
+          "cnLiteral": "设计 界面",
+          "enAlternates": [
+            "designing the user interface",
+            "doing the UI design"
+          ],
+          "cnAlternates": ["做界面设计", "设计用户界面"]
+        },
+        {
+          "cn": "每一版设计、每一次迭代，",
+          "en": "every version and every iteration",
+          "enOrder": 4,
+          "enLiteral": "every one version design, every one iteration,",
+          "cnLiteral": "每 一 版 和 每 一 次 迭代",
+          "enAlternates": [
+            "each version and each iteration",
+            "every single version and iteration"
+          ],
+          "cnAlternates": ["每个版本和每次迭代", "每一版、每一轮迭代"]
+        },
+        {
+          "cn": "我都会发",
+          "en": "I shared",
+          "enOrder": 3,
+          "enLiteral": "I all will send",
+          "cnLiteral": "我 分享 了",
+          "enAlternates": ["I passed on", "I'd share"],
+          "cnAlternates": ["我总会拿给", "我每次都会发"]
+        },
+        {
+          "cn": "给团队看。",
+          "en": "with the team.",
+          "enOrder": 5,
+          "enLiteral": "give team look.",
+          "cnLiteral": "与 团队 一起",
+          "enAlternates": ["with my team.", "for the team to see."],
+          "cnAlternates": ["拿给团队看。", "给团队过目。"]
+        },
+        {
+          "cn": "可那时没有办法",
+          "en": "But there was no way",
+          "enOrder": 6,
+          "enLiteral": "but that time had no way",
+          "cnLiteral": "但 那时 有 没有 办法",
+          "enAlternates": [
+            "But back then there was no way",
+            "But there was simply no way"
+          ],
+          "cnAlternates": ["可那时无法", "但那时没有办法"]
+        },
+        {
+          "cn": "把这些界面装进真机，",
+          "en": "to put those screens on the actual machines,",
+          "enOrder": 7,
+          "enLiteral": "put these interfaces install into real machines,",
+          "cnLiteral": "把 那些 屏幕 放 到 实际 的 机器 上，",
+          "enAlternates": [
+            "to load those screens onto real machines,",
+            "to get those screens onto the actual hardware,"
+          ],
+          "cnAlternates": [
+            "把这些界面放到真机上，",
+            "把这些界面装到真实设备里，"
+          ]
+        },
+        {
+          "cn": "没人能真的用上它们，",
+          "en": "so nobody could use them.",
+          "enOrder": 8,
+          "enLiteral": "no one can really use them,",
+          "cnLiteral": "所以 没有人 能 用 它们。",
+          "enAlternates": [
+            "so no one could actually use them.",
+            "meaning nobody could use them."
+          ],
+          "cnAlternates": ["所以没人真的能用它们", "因此没人能用上它们。"]
+        },
+        {
+          "cn": "大家只能对着静态的 Figma screen",
+          "en": "People looked at static Figma screens,",
+          "enOrder": 9,
+          "enLiteral": "everyone only can face static Figma screen",
+          "cnLiteral": "人们 看着 静态 的 Figma 屏幕，",
+          "enAlternates": [
+            "People could only look at static Figma screens,",
+            "Everyone could only stare at static Figma screens,"
+          ],
+          "cnAlternates": [
+            "大家只能对着静态的 Figma 屏幕",
+            "大家只能盯着静态的 Figma screen"
+          ]
+        },
+        {
+          "cn": "想象，",
+          "en": "imagined the rest,",
+          "enOrder": 10,
+          "enLiteral": "imagine,",
+          "cnLiteral": "想象 剩下的 部分，",
+          "enAlternates": ["imagining the rest,", "and pictured the rest,"],
+          "cnAlternates": ["自行想象，", "脑补，"]
+        },
+        {
+          "cn": "给我一些简单的意见。",
+          "en": "and gave me some light feedback.",
+          "enOrder": 11,
+          "enLiteral": "give me some simple opinions.",
+          "cnLiteral": "并 给 我 一些 轻 的 反馈。",
+          "enAlternates": [
+            "and offered me some light feedback.",
+            "and gave me a little casual feedback."
+          ],
+          "cnAlternates": ["并给了我一些简单的反馈。", "给了我一些轻量的意见。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "后来",
+          "en": "Later,",
+          "enOrder": 0,
+          "enLiteral": "after / later",
+          "cnLiteral": "之后，",
+          "enAlternates": ["Later on,", "After that,"],
+          "cnAlternates": ["之后", "随后"]
+        },
+        {
+          "cn": "工程师把界面逐步实现出来，",
+          "en": "as engineers built the UI piece by piece,",
+          "enOrder": 1,
+          "enLiteral": "engineers BA interface gradually realize out,",
+          "cnLiteral": "随着 工程师 一块 一块 地 把 UI 做 出来，",
+          "enAlternates": [
+            "as engineers gradually built the UI,",
+            "while engineers built out the UI bit by bit,"
+          ],
+          "cnAlternates": [
+            "随着工程师把界面一步步做出来，",
+            "工程师逐步把界面做出来，"
+          ]
+        },
+        {
+          "cn": "我才发现",
+          "en": "I started to see that",
+          "enOrder": 2,
+          "enLiteral": "I only discover",
+          "cnLiteral": "我 开始 看到 说",
+          "enAlternates": [
+            "I began to notice that",
+            "I started to realize that"
+          ],
+          "cnAlternates": ["我这才发现", "我这才意识到"]
+        },
+        {
+          "cn": "有些设计的用户体验并不好，",
+          "en": "some of my designs didn't work well for users,",
+          "enOrder": 3,
+          "enLiteral": "some design's user experience not good,",
+          "cnLiteral": "我 的 一些 设计 对 用户 不 太 好 用，",
+          "enAlternates": [
+            "some of my designs were not great for users,",
+            "some designs didn't serve users well,"
+          ],
+          "cnAlternates": ["有些设计用户体验不佳，", "有些设计对用户不够友好，"]
+        },
+        {
+          "cn": "有些本可以更好。",
+          "en": "and others could have been better.",
+          "enOrder": 4,
+          "enLiteral": "some originally could be better.",
+          "cnLiteral": "其他 本 可以 更 好。",
+          "enAlternates": [
+            "and others could've been better.",
+            "while others might have been better."
+          ],
+          "cnAlternates": ["另一些本来可以更好。", "还有些本可以做得更好。"]
+        },
+        {
+          "cn": "可这些问题我",
+          "en": "I hadn't seen any of it",
+          "enOrder": 5,
+          "enLiteral": "but these problems I",
+          "cnLiteral": "我 没有 看到 任何 这些",
+          "enAlternates": [
+            "I hadn't spotted any of this",
+            "none of this had shown up for me"
+          ],
+          "cnAlternates": ["但这些问题我", "可这些问题我当时"]
+        },
+        {
+          "cn": "在设计阶段",
+          "en": "while designing.",
+          "enOrder": 7,
+          "enLiteral": "at design stage",
+          "cnLiteral": "在 设计 阶段",
+          "enAlternates": ["during the design stage", "while I was designing"],
+          "cnAlternates": ["设计时", "在设计的时候"]
+        },
+        {
+          "cn": "都没有预见。",
+          "en": "coming",
+          "enOrder": 6,
+          "enLiteral": "all did not foresee.",
+          "cnLiteral": "预见 到",
+          "enAlternates": ["on the way", "showing up"],
+          "cnAlternates": ["都没预见到。", "全都没有预料到。"]
+        },
+        {
+          "cn": "没人能告诉我，",
+          "en": "Nobody could have told me,",
+          "enOrder": 8,
+          "enLiteral": "no one could tell me,",
+          "cnLiteral": "没有 人 能 告诉 我",
+          "enAlternates": [
+            "No one could have warned me,",
+            "Nobody could've said anything to me,"
+          ],
+          "cnAlternates": ["没有人能告诉我，", "没人能提醒我，"]
+        },
+        {
+          "cn": "我自己也没法验证，",
+          "en": "and I had no way to verify it myself.",
+          "enOrder": 9,
+          "enLiteral": "I myself also cannot verify,",
+          "cnLiteral": "而 我 自己 也 没有 办法 验证。",
+          "enAlternates": [
+            "and I couldn't check it myself.",
+            "and I had no means of checking it myself."
+          ],
+          "cnAlternates": ["我自己也无法验证，", "我自己也没办法去验证，"]
+        },
+        {
+          "cn": "而到了那时，",
+          "en": "By then,",
+          "enOrder": 10,
+          "enLiteral": "but arrived that time,",
+          "cnLiteral": "到 那 时",
+          "enAlternates": ["By that point,", "At that stage,"],
+          "cnAlternates": ["到了那时，", "等到那时，"]
+        },
+        {
+          "cn": "再重新设计和改动的成本已经非常高了。",
+          "en": "redesigning was expensive.",
+          "enOrder": 11,
+          "enLiteral": "again redesign and modify's cost already very high.",
+          "cnLiteral": "重新 设计 变得 非常 昂贵。",
+          "enAlternates": [
+            "redoing the design was costly.",
+            "a redesign had become very expensive."
+          ],
+          "cnAlternates": [
+            "重新设计的代价已经很高了。",
+            "重新改设计的成本已经很高。"
+          ]
+        },
+        {
+          "cn": "设计我都做得出来，",
+          "en": "I could make the designs.",
+          "enOrder": 12,
+          "enLiteral": "design I all can make out,",
+          "cnLiteral": "我 能 做出 设计。",
+          "enAlternates": [
+            "I was able to produce the designs.",
+            "I could come up with the designs."
+          ],
+          "cnAlternates": ["设计本身我都做得出，", "设计我都能做出来，"]
+        },
+        {
+          "cn": "可我没办法知道它好不好，",
+          "en": "I just couldn't tell if they were good,",
+          "enOrder": 13,
+          "enLiteral": "but I no way know it good not good,",
+          "cnLiteral": "但 我 只是 无法 判断 它们 好 不 好，",
+          "enAlternates": [
+            "but I had no way of knowing whether they were good,",
+            "but I couldn't tell whether they were any good,"
+          ],
+          "cnAlternates": ["可我无从知道它好不好，", "但我没法判断好不好，"]
+        },
+        {
+          "cn": "也就很难进步。",
+          "en": "so it was hard to get better.",
+          "enOrder": 14,
+          "enLiteral": "thus very hard to progress.",
+          "cnLiteral": "所以 很 难 变得 更 好。",
+          "enAlternates": [
+            "so getting better was hard.",
+            "which made improving hard."
+          ],
+          "cnAlternates": ["因此很难进步。", "于是很难进步。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "那时",
+          "en": "At the time",
+          "enOrder": 0,
+          "enLiteral": "that time",
+          "cnLiteral": "在 当时",
+          "enAlternates": ["Back then", "At that time"],
+          "cnAlternates": ["那会儿", "当时"]
+        },
+        {
+          "cn": "我以为是自己经验不够。",
+          "en": "I thought I just lacked experience.",
+          "enOrder": 1,
+          "enLiteral": "I thought is self experience not enough.",
+          "cnLiteral": "我 以为 只是 缺乏 经验。",
+          "enAlternates": [
+            "I figured I simply lacked experience.",
+            "I assumed I just didn't have enough experience."
+          ],
+          "cnAlternates": ["我以为是自己经验太少。", "我以为只是自己经验不足。"]
+        },
+        {
+          "cn": "后来",
+          "en": "Then",
+          "enOrder": 2,
+          "enLiteral": "later",
+          "cnLiteral": "然后",
+          "enAlternates": ["Later", "After that"],
+          "cnAlternates": ["之后", "随后"]
+        },
+        {
+          "cn": "我自己也开始写代码，",
+          "en": "I started writing code myself,",
+          "enOrder": 3,
+          "enLiteral": "I myself also start write code,",
+          "cnLiteral": "我 开始 自己 写 代码，",
+          "enAlternates": [
+            "I began coding myself,",
+            "I took up writing code myself,"
+          ],
+          "cnAlternates": ["我也开始亲自写代码，", "我自己也开始写程序，"]
+        },
+        {
+          "cn": "才发现软件工程师很少有这个烦恼。",
+          "en": "and noticed that software engineers rarely have this problem.",
+          "enOrder": 4,
+          "enLiteral": "only discover software engineer rarely have this trouble.",
+          "cnLiteral": "才 注意到 软件 工程师 很少 有 这个 烦恼。",
+          "enAlternates": [
+            "and realized software engineers rarely deal with this.",
+            "and saw that software engineers seldom run into this problem."
+          ],
+          "cnAlternates": [
+            "这才发现软件工程师很少有这种烦恼。",
+            "才意识到软件工程师很少遇到这个问题。"
+          ]
+        },
+        {
+          "cn": "一个功能可能要写一周，",
+          "en": "A feature might take a week to build,",
+          "enOrder": 5,
+          "enLiteral": "one feature may need write one week,",
+          "cnLiteral": "一个 功能 可能 需要 花 一 周 来 做，",
+          "enAlternates": [
+            "One feature could take a week to write,",
+            "A single feature may need a week of work,"
+          ],
+          "cnAlternates": [
+            "一个功能可能得写上一周，",
+            "做一个功能或许要花一周，"
+          ]
+        },
+        {
+          "cn": "测试跑几分钟就能告诉你它能不能用，",
+          "en": "but tests tell you in minutes whether it works,",
+          "enOrder": 6,
+          "enLiteral": "test run few minutes can tell you it can not can use,",
+          "cnLiteral": "但 测试 几 分钟 就 能 告诉 你 它 是否 能 用，",
+          "enAlternates": [
+            "but tests can tell you within minutes whether it works,",
+            "but a test run tells you in a few minutes if it works,"
+          ],
+          "cnAlternates": [
+            "测试几分钟内就能告诉你能不能用，",
+            "但跑个测试几分钟就知道它能不能用，"
+          ]
+        },
+        {
+          "cn": "而且随时随地都能跑",
+          "en": "and you can run them whenever you want.",
+          "enOrder": 7,
+          "enLiteral": "and anytime anywhere all can run",
+          "cnLiteral": "而且 你 想 什么 时候 跑 就 什么 时候 跑。",
+          "enAlternates": [
+            "and you can run them anytime, anywhere",
+            "and they can run whenever you like"
+          ],
+          "cnAlternates": ["而且随时随地都能运行", "并且任何时候都能跑"]
+        },
+        {
+          "cn": "（如果是 test-driven 的开发方式，",
+          "en": "With test-driven development,",
+          "enOrder": 8,
+          "enLiteral": "(if is test-driven 's development approach,",
+          "cnLiteral": "使用 测试 驱动 开发 时，",
+          "enAlternates": [
+            "In test-driven development,",
+            "Under test-driven development,"
+          ],
+          "cnAlternates": ["如果是测试驱动开发，", "若采用测试驱动的开发方式，"]
+        },
+        {
+          "cn": "甚至一开始就有了清晰的测试目标）。",
+          "en": "you even start with a clear target.",
+          "enOrder": 9,
+          "enLiteral": "even from start already have clear test goal.",
+          "cnLiteral": "你 甚至 一开始 就 有 一个 清晰 的 目标。",
+          "enAlternates": [
+            "you even begin with a clear test target.",
+            "you can even start from a clear goal."
+          ],
+          "cnAlternates": [
+            "甚至一开始就有清晰的测试目标。",
+            "甚至从一开始就有明确的测试目标。"
+          ]
+        },
+        {
+          "cn": "所以他们可以不断改进成果，",
+          "en": "So engineers keep improving their work,",
+          "enOrder": 10,
+          "enLiteral": "so they can continually improve results,",
+          "cnLiteral": "所以 工程师 不断 改进 他们 的 工作，",
+          "enAlternates": [
+            "So engineers keep refining their work,",
+            "So engineers can keep making their work better,"
+          ],
+          "cnAlternates": [
+            "所以工程师可以持续改进成果，",
+            "因此他们能不断改进自己的成果，"
+          ]
+        },
+        {
+          "cn": "也不断提升自己。",
+          "en": "and themselves along the way.",
+          "enOrder": 11,
+          "enLiteral": "also continually improve self.",
+          "cnLiteral": "也 在 过程 中 提升 他们 自己。",
+          "enAlternates": [
+            "and themselves as they go.",
+            "and themselves in the process."
+          ],
+          "cnAlternates": ["同时也不断提升自己。", "也在提升自己。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "在软件工程里，",
+          "en": "In software engineering,",
+          "enOrder": 0,
+          "enLiteral": "at software engineering inside,",
+          "cnLiteral": "在 软件 工程 里，",
+          "enAlternates": [
+            "In software engineering",
+            "Within software engineering,"
+          ],
+          "cnAlternates": ["在软件工程领域，", "软件工程里，"]
+        },
+        {
+          "cn": "验证往往比做出来容易。",
+          "en": "verifying is often easier than building.",
+          "enOrder": 1,
+          "enLiteral": "verify often more than make out easy.",
+          "cnLiteral": "验证 往往 比 做 出来 更 容易。",
+          "enAlternates": [
+            "checking is often easier than building.",
+            "verification is usually easier than building."
+          ],
+          "cnAlternates": ["验证往往比构建容易。", "核对往往比做出来省事。"]
+        },
+        {
+          "cn": "设计常常反过来，",
+          "en": "Design often works the other way:",
+          "enOrder": 2,
+          "enLiteral": "design often reversed,",
+          "cnLiteral": "设计 往往 恰恰 相反：",
+          "enAlternates": [
+            "Design usually goes the other way:",
+            "Design, though, often runs the opposite way:"
+          ],
+          "cnAlternates": ["设计常常是反过来的，", "设计往往相反，"]
+        },
+        {
+          "cn": "做出来不难，",
+          "en": "making something is easy",
+          "enOrder": 3,
+          "enLiteral": "make out not hard,",
+          "cnLiteral": "做 某物 是 容易 的",
+          "enAlternates": [
+            "producing something is easy",
+            "making a thing is simple"
+          ],
+          "cnAlternates": ["做出来并不难，", "做成不难，"]
+        },
+        {
+          "cn": "难的是知道它好不好。",
+          "en": "compared to knowing whether it's good.",
+          "enOrder": 4,
+          "enLiteral": "hard is know it good not good.",
+          "cnLiteral": "相比 于 知道 它 好 不 好。",
+          "enAlternates": [
+            "compared with knowing if it's any good.",
+            "versus knowing whether it's good."
+          ],
+          "cnAlternates": ["难的却是知道它好不好。", "难在于判断它好不好。"]
+        },
+        {
+          "cn": "我把这叫作",
+          "en": "I call this",
+          "enOrder": 5,
+          "enLiteral": "I BA this call as",
+          "cnLiteral": "我 称 这 为",
+          "enAlternates": ["I refer to this as", "I'd name this"],
+          "cnAlternates": ["我把它叫作", "我把这称作"]
+        },
+        {
+          "cn": "验证的不对称性。",
+          "en": "verification asymmetry.",
+          "enOrder": 6,
+          "enLiteral": "verification's asymmetry.",
+          "cnLiteral": "验证 的 不对称 性。",
+          "enAlternates": [
+            "the asymmetry of verification.",
+            "an asymmetry in verification."
+          ],
+          "cnAlternates": ["验证上的不对称", "验证与做出之间的不对称"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "拿两个极端来说：",
+          "en": "Take two extremes.",
+          "enOrder": 0,
+          "enLiteral": "take two extremes to say:",
+          "cnLiteral": "拿 两 个 极端 来 说：",
+          "enAlternates": [
+            "Consider two extremes.",
+            "Let's look at two extremes."
+          ],
+          "cnAlternates": ["拿两个极端举例：", "先看两个极端："]
+        },
+        {
+          "cn": "Login page 做起来容易，",
+          "en": "A login page is easy to make",
+          "enOrder": 1,
+          "enLiteral": "Login page make up easy,",
+          "cnLiteral": "一个 登录 页面 是 容易 做 的",
+          "enAlternates": [
+            "A login screen is easy to build",
+            "Login pages are easy to make"
+          ],
+          "cnAlternates": ["登录页做起来容易，", "登录页面很好做，"]
+        },
+        {
+          "cn": "验证也容易，",
+          "en": "and easy to verify.",
+          "enOrder": 2,
+          "enLiteral": "verify also easy,",
+          "cnLiteral": "也 容易 验证。",
+          "enAlternates": ["and easy to check.", "and simple to verify."],
+          "cnAlternates": ["验证也简单，", "验证起来也容易，"]
+        },
+        {
+          "cn": "用户要么能登录，要么不能，",
+          "en": "People can either log in or they can't,",
+          "enOrder": 3,
+          "enLiteral": "users either can log in, or cannot,",
+          "cnLiteral": "人们 要么 能 登录， 要么 不能，",
+          "enAlternates": [
+            "Users either get in or they don't,",
+            "People either manage to log in or they don't,"
+          ],
+          "cnAlternates": [
+            "用户要么登得上，要么登不上，",
+            "用户要么能进去，要么进不去，"
+          ]
+        },
+        {
+          "cn": "我们也清楚该看哪些 analytics，",
+          "en": "and we know which analytics to watch",
+          "enOrder": 4,
+          "enLiteral": "we also clear should look which analytics,",
+          "cnLiteral": "我们 也 知道 要 看 哪些 analytics",
+          "enAlternates": [
+            "and we know which analytics to track",
+            "and we know which analytics we should check"
+          ],
+          "cnAlternates": [
+            "我们也清楚该看哪些分析数据，",
+            "我们也清楚要盯哪些 analytics，"
+          ]
+        },
+        {
+          "cn": "通过用户行为确认它是否有效。",
+          "en": "to confirm it works.",
+          "enOrder": 5,
+          "enLiteral": "through user behavior confirm it whether effective.",
+          "cnLiteral": "以 确认 它 有效 的 方式",
+          "enAlternates": [
+            "to verify that it's working.",
+            "to check that it works."
+          ],
+          "cnAlternates": [
+            "靠用户行为确认它有没有效果。",
+            "通过用户行为来确认它是否有效。"
+          ]
+        },
+        {
+          "cn": "Landing page 两样都难，",
+          "en": "A landing page is hard on both counts.",
+          "enOrder": 6,
+          "enLiteral": "Landing page both aspects difficult,",
+          "cnLiteral": "一个 落地页 是 两方面 都 难。",
+          "enAlternates": [
+            "A landing page is hard in both respects.",
+            "A landing page is difficult either way."
+          ],
+          "cnAlternates": ["落地页两样都难，", "落地页两方面都难，"]
+        },
+        {
+          "cn": "它需要很强的 creativity，",
+          "en": "It takes real creativity,",
+          "enOrder": 7,
+          "enLiteral": "it needs very strong creativity,",
+          "cnLiteral": "它 需要 真正 的 creativity，",
+          "enAlternates": [
+            "It demands real creativity,",
+            "It requires genuine creativity,"
+          ],
+          "cnAlternates": ["它需要很强的创造力，", "它很需要创意，"]
+        },
+        {
+          "cn": "而成不成功",
+          "en": "and whether it works",
+          "enOrder": 8,
+          "enLiteral": "and succeed or not succeed",
+          "cnLiteral": "而 是否 有效",
+          "enAlternates": [
+            "and whether it succeeds",
+            "and whether it pays off"
+          ],
+          "cnAlternates": ["而成功与否", "而它是否奏效"]
+        },
+        {
+          "cn": "要过不少时间才能",
+          "en": "after a while,",
+          "enOrder": 10,
+          "enLiteral": "must pass many time only can",
+          "cnLiteral": "在 一段 时间 之后，",
+          "enAlternates": ["only after some time,", "after a good while,"],
+          "cnAlternates": ["要等不少时间才能", "得过一阵子才能"]
+        },
+        {
+          "cn": "从数据里看出来，",
+          "en": "only shows in the data",
+          "enOrder": 9,
+          "enLiteral": "from data inside see out,",
+          "cnLiteral": "只 在 数据 里 显现",
+          "enAlternates": [
+            "only shows up in the data",
+            "is only visible in the data"
+          ],
+          "cnAlternates": ["只能从数据里看出来", "只有从数据里才看得出来"]
+        },
+        {
+          "cn": "数据里又搅着各种其他因素，",
+          "en": "tangled with so many other factors",
+          "enOrder": 11,
+          "enLiteral": "data inside also mixed various other factors,",
+          "cnLiteral": "和 那么 多 其他 因素 缠 在 一起",
+          "enAlternates": [
+            "tangled up with so many other factors",
+            "mixed in with so many other factors"
+          ],
+          "cnAlternates": [
+            "数据里又混着各种其他因素，",
+            "数据还掺杂着各种别的因素，"
+          ]
+        },
+        {
+          "cn": "很难准确归因。",
+          "en": "that it's hard to attribute.",
+          "enOrder": 12,
+          "enLiteral": "very hard accurately attribute.",
+          "cnLiteral": "那 就 很难 准确 归因。",
+          "enAlternates": [
+            "that it's difficult to pin down.",
+            "so it's hard to attribute accurately."
+          ],
+          "cnAlternates": ["难以准确归因。", "归因很难精确。"]
+        },
+        {
+          "cn": "大部分设计工作",
+          "en": "Most design work",
+          "enOrder": 13,
+          "enLiteral": "most design work",
+          "cnLiteral": "大多数 设计 工作",
+          "enAlternates": [
+            "Most of the design work",
+            "The bulk of design work"
+          ],
+          "cnAlternates": ["大部分的设计工作", "多数设计工作"]
+        },
+        {
+          "cn": "落在两者之间，",
+          "en": "sits somewhere in between,",
+          "enOrder": 14,
+          "enLiteral": "falls in two between,",
+          "cnLiteral": "位于 两者 之间 某处，",
+          "enAlternates": [
+            "falls somewhere in between,",
+            "lands somewhere in the middle,"
+          ],
+          "cnAlternates": ["处在两者之间，", "位于两者中间，"]
+        },
+        {
+          "cn": "但大都偏向同一边：",
+          "en": "but leans the same way:",
+          "enOrder": 15,
+          "enLiteral": "but mostly lean toward same side:",
+          "cnLiteral": "但 大多 都 偏向 同 一 边：",
+          "enAlternates": [
+            "but tends to lean the same direction:",
+            "but mostly tilts the same way:"
+          ],
+          "cnAlternates": ["但大多偏向同一侧：", "不过大多偏向同一边："]
+        },
+        {
+          "cn": "验证",
+          "en": "verifying",
+          "enOrder": 16,
+          "enLiteral": "verify",
+          "cnLiteral": "验证",
+          "enAlternates": ["Verification", "Checking"],
+          "cnAlternates": ["核实", "检验"]
+        },
+        {
+          "cn": "比做出来",
+          "en": "than making.",
+          "enOrder": 19,
+          "enLiteral": "than make out",
+          "cnLiteral": "比 制作",
+          "enAlternates": ["than to build it", "than the making"],
+          "cnAlternates": ["比起做出来", "比做出来"]
+        },
+        {
+          "cn": "更难，",
+          "en": "takes more effort",
+          "enOrder": 17,
+          "enLiteral": "more difficult,",
+          "cnLiteral": "需要 更 多 的 精力",
+          "enAlternates": ["requires more effort", "demands more effort"],
+          "cnAlternates": ["更费劲，", "难度更大，"]
+        },
+        {
+          "cn": "也更耗时间。",
+          "en": "and more time",
+          "enOrder": 18,
+          "enLiteral": "also more consume time.",
+          "cnLiteral": "也 需要 更 多 时间。",
+          "enAlternates": ["and takes more time", "and more time spent"],
+          "cnAlternates": ["也更费时间。", "耗时也更长。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "为什么",
+          "en": "Why",
+          "enOrder": 0,
+          "enLiteral": "why",
+          "cnLiteral": "为什么",
+          "enAlternates": ["Why is it that", "How come"],
+          "cnAlternates": ["为何", "怎么"]
+        },
+        {
+          "cn": "design review",
+          "en": "design reviews",
+          "enOrder": 1,
+          "enLiteral": "design review",
+          "cnLiteral": "设计 评审",
+          "enAlternates": ["design critiques", "design review meetings"],
+          "cnAlternates": ["设计评审", "设计审阅"]
+        },
+        {
+          "cn": "总在绕圈",
+          "en": "go in circles",
+          "enOrder": 2,
+          "enLiteral": "always in circling.",
+          "cnLiteral": "总是 在 绕圈子",
+          "enAlternates": ["keep going around in circles", "loop endlessly"],
+          "cnAlternates": ["总是原地打转", "一直在兜圈子"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "这种不对称",
+          "en": "of this asymmetry",
+          "enOrder": 1,
+          "enLiteral": "this asymmetry",
+          "cnLiteral": "这个 不对称",
+          "enAlternates": ["from this imbalance", "of this imbalance"],
+          "cnAlternates": ["这种不对等", "这种失衡"]
+        },
+        {
+          "cn": "最直接的后果，",
+          "en": "The most direct cost",
+          "enOrder": 0,
+          "enLiteral": "most direct's consequence,",
+          "cnLiteral": "最 直接 的 代价",
+          "enAlternates": [
+            "The most immediate cost",
+            "The most direct consequence"
+          ],
+          "cnAlternates": ["最直接的代价，", "最直接的结果，"]
+        },
+        {
+          "cn": "就是 design review",
+          "en": "is the design review.",
+          "enOrder": 2,
+          "enLiteral": "is design review",
+          "cnLiteral": "是 设计 评审",
+          "enAlternates": ["is the design review", "is design review"],
+          "cnAlternates": ["就是设计评审", "就是 design review 环节"]
+        },
+        {
+          "cn": "效率低、",
+          "en": "Reviews are slow,",
+          "enOrder": 3,
+          "enLiteral": "efficiency low,",
+          "cnLiteral": "评审 是 慢 的",
+          "enAlternates": ["Reviews drag,", "Reviews are sluggish,"],
+          "cnAlternates": ["效率很低、", "效率不高、"]
+        },
+        {
+          "cn": "质量差。",
+          "en": "and they rarely produce good decisions.",
+          "enOrder": 4,
+          "enLiteral": "quality poor.",
+          "cnLiteral": "而且 它们 很少 产生 好 的 决定",
+          "enAlternates": [
+            "and rarely yield good decisions.",
+            "and they seldom lead to good calls."
+          ],
+          "cnAlternates": ["质量也差。", "质量不高。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "大家看着",
+          "en": "Everyone looks at",
+          "enOrder": 0,
+          "enLiteral": "everyone look at",
+          "cnLiteral": "大家 看 着",
+          "enAlternates": ["Everybody looks at", "All of them look at"],
+          "cnAlternates": ["大家 盯着", "人们 看着"]
+        },
+        {
+          "cn": "静态的 screen 或者简单的 prototype，",
+          "en": "static screens or a simple prototype",
+          "enOrder": 1,
+          "enLiteral": "static of screen or simple of prototype,",
+          "cnLiteral": "静态的 screens 或者 一个 简单的 prototype",
+          "enAlternates": [
+            "a static screen or a basic prototype",
+            "static mockups or a simple prototype"
+          ],
+          "cnAlternates": ["静态的屏幕或简单原型", "静态界面或简单的原型"]
+        },
+        {
+          "cn": "想象",
+          "en": "and imagines",
+          "enOrder": 2,
+          "enLiteral": "imagine",
+          "cnLiteral": "并且 想象",
+          "enAlternates": ["and pictures", "and envisions"],
+          "cnAlternates": ["构想", "设想"]
+        },
+        {
+          "cn": "用起来",
+          "en": "to use.",
+          "enOrder": 4,
+          "enLiteral": "use-up-come",
+          "cnLiteral": "去 用",
+          "enAlternates": ["to use it", "using it"],
+          "cnAlternates": ["使用时", "用的时候"]
+        },
+        {
+          "cn": "会是什么感觉。",
+          "en": "what it would feel like",
+          "enOrder": 3,
+          "enLiteral": "would be what feeling.",
+          "cnLiteral": "会 是 什么 感觉",
+          "enAlternates": [
+            "how it would feel",
+            "what the experience would be like"
+          ],
+          "cnAlternates": ["会是怎样的感受", "会有什么样的体验"]
+        },
+        {
+          "cn": "每个人想象的都不一样，",
+          "en": "Each person imagines something different.",
+          "enOrder": 5,
+          "enLiteral": "each person imagine's all not same,",
+          "cnLiteral": "每个 人 想象 的 都 不 一样",
+          "enAlternates": [
+            "Everyone pictures it differently.",
+            "Each one imagines it differently."
+          ],
+          "cnAlternates": ["每个人想的都不同", "人人想象各不相同"]
+        },
+        {
+          "cn": "每个人都能讲出自己的道理，",
+          "en": "Everyone can explain their reasoning,",
+          "enOrder": 6,
+          "enLiteral": "each person all can speak out self's reasoning,",
+          "cnLiteral": "每个人 都 能 解释 他们的 理由",
+          "enAlternates": [
+            "everyone can justify their view,",
+            "everybody can argue their logic,"
+          ],
+          "cnAlternates": [
+            "人人都能说出自己的理由，",
+            "每个人都能讲出自己的理由，"
+          ]
+        },
+        {
+          "cn": "但谁也没法证明自己是对的。",
+          "en": "and nobody can prove they're right.",
+          "enOrder": 7,
+          "enLiteral": "but who also no way prove self is right.",
+          "cnLiteral": "而且 没有人 能 证明 他们 是 对的",
+          "enAlternates": [
+            "but nobody can prove who's right",
+            "and no one can prove they're correct."
+          ],
+          "cnAlternates": ["却没人能证明谁对", "但没人能证明自己才是对的。"]
+        },
+        {
+          "cn": "会越开越长，",
+          "en": "The meeting runs long,",
+          "enOrder": 8,
+          "enLiteral": "will more hold more long,",
+          "cnLiteral": "会议 跑 得 很 长",
+          "enAlternates": ["Meetings drag on,", "The meeting drags on,"],
+          "cnAlternates": ["会议越拖越久，", "会越开越久，"]
+        },
+        {
+          "cn": "大家被耗得没了精力，",
+          "en": "people run out of energy,",
+          "enOrder": 9,
+          "enLiteral": "everyone by exhaust lost energy,",
+          "cnLiteral": "人们 耗尽 了 精力",
+          "enAlternates": ["everyone is worn out,", "people's energy drains,"],
+          "cnAlternates": ["大家被耗光了精力，", "大伙儿精力耗尽，"]
+        },
+        {
+          "cn": "勉强再改一版，",
+          "en": "someone makes one more revision,",
+          "enOrder": 10,
+          "enLiteral": "reluctantly again change one version,",
+          "cnLiteral": "有人 做 出 再 一 版 修改",
+          "enAlternates": [
+            "someone revises it once more,",
+            "someone tweaks it one more time,"
+          ],
+          "cnAlternates": ["勉强再改一个版本，", "只好再改一版，"]
+        },
+        {
+          "cn": "下周再来一遍。",
+          "en": "and next week it starts again.",
+          "enOrder": 11,
+          "enLiteral": "next week again come once.",
+          "cnLiteral": "而且 下周 它 又 开始 了",
+          "enAlternates": [
+            "and next week it begins again.",
+            "and it all starts over next week."
+          ],
+          "cnAlternates": ["下周又来一次。", "下周再重复一遍。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "我们常说",
+          "en": "We usually blame",
+          "enOrder": 0,
+          "enLiteral": "we often say",
+          "cnLiteral": "我们 通常 归咎于",
+          "enAlternates": ["We often blame", "People usually say"],
+          "cnAlternates": ["我们常常说", "大家常说"]
+        },
+        {
+          "cn": "这是因为设计太主观。",
+          "en": "this on design being subjective.",
+          "enOrder": 1,
+          "enLiteral": "this is because design too subjective.",
+          "cnLiteral": "这 在于 设计 被 视为 太 主观",
+          "enAlternates": [
+            "this on design being too subjective.",
+            "this on design feeling subjective."
+          ],
+          "cnAlternates": ["这是因为设计太过主观。", "这都是设计太主观造成的。"]
+        },
+        {
+          "cn": "我倒觉得",
+          "en": "I think",
+          "enOrder": 2,
+          "enLiteral": "I rather feel",
+          "cnLiteral": "我 认为",
+          "enAlternates": ["I'd say", "To me,"],
+          "cnAlternates": ["我反而觉得", "我倒是觉得"]
+        },
+        {
+          "cn": "主观本身没问题，",
+          "en": "subjectivity is fine.",
+          "enOrder": 3,
+          "enLiteral": "subjectivity itself no problem,",
+          "cnLiteral": "主观性 本身 是 好的",
+          "enAlternates": [
+            "being subjective is fine.",
+            "subjectivity itself is okay."
+          ],
+          "cnAlternates": ["主观本身并无不妥，", "主观这件事本身没问题，"]
+        },
+        {
+          "cn": "用户体验",
+          "en": "User experience is",
+          "enOrder": 4,
+          "enLiteral": "user experience",
+          "cnLiteral": "用户 体验 是",
+          "enAlternates": ["The user experience is", "UX is"],
+          "cnAlternates": ["用户体验嘛", "用户体验这东西"]
+        },
+        {
+          "cn": "本来就是",
+          "en": "after all.",
+          "enOrder": 6,
+          "enLiteral": "originally just is",
+          "cnLiteral": "毕竟 说到底",
+          "enAlternates": ["in the end.", "when all is said."],
+          "cnAlternates": ["归根到底", "说到底"]
+        },
+        {
+          "cn": "主观的使用感受。",
+          "en": "a subjective feeling,",
+          "enOrder": 5,
+          "enLiteral": "subjective use feeling.",
+          "cnLiteral": "一种 主观 的 感受",
+          "enAlternates": [
+            "a subjective sense of it,",
+            "a feeling that's subjective,"
+          ],
+          "cnAlternates": ["主观的使用体验。", "一种主观的感受。"]
+        },
+        {
+          "cn": "问题在于没有人真的用过，",
+          "en": "The problem is that nobody has used the thing yet,",
+          "enOrder": 7,
+          "enLiteral": "problem lies in no one really used,",
+          "cnLiteral": "问题 是 没有人 用过 这个 东西",
+          "enAlternates": [
+            "The trouble is nobody has used it yet,",
+            "The issue is that no one has tried it yet,"
+          ],
+          "cnAlternates": ["问题在于还没人真正用过，", "难点在于没人真的用过，"]
+        },
+        {
+          "cn": "这些主观感受只能靠想象。",
+          "en": "so all those feelings are imagined.",
+          "enOrder": 8,
+          "enLiteral": "these subjective feelings only can rely on imagine.",
+          "cnLiteral": "所以 那些 感受 都 只 是 被 想象 出来 的",
+          "enAlternates": [
+            "so all of those feelings are just imagined.",
+            "so those feelings are pure imagination."
+          ],
+          "cnAlternates": [
+            "所以这些主观感受只能靠想象。",
+            "这些感受都只能凭空想象。"
+          ]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "没人用过，",
+          "en": "When nobody has used it,",
+          "enOrder": 0,
+          "enLiteral": "no one used,",
+          "cnLiteral": "当 没有人 用过 它 时",
+          "enAlternates": [
+            "If no one has used it,",
+            "Since nobody has tried it,"
+          ],
+          "cnAlternates": ["没人用过的时候，", "在没人用过的情况下，"]
+        },
+        {
+          "cn": "能拿来验证设计的就只有",
+          "en": "the only thing left to verify a design with is",
+          "enOrder": 1,
+          "enLiteral": "can take to verify design's just only have",
+          "cnLiteral": "唯一 留下 来 用以 验证 设计 的 东西 是",
+          "enAlternates": [
+            "the only tool left for checking a design is",
+            "the only thing we have to test a design with is"
+          ],
+          "cnAlternates": ["能用来检验设计的就只剩", "能拿来验证设计的只剩下"]
+        },
+        {
+          "cn": "事先积累的",
+          "en": "you built up beforehand.",
+          "enOrder": 3,
+          "enLiteral": "beforehand accumulate's",
+          "cnLiteral": "你 建立 起来 的 事先",
+          "enAlternates": [
+            "you have built up in advance.",
+            "you built up earlier."
+          ],
+          "cnAlternates": ["事先培养的", "提前积累下的"]
+        },
+        {
+          "cn": "taste。",
+          "en": "the taste",
+          "enOrder": 2,
+          "enLiteral": "taste.",
+          "cnLiteral": "这 taste",
+          "enAlternates": ["one's taste", "a sense of taste"],
+          "cnAlternates": ["品味", "审美直觉"]
+        },
+        {
+          "cn": "Taste 的本质是一种预测：",
+          "en": "Taste is a prediction:",
+          "enOrder": 4,
+          "enLiteral": "Taste's essence is one kind of prediction:",
+          "cnLiteral": "Taste 是 一个 预测",
+          "enAlternates": [
+            "Taste works as a prediction:",
+            "Taste is essentially a prediction:"
+          ],
+          "cnAlternates": ["Taste 的本质在于预测：", "Taste 本质上是一种预判："]
+        },
+        {
+          "cn": "有经验的人看一眼设计，",
+          "en": "someone experienced looks at a design",
+          "enOrder": 5,
+          "enLiteral": "have experience's person look at one glance design,",
+          "cnLiteral": "一个 有 经验 的 人 看 一 眼 设计",
+          "enAlternates": [
+            "an experienced person glances at a design",
+            "a seasoned person looks over a design"
+          ],
+          "cnAlternates": ["有经验的人扫一眼设计，", "资深的人看一眼设计，"]
+        },
+        {
+          "cn": "就能大致猜到",
+          "en": "and can roughly guess",
+          "enOrder": 6,
+          "enLiteral": "then can roughly guess to",
+          "cnLiteral": "并且 能 大致 猜到",
+          "enAlternates": [
+            "and can roughly predict",
+            "and can more or less guess"
+          ],
+          "cnAlternates": ["就能大概猜出", "大体能猜到"]
+        },
+        {
+          "cn": "用户用起来的感受。",
+          "en": "how it will feel to use.",
+          "enOrder": 7,
+          "enLiteral": "user use-up's feeling.",
+          "cnLiteral": "用 起来 会 是 什么 感觉",
+          "enAlternates": [
+            "what using it will feel like.",
+            "how it'll feel in use."
+          ],
+          "cnAlternates": ["用起来的感觉。", "用户用的时候的感受。"]
+        },
+        {
+          "cn": "它来自多年观察、",
+          "en": "It comes from years of watching,",
+          "enOrder": 8,
+          "enLiteral": "it comes from many years observing,",
+          "cnLiteral": "它 来自 多年 的 观察",
+          "enAlternates": [
+            "It stems from years of watching,",
+            "This comes from years of observation,"
+          ],
+          "cnAlternates": ["它源于多年的观察，", "它来源于多年观察，"]
+        },
+        {
+          "cn": "使用各种产品、项目经验，",
+          "en": "using all kinds of products and working on projects,",
+          "enOrder": 9,
+          "enLiteral": "use all kinds product, project experience,",
+          "cnLiteral": "使用 各种 产品 和 做 项目 的 经验",
+          "enAlternates": [
+            "using many kinds of products and doing projects,",
+            "using every kind of product and working on projects,"
+          ],
+          "cnAlternates": [
+            "使用各类产品、做项目的经验，",
+            "用各种产品、参与项目积累的经验，"
+          ]
+        },
+        {
+          "cn": "有点像一个",
+          "en": "a bit like a",
+          "enOrder": 10,
+          "enLiteral": "have bit like a",
+          "cnLiteral": "有点 像 一个",
+          "enAlternates": ["somewhat like a", "kind of like a"],
+          "cnAlternates": ["有点类似一个", "有些像一个"]
+        },
+        {
+          "cn": "用大量样本训练出来的",
+          "en": "trained on a lot of examples.",
+          "enOrder": 12,
+          "enLiteral": "use large amount sample train out's",
+          "cnLiteral": "被 训练 于 很多 例子",
+          "enAlternates": [
+            "trained using lots of examples.",
+            "trained on many examples."
+          ],
+          "cnAlternates": ["用大量样本训练出的", "靠大量样本训练出来的"]
+        },
+        {
+          "cn": "模型。",
+          "en": "model",
+          "enOrder": 11,
+          "enLiteral": "model.",
+          "cnLiteral": "模型",
+          "enAlternates": ["a model", "a model of it"],
+          "cnAlternates": ["模型", "一种模型"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "幸运的话，",
+          "en": "If you're lucky,",
+          "enOrder": 0,
+          "enLiteral": "lucky's words,",
+          "cnLiteral": "如果 你 幸运",
+          "enAlternates": ["If you're in luck,", "If you get lucky,"],
+          "cnAlternates": ["如果运气好，", "要是运气好的话，"]
+        },
+        {
+          "cn": "team 里",
+          "en": "on the team",
+          "enOrder": 2,
+          "enLiteral": "team inside",
+          "cnLiteral": "在 团队 里",
+          "enAlternates": ["within the team", "on our team"],
+          "cnAlternates": ["团队里", "在团队中"]
+        },
+        {
+          "cn": "有人",
+          "en": "someone",
+          "enOrder": 1,
+          "enLiteral": "have person",
+          "cnLiteral": "某人",
+          "enAlternates": ["somebody", "a person"],
+          "cnAlternates": ["有个人", "有人在"]
+        },
+        {
+          "cn": "有好的 taste，",
+          "en": "has good taste.",
+          "enOrder": 3,
+          "enLiteral": "have good taste,",
+          "cnLiteral": "有 好 的 taste",
+          "enAlternates": ["has strong taste.", "has solid taste."],
+          "cnAlternates": ["有很好的taste。", "有好品味。"]
+        },
+        {
+          "cn": "但显然不总是这样。",
+          "en": "Obviously that isn't always the case.",
+          "enOrder": 4,
+          "enLiteral": "but obviously not always so.",
+          "cnLiteral": "显然 那 并非 总是 如此",
+          "enAlternates": [
+            "Clearly, that's not always the case.",
+            "Of course, that's not always so."
+          ],
+          "cnAlternates": ["但显然并非总是如此。", "不过显然不是每次都这样。"]
+        },
+        {
+          "cn": "没有更好的依据时，",
+          "en": "And without anything better to go on,",
+          "enOrder": 5,
+          "enLiteral": "not have better basis when,",
+          "cnLiteral": "而且 没有 任何 更好 的 依据 可 依 时",
+          "enAlternates": [
+            "And with nothing better to go on,",
+            "And lacking anything better to rely on,"
+          ],
+          "cnAlternates": ["若没有更好的依据，", "在没有更好依据的时候，"]
+        },
+        {
+          "cn": "决策往往就跟着",
+          "en": "decisions tend to follow",
+          "enOrder": 6,
+          "enLiteral": "decisions often just follow",
+          "cnLiteral": "决策 倾向 于 跟随",
+          "enAlternates": [
+            "decisions usually follow",
+            "decisions tend to go with"
+          ],
+          "cnAlternates": ["决定往往就听", "决策往往就会跟着"]
+        },
+        {
+          "cn": "level 走。",
+          "en": "seniority.",
+          "enOrder": 7,
+          "enLiteral": "rank walk.",
+          "cnLiteral": "资历 走",
+          "enAlternates": ["rank.", "tenure."],
+          "cnAlternates": ["资历", "职级"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "另一种样子",
+          "en": "Another way",
+          "enOrder": 0,
+          "enLiteral": "another kind of way",
+          "cnLiteral": "另外 一种 方式",
+          "enAlternates": ["A different way", "Another approach"],
+          "cnAlternates": ["另一种方式", "另一条路"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "这并不是无解的，",
+          "en": "It doesn't have to be like this.",
+          "enOrder": 0,
+          "enLiteral": "this not is no solution's,",
+          "cnLiteral": "它 并 不 必须 是 这样",
+          "enAlternates": [
+            "It doesn't need to be this way.",
+            "It needn't be like this."
+          ],
+          "cnAlternates": ["这并非无解，", "这事并不是没有办法的，"]
+        },
+        {
+          "cn": "团队可以搭建更好的工作流程。",
+          "en": "Teams can build better workflows,",
+          "enOrder": 1,
+          "enLiteral": "team can build better work flow.",
+          "cnLiteral": "团队 可以 构建 更 好 的 工作流",
+          "enAlternates": [
+            "Teams are able to set up better workflows,",
+            "Teams can create stronger workflows,"
+          ],
+          "cnAlternates": [
+            "团队能搭建更好的工作流程。",
+            "团队可以建立更好的工作流程。"
+          ]
+        },
+        {
+          "cn": "我在 Wealthsimple 就看到了",
+          "en": "and at Wealthsimple I saw",
+          "enOrder": 2,
+          "enLiteral": "I at Wealthsimple just saw",
+          "cnLiteral": "而且 在 Wealthsimple 我 看见 了",
+          "enAlternates": [
+            "and at Wealthsimple, I saw",
+            "and while at Wealthsimple I saw"
+          ],
+          "cnAlternates": [
+            "在 Wealthsimple 我看到了",
+            "而在 Wealthsimple 我见到了"
+          ]
+        },
+        {
+          "cn": "完全不同的情况。",
+          "en": "something completely different.",
+          "enOrder": 3,
+          "enLiteral": "completely different's situation.",
+          "cnLiteral": "something 完全 不同 的 情况",
+          "enAlternates": [
+            "a completely different situation.",
+            "something totally different."
+          ],
+          "cnAlternates": ["完全不一样的情况。", "截然不同的情形。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "在 Wealthsimple，开发和设计时，",
+          "en": "While we designed and built,",
+          "enOrder": 0,
+          "enLiteral": "at Wealthsimple, develop and design time,",
+          "cnLiteral": "当 我们 设计 并且 构建 时，",
+          "enAlternates": [
+            "As we designed and built,",
+            "When we designed and built,"
+          ],
+          "cnAlternates": ["我们设计和开发的时候，", "在设计和开发的过程中，"]
+        },
+        {
+          "cn": "改动会实时反映",
+          "en": "changes showed up live",
+          "enOrder": 1,
+          "enLiteral": "changes will real-time reflect",
+          "cnLiteral": "改动 出现 实时",
+          "enAlternates": ["changes appeared live", "edits went live"],
+          "cnAlternates": ["改动即时呈现", "修改会实时显示"]
+        },
+        {
+          "cn": "在自己手机上",
+          "en": "on our own phones.",
+          "enOrder": 3,
+          "enLiteral": "at own phone on",
+          "cnLiteral": "在 我们自己的 手机 上。",
+          "enAlternates": ["right on our personal phones.", "on our phones."],
+          "cnAlternates": ["就在自己的手机上。", "在我们自己的手机里。"]
+        },
+        {
+          "cn": "那个真的 Wealthsimple app 里，",
+          "en": "in the real Wealthsimple app",
+          "enOrder": 2,
+          "enLiteral": "that real Wealthsimple app inside,",
+          "cnLiteral": "在 真正的 Wealthsimple app 里面",
+          "enAlternates": [
+            "inside the actual Wealthsimple app",
+            "in the real Wealthsimple app"
+          ],
+          "cnAlternates": [
+            "真正的 Wealthsimple app 里面",
+            "在真实的 Wealthsimple app 中"
+          ]
+        },
+        {
+          "cn": "我们一边改一边体验。",
+          "en": "We'd make a change and feel it right away.",
+          "enOrder": 4,
+          "enLiteral": "we while change while experience.",
+          "cnLiteral": "我们 一边 做 改动 一边 感受 立刻。",
+          "enAlternates": [
+            "We'd tweak it and see it right away.",
+            "We could change it and feel the result immediately."
+          ],
+          "cnAlternates": ["我们边改边感受。", "我们一边修改，一边直接体验。"]
+        },
+        {
+          "cn": "想让同事也在自己手机上 preview 这些改动，",
+          "en": "If you wanted a coworker to try it on their phone,",
+          "enOrder": 5,
+          "enLiteral": "want let coworker also on own phone preview these changes,",
+          "cnLiteral": "如果 你 想要 同事 试用 在 他们的 手机 上，",
+          "enAlternates": [
+            "If you wanted a teammate to preview it on their phone,",
+            "Should you want a coworker to try it on their phone,"
+          ],
+          "cnAlternates": [
+            "若想让同事也在自己手机上预览这些改动，",
+            "想让同事用自己手机预览这些改动，"
+          ]
+        },
+        {
+          "cn": "连 PR review 都不需要，",
+          "en": "you didn't even need a PR review.",
+          "enOrder": 6,
+          "enLiteral": "even PR review all not need,",
+          "cnLiteral": "你 甚至 不 需要 PR review。",
+          "enAlternates": [
+            "you didn't need a PR review at all.",
+            "a PR review wasn't even required."
+          ],
+          "cnAlternates": ["甚至不需要 PR review。", "连 PR review 也用不着。"]
+        },
+        {
+          "cn": "他们扫一个二维码就能参与进来。",
+          "en": "They scanned a QR code and they were in.",
+          "enOrder": 7,
+          "enLiteral": "they scan one QR code can participate in come.",
+          "cnLiteral": "他们 扫 一个 QR code 就 进来。",
+          "enAlternates": [
+            "They scanned a QR code and joined.",
+            "They scanned a QR code and got in."
+          ],
+          "cnAlternates": [
+            "他们只要扫一个二维码就能加入。",
+            "扫个二维码，他们就进来了。"
+          ]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "有些问题",
+          "en": "Some problems",
+          "enOrder": 0,
+          "enLiteral": "some problems",
+          "cnLiteral": "一些 问题",
+          "enAlternates": ["Certain problems", "A few problems"],
+          "cnAlternates": ["一些问题", "部分问题"]
+        },
+        {
+          "cn": "马上就能在真机上看出来：",
+          "en": "show up the moment you hold the phone:",
+          "enOrder": 1,
+          "enLiteral": "immediately can on real device see out:",
+          "cnLiteral": "在 你 拿起 手机 的 那一刻 显现：",
+          "enAlternates": [
+            "surface the moment you pick up the phone:",
+            "are obvious as soon as you hold the phone:"
+          ],
+          "cnAlternates": ["一拿到真机就能看出来：", "在真机上立刻就能发现："]
+        },
+        {
+          "cn": "一个 animated gradient",
+          "en": "an animated gradient",
+          "enOrder": 3,
+          "enLiteral": "one animated gradient",
+          "cnLiteral": "一个 动画 渐变",
+          "enAlternates": ["an animated gradient effect", "a moving gradient"],
+          "cnAlternates": ["一个动态渐变", "一段动画渐变"]
+        },
+        {
+          "cn": "在灯光下和阳光下",
+          "en": "under indoor light and in sunlight,",
+          "enOrder": 5,
+          "enLiteral": "under light and under sunlight",
+          "cnLiteral": "在 室内 光 和 在 阳光 下，",
+          "enAlternates": [
+            "in indoor lighting and in direct sun,",
+            "under lamps and in sunshine,"
+          ],
+          "cnAlternates": ["在室内灯光和阳光下，", "在灯下和日光下，"]
+        },
+        {
+          "cn": "是什么",
+          "en": "how",
+          "enOrder": 2,
+          "enLiteral": "is what",
+          "cnLiteral": "怎么",
+          "enAlternates": ["what", "in what way"],
+          "cnAlternates": ["何种", "怎样"]
+        },
+        {
+          "cn": "观感，",
+          "en": "looks",
+          "enOrder": 4,
+          "enLiteral": "perception,",
+          "cnLiteral": "看起来",
+          "enAlternates": ["appears", "comes across"],
+          "cnAlternates": ["样子", "观感呈现"]
+        },
+        {
+          "cn": "一个转场动画够不够 snappy。",
+          "en": "or whether a transition feels snappy.",
+          "enOrder": 6,
+          "enLiteral": "one transition animation enough not enough snappy.",
+          "cnLiteral": "或者 是否 一个 转场 感觉 snappy。",
+          "enAlternates": [
+            "or whether a transition is snappy enough.",
+            "or whether a transition feels crisp."
+          ],
+          "cnAlternates": [
+            "或者一段转场够不够利落。",
+            "或是转场动画够不够跟手。"
+          ]
+        },
+        {
+          "cn": "有些问题要用上几天才会冒出来，",
+          "en": "Others take days to surface,",
+          "enOrder": 7,
+          "enLiteral": "some problems need use several days only will emerge,",
+          "cnLiteral": "其他 问题 花 几天 才 浮现，",
+          "enAlternates": [
+            "Other problems take days to show up,",
+            "Some take days to surface,"
+          ],
+          "cnAlternates": [
+            "另一些问题要几天后才冒头，",
+            "还有些问题得用上几天才浮现，"
+          ]
+        },
+        {
+          "cn": "比如",
+          "en": "like",
+          "enOrder": 8,
+          "enLiteral": "for example",
+          "cnLiteral": "像",
+          "enAlternates": ["such as", "for instance"],
+          "cnAlternates": ["例如", "像是"]
+        },
+        {
+          "cn": "一个下单流程",
+          "en": "an order flow",
+          "enOrder": 9,
+          "enLiteral": "one order placing flow",
+          "cnLiteral": "一个 下单 流程",
+          "enAlternates": ["an ordering flow", "a checkout flow"],
+          "cnAlternates": ["一套下单流程", "一个下单步骤流程"]
+        },
+        {
+          "cn": "的步骤是不是多到繁琐，",
+          "en": "with enough steps to feel tedious,",
+          "enOrder": 10,
+          "enLiteral": "of steps is not is too many to tedious,",
+          "cnLiteral": "有 足够 步骤 让 人 觉得 繁琐，",
+          "enAlternates": [
+            "with so many steps it feels tedious,",
+            "with steps piling up until it feels tedious,"
+          ],
+          "cnAlternates": [
+            "步骤是否多到令人繁琐，",
+            "步骤是不是多到让人觉得繁琐，"
+          ]
+        },
+        {
+          "cn": "用起来不再 enjoyable。",
+          "en": "until using it stops being enjoyable.",
+          "enOrder": 11,
+          "enLiteral": "using it no longer enjoyable.",
+          "cnLiteral": "直到 使用 它 停止 成为 enjoyable。",
+          "enAlternates": [
+            "until it stops feeling enjoyable to use.",
+            "until using it is no longer enjoyable."
+          ],
+          "cnAlternates": ["直到用起来不再愉快。", "用起来就不再有乐趣了。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "所以每个人每天都在 dogfooding，",
+          "en": "So everyone dogfooded every day.",
+          "enOrder": 0,
+          "enLiteral": "so everyone every day all at dogfooding,",
+          "cnLiteral": "所以 每个人 每天 都 在 dogfooding。",
+          "enAlternates": [
+            "So everybody dogfooded every single day.",
+            "So everyone was dogfooding daily."
+          ],
+          "cnAlternates": [
+            "所以大家每天都在吃自家产品，",
+            "因此每个人每天都在用自家产品，"
+          ]
+        },
+        {
+          "cn": "大量功能",
+          "en": "many features",
+          "enOrder": 2,
+          "enLiteral": "large number of features",
+          "cnLiteral": "许多 功能",
+          "enAlternates": ["lots of features", "a large number of features"],
+          "cnAlternates": ["很多功能", "大批功能"]
+        },
+        {
+          "cn": "在 rollout 之前，",
+          "en": "before rollout.",
+          "enOrder": 4,
+          "enLiteral": "at rollout before,",
+          "cnLiteral": "在 上线 之前。",
+          "enAlternates": ["ahead of rollout.", "prior to rollout."],
+          "cnAlternates": ["在上线之前，", "在推出之前。"]
+        },
+        {
+          "cn": "我们自己已经用了",
+          "en": "We used",
+          "enOrder": 1,
+          "enLiteral": "we ourselves already used",
+          "cnLiteral": "We used 自己 已经",
+          "enAlternates": ["We had already used", "We'd been using"],
+          "cnAlternates": ["我们自己已经在用", "我们早已经用上了"]
+        },
+        {
+          "cn": "几周甚至几个月。",
+          "en": "for weeks or even months",
+          "enOrder": 3,
+          "enLiteral": "several weeks even several months.",
+          "cnLiteral": "为 几周 或 甚至 几个月",
+          "enAlternates": [
+            "for weeks, even months,",
+            "for many weeks or even months"
+          ],
+          "cnAlternates": ["好几周甚至好几个月。", "用了几个星期甚至几个月。"]
+        },
+        {
+          "cn": "上线之后，",
+          "en": "After launch,",
+          "enOrder": 5,
+          "enLiteral": "launch after,",
+          "cnLiteral": "上线 之后，",
+          "enAlternates": ["Once it launched,", "Following launch,"],
+          "cnAlternates": ["上线以后，", "发布之后，"]
+        },
+        {
+          "cn": "大家也都在刷 Reddit",
+          "en": "we were all on Reddit",
+          "enOrder": 6,
+          "enLiteral": "everyone also all at brush Reddit",
+          "cnLiteral": "我们 都 在 刷 Reddit",
+          "enAlternates": [
+            "we were all browsing Reddit",
+            "everyone was on Reddit"
+          ],
+          "cnAlternates": ["大伙儿也都在逛 Reddit", "我们都在刷 Reddit"]
+        },
+        {
+          "cn": "看用户怎么说，",
+          "en": "reading what users said,",
+          "enOrder": 7,
+          "enLiteral": "look users how say,",
+          "cnLiteral": "阅读 用户 说 了 什么，",
+          "enAlternates": [
+            "checking what users were saying,",
+            "reading what people said,"
+          ],
+          "cnAlternates": ["看看用户怎么说的，", "看用户都说了些什么，"]
+        },
+        {
+          "cn": "而且刷得很开心，",
+          "en": "and we enjoyed it,",
+          "enOrder": 8,
+          "enLiteral": "and brushed very happily,",
+          "cnLiteral": "而且 我们 很 开心，",
+          "enAlternates": ["and we had fun with it,", "and it was a blast,"],
+          "cnAlternates": ["而且我们乐在其中，", "并且很是乐在其中，"]
+        },
+        {
+          "cn": "因为能看到自己做的东西被用户讨论",
+          "en": "because it meant seeing people talk about what we'd made.",
+          "enOrder": 9,
+          "enLiteral": "because can see own made things by users discussed",
+          "cnLiteral": "因为 它 意味着 看到 人们 谈论 我们 做的",
+          "enAlternates": [
+            "because it meant watching people discuss what we had built.",
+            "since it meant seeing people talk about our work."
+          ],
+          "cnAlternates": [
+            "因为能看到大家讨论自己做出来的东西",
+            "因为这意味着看到人们在谈论我们做的东西。"
+          ]
+        },
+        {
+          "cn": "（即使是吐槽也很好玩）。",
+          "en": "Even the complaints were fun.",
+          "enOrder": 10,
+          "enLiteral": "(even complaining also very fun).",
+          "cnLiteral": "即使 是 吐槽 也 很 好玩。",
+          "enAlternates": [
+            "Even the gripes were entertaining.",
+            "Even the complaints were a good time."
+          ],
+          "cnAlternates": ["即使是吐槽也挺有意思。", "就连吐槽都挺好玩。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "有了这套 design infrastructure，",
+          "en": "This kind of design infrastructure",
+          "enOrder": 0,
+          "enLiteral": "have this set design infrastructure,",
+          "cnLiteral": "这种 设计 基础设施",
+          "enAlternates": [
+            "Such design infrastructure",
+            "This sort of design infrastructure"
+          ],
+          "cnAlternates": ["有了这样的设计基础设施，", "有了这套设计基础设施，"]
+        },
+        {
+          "cn": "源源不断的真实反馈",
+          "en": "gave us a steady stream of real feedback",
+          "enOrder": 1,
+          "enLiteral": "steady endless real feedback",
+          "cnLiteral": "给了 我们 一股 稳定 的 真实 反馈",
+          "enAlternates": [
+            "handed us a constant flow of real feedback",
+            "gave us a steady stream of genuine feedback"
+          ],
+          "cnAlternates": ["给了我们源源不断的真实反馈", "持续不断的真实反馈"]
+        },
+        {
+          "cn": "就能拿来验证设计。",
+          "en": "to verify designs with,",
+          "enOrder": 2,
+          "enLiteral": "can take to verify design.",
+          "cnLiteral": "去 验证 设计 用",
+          "enAlternates": [
+            "for checking designs against,",
+            "to test designs with,"
+          ],
+          "cnAlternates": ["就能用来验证设计。", "可以拿来检验设计。"]
+        },
+        {
+          "cn": "这些反馈很有说服力，",
+          "en": "and that feedback was convincing.",
+          "enOrder": 3,
+          "enLiteral": "these feedback very have persuasiveness,",
+          "cnLiteral": "而且 那些 反馈 很 有 说服力。",
+          "enAlternates": [
+            "and that feedback carried real weight.",
+            "and that feedback was persuasive."
+          ],
+          "cnAlternates": ["而且这些反馈很有说服力，", "这类反馈很有分量，"]
+        },
+        {
+          "cn": "level 说了算的时候少了很多，",
+          "en": "Seniority settled far fewer arguments.",
+          "enOrder": 4,
+          "enLiteral": "level says counts time less many,",
+          "cnLiteral": "资历 决定 争论 少了 很多。",
+          "enAlternates": [
+            "Rank decided far fewer arguments.",
+            "Seniority ended far fewer debates."
+          ],
+          "cnAlternates": [
+            "职级说了算的情况少多了，",
+            "靠资历拍板的争论少了很多。"
+          ]
+        },
+        {
+          "cn": "讨论自然回到了体验本身，",
+          "en": "Discussions came back to the experience itself,",
+          "enOrder": 5,
+          "enLiteral": "discussion naturally returned to experience itself,",
+          "cnLiteral": "讨论 回到 了 体验 本身，",
+          "enAlternates": [
+            "Talk returned to the experience itself,",
+            "Conversations got back to the experience itself,"
+          ],
+          "cnAlternates": [
+            "讨论自然就回到了体验本身，",
+            "大家自然把话题拉回体验本身，"
+          ]
+        },
+        {
+          "cn": "来回扯皮少了，",
+          "en": "there was less back-and-forth,",
+          "enOrder": 6,
+          "enLiteral": "back and forth bickering less,",
+          "cnLiteral": "来回 扯皮 少了，",
+          "enAlternates": [
+            "there was less bickering,",
+            "there was less arguing back and forth,"
+          ],
+          "cnAlternates": ["拉扯和扯皮变少了，", "来回争执少了许多，"]
+        },
+        {
+          "cn": "team 合作轻松愉快多了。",
+          "en": "and working together got a lot easier and more fun.",
+          "enOrder": 7,
+          "enLiteral": "team cooperation easy pleasant much more.",
+          "cnLiteral": "而且 工作 合作 变得 轻松 愉快 多了。",
+          "enAlternates": [
+            "and collaborating became much smoother and more fun.",
+            "and teamwork felt a lot lighter and more enjoyable."
+          ],
+          "cnAlternates": [
+            "团队合作轻松愉快了许多。",
+            "团队协作顺畅又愉快多了。"
+          ]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "我发现",
+          "en": "What I noticed",
+          "enOrder": 0,
+          "enLiteral": "I discovered",
+          "cnLiteral": "我 注意到 的 是",
+          "enAlternates": ["What I observed", "What stood out to me"],
+          "cnAlternates": ["我注意到", "我观察到"]
+        },
+        {
+          "cn": "在 Wealthsimple，",
+          "en": "at Wealthsimple is that",
+          "enOrder": 1,
+          "enLiteral": "at Wealthsimple,",
+          "cnLiteral": "在 Wealthsimple 这里 是 that",
+          "enAlternates": [
+            "at Wealthsimple, it is that",
+            "at Wealthsimple, the point is that"
+          ],
+          "cnAlternates": [
+            "在 Wealthsimple 这里，",
+            "在 Wealthsimple 的情况是，"
+          ]
+        },
+        {
+          "cn": "我们没有让设计变得更客观，",
+          "en": "we never made design more objective.",
+          "enOrder": 2,
+          "enLiteral": "we did not let design become more objective,",
+          "cnLiteral": "我们 从没 让 设计 变得 更 客观。",
+          "enAlternates": [
+            "we never made design more objective, though.",
+            "we never made design any more objective."
+          ],
+          "cnAlternates": [
+            "我们从没让设计变得更客观，",
+            "我们并没有让设计更客观，"
+          ]
+        },
+        {
+          "cn": "它还是主观的，",
+          "en": "It stayed subjective,",
+          "enOrder": 3,
+          "enLiteral": "it still subjective,",
+          "cnLiteral": "它 仍然 是 主观的，",
+          "enAlternates": [
+            "It remained subjective,",
+            "It was still subjective,"
+          ],
+          "cnAlternates": ["它依然是主观的，", "它仍旧很主观，"]
+        },
+        {
+          "cn": "甚至非常 opinionated。",
+          "en": "often very opinionated.",
+          "enOrder": 4,
+          "enLiteral": "even very opinionated.",
+          "cnLiteral": "常常 非常 opinionated。",
+          "enAlternates": [
+            "frequently very opinionated.",
+            "and often highly opinionated."
+          ],
+          "cnAlternates": ["甚至非常有主见。", "而且常常非常有主见。"]
+        },
+        {
+          "cn": "区别在于，",
+          "en": "The difference was that",
+          "enOrder": 5,
+          "enLiteral": "difference lies in,",
+          "cnLiteral": "区别 是 那个",
+          "enAlternates": [
+            "The distinction was that",
+            "What set it apart was that"
+          ],
+          "cnAlternates": ["不同之处在于，", "区别就在于，"]
+        },
+        {
+          "cn": "这些主观感受来自很多人、",
+          "en": "those opinions came from many people",
+          "enOrder": 6,
+          "enLiteral": "these subjective feelings come from many people,",
+          "cnLiteral": "那些 意见 来自 很多 人",
+          "enAlternates": [
+            "those views came from lots of people",
+            "those opinions came from a wide range of people"
+          ],
+          "cnAlternates": ["这些主观感受来自许多人，", "这些意见源自很多人，"]
+        },
+        {
+          "cn": "很长时间的",
+          "en": "over a long time.",
+          "enOrder": 8,
+          "enLiteral": "very long time's",
+          "cnLiteral": "超过 很长 时间",
+          "enAlternates": ["over an extended period.", "across a long period."],
+          "cnAlternates": ["很长一段时间的", "长时间的"]
+        },
+        {
+          "cn": "真实使用。",
+          "en": "using the real thing",
+          "enOrder": 7,
+          "enLiteral": "real use.",
+          "cnLiteral": "使用 真正 的 东西",
+          "enAlternates": [
+            "actually using the product",
+            "using the real product"
+          ],
+          "cnAlternates": ["实际使用。", "真实的使用体验。"]
+        },
+        {
+          "cn": "用的人越多、",
+          "en": "The more people used a design,",
+          "enOrder": 9,
+          "enLiteral": "use people more more,",
+          "cnLiteral": "越 多 的 人 使用 设计",
+          "enAlternates": [
+            "The more people who used a design,",
+            "The greater the number of people using a design,"
+          ],
+          "cnAlternates": ["使用的人越多，", "用的人越多，"]
+        },
+        {
+          "cn": "用得越久，",
+          "en": "and the longer they used it,",
+          "enOrder": 10,
+          "enLiteral": "use more long,",
+          "cnLiteral": "而且 越 长 使用 它",
+          "enAlternates": [
+            "and the longer it was used,",
+            "and the longer they kept using it,"
+          ],
+          "cnAlternates": ["用得越久，", "使用时间越长，"]
+        },
+        {
+          "cn": "这些意见就越接近真正的验证。",
+          "en": "the closer their opinions got to real verification.",
+          "enOrder": 11,
+          "enLiteral": "these opinions then closer to real verification.",
+          "cnLiteral": "他们 的 意见 越 接近 真正 的 验证。",
+          "enAlternates": [
+            "the nearer their views came to real verification.",
+            "the more their opinions amounted to real validation."
+          ],
+          "cnAlternates": [
+            "这些意见就越接近真正的检验。",
+            "这些意见便越贴近真实的验证。"
+          ]
+        },
+        {
+          "cn": "每一次这样的验证，",
+          "en": "And every round of it",
+          "enOrder": 12,
+          "enLiteral": "every one time such verification,",
+          "cnLiteral": "而且 每 一轮 它的",
+          "enAlternates": ["Each round of it", "Every single round of it"],
+          "cnAlternates": ["每一轮这样的验证，", "每次这样的检验，"]
+        },
+        {
+          "cn": "也在训练我们的 taste。",
+          "en": "trained our taste.",
+          "enOrder": 13,
+          "enLiteral": "also trains our taste.",
+          "cnLiteral": "训练 我们的 taste。",
+          "enAlternates": [
+            "has been training our taste.",
+            "kept training our taste."
+          ],
+          "cnAlternates": ["也在锻炼我们的品味。", "同时也在训练我们的品味。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "现在",
+          "en": "Now",
+          "enOrder": 0,
+          "enLiteral": "now",
+          "cnLiteral": "现在",
+          "enAlternates": ["Right now", "These days"],
+          "cnAlternates": ["如今", "目前"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "软件工程的验证靠测试，",
+          "en": "Software engineering verifies with tests,",
+          "enOrder": 0,
+          "enLiteral": "software engineering's verification relies on tests,",
+          "cnLiteral": "软件工程 的 验证 靠 测试，",
+          "enAlternates": [
+            "Software engineering checks things with tests,",
+            "Software engineering relies on tests to verify,"
+          ],
+          "cnAlternates": ["软件工程靠测试来验证，", "软件工程的验证依赖测试，"]
+        },
+        {
+          "cn": "不管谁写的代码，",
+          "en": "everyone's code.",
+          "enOrder": 2,
+          "enLiteral": "no matter who wrote code,",
+          "cnLiteral": "每个人 的 代码。",
+          "enAlternates": ["each person's code.", "the code of everyone."],
+          "cnAlternates": ["无论是谁写的代码。", "不论谁写的代码。"]
+        },
+        {
+          "cn": "都用同一套测试验证。",
+          "en": "and the same tests verify",
+          "enOrder": 1,
+          "enLiteral": "all use same set tests verify.",
+          "cnLiteral": "而且 同样的 测试 验证",
+          "enAlternates": [
+            "and identical tests check",
+            "and the very same tests verify"
+          ],
+          "cnAlternates": ["都用一样的测试来验证。", "统一用同一套测试去检验。"]
+        },
+        {
+          "cn": "测试",
+          "en": "Tests",
+          "enOrder": 3,
+          "enLiteral": "tests",
+          "cnLiteral": "测试",
+          "enAlternates": ["Testing", "Test suites"],
+          "cnAlternates": ["测试本身", "测试手段"]
+        },
+        {
+          "cn": "当然",
+          "en": "of course,",
+          "enOrder": 5,
+          "enLiteral": "of course",
+          "cnLiteral": "当然，",
+          "enAlternates": ["naturally,", "certainly,"],
+          "cnAlternates": ["自然地，", "毫无疑问，"]
+        },
+        {
+          "cn": "看不出架构好不好，",
+          "en": "don't tell you if the architecture is good,",
+          "enOrder": 4,
+          "enLiteral": "cannot see architecture good not good,",
+          "cnLiteral": "不能 告诉 你 架构 是否 好",
+          "enAlternates": [
+            "can't say whether the architecture is good,",
+            "don't reveal if the architecture is good,"
+          ],
+          "cnAlternates": ["看不出架构的好坏，", "无法判断架构是否良好，"]
+        },
+        {
+          "cn": "但至少能马上知道代码跑不跑得通。",
+          "en": "only whether the code works, and that's already a huge help.",
+          "enOrder": 6,
+          "enLiteral": "but at least can immediately know code runs not runs through.",
+          "cnLiteral": "只是 代码 是否 能 跑通，这 已经 是 很大 的 帮助。",
+          "enAlternates": [
+            "only whether the code runs, which is already a real help.",
+            "just whether the code works, and that alone helps a lot."
+          ],
+          "cnAlternates": [
+            "但至少能立刻知道代码能不能跑通。",
+            "不过至少能马上确认代码是否跑得通。"
+          ]
+        },
+        {
+          "cn": "软件工程这么有活力、",
+          "en": "the field is so lively",
+          "enOrder": 8,
+          "enLiteral": "software engineering so lively,",
+          "cnLiteral": "这个 领域 如此 有活力",
+          "enAlternates": [
+            "the field is so vibrant",
+            "the discipline is so energetic"
+          ],
+          "cnAlternates": ["软件工程如此有活力，", "软件工程这么充满活力、"]
+        },
+        {
+          "cn": "对新人这么友好，",
+          "en": "and so welcoming to newcomers.",
+          "enOrder": 9,
+          "enLiteral": "toward newcomers so friendly,",
+          "cnLiteral": "而且 对 新人 如此 欢迎",
+          "enAlternates": [
+            "and so inviting to newcomers.",
+            "and so friendly to beginners."
+          ],
+          "cnAlternates": ["对新手这么友好，", "对初学者如此友善，"]
+        },
+        {
+          "cn": "这是很大的原因。",
+          "en": "It's a big reason",
+          "enOrder": 7,
+          "enLiteral": "this is very big reason.",
+          "cnLiteral": "这 是 一个 很大 的 原因",
+          "enAlternates": [
+            "That is a major reason",
+            "This is a large part of why"
+          ],
+          "cnAlternates": ["这是一个很大的原因。", "这就是很重要的缘由。"]
+        },
+        {
+          "cn": "设计没有测试，",
+          "en": "Design has no tests.",
+          "enOrder": 10,
+          "enLiteral": "design no tests,",
+          "cnLiteral": "设计 没有 测试。",
+          "enAlternates": ["Design lacks tests.", "Design doesn't have tests."],
+          "cnAlternates": ["设计并没有测试，", "设计领域没有测试。"]
+        },
+        {
+          "cn": "过去我们只能赌运气，",
+          "en": "We've mostly relied on luck,",
+          "enOrder": 11,
+          "enLiteral": "in past we could only gamble luck,",
+          "cnLiteral": "我们 大多 依靠 运气",
+          "enAlternates": [
+            "We have mostly depended on luck,",
+            "We've largely been left to chance,"
+          ],
+          "cnAlternates": ["过去我们只能靠运气碰，", "我们过去大多只能靠运气，"]
+        },
+        {
+          "cn": "指望 team 里有人有足够的 taste 帮大家判断。",
+          "en": "hoping someone on the team has enough taste to make the call.",
+          "enOrder": 12,
+          "enLiteral": "hope team inside has someone has enough taste help everyone judge.",
+          "cnLiteral": "希望 团队 里 有人 有 足够 的 品味 替 大家 判断。",
+          "enAlternates": [
+            "in hope that someone on the team has enough taste to decide.",
+            "counting on someone on the team to have enough taste to make the call."
+          ],
+          "cnAlternates": [
+            "寄希望于团队里有人品味足够，替大家拍板。",
+            "期待团队里有人品味够好，能替大家下判断。"
+          ]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "Wealthsimple 让我看到",
+          "en": "Wealthsimple showed me",
+          "enOrder": 0,
+          "enLiteral": "Wealthsimple lets me see",
+          "cnLiteral": "Wealthsimple 展示 给 我",
+          "enAlternates": [
+            "Wealthsimple opened my eyes to",
+            "Wealthsimple gave me a view of"
+          ],
+          "cnAlternates": ["Wealthsimple 让我认识到", "Wealthsimple 向我展示"]
+        },
+        {
+          "cn": "减少验证的不对称性的一种方式：",
+          "en": "one way to shrink the asymmetry:",
+          "enOrder": 1,
+          "enLiteral": "reduce verification's asymmetry's one kind of way:",
+          "cnLiteral": "一种 方式 去 缩小 那个 不对称性：",
+          "enAlternates": [
+            "one approach to closing the gap:",
+            "one method for reducing the asymmetry:"
+          ],
+          "cnAlternates": [
+            "缩小不对称性的一个办法：",
+            "减轻不对称性的一种路径："
+          ]
+        },
+        {
+          "cn": "让 taste 和真实使用形成循环。",
+          "en": "let taste and real use form a loop.",
+          "enOrder": 2,
+          "enLiteral": "let taste and real use form loop.",
+          "cnLiteral": "让 taste 和 真实 使用 形成 一个 循环。",
+          "enAlternates": [
+            "make taste and real use into a cycle.",
+            "have taste and real use feed each other."
+          ],
+          "cnAlternates": [
+            "让 taste 与真实使用连成一个闭环。",
+            "让品味和真实使用相互循环。"
+          ]
+        },
+        {
+          "cn": "过程中用 taste 快速验证，",
+          "en": "Use taste to verify quickly along the way,",
+          "enOrder": 3,
+          "enLiteral": "in process use taste quickly verify,",
+          "cnLiteral": "沿途 用 taste 快速 验证，",
+          "enAlternates": [
+            "Check things quickly with taste as you go,",
+            "Verify fast with taste along the way,"
+          ],
+          "cnAlternates": [
+            "过程中借助 taste 快速验证，",
+            "一路上先用 taste 快速验证，"
+          ]
+        },
+        {
+          "cn": "然后用真实使用做最终验证，",
+          "en": "then let real use give the final verdict.",
+          "enOrder": 4,
+          "enLiteral": "then use real use do final verify,",
+          "cnLiteral": "然后 让 真实 使用 给出 最终 的 判定。",
+          "enAlternates": [
+            "then let real use do the final check.",
+            "and then real use delivers the last word."
+          ],
+          "cnAlternates": ["最后由真实使用做定论，", "再由真实使用做最终验证，"]
+        },
+        {
+          "cn": "后者又训练出前者，",
+          "en": "Real use trains taste,",
+          "enOrder": 5,
+          "enLiteral": "latter again train out former,",
+          "cnLiteral": "真实 使用 训练 taste，",
+          "enAlternates": [
+            "Real use is what shapes taste,",
+            "Actual use builds taste,"
+          ],
+          "cnAlternates": ["后者又培养出前者，", "后者反过来训练前者，"]
+        },
+        {
+          "cn": "下一次就能少走弯路。",
+          "en": "so next time you take fewer wrong turns.",
+          "enOrder": 6,
+          "enLiteral": "next time then can less walk detours.",
+          "cnLiteral": "所以 下一次 你 走 的 弯路 更少。",
+          "enAlternates": [
+            "so you make fewer detours next time.",
+            "which means fewer dead ends next time."
+          ],
+          "cnAlternates": ["下次就能少绕些弯路。", "下一次就能少走些弯路。"]
+        },
+        {
+          "cn": "优秀的设计团队有自己的验证文化，",
+          "en": "Good design teams have a culture of verification.",
+          "enOrder": 7,
+          "enLiteral": "excellent design teams have their own verification culture,",
+          "cnLiteral": "好 设计 团队 有 一个 验证 文化，",
+          "enAlternates": [
+            "Strong design teams build a culture of verification.",
+            "The best design teams treat verification as a culture."
+          ],
+          "cnAlternates": [
+            "优秀的设计团队拥有自己的验证文化，",
+            "出色的设计团队有属于自己的验证文化，"
+          ]
+        },
+        {
+          "cn": "他们看重验证在设计工作里的价值，",
+          "en": "They value it as part of the work,",
+          "enOrder": 8,
+          "enLiteral": "they value verification in design work's value,",
+          "cnLiteral": "他们 看重 它 作为 工作 的 一部分，",
+          "enAlternates": [
+            "They see it as part of the job,",
+            "They treat it as a core part of the work,"
+          ],
+          "cnAlternates": [
+            "他们重视验证在设计工作中的价值，",
+            "他们看重验证对设计工作的意义，"
+          ]
+        },
+        {
+          "cn": "让设计尽早跑在真实的产品里，",
+          "en": "get designs running in the real product early,",
+          "enOrder": 9,
+          "enLiteral": "let design early run in real product inside,",
+          "cnLiteral": "得到 设计 尽早 运行 在 真实 产品 里，",
+          "enAlternates": [
+            "get designs into the real product early,",
+            "have designs running in the live product early on,"
+          ],
+          "cnAlternates": [
+            "让设计尽早在真实产品中跑起来，",
+            "让设计尽早进入真实产品，"
+          ]
+        },
+        {
+          "cn": "让更多人更早、更久地用上它。",
+          "en": "and get more people using them sooner and for longer.",
+          "enOrder": 10,
+          "enLiteral": "let more people earlier, longer use it.",
+          "cnLiteral": "并且 让 更多 人 使用 它们 更 早 且 更 久。",
+          "enAlternates": [
+            "and have more people use them sooner and longer.",
+            "and put them in front of more people, earlier and for longer."
+          ],
+          "cnAlternates": [
+            "让更多人更早更久地用上它。",
+            "并让更多人更早、更长久地使用它们。"
+          ]
+        },
+        {
+          "cn": "当然 Wealthsimple 有个方便的地方，",
+          "en": "Wealthsimple had an advantage here:",
+          "enOrder": 11,
+          "enLiteral": "of course Wealthsimple has one convenient place,",
+          "cnLiteral": "Wealthsimple 有 一个 优势 在 这里：",
+          "enAlternates": [
+            "Here, Wealthsimple had one advantage:",
+            "Wealthsimple had a convenient edge in this:"
+          ],
+          "cnAlternates": [
+            "当然 Wealthsimple 也有一个便利之处，",
+            "不过 Wealthsimple 在这点上有个优势，"
+          ]
+        },
+        {
+          "cn": "我们自己平时就用它管钱，",
+          "en": "we all used the app for our own money,",
+          "enOrder": 12,
+          "enLiteral": "we ourselves usually use it manage money,",
+          "cnLiteral": "我们 都 用 这个 应用 管 自己 的 钱，",
+          "enAlternates": [
+            "all of us used it to manage our own cash,",
+            "we all used the app to handle our own money,"
+          ],
+          "cnAlternates": [
+            "我们自己平时就拿它打理资金，",
+            "我们平时自己就拿它管钱，"
+          ]
+        },
+        {
+          "cn": "本来就是真实用户。",
+          "en": "so we were real users.",
+          "enOrder": 13,
+          "enLiteral": "originally were real users.",
+          "cnLiteral": "所以 我们 就 是 真实 用户。",
+          "enAlternates": [
+            "which made us genuine users.",
+            "so we were actual users all along."
+          ],
+          "cnAlternates": ["本身就是真实用户。", "原本就是真正的用户。"]
+        },
+        {
+          "cn": "如果做的产品自己平时不用，",
+          "en": "When you build something your team doesn't use itself,",
+          "enOrder": 14,
+          "enLiteral": "if make product self usually not use,",
+          "cnLiteral": "当 你 做 一个 团队 自己 平时 不 用 的 东西，",
+          "enAlternates": [
+            "If you make something your own team doesn't use day to day,",
+            "If the product you build is one your team doesn't use day to day,"
+          ],
+          "cnAlternates": [
+            "如果做的产品团队自己平时也不用，",
+            "要是产品自己平时都不用，"
+          ]
+        },
+        {
+          "cn": "那就得想办法尽早发给真正的用户去试。",
+          "en": "you have to find ways to get early versions to real users instead.",
+          "enOrder": 15,
+          "enLiteral": "then must think of ways earlier send to real users to try.",
+          "cnLiteral": "你 得 想 办法 把 早期 版本 送给 真实 用户 去 用，而 不是 自己 试。",
+          "enAlternates": [
+            "then you need to get early versions to real users to test instead.",
+            "in that case, get early versions in front of real users instead."
+          ],
+          "cnAlternates": [
+            "那就只能想办法尽早让真实用户来试。",
+            "那就得想办法让真正的用户尽早试用。"
+          ]
+        },
+        {
+          "cn": "Taste 也就这样在整个团队里慢慢积累，",
+          "en": "That's how taste builds up across a whole team",
+          "enOrder": 16,
+          "enLiteral": "Taste also this way in whole team inside slowly accumulates,",
+          "cnLiteral": "这 就是 taste 在 整个 团队 里 慢慢 积累 的 方式",
+          "enAlternates": [
+            "this is how taste accumulates across the team",
+            "taste piles up across the team this way"
+          ],
+          "cnAlternates": [
+            "Taste 就这样在团队里慢慢沉淀，",
+            "Taste 也就这样在整个团队中慢慢攒起来，"
+          ]
+        },
+        {
+          "cn": "变成最珍贵的长期资产。",
+          "en": "and becomes its most valuable long-term asset.",
+          "enOrder": 17,
+          "enLiteral": "become most precious long-term asset.",
+          "cnLiteral": "变成 它 最 宝贵 的 长期 资产。",
+          "enAlternates": [
+            "and turns into its most precious long-term asset.",
+            "and ends up as the team's most prized long-term asset."
+          ],
+          "cnAlternates": [
+            "最终成为最宝贵的长期资产。",
+            "成为最珍贵的一项长期资产。"
+          ]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "反过来说，",
+          "en": "The flip side is that",
+          "enOrder": 0,
+          "enLiteral": "on the contrary say,",
+          "cnLiteral": "另一面 是 说，",
+          "enAlternates": [
+            "The other side of the coin is that",
+            "Flip it around and"
+          ],
+          "cnAlternates": ["反过来看，", "换个角度说，"]
+        },
+        {
+          "cn": "如果没有真实使用做最终验证，",
+          "en": "without real use as the final check,",
+          "enOrder": 1,
+          "enLiteral": "if without real use do final check,",
+          "cnLiteral": "没有 真实 使用 作为 最终 的 检验，",
+          "enAlternates": [
+            "with no real use serving as the last check,",
+            "lacking real use as the final check,"
+          ],
+          "cnAlternates": [
+            "若是缺了真实使用这道最终验证，",
+            "要是没有真实使用来做最终验证，"
+          ]
+        },
+        {
+          "cn": "taste 也很难积累起来。",
+          "en": "taste doesn't build up.",
+          "enOrder": 2,
+          "enLiteral": "taste also hard accumulate up.",
+          "cnLiteral": "taste 不 积累 起来。",
+          "enAlternates": [
+            "taste does not accumulate.",
+            "taste fails to build up."
+          ],
+          "cnAlternates": ["taste 也很难攒起来。", "taste 就很难积累起来。"]
+        },
+        {
+          "cn": "很多 NG 和 junior 设计师，",
+          "en": "Many new grads and junior designers,",
+          "enOrder": 3,
+          "enLiteral": "many NG and junior designers,",
+          "cnLiteral": "许多 新 毕业生 和 初级 设计师，",
+          "enAlternates": [
+            "A lot of new grads and junior designers,",
+            "Plenty of new grads and junior designers,"
+          ],
+          "cnAlternates": [
+            "很多新人和初级设计师，",
+            "不少 NG 与 junior 设计师，"
+          ]
+        },
+        {
+          "cn": "甚至一些工作了好几年的 intermediate 设计师，",
+          "en": "and even some mid-level designers with years behind them,",
+          "enOrder": 4,
+          "enLiteral": "even some worked several years of intermediate designers,",
+          "cnLiteral": "甚至 一些 中级 设计师，他们 身后 有 好几年 工作 经历，",
+          "enAlternates": [
+            "and even some mid-level designers who have worked for years,",
+            "even some intermediate designers with several years of experience,"
+          ],
+          "cnAlternates": [
+            "甚至有些干了好几年的 intermediate 设计师，",
+            "甚至一部分已有几年经验的中级设计师，"
+          ]
+        },
+        {
+          "cn": "做过一些 project 也开了很多会，",
+          "en": "have worked on projects and sat through plenty of meetings,",
+          "enOrder": 5,
+          "enLiteral": "did some projects also held many meetings,",
+          "cnLiteral": "做过 项目 也 参加 过 很多 会议，",
+          "enAlternates": [
+            "have done projects and sat through lots of meetings,",
+            "have worked on some projects and sat in on many meetings,"
+          ],
+          "cnAlternates": [
+            "做过一些 project，也开过很多会，",
+            "参与过一些 project，也开了不少会，"
+          ]
+        },
+        {
+          "cn": "却很少经历自己的设计被验证。",
+          "en": "yet rarely seen their designs verified.",
+          "enOrder": 6,
+          "enLiteral": "yet rarely experience own designs verified.",
+          "cnLiteral": "却 很少 看到 他们 的 设计 被 验证。",
+          "enAlternates": [
+            "yet seldom had their designs checked.",
+            "but hardly ever saw their designs tested."
+          ],
+          "cnAlternates": [
+            "却很少有自己的设计被验证过。",
+            "但很少真正经历设计被验证。"
+          ]
+        },
+        {
+          "cn": "Taste 要很久才能积累，",
+          "en": "Taste takes a long time to build",
+          "enOrder": 7,
+          "enLiteral": "Taste needs long time only can accumulate,",
+          "cnLiteral": "Taste 需要 很 长 时间 才能 积累，",
+          "enAlternates": [
+            "Building taste takes a long time",
+            "Taste needs a long while to develop"
+          ],
+          "cnAlternates": [
+            "Taste 要很长时间才能攒起来，",
+            "Taste 的积累需要很久，"
+          ]
+        },
+        {
+          "cn": "又没法直接分给别人，",
+          "en": "and can't be handed to someone else,",
+          "enOrder": 8,
+          "enLiteral": "also cannot directly give to others,",
+          "cnLiteral": "也 不能 直接 交给 别人，",
+          "enAlternates": [
+            "and can't be passed directly to someone else,",
+            "and it can't simply be given to another person,"
+          ],
+          "cnAlternates": ["也没办法直接传给别人，", "又无法直接转交他人，"]
+        },
+        {
+          "cn": "于是一直非常稀缺。",
+          "en": "so it stays rare.",
+          "enOrder": 9,
+          "enLiteral": "so always very scarce.",
+          "cnLiteral": "所以 它 一直 很 稀缺。",
+          "enAlternates": ["so it remains scarce.", "which keeps it scarce."],
+          "cnAlternates": ["因此始终非常稀缺。", "于是始终十分稀缺。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "降低验证的不对称性就是",
+          "en": "Shrinking verification asymmetry is",
+          "enOrder": 0,
+          "enLiteral": "lowering verification's asymmetry is just",
+          "cnLiteral": "缩小 验证 的 不对称性 就是",
+          "enAlternates": [
+            "Reducing the verification gap is",
+            "Closing the verification asymmetry is"
+          ],
+          "cnAlternates": ["降低验证的不对称性，正是", "减少验证的不对称性就是"]
+        },
+        {
+          "cn": "我现在作为 design engineer",
+          "en": "as a design engineer:",
+          "enOrder": 2,
+          "enLiteral": "I now as design engineer",
+          "cnLiteral": "作为 一个 design engineer：",
+          "enAlternates": [
+            "in my role as a design engineer:",
+            "as someone working as a design engineer:"
+          ],
+          "cnAlternates": [
+            "我如今身为 design engineer",
+            "我目前以 design engineer 的身份"
+          ]
+        },
+        {
+          "cn": "最想做的事：",
+          "en": "what I most want to do",
+          "enOrder": 1,
+          "enLiteral": "most want do thing:",
+          "cnLiteral": "我 最 想 做 的 事情",
+          "enAlternates": [
+            "the thing I most want to do",
+            "what I'm most eager to do"
+          ],
+          "cnAlternates": ["最想去做的事：", "我最渴望做的事："]
+        },
+        {
+          "cn": "让验证更快、更方便，",
+          "en": "make verification faster and easier,",
+          "enOrder": 3,
+          "enLiteral": "let verification faster, more convenient,",
+          "cnLiteral": "让 验证 更 快 更 容易，",
+          "enAlternates": [
+            "speed up and simplify verification,",
+            "make checking faster and easier,"
+          ],
+          "cnAlternates": ["让验证更迅速、更便捷，", "让验证变得更快更省事，"]
+        },
+        {
+          "cn": "把决定权留在用户体验上，",
+          "en": "keep decisions grounded in the user experience,",
+          "enOrder": 4,
+          "enLiteral": "take decision right keep in user experience on,",
+          "cnLiteral": "把 决策 基于 用户 体验，",
+          "enAlternates": [
+            "keep decisions rooted in the user experience,",
+            "anchor decisions in what users actually experience,"
+          ],
+          "cnAlternates": ["把决定权交给用户体验，", "让决策依托于用户体验，"]
+        },
+        {
+          "cn": "少一些低效的争论。",
+          "en": "and spend less time on unproductive debates.",
+          "enOrder": 5,
+          "enLiteral": "less some inefficient arguments.",
+          "cnLiteral": "花 更少 时间 在 无效 的 争论 上。",
+          "enAlternates": [
+            "and cut down on wasted time arguing.",
+            "and waste less time on fruitless debates."
+          ],
+          "cnAlternates": ["减少一些无谓的争执。", "少耗在低效的争论上。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "AI 让这个问题更明显了。",
+          "en": "AI makes this even more obvious.",
+          "enOrder": 0,
+          "enLiteral": "AI makes this question more obvious already.",
+          "cnLiteral": "AI 使 这个 问题 更加 明显 了。",
+          "enAlternates": [
+            "This makes the problem even clearer with AI.",
+            "AI makes this even plainer."
+          ],
+          "cnAlternates": [
+            "AI 让这事更加显眼了。",
+            "AI 把这个问题暴露得更明显了。"
+          ]
+        },
+        {
+          "cn": "把界面做出来越来越便宜，",
+          "en": "Building UI keeps getting cheaper,",
+          "enOrder": 1,
+          "enLiteral": "make UI come out more and more cheap,",
+          "cnLiteral": "做 界面 持续 变得 越来越 便宜，",
+          "enAlternates": [
+            "Producing UI keeps getting cheaper,",
+            "Making interfaces gets cheaper and cheaper,"
+          ],
+          "cnAlternates": ["界面的制作成本越来越低，", "做界面的成本一路走低，"]
+        },
+        {
+          "cn": "但我们还是没找到让 agent 验证设计的办法。",
+          "en": "yet we still haven't found a way for agents to verify design.",
+          "enOrder": 2,
+          "enLiteral": "but we still not found let agent verify design's way.",
+          "cnLiteral": "但是 我们 仍然 没 找到 一种 让 agent 验证 设计 的 办法。",
+          "enAlternates": [
+            "but we still lack a method for agents to check design.",
+            "still, we haven't worked out how agents can verify design."
+          ],
+          "cnAlternates": [
+            "可我们仍未找到让 agent 验证设计的方法。",
+            "但至今还没有让 agent 验证设计的办法。"
+          ]
+        },
+        {
+          "cn": "它当不了有 taste 的设计师，",
+          "en": "An agent can't be the designer with taste,",
+          "enOrder": 3,
+          "enLiteral": "it cannot be designer with taste,",
+          "cnLiteral": "它 不能 当 有 taste 的 设计师，",
+          "enAlternates": [
+            "An agent can't act as a designer who has taste,",
+            "It can't stand in as a designer with taste,"
+          ],
+          "cnAlternates": [
+            "它做不了有 taste 的设计师，",
+            "它没法充当有品味的设计师，"
+          ]
+        },
+        {
+          "cn": "因为 taste 还太模糊；",
+          "en": "because taste is still too fuzzy.",
+          "enOrder": 4,
+          "enLiteral": "because taste still too fuzzy;",
+          "cnLiteral": "因为 taste 仍然 太 模糊。",
+          "enAlternates": [
+            "since taste is still too vague.",
+            "given that taste remains too hazy."
+          ],
+          "cnAlternates": ["因为 taste 还太含糊；", "由于 taste 仍然太模糊；"]
+        },
+        {
+          "cn": "它也当不了用户，",
+          "en": "It can't be the user either,",
+          "enOrder": 5,
+          "enLiteral": "it also cannot be user,",
+          "cnLiteral": "它 也 不能 是 用户，",
+          "enAlternates": [
+            "It also can't play the user,",
+            "Nor can it be a user,"
+          ],
+          "cnAlternates": ["它也做不了用户，", "它同样无法扮演用户，"]
+        },
+        {
+          "cn": "因为给不出和真实用户等价的反馈。",
+          "en": "because it can't give feedback that matches a real user's.",
+          "enOrder": 6,
+          "enLiteral": "because cannot give equivalent feedback to real users.",
+          "cnLiteral": "因为 它 不能 给出 与 真实 用户 一致 的 反馈。",
+          "enAlternates": [
+            "since it can't offer feedback that equals a real user's.",
+            "because its feedback can't match a real user's."
+          ],
+          "cnAlternates": [
+            "因为它给不出与真实用户同等的反馈。",
+            "由于给不出与真实用户等同的反馈。"
+          ]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "回头看第一份工作，",
+          "en": "Looking back at my first job,",
+          "enOrder": 0,
+          "enLiteral": "looking back at first job,",
+          "cnLiteral": "回头 看 我 的 第一份 工作，",
+          "enAlternates": [
+            "Thinking back on my first job,",
+            "Reflecting on my first job,"
+          ],
+          "cnAlternates": ["回想第一份工作，", "回过头看第一份工作，"]
+        },
+        {
+          "cn": "公司里并不缺打印机。",
+          "en": "the company had no shortage of printers.",
+          "enOrder": 1,
+          "enLiteral": "company inside not short printers.",
+          "cnLiteral": "公司 有 不 缺 打印机。",
+          "enAlternates": [
+            "the company was not short of printers.",
+            "the company had plenty of printers."
+          ],
+          "cnAlternates": ["公司里根本不缺打印机。", "公司并不缺少打印机。"]
+        },
+        {
+          "cn": "我只是没意识到，",
+          "en": "I just didn't realize",
+          "enOrder": 2,
+          "enLiteral": "I just not realized,",
+          "cnLiteral": "我 只是 没 意识到",
+          "enAlternates": [
+            "I simply failed to notice",
+            "I just hadn't realized"
+          ],
+          "cnAlternates": ["我只是没有意识到，", "我当时只是没想到，"]
+        },
+        {
+          "cn": "应该先搭一套东西，",
+          "en": "I should have started by building something",
+          "enOrder": 3,
+          "enLiteral": "should first build a set of things,",
+          "cnLiteral": "应该 先 搭 一 套 东西",
+          "enAlternates": [
+            "I should have begun by putting together something",
+            "I ought to have first set up something"
+          ],
+          "cnAlternates": ["本应先搭一套工具，", "应当先做出一套东西，"]
+        },
+        {
+          "cn": "让我能把设计很快发给团队去日常使用，",
+          "en": "that let me send designs to the team quickly for everyday use,",
+          "enOrder": 4,
+          "enLiteral": "let me can send design to team quickly to daily use,",
+          "cnLiteral": "那 让 我 能 把 设计 发 给 团队 快速 日常 使用，",
+          "enAlternates": [
+            "which let me quickly pass designs to the team for daily use,",
+            "letting me share designs with the team fast for everyday use,"
+          ],
+          "cnAlternates": [
+            "让我能快速把设计发给团队日常使用，",
+            "让我能很快把设计交给团队每天用，"
+          ]
+        },
+        {
+          "cn": "好让我学习和改进。",
+          "en": "so I could learn and improve.",
+          "enOrder": 5,
+          "enLiteral": "so that I learn and improve.",
+          "cnLiteral": "所以 我 能 学习 和 改进。",
+          "enAlternates": [
+            "so I'd be able to learn and get better.",
+            "which would have let me learn and improve."
+          ],
+          "cnAlternates": ["好让我能学习并改进。", "这样我才能学习、才能改进。"]
+        }
+      ]
+    }
+  ]
+}
