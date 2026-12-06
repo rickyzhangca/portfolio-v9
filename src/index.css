@@ -251,19 +251,15 @@ html,
   .language-morph-unsettled {
     opacity: 0.3;
   }
-  /* One meaning chunk of a drafted translation: lit while read, pale while
-     drafted, full ink once polished. Words are boxes only while they move. */
+  /* One meaning chunk of a drafted translation, lit while it is read. Its
+     ink is drawn by translation-animator.ts, in step with its motion. Words
+     are boxes only while they move. */
   .translation-chunk {
     border-radius: 0.2em;
-    transition:
-      opacity 260ms ease-out,
-      background-color 200ms ease-out;
+    transition: background-color 200ms ease-out;
   }
   .translation-chunk[data-phase="read"] {
     background-color: color-mix(in srgb, currentColor 9%, transparent);
-  }
-  .translation-chunk:is([data-phase="literal"], [data-phase="reorder"]) {
-    opacity: 0.3;
   }
   .translation-token {
     display: inline-block;

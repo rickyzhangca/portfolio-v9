@@ -1,4 +1,9 @@
-import { planScramble, scrambleRuns } from "@/lib/text-scramble";
+import {
+  glyphWidth,
+  planScramble,
+  scrambleRuns,
+  splitGraphemes,
+} from "@/lib/text-scramble";
 import {
   orderedChunks,
   type TranslationDraftBlock,
@@ -11,13 +16,14 @@ import type { ArticleLocale } from "@/types/article";
  * (default literal drafting, then monitoring and revision):
  *
  * 1. read     the source chunk is lit as if the eye passes over it;
- * 2. literal  it turns into a word-for-word draft in the source's order,
- *             then flickers through candidate phrasings;
- * 3. reorder  the chunks slide into the target language's order;
- * 4. polish   each lands on its final wording, in full ink.
+ * 2. literal  it turns into a pale word-for-word draft in the source's
+ *             order, then flickers through candidate phrasings;
+ * 3. settle   every chunk takes its final wording and glides into the
+ *             target language's order, darkening to full ink as it goes,
+ *             so the motion and the ink finish together.
  */
 
-export type TranslationPhase = "read" | "literal" | "reorder" | "polish";
+export type TranslationPhase = "read" | "literal" | "settle";
 
 /** Gap between chunks starting to be read, at most; long blocks read faster. */
 const CHUNK_STEP_MS = 60;
@@ -28,11 +34,17 @@ const SWAP_MS = 140;
 const LITERAL_HOLD_MS = 260;
 const CANDIDATE_MS = 190;
 const CANDIDATE_COUNT = 2;
-const REORDER_MS = 560;
-/** Time for the ink to darken once a chunk lands on its final wording. */
-const POLISH_MS = 280;
+/** Glide into the target's order, with the ink darkening alongside. */
+const REORDER_MS = 520;
+/** Darkening alone, for a block whose order already reads right. */
+const INK_MS = 260;
 const GLYPH_RATE_MS = 45;
-const REORDER_EASING = "cubic-bezier(0.2, 0.9, 0.25, 1.05)";
+/** Ink of a draft still being worked on. */
+export const DRAFT_OPACITY = 0.3;
+/** A candidate this much wider than the final wording is left out. */
+const CANDIDATE_SLACK = 1.15;
+/** Symmetric, so words neither lurch off nor creep into place. */
+const SETTLE_EASING = "cubic-bezier(0.65, 0, 0.35, 1)";
 const HAN = /\p{Script=Han}/u;
 /** Characters that sit flush against their neighbours, without a space. */
 const FLUSH = /[\p{Script=Han}，。、；：？！（）《》「」]/u;
@@ -41,8 +53,22 @@ const SPACE = /^\s/u;
 const TOKEN =
   /\s+|\p{Script=Han}[，。、；：？！）》」]*|[^\s\p{Script=Han}]+[，。、；：？！）》」]*/gu;
 
+/** The same curve as `SETTLE_EASING`, for what JavaScript draws. */
+export function easeInOut(progress: number) {
+  const t = Math.min(1, Math.max(0, progress));
+  return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+}
+
+function textWidth(text: string) {
+  return splitGraphemes(text).reduce(
+    (sum, character) => sum + glyphWidth(character),
+    0
+  );
+}
+
 interface ChunkPlan {
   candidates: string[];
+  draftAt: number;
   final: string;
   literal: string;
   readAt: number;
@@ -60,6 +86,7 @@ interface ShownText {
 
 interface LiveChunk extends ChunkPlan {
   element: HTMLSpanElement;
+  opacity: number;
   phase: TranslationPhase | "waiting";
   shown: ShownText;
 }
@@ -109,7 +136,7 @@ function flip(
         { transform: `translate(${dx}px, ${dy}px)` },
         { transform: "translate(0, 0)" },
       ],
-      { duration, easing: REORDER_EASING }
+      { duration, easing: SETTLE_EASING }
     );
   });
 }
@@ -117,8 +144,9 @@ function flip(
 export class TranslationAnimator {
   readonly duration: number;
   private readonly chunks: LiveChunk[];
-  private readonly reorderAt: number;
-  private readonly polishAt: number;
+  /** When every chunk takes its final wording and starts to settle. */
+  private readonly settleAt: number;
+  private readonly settleMs: number;
   private readonly visual: HTMLElement;
   /** Chunks as currently laid out, and the spaces between them. */
   private order: LiveChunk[] = [];
@@ -127,8 +155,7 @@ export class TranslationAnimator {
   private gaps: Text[] = [];
   private readonly scale: number;
   private lastGlyphs = Number.NEGATIVE_INFINITY;
-  /** Time of the previous tick, to catch the moments a step begins. */
-  private previous = Number.NEGATIVE_INFINITY;
+  private settled = false;
 
   constructor(
     visual: HTMLElement,
@@ -142,25 +169,32 @@ export class TranslationAnimator {
     const source = orderedChunks(block, from);
     const targetOrder = orderedChunks(block, to);
     const step = Math.min(CHUNK_STEP_MS, READ_SPAN_MS / source.length);
-    const plans: ChunkPlan[] = source.map((chunk, index) => ({
-      candidates: (to === "en" ? chunk.enAlternates : chunk.cnAlternates) ?? [],
-      final: chunk[to].trim(),
-      literal: (to === "en" ? chunk.enLiteral : chunk.cnLiteral).trim(),
-      readAt: index * step,
-      source: chunk[from].trim(),
-      targetIndex: targetOrder.indexOf(chunk),
-    }));
+    const plans: ChunkPlan[] = source.map((chunk, index) => {
+      const final = chunk[to].trim();
+      // Long candidates would add a line only to take it away again.
+      const widest = textWidth(final) * CANDIDATE_SLACK;
+      return {
+        candidates: (
+          (to === "en" ? chunk.enAlternates : chunk.cnAlternates) ?? []
+        ).filter((candidate) => textWidth(candidate) <= widest),
+        draftAt: index * step + READ_MS,
+        final,
+        literal: (to === "en" ? chunk.enLiteral : chunk.cnLiteral).trim(),
+        readAt: index * step,
+        source: chunk[from].trim(),
+        targetIndex: targetOrder.indexOf(chunk),
+      };
+    });
     this.moves = plans.some((plan, index) => plan.targetIndex !== index);
     const lastRead = (source.length - 1) * step;
-    this.reorderAt =
+    this.settleAt =
       lastRead +
       READ_MS +
       SWAP_MS +
       LITERAL_HOLD_MS +
       CANDIDATE_MS * CANDIDATE_COUNT;
-    // A block whose order already reads right goes straight to polishing.
-    this.polishAt = this.reorderAt + (this.moves ? REORDER_MS : 0);
-    this.duration = this.polishAt + POLISH_MS + SWAP_MS;
+    this.settleMs = this.moves ? REORDER_MS : INK_MS;
+    this.duration = this.settleAt + this.settleMs;
     this.chunks = plans.map((plan) => {
       const element = document.createElement("span");
       element.className = "translation-chunk";
@@ -168,6 +202,7 @@ export class TranslationAnimator {
       return {
         ...plan,
         element,
+        opacity: 1,
         phase: "waiting",
         // Nothing to swap until the chunk is first drafted.
         shown: {
@@ -215,12 +250,10 @@ export class TranslationAnimator {
   }
 
   private wording(chunk: LiveChunk, elapsed: number) {
-    if (elapsed >= this.polishAt) {
+    if (elapsed >= this.settleAt) {
       return chunk.final;
     }
-    // The draft holds still while the chunks move.
-    const drafted =
-      Math.min(elapsed, this.reorderAt) - (chunk.readAt + READ_MS);
+    const drafted = elapsed - chunk.draftAt;
     if (drafted < 0) {
       return chunk.source;
     }
@@ -233,50 +266,41 @@ export class TranslationAnimator {
   }
 
   private phaseOf(chunk: LiveChunk, elapsed: number): LiveChunk["phase"] {
-    if (elapsed >= this.polishAt) {
-      return "polish";
+    if (elapsed >= this.settleAt) {
+      return "settle";
     }
-    if (this.moves && elapsed >= this.reorderAt) {
-      return "reorder";
-    }
-    if (elapsed >= chunk.readAt + READ_MS) {
+    if (elapsed >= chunk.draftAt) {
       return "literal";
     }
     return elapsed >= chunk.readAt ? "read" : "waiting";
   }
 
+  /** Full ink while read, pale while drafted, back to full as it settles. */
+  private opacityOf(chunk: LiveChunk, elapsed: number) {
+    if (elapsed >= this.settleAt) {
+      const progress = easeInOut((elapsed - this.settleAt) / this.settleMs);
+      return DRAFT_OPACITY + (1 - DRAFT_OPACITY) * progress;
+    }
+    const fading = (elapsed - chunk.draftAt) / SWAP_MS;
+    return 1 - (1 - DRAFT_OPACITY) * Math.min(1, Math.max(0, fading));
+  }
+
   /** Advances to `elapsed` ms; returns whether anything is left to do. */
   tick(elapsed: number) {
-    const crossed = (at: number) => this.previous < at && elapsed >= at;
-    if (this.moves && crossed(this.reorderAt)) {
-      const target = [...this.chunks].sort(
-        (a, b) => a.targetIndex - b.targetIndex
-      );
-      for (const chunk of this.chunks) {
-        chunk.phase = "reorder";
-        chunk.element.dataset.phase = "reorder";
-      }
-      flip(
-        this.chunks.flatMap((chunk) => tokenize(chunk.element)),
-        () => this.lay(target),
-        REORDER_MS * this.scale
-      );
-    }
     const glyphTick = elapsed - this.lastGlyphs >= GLYPH_RATE_MS;
     if (glyphTick) {
       this.lastGlyphs = elapsed;
     }
-    this.previous = elapsed;
     for (const chunk of this.chunks) {
       const phase = this.phaseOf(chunk, elapsed);
       if (phase !== chunk.phase) {
         chunk.phase = phase;
         chunk.element.dataset.phase = phase;
-        if (phase === "polish") {
-          // Back to plain text: the word boxes were only there to move.
-          const { textContent } = chunk.element;
-          chunk.element.textContent = textContent;
-        }
+      }
+      const opacity = Math.round(this.opacityOf(chunk, elapsed) * 1000) / 1000;
+      if (opacity !== chunk.opacity) {
+        chunk.opacity = opacity;
+        chunk.element.style.opacity = opacity === 1 ? "" : String(opacity);
       }
       const wording = this.wording(chunk, elapsed);
       if (wording !== chunk.shown.to) {
@@ -305,6 +329,19 @@ export class TranslationAnimator {
       }
     }
     this.space();
+    // Final wording is in place: glide it into the target's order.
+    if (this.moves && !this.settled && elapsed >= this.settleAt) {
+      this.settled = true;
+      const target = [...this.chunks].sort(
+        (a, b) => a.targetIndex - b.targetIndex
+      );
+      const remaining = this.settleAt + REORDER_MS - elapsed;
+      flip(
+        this.chunks.flatMap((chunk) => tokenize(chunk.element)),
+        () => this.lay(target),
+        Math.max(0, remaining) * this.scale
+      );
+    }
     return elapsed < this.duration;
   }
 }

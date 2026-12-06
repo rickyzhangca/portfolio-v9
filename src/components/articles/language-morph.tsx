@@ -7,7 +7,7 @@ import {
 import { findDraft } from "@/lib/translation-drafts";
 import type { ArticleLocale } from "@/types/article";
 import { getDrafts, preloadDrafts } from "./article-drafts";
-import { TranslationAnimator } from "./translation-animator";
+import { easeInOut, TranslationAnimator } from "./translation-animator";
 
 /** Leaf text blocks, paired by index between translations. */
 const BLOCK_SELECTOR =
@@ -18,8 +18,10 @@ const RIPPLE_SPEED = 2.4;
 const SCRAMBLE_MS = 320;
 const SCRAMBLE_JITTER_MS = 160;
 const GLYPH_RATE_MS = 45;
-/** Time constant of the height glide, in ms. */
-const HEIGHT_EASE_MS = 110;
+/** Time constant of the height glide, in ms, and the pace it never drops
+    below, in px per ms, so it arrives without a long, creeping tail. */
+const HEIGHT_EASE_MS = 60;
+const HEIGHT_MIN_SPEED = 0.15;
 const MAX_ANIMATED_BLOCKS = 32;
 /** Shift-click plays the switch this many times slower. */
 const SLOW_MOTION = 4;
@@ -58,6 +60,8 @@ interface LanguageMorphProps {
 interface BlockSnapshot {
   height: number;
   index: number;
+  /** Computed line height in px; NaN for `normal`. */
+  lineHeight: number;
   /** Mid-switch, the text was a scramble frame: it has no draft. */
   interrupted: boolean;
   rect: { left: number; top: number; width: number };
@@ -74,11 +78,23 @@ interface MorphSnapshot {
 }
 
 interface RunningBlock {
-  /** Ripple delay before a drafted block starts reading, in ms. */
+  /** Ripple delay before the block starts to change, in ms. */
   delay: number;
   element: HTMLElement;
+  /** When its text has fully turned, in ms. */
+  end: number;
+  /** Heights before and after, in px: the block only ever moves between them. */
+  from: number;
+  to: number;
   /** Current, eased height in px; the block's own height glides after it. */
   height: number;
+  /** Height the glide is heading for, never back the way it came. */
+  goal: number;
+  /**
+   * Line heights of the two languages. The page's language changes at once,
+   * which would set the old text at the new leading: it glides instead.
+   */
+  lineHeights: [number, number] | null;
   landed: boolean;
   restore: ChildNode[];
   /** Character-level scramble, for blocks without a translation draft. */
@@ -194,6 +210,7 @@ export class LanguageMorph extends Component<LanguageMorphProps> {
           height: rect.height,
           index,
           interrupted: frame !== undefined,
+          lineHeight: Number.parseFloat(getComputedStyle(block).lineHeight),
           rect: { left: rect.left, top: rect.top, width: rect.width },
           text: frame ?? block.textContent ?? "",
         });
@@ -258,6 +275,10 @@ export class LanguageMorph extends Component<LanguageMorphProps> {
     this.running = timings.map(({ distanceAt, element, entry }) => {
       const target = element.textContent ?? "";
       const restore = Array.from(element.childNodes);
+      const finalHeight = element.getBoundingClientRect().height;
+      const lineHeight = Number.parseFloat(
+        getComputedStyle(element).lineHeight
+      );
       // Readers of the page hear the real translation at once.
       const spoken = document.createElement("span");
       spoken.className = "sr-only";
@@ -266,31 +287,49 @@ export class LanguageMorph extends Component<LanguageMorphProps> {
       visual.setAttribute("aria-hidden", "true");
       visual.textContent = entry.text;
       element.replaceChildren(spoken, visual);
-      // Start at the old height, so the block keeps its place.
+      // Start at the old height and leading, so the block keeps its place.
       element.style.height = `${entry.height}px`;
-      element.style.clipPath = "inset(0 -100vw)";
+      const lineHeights: RunningBlock["lineHeights"] =
+        Number.isFinite(entry.lineHeight) &&
+        Number.isFinite(lineHeight) &&
+        Math.abs(entry.lineHeight - lineHeight) > 0.1
+          ? [entry.lineHeight, lineHeight]
+          : null;
+      if (lineHeights) {
+        element.style.lineHeight = `${lineHeights[0]}px`;
+      }
       const draft =
         drafts && !entry.interrupted
           ? findDraft(drafts, from, entry.text, target)
           : undefined;
+      // A drafted block starts where the ripple first reaches it.
+      const delay = delayAt(distanceAt(0));
+      const scramble = draft
+        ? null
+        : planScramble(entry.text, target, {
+            delayAt: (share) => delayAt(distanceAt(share)),
+            jitter: SCRAMBLE_JITTER_MS,
+            random: Math.random,
+            scramble: SCRAMBLE_MS,
+          });
+      const translator = draft
+        ? new TranslationAnimator(visual, draft, from, to, this.scale)
+        : null;
       return {
-        // A drafted block starts where the ripple first reaches it.
-        delay: delayAt(distanceAt(0)),
+        delay,
         element,
+        end: translator
+          ? delay + translator.duration
+          : (scramble?.duration ?? 0),
+        from: entry.height,
+        goal: entry.height,
         height: entry.height,
         landed: false,
+        lineHeights,
         restore,
-        scramble: draft
-          ? null
-          : planScramble(entry.text, target, {
-              delayAt: (share) => delayAt(distanceAt(share)),
-              jitter: SCRAMBLE_JITTER_MS,
-              random: Math.random,
-              scramble: SCRAMBLE_MS,
-            }),
-        translator: draft
-          ? new TranslationAnimator(visual, draft, from, to, this.scale)
-          : null,
+        scramble,
+        to: finalHeight,
+        translator,
         visual,
       };
     });
@@ -346,6 +385,7 @@ export class LanguageMorph extends Component<LanguageMorphProps> {
   private land(block: RunningBlock) {
     block.landed = true;
     block.element.replaceChildren(...block.restore);
+    block.element.style.removeProperty("line-height");
   }
 
   private readonly tick = (time: number) => {
@@ -390,6 +430,13 @@ export class LanguageMorph extends Component<LanguageMorphProps> {
     }
     // Then one read of every natural height, then the eased heights.
     for (const block of this.running) {
+      if (block.lineHeights && !block.landed) {
+        const [before, after] = block.lineHeights;
+        const progress = easeInOut(
+          (elapsed - block.delay) / Math.max(1, block.end - block.delay)
+        );
+        block.element.style.lineHeight = `${before + (after - before) * progress}px`;
+      }
       block.element.style.height = "";
     }
     const natural = this.running.map(
@@ -398,12 +445,31 @@ export class LanguageMorph extends Component<LanguageMorphProps> {
     const ease = 1 - Math.exp(-step / HEIGHT_EASE_MS);
     let pending = false;
     this.running.forEach((block, index) => {
-      const target = natural[index] ?? block.height;
-      block.height += (target - block.height) * ease;
-      const settled = block.landed && Math.abs(target - block.height) < 0.5;
-      if (settled) {
-        block.height = target;
-        block.element.style.removeProperty("clip-path");
+      const measured = natural[index] ?? block.height;
+      // A draft longer than both texts, or a candidate trying out a longer
+      // phrasing, never pulls the block back the way it came: it heads
+      // only from the old height toward the new, and spills over meanwhile.
+      if (block.landed) {
+        block.goal = measured;
+      } else {
+        const low = Math.min(block.from, block.to);
+        const high = Math.max(block.from, block.to);
+        const bounded = Math.min(high, Math.max(low, measured));
+        block.goal =
+          block.to < block.from
+            ? Math.min(block.goal, bounded)
+            : Math.max(block.goal, bounded);
+      }
+      const gap = block.goal - block.height;
+      const move =
+        Math.sign(gap) *
+        Math.min(
+          Math.abs(gap),
+          Math.max(Math.abs(gap) * ease, HEIGHT_MIN_SPEED * step)
+        );
+      block.height += move;
+      if (block.landed && Math.abs(block.goal - block.height) < 0.5) {
+        block.height = block.goal;
       } else {
         pending = true;
         block.element.style.height = `${block.height}px`;
@@ -425,7 +491,7 @@ export class LanguageMorph extends Component<LanguageMorphProps> {
         block.element.replaceChildren(...block.restore);
       }
       block.element.style.removeProperty("height");
-      block.element.style.removeProperty("clip-path");
+      block.element.style.removeProperty("line-height");
       if (!block.element.getAttribute("style")) {
         block.element.removeAttribute("style");
       }

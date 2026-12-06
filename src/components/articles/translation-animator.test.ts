@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TranslationDraftBlock } from "@/lib/translation-drafts";
-import { TranslationAnimator } from "./translation-animator";
+import { DRAFT_OPACITY, TranslationAnimator } from "./translation-animator";
 
 const block: TranslationDraftBlock = {
   chunks: [
@@ -56,7 +56,7 @@ describe("TranslationAnimator", () => {
     );
   });
 
-  it("drafts word for word before it reorders", () => {
+  it("drafts word for word, pale, before it settles", () => {
     const visual = document.createElement("span");
     const animator = new TranslationAnimator(visual, block, "en", "cn", 1);
     play(animator, 700);
@@ -65,28 +65,39 @@ describe("TranslationAnimator", () => {
       "一个 设计 文件",
       "是 仍然 一个 模拟器。",
     ]);
-    expect(visual.querySelector("[data-phase='literal']")).not.toBeNull();
+    for (const chunk of visual.querySelectorAll<HTMLElement>(
+      ".translation-chunk"
+    )) {
+      expect(chunk.dataset.phase).toBe("literal");
+      expect(Number(chunk.style.opacity)).toBe(DRAFT_OPACITY);
+    }
   });
 
-  it("moves the chunks into the target's order word by word, then lands", () => {
+  it("glides the final wording into the target's order word by word", () => {
     const visual = document.createElement("span");
     const animator = new TranslationAnimator(visual, block, "en", "cn", 1);
     play(animator, 1150);
     expect(chunkTexts(visual)).toEqual([
-      "一个 设计 文件",
-      "无论 多 高 它的 保真度，",
-      "是 仍然 一个 模拟器。",
+      "设计文件",
+      "再怎么高保真，",
+      "也只是一个模拟器。",
     ]);
-    expect(visual.querySelector("[data-phase='reorder']")).not.toBeNull();
+    expect(visual.querySelector("[data-phase='settle']")).not.toBeNull();
     expect(
       visual.querySelectorAll(".translation-token").length
     ).toBeGreaterThan(3);
+    // The ink darkens with the motion and is full when it stops.
+    const midway = Number(
+      visual.querySelector<HTMLElement>(".translation-chunk")?.style.opacity
+    );
+    expect(midway).toBeGreaterThan(DRAFT_OPACITY);
+    expect(midway).toBeLessThan(1);
     expect(animator.tick(animator.duration)).toBe(false);
     expect(visual.textContent).toBe("设计文件再怎么高保真，也只是一个模拟器。");
-    expect(visual.querySelector(".translation-token")).toBeNull();
+    expect(visual.querySelector(".translation-chunk[style]")).toBeNull();
   });
 
-  it("skips the reorder when both languages share an order", () => {
+  it("only darkens when both languages share an order", () => {
     const visual = document.createElement("span");
     const animator = new TranslationAnimator(visual, inOrder, "en", "cn", 1);
     const moving = new TranslationAnimator(
@@ -97,16 +108,41 @@ describe("TranslationAnimator", () => {
       1
     );
     expect(animator.duration).toBeLessThan(moving.duration);
-    const phases = new Set<string>();
     for (let elapsed = 0; elapsed <= animator.duration; elapsed += 16) {
       animator.tick(elapsed);
-      for (const chunk of visual.querySelectorAll<HTMLElement>(
-        ".translation-chunk"
-      )) {
-        phases.add(chunk.dataset.phase ?? "");
+      expect(visual.querySelector(".translation-token")).toBeNull();
+    }
+    expect(visual.textContent).toBe("设计文件再怎么高保真，也只是一个模拟器。");
+  });
+
+  it("leaves out candidates far longer than the final wording", () => {
+    const visual = document.createElement("span");
+    const [first, ...rest] = block.chunks;
+    if (!first) {
+      throw new Error("missing chunk");
+    }
+    const animator = new TranslationAnimator(
+      visual,
+      {
+        chunks: [
+          {
+            ...first,
+            cnAlternates: ["一个用来做设计的、非常非常长的文件"],
+          },
+          ...rest,
+        ],
+      },
+      "en",
+      "cn",
+      1
+    );
+    const seen = new Set<string>();
+    for (let elapsed = 0; elapsed <= animator.duration; elapsed += 16) {
+      animator.tick(elapsed);
+      for (const text of chunkTexts(visual)) {
+        seen.add(text ?? "");
       }
     }
-    expect(phases.has("reorder")).toBe(false);
-    expect(visual.textContent).toBe("设计文件再怎么高保真，也只是一个模拟器。");
+    expect(seen.has("一个用来做设计的、非常非常长的文件")).toBe(false);
   });
 });
