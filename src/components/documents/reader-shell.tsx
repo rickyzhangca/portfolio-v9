@@ -253,7 +253,7 @@ function ReaderDialog({
           aria-modal={isPresent || undefined}
           className={tw(
             "fixed inset-0 z-50 outline-none",
-            !contentLayoutId && "bg-white dark:bg-[#07090d]"
+            !contentLayoutId && "bg-white dark:bg-[#161616]"
           )}
           finalFocus={
             suppressEscapeFocusRing
@@ -293,7 +293,7 @@ function ReaderDialog({
             <motion.div
               animate={{ opacity: 1 }}
               aria-hidden
-              className="pointer-events-none absolute inset-0 bg-white dark:bg-[#07090d]"
+              className="pointer-events-none absolute inset-0 bg-white dark:bg-[#161616]"
               data-reader-backdrop
               exit={{
                 opacity: 0,
@@ -337,7 +337,7 @@ function ReaderDialog({
                         "pb-36",
                         clipDuringLayout &&
                           paperAspectRatio &&
-                          "absolute top-0 left-0 min-h-full w-full rounded-[3px] dark:bg-[#12161f] dark:shadow-[0_24px_80px_rgba(0,0,0,0.65)] dark:outline-1 dark:outline-white/[0.06]"
+                          "absolute top-0 left-0 min-h-full w-full rounded-[3px] dark:bg-[#161616]"
                       )}
                       data-reader-document
                       ref={documentRef}
@@ -435,7 +435,7 @@ function ReaderPaper({
   return (
     <motion.div
       className={tw(
-        "relative mx-auto w-full max-w-210 rounded-[3px] bg-white dark:bg-[#12161f] dark:shadow-[0_24px_80px_rgba(0,0,0,0.65)] dark:outline-1 dark:outline-white/[0.06]",
+        "relative mx-auto w-full max-w-210 rounded-[3px] bg-white dark:bg-[#161616]",
         clipDuringLayout && (isAnimating || !isPresent) && "overflow-hidden",
         className
       )}
@@ -479,7 +479,7 @@ function ReaderProjectedPaper({
       style={{ aspectRatio: paperAspectRatio }}
     >
       <motion.div
-        className="absolute inset-0 bg-white dark:bg-[#12161f] dark:shadow-[0_24px_80px_rgba(0,0,0,0.65)] dark:outline-1 dark:outline-white/[0.06]"
+        className="absolute inset-0 bg-white dark:bg-[#161616]"
         data-paper-surface
         layoutId={reducedMotion ? undefined : layoutId}
         style={{ aspectRatio: paperAspectRatio, borderRadius: 3 }}

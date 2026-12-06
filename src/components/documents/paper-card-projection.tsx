@@ -154,7 +154,7 @@ export function PaperCardProjection({
             "absolute inset-0 rounded-[3px]",
             shadow === "soft"
               ? "shadow-[0_4px_12px_rgba(0,0,0,0.4)]"
-              : "shadow-[0_2px_0_-0.5px_#0d1017,0_3px_0_-0.5px_rgba(255,255,255,0.06),0_5px_0_-1.5px_#0a0c12,0_6px_0_-1.5px_rgba(255,255,255,0.04),0_14px_24px_rgba(0,0,0,0.45)]"
+              : "shadow-[0_2px_0_-0.5px_#0f0f0f,0_3px_0_-0.5px_rgba(255,255,255,0.06),0_5px_0_-1.5px_#0b0b0b,0_6px_0_-1.5px_rgba(255,255,255,0.04),0_14px_24px_rgba(0,0,0,0.45)]"
           )}
           style={{
             opacity: isOpening ? 0 : 1,
@@ -164,7 +164,7 @@ export function PaperCardProjection({
       </div>
       <motion.div
         className={tw(
-          "pointer-events-none absolute inset-0 bg-[color-mix(in_oklab,var(--day-paper),#14171f_var(--night-amount))] transition-[filter,background-color] duration-300",
+          "pointer-events-none absolute inset-0 bg-[color-mix(in_oklab,var(--day-paper),#161616_var(--night-amount))] transition-[filter,background-color] duration-300",
           covered
             ? "[--day-paper:#eef3f8]"
             : "outline-1 outline-[rgb(255_255_255/calc(0.08*var(--night)))] -outline-offset-1 [--day-paper:#fff]",

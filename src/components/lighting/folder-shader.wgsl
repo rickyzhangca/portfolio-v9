@@ -425,7 +425,7 @@ fn fsCompositeInner(in: VertexOut) -> @location(0) vec4f {
           // The article bitmap is day paper (#f5f7fa) printed in #11181c.
           // Reuse its ink coverage for light type on the same dark paper as the DOM.
           let ink = clamp((245.0 - 255.0 * cardRgb.r) / (245.0 - 17.0), 0.0, 1.0);
-          let nightCard = mix(vec3f(20, 23, 31), vec3f(234, 238, 245), ink) / 255.0;
+          let nightCard = mix(vec3f(22, 22, 22), vec3f(234, 238, 245), ink) / 255.0;
           litCard = mix(cardRgb, nightCard, smoothstep(0.2, 0.8, nocturne));
         }
         col = mix(col, litCard, cardCov);

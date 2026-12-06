@@ -10,7 +10,7 @@ Never rely on an idle subscription to poll future work: wake it when changing sh
 
 All outlines share the four-per-frame queue, which keeps the lamp awake until ready. The bitmap's margin follows its blur rather than reserving 72px on every side; keycap/keyboard/email margins remain unchanged for lifted shadows. `e2e/lamp-idle.spec.ts` opts into WebGPU (`enableLamp` in fixtures), skips without a desktop Chromium adapter, and checks zero idle lamp layout/style reads on home, open folders and readers. Run it headed when checking real GPU behavior.
 
-Thoughts uses the same night paper (`#14171f`) under the cover and in the open fan. The exposed edges are real DOM cards; the frosted cover samples a separate article bitmap. Its pocket shader maps that bitmap's ink onto dark stock at night, without recolouring project photos.
+Thoughts uses the same night paper (`#161616`) under the cover and in the open fan. The exposed edges are real DOM cards; the frosted cover samples a separate article bitmap. Its pocket shader maps that bitmap's ink onto dark stock at night, without recolouring project photos.
 
 Per-frame rendering optimizations (2026-11):
 - **Single-submit frame batching**: `gpu.ts` (`withGpuFrame` / `getFrameEncoder`) records all `drawQuad` and `macbook-renderer` passes within `lit-surface.ts`'s `flushDraws()` into one `GPUCommandEncoder` and submits once per frame instead of ~30 separate submits/frame.

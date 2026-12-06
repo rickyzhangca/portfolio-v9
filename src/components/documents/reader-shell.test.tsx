@@ -64,12 +64,12 @@ describe("reader shell", () => {
     const surface = dialog.querySelector<HTMLElement>("[data-paper-surface]");
     const content = dialog.querySelector<HTMLElement>("[data-paper-content]");
     expect(backdrop?.classList.contains("bg-white")).toBe(true);
-    expect(backdrop?.classList.contains("dark:bg-[#07090d]")).toBe(true);
+    expect(backdrop?.classList.contains("dark:bg-[#161616]")).toBe(true);
     expect(dialog.classList.contains("bg-white")).toBe(false);
-    expect(surface?.classList.contains("dark:bg-[#12161f]")).toBe(true);
+    expect(surface?.classList.contains("dark:bg-[#161616]")).toBe(true);
     expect(
       surface?.classList.contains("dark:shadow-[0_24px_80px_rgba(0,0,0,0.65)]")
-    ).toBe(true);
+    ).toBe(false);
     expect(surface?.style.aspectRatio).toBe(`${2 / 3} / 1`);
     expect(surface?.style.borderRadius).toBe("3px");
     expect(content?.style.aspectRatio).toBe(`${2 / 3} / 1`);
@@ -176,13 +176,13 @@ describe("reader shell", () => {
     );
     const dialog = await screen.findByRole("dialog", { name: "An essay" });
     expect(dialog.classList.contains("bg-white")).toBe(true);
-    expect(dialog.classList.contains("dark:bg-[#07090d]")).toBe(true);
+    expect(dialog.classList.contains("dark:bg-[#161616]")).toBe(true);
     expect(dialog.querySelector("[data-reader-backdrop]")).toBeNull();
     const surface = dialog.querySelector<HTMLElement>("[data-paper-surface]");
-    expect(surface?.classList.contains("dark:bg-[#12161f]")).toBe(true);
+    expect(surface?.classList.contains("dark:bg-[#161616]")).toBe(true);
     expect(
       surface?.classList.contains("dark:shadow-[0_24px_80px_rgba(0,0,0,0.65)]")
-    ).toBe(true);
+    ).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Close reader" }));
     expect(close).toHaveBeenCalledWith("button");
   });
