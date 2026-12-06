@@ -1,3 +1,4 @@
+import type { MouseEvent } from "react";
 import { Link, useLocation } from "react-router";
 import {
   READER_BUTTON_GROUP_CLASS,
@@ -11,6 +12,16 @@ import {
 import { getArticlePath } from "@/lib/articles/catalogue";
 import { tw } from "@/lib/utils";
 import type { ArticleLocale, ArticleMetadata } from "@/types/article";
+import { setLanguageMorphOrigin } from "./language-morph";
+
+/** The translation ripples out from the button that asked for it. */
+function rememberOrigin(event: MouseEvent<HTMLAnchorElement>) {
+  const rect = event.currentTarget.getBoundingClientRect();
+  setLanguageMorphOrigin({
+    x: rect.left + rect.width / 2,
+    y: rect.top + rect.height / 2,
+  });
+}
 
 interface ArticleLanguageSwitchProps {
   article: ArticleMetadata;
@@ -50,6 +61,9 @@ export function ArticleLanguageSwitch({
             <Link
               aria-current={locale === language ? "page" : undefined}
               lang={language === "cn" ? "zh-CN" : "en"}
+              onClick={rememberOrigin}
+              // The text scrambles in place, so the reader stays where it was.
+              preventScrollReset
               replace
               state={location.state}
               to={getArticlePath(article.slug, language)}

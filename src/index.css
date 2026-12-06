@@ -247,6 +247,10 @@ html,
   .reader-column {
     @apply mx-auto max-w-[34em] text-[17px] lg:text-[19px];
   }
+  /* Glyphs still scrambling during a language switch: wet ink, not yet set. */
+  .language-morph-unsettled {
+    opacity: 0.38;
+  }
   .reader-meta {
     @apply font-semibold text-foreground1/65 text-sm/[18px] tabular-nums;
   }

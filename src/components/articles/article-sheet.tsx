@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { ArticleLocale, ArticleMetadata } from "@/types/article";
 import { ArticleContent } from "./article-content";
 import { ArticlePaper } from "./article-paper";
+import { LanguageMorph } from "./language-morph";
 
 interface ArticleSheetProps {
   article: ArticleMetadata;
@@ -14,20 +15,22 @@ export function ArticleSheet({ article, locale }: ArticleSheetProps) {
     return null;
   }
   return (
-    <ArticlePaper article={article} locale={locale}>
-      <Suspense
-        fallback={
-          <p aria-live="polite" className="text-foreground2 py-12">
-            {locale === "cn" ? "正在加载文章…" : "Loading article…"}
-          </p>
-        }
-      >
-        <ArticleContent
-          key={`${article.slug}/${locale}`}
-          locale={locale}
-          slug={article.slug}
-        />
-      </Suspense>
-    </ArticlePaper>
+    <LanguageMorph locale={locale}>
+      <ArticlePaper article={article} locale={locale}>
+        <Suspense
+          fallback={
+            <p aria-live="polite" className="text-foreground2 py-12">
+              {locale === "cn" ? "正在加载文章…" : "Loading article…"}
+            </p>
+          }
+        >
+          <ArticleContent
+            key={`${article.slug}/${locale}`}
+            locale={locale}
+            slug={article.slug}
+          />
+        </Suspense>
+      </ArticlePaper>
+    </LanguageMorph>
   );
 }
