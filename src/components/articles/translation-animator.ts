@@ -42,13 +42,27 @@ const GLYPH_RATE_MS = 45;
 /** Ink of a draft still being worked on. */
 export const DRAFT_OPACITY = 0.3;
 /** A candidate this much wider than the final wording is left out. */
-const CANDIDATE_SLACK = 1.15;
+const CANDIDATE_SLACK = 1.05;
+/**
+ * A block's drafts together run no wider than its final text, so they
+ * never need a line the finished paragraph does not have.
+ */
+const DRAFT_BUDGET = 1;
 /** Symmetric, so words neither lurch off nor creep into place. */
 const SETTLE_EASING = "cubic-bezier(0.65, 0, 0.35, 1)";
 const HAN = /\p{Script=Han}/u;
 /** Characters that sit flush against their neighbours, without a space. */
 const FLUSH = /[\p{Script=Han}，。、；：？！（）《》「」]/u;
 const SPACE = /^\s/u;
+/** Spaces beside Chinese, which word-for-word Chinese drafts are full of. */
+const HAN_SPACE =
+  /(?<=[\p{Script=Han}，。、；：？！）》」])\s+|\s+(?=[\p{Script=Han}，。、；：？！（《「])/gu;
+const LANGUAGE_TAGS = { cn: "zh-CN", en: "en" } as const;
+
+/** The `lang` a locale's text is marked with. */
+export function languageTag(locale: ArticleLocale) {
+  return LANGUAGE_TAGS[locale];
+}
 /** Words, single Han characters (with any punctuation after), and spaces. */
 const TOKEN =
   /\s+|\p{Script=Han}[，。、；：？！）》」]*|[^\s\p{Script=Han}]+[，。、；：？！）》」]*/gu;
@@ -59,11 +73,45 @@ export function easeInOut(progress: number) {
   return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 }
 
+/** Word-for-word Chinese, set solid: spaced out, it ran a line too long. */
+function tighten(text: string) {
+  return text.trim().replace(HAN_SPACE, "");
+}
+
 function textWidth(text: string) {
   return splitGraphemes(text).reduce(
     (sum, character) => sum + glyphWidth(character),
     0
   );
+}
+
+/**
+ * Keeps a block's drafts within its final text's width: the chunks whose
+ * literal draft runs longest show their shortest phrasing instead, until
+ * the block fits.
+ */
+function fitDrafts(plans: ChunkPlan[]) {
+  const budget =
+    plans.reduce((sum, plan) => sum + textWidth(plan.final), 0) * DRAFT_BUDGET;
+  let total = plans.reduce((sum, plan) => sum + textWidth(plan.literal), 0);
+  const shortest = (plan: ChunkPlan) =>
+    [...plan.candidates, plan.final].reduce((best, text) =>
+      textWidth(text) < textWidth(best) ? text : best
+    );
+  const savings = plans
+    .map((plan) => ({
+      plan,
+      saving: textWidth(plan.literal) - textWidth(shortest(plan)),
+    }))
+    .filter(({ saving }) => saving > 0)
+    .sort((a, b) => b.saving - a.saving);
+  for (const { plan, saving } of savings) {
+    if (total <= budget) {
+      break;
+    }
+    plan.literal = shortest(plan);
+    total -= saving;
+  }
 }
 
 interface ChunkPlan {
@@ -86,6 +134,9 @@ interface ShownText {
 
 interface LiveChunk extends ChunkPlan {
   element: HTMLSpanElement;
+  /** Its text is in this language until it is first drafted. */
+  sourceLang: string;
+  targetLang: string;
   opacity: number;
   phase: TranslationPhase | "waiting";
   shown: ShownText;
@@ -191,6 +242,12 @@ function flip(
 
 export class TranslationAnimator {
   readonly duration: number;
+  /**
+   * When the text turns into the target language, from the first chunk's
+   * draft to the last one's: drafts are in the target's script long before
+   * they settle.
+   */
+  readonly turn: readonly [number, number];
   private readonly chunks: LiveChunk[];
   /** When every chunk takes its final wording and starts to settle. */
   private readonly settleAt: number;
@@ -224,15 +281,18 @@ export class TranslationAnimator {
       return {
         candidates: (
           (to === "en" ? chunk.enAlternates : chunk.cnAlternates) ?? []
-        ).filter((candidate) => textWidth(candidate) <= widest),
+        )
+          .map(tighten)
+          .filter((candidate) => textWidth(candidate) <= widest),
         draftAt: index * step + READ_MS,
         final,
-        literal: (to === "en" ? chunk.enLiteral : chunk.cnLiteral).trim(),
+        literal: tighten(to === "en" ? chunk.enLiteral : chunk.cnLiteral),
         readAt: index * step,
         source: chunk[from].trim(),
         targetIndex: targetOrder.indexOf(chunk),
       };
     });
+    fitDrafts(plans);
     this.moves = plans.some((plan, index) => plan.targetIndex !== index);
     const lastRead = (source.length - 1) * step;
     this.settleAt =
@@ -241,15 +301,21 @@ export class TranslationAnimator {
       SWAP_MS +
       LITERAL_HOLD_MS +
       CANDIDATE_MS * CANDIDATE_COUNT;
+    this.turn = [READ_MS, lastRead + READ_MS + SWAP_MS];
     this.settleMs = this.moves ? REORDER_MS : INK_MS;
     this.duration = this.settleAt + this.settleMs;
     this.chunks = plans.map((plan) => {
       const element = document.createElement("span");
       element.className = "translation-chunk";
       element.textContent = plan.source;
+      // Each chunk wraps and shapes as the language it shows: English set
+      // as Chinese ran a line longer, and Han took Japanese forms as English.
+      element.lang = languageTag(from);
       return {
         ...plan,
         element,
+        sourceLang: languageTag(from),
+        targetLang: languageTag(to),
         opacity: 1,
         phase: "waiting",
         // Nothing to swap until the chunk is first drafted.
@@ -353,6 +419,8 @@ export class TranslationAnimator {
       const wording = this.wording(chunk, elapsed);
       if (wording !== chunk.shown.to) {
         chunk.shown = { from: chunk.shown.to, since: elapsed, to: wording };
+        chunk.element.lang =
+          wording === chunk.source ? chunk.sourceLang : chunk.targetLang;
       }
       // Only a change of script scrambles (the first draft); a new
       // candidate or the final wording replaces the last one quietly.

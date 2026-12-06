@@ -7,7 +7,11 @@ import {
 import { findDraft } from "@/lib/translation-drafts";
 import type { ArticleLocale } from "@/types/article";
 import { getDrafts, preloadDrafts } from "./article-drafts";
-import { easeInOut, TranslationAnimator } from "./translation-animator";
+import {
+  easeInOut,
+  languageTag,
+  TranslationAnimator,
+} from "./translation-animator";
 
 /** Leaf text blocks, paired by index between translations. */
 const BLOCK_SELECTOR =
@@ -81,20 +85,21 @@ interface RunningBlock {
   /** Ripple delay before the block starts to change, in ms. */
   delay: number;
   element: HTMLElement;
-  /** When its text has fully turned, in ms. */
-  end: number;
-  /** Heights before and after, in px: the block only ever moves between them. */
+  /** When it glides from its old height to its new one, in ms. */
+  span: readonly [number, number];
+  /** Heights before and after, in px. */
   from: number;
   to: number;
   /** Current, eased height in px; the block's own height glides after it. */
   height: number;
-  /** Height the glide is heading for, never back the way it came. */
-  goal: number;
   /**
-   * Line heights of the two languages. The page's language changes at once,
-   * which would set the old text at the new leading: it glides instead.
+   * Line heights of the two languages, and the one set now. The page's
+   * language changes at once, which would set the old text at the new
+   * leading; instead the leading stays between the two, chosen so that
+   * however many lines the text runs to, they fill the gliding height.
    */
   lineHeights: [number, number] | null;
+  leading: number;
   landed: boolean;
   restore: ChildNode[];
   /** Character-level scramble, for blocks without a translation draft. */
@@ -285,10 +290,15 @@ export class LanguageMorph extends Component<LanguageMorphProps> {
       spoken.textContent = target;
       const visual = document.createElement("span");
       visual.setAttribute("aria-hidden", "true");
+      // Old text wraps as its own language did until it turns.
+      visual.lang = languageTag(from);
       visual.textContent = entry.text;
       element.replaceChildren(spoken, visual);
       // Start at the old height and leading, so the block keeps its place.
+      // While its height catches up with its text, the text is clipped
+      // rather than drawn over the next block.
       element.style.height = `${entry.height}px`;
+      element.style.clipPath = "inset(0 -100vw)";
       const lineHeights: RunningBlock["lineHeights"] =
         Number.isFinite(entry.lineHeight) &&
         Number.isFinite(lineHeight) &&
@@ -318,16 +328,16 @@ export class LanguageMorph extends Component<LanguageMorphProps> {
       return {
         delay,
         element,
-        end: translator
-          ? delay + translator.duration
-          : (scramble?.duration ?? 0),
         from: entry.height,
-        goal: entry.height,
         height: entry.height,
         landed: false,
+        leading: entry.lineHeight,
         lineHeights,
         restore,
         scramble,
+        span: translator
+          ? [delay + translator.turn[0], delay + translator.duration]
+          : [delay, scramble?.duration ?? delay],
         to: finalHeight,
         translator,
         visual,
@@ -382,6 +392,38 @@ export class LanguageMorph extends Component<LanguageMorphProps> {
     this.anchor = null;
   };
 
+  /**
+   * Sets the leading that makes the block's lines fill `path`, within the
+   * two languages' leadings, and returns the text's height at it.
+   */
+  private fitLeading(
+    block: RunningBlock,
+    measured: number,
+    path: number,
+    progress: number
+  ) {
+    if (!block.lineHeights) {
+      return measured;
+    }
+    const [before, after] = block.lineHeights;
+    const lines = Math.max(1, Math.round(measured / block.leading));
+    // Blocks with more than lines of text (an image, say) cannot be fitted:
+    // their leading simply follows along.
+    const leading =
+      Math.abs(measured - lines * block.leading) <= 2
+        ? Math.min(
+            Math.max(before, after),
+            Math.max(Math.min(before, after), path / lines)
+          )
+        : before + (after - before) * progress;
+    if (Math.abs(leading - block.leading) > 0.01) {
+      block.element.style.lineHeight = `${leading}px`;
+    }
+    const height = measured + lines * (leading - block.leading);
+    block.leading = leading;
+    return height;
+  }
+
   private land(block: RunningBlock) {
     block.landed = true;
     block.element.replaceChildren(...block.restore);
@@ -412,6 +454,10 @@ export class LanguageMorph extends Component<LanguageMorphProps> {
       if (!(block.scramble && glyphTick)) {
         continue;
       }
+      // Halfway through, most of the text is the new language.
+      if (elapsed >= (block.span[0] + block.span[1]) / 2) {
+        block.visual.lang = languageTag(this.props.locale);
+      }
       if (elapsed >= block.scramble.duration) {
         this.land(block);
         continue;
@@ -430,13 +476,6 @@ export class LanguageMorph extends Component<LanguageMorphProps> {
     }
     // Then one read of every natural height, then the eased heights.
     for (const block of this.running) {
-      if (block.lineHeights && !block.landed) {
-        const [before, after] = block.lineHeights;
-        const progress = easeInOut(
-          (elapsed - block.delay) / Math.max(1, block.end - block.delay)
-        );
-        block.element.style.lineHeight = `${before + (after - before) * progress}px`;
-      }
       block.element.style.height = "";
     }
     const natural = this.running.map(
@@ -445,22 +484,20 @@ export class LanguageMorph extends Component<LanguageMorphProps> {
     const ease = 1 - Math.exp(-step / HEIGHT_EASE_MS);
     let pending = false;
     this.running.forEach((block, index) => {
-      const measured = natural[index] ?? block.height;
-      // A draft longer than both texts, or a candidate trying out a longer
-      // phrasing, never pulls the block back the way it came: it heads
-      // only from the old height toward the new, and spills over meanwhile.
-      if (block.landed) {
-        block.goal = measured;
-      } else {
-        const low = Math.min(block.from, block.to);
-        const high = Math.max(block.from, block.to);
-        const bounded = Math.min(high, Math.max(low, measured));
-        block.goal =
-          block.to < block.from
-            ? Math.min(block.goal, bounded)
-            : Math.max(block.goal, bounded);
+      let target = natural[index] ?? block.height;
+      if (!block.landed) {
+        // The height glides straight from old to new, whatever the drafts
+        // in between run to; the leading absorbs the difference. Only text
+        // too long for any leading in range makes the block grow, so it
+        // never overlaps the next one.
+        const [start, end] = block.span;
+        const progress = easeInOut(
+          (elapsed - start) / Math.max(1, end - start)
+        );
+        const path = block.from + (block.to - block.from) * progress;
+        target = Math.max(path, this.fitLeading(block, target, path, progress));
       }
-      const gap = block.goal - block.height;
+      const gap = target - block.height;
       const move =
         Math.sign(gap) *
         Math.min(
@@ -468,8 +505,9 @@ export class LanguageMorph extends Component<LanguageMorphProps> {
           Math.max(Math.abs(gap) * ease, HEIGHT_MIN_SPEED * step)
         );
       block.height += move;
-      if (block.landed && Math.abs(block.goal - block.height) < 0.5) {
-        block.height = block.goal;
+      if (block.landed && Math.abs(target - block.height) < 0.5) {
+        block.height = target;
+        block.element.style.removeProperty("clip-path");
       } else {
         pending = true;
         block.element.style.height = `${block.height}px`;
@@ -492,6 +530,7 @@ export class LanguageMorph extends Component<LanguageMorphProps> {
       }
       block.element.style.removeProperty("height");
       block.element.style.removeProperty("line-height");
+      block.element.style.removeProperty("clip-path");
       if (!block.element.getAttribute("style")) {
         block.element.removeAttribute("style");
       }

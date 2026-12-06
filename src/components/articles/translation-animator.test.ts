@@ -51,23 +51,50 @@ function play(animator: TranslationAnimator, until: number) {
 }
 
 describe("TranslationAnimator", () => {
-  it("starts from the source, in the source's order", () => {
+  it("starts from the source, in the source's order and language", () => {
     const visual = document.createElement("span");
     const animator = new TranslationAnimator(visual, block, "en", "cn", 1);
     animator.tick(0);
     expect(visual.textContent).toBe(
       "However high its fidelity, a design file is still a simulator."
     );
+    expect(visual.querySelector<HTMLElement>(".translation-chunk")?.lang).toBe(
+      "en"
+    );
+    play(animator, 700);
+    expect(visual.querySelector<HTMLElement>(".translation-chunk")?.lang).toBe(
+      "zh-CN"
+    );
   });
 
-  it("drafts word for word, pale, before it settles", () => {
+  it("keeps literal drafts that fit within the final text's width", () => {
+    const visual = document.createElement("span");
+    const animator = new TranslationAnimator(
+      visual,
+      {
+        chunks: block.chunks.map((chunk) => ({
+          ...chunk,
+          cnLiteral: chunk.cn.replace("也只是", "仅是"),
+        })),
+      },
+      "en",
+      "cn",
+      1
+    );
+    play(animator, 700);
+    expect(chunkTexts(visual)).toContain("仅是一个模拟器。");
+  });
+
+  it("drafts word for word, pale and set solid, before it settles", () => {
     const visual = document.createElement("span");
     const animator = new TranslationAnimator(visual, block, "en", "cn", 1);
     play(animator, 700);
+    // The two literal drafts that ran wider than the final text give way to
+    // its wording, so the drafts never need a line the paragraph lacks.
     expect(chunkTexts(visual)).toEqual([
-      "无论 多 高 它的 保真度，",
-      "一个 设计 文件",
-      "是 仍然 一个 模拟器。",
+      "再怎么高保真，",
+      "设计文件",
+      "是仍然一个模拟器。",
     ]);
     for (const chunk of visual.querySelectorAll<HTMLElement>(
       ".translation-chunk"
