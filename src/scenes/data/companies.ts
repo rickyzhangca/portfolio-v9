@@ -57,7 +57,7 @@ const frostedOptics = (
 ) => ({
   caustic: tint,
   density,
-  maxFrostPx: 8,
+  maxFrostPx: 9,
   pipeGlow,
   tabY,
   tint,
@@ -65,14 +65,14 @@ const frostedOptics = (
 
 const BOARDS = {
   github: {
-    accent: "#cfd8df",
+    accent: "#d0d7de",
     background:
-      "linear-gradient(180deg, #4b5760 0%, #3d4850 55%, #323c43 100%)",
-    base: "#3d4850",
+      "linear-gradient(180deg, #30363d 0%, #24292f 55%, #1c2025 100%)",
+    base: "#24292f",
     logoFinish: "deboss",
     logoFit: { scale: 0.92, x: 8 },
     material: "frosted-poly",
-    optics: frostedOptics("#64727c", 42, 0.52),
+    optics: frostedOptics("#2b3036", 42, 0.52),
   },
   mintlify: {
     accent: "#9be8d8",
@@ -82,38 +82,38 @@ const BOARDS = {
     logoFinish: "glass",
     logoFit: { x: 8 },
     material: "glass",
-    optics: frostedOptics("#379685", 184, 0.48, 1.08),
+    optics: frostedOptics("#2a6460", 184, 0.5, 0.92),
   },
   mosaic: {
-    accent: "#d1dfc9",
+    accent: "#d4efe3",
     background:
-      "linear-gradient(180deg, #576a4e 0%, #485840 55%, #3c4a35 100%)",
-    base: "#485840",
+      "linear-gradient(180deg, #4f9a7d 0%, #43876d 55%, #38725c 100%)",
+    base: "#43876d",
     logoFinish: "print",
     logoFit: { x: -7 },
     material: "frosted-poly",
-    optics: frostedOptics("#6d8262", 152),
+    optics: frostedOptics("#5eb693", 152),
     pattern: "grid",
   },
   rbc: {
     accent: "#b8d6ff",
     background:
-      "linear-gradient(180deg, #3259ab 0%, #274891 55%, #1f3a78 100%)",
-    base: "#274891",
+      "linear-gradient(180deg, #3d5c9c 0%, #324e88 55%, #2a4274 100%)",
+    base: "#324e88",
     logoFinish: "hot-foil",
     logoFit: { x: 8 },
     material: "frosted-poly",
-    optics: frostedOptics("#3d64b8", 76, 0.5, 1.02),
+    optics: frostedOptics("#4a68a6", 76, 0.5, 1.02),
   },
   wealthsimple: {
     accent: "#e2dcd2",
     background:
-      "linear-gradient(180deg, #6b6459 0%, #595248 55%, #4a443c 100%)",
-    base: "#595248",
+      "linear-gradient(180deg, #6f6553 0%, #5c5344 55%, #4c4439 100%)",
+    base: "#5c5344",
     logoFinish: "foil",
     logoFit: { scale: 1.06, x: 6, y: -10 },
     material: "frosted-poly",
-    optics: frostedOptics("#847c70", 118),
+    optics: frostedOptics("#877b68", 118),
   },
 } satisfies Record<string, CoverBoard>;
 
@@ -134,8 +134,7 @@ export const githubStack: CanvasStackItem = {
     content: {
       board: BOARDS.github,
       company: "GitHub",
-      index: "01",
-      title: "Senior Design Engineer, DS",
+      title: "Senior Design Engineer",
       logo: githubLogo,
     },
   },
@@ -173,7 +172,6 @@ export const wealthsimpleStack: CanvasStackItem = {
     content: {
       board: BOARDS.wealthsimple,
       company: "Wealthsimple",
-      index: "02",
       title: "Design Engineer, DS",
       logo: wealthsimpleLogo,
     },
@@ -320,7 +318,6 @@ export const mintlifyStack: CanvasStackItem = {
     content: {
       board: BOARDS.mintlify,
       company: "Mintlify",
-      index: "03",
       title: "Design Engineer",
       logo: mintlifyLogo,
       litLogo: mintlifyLitLogo,
@@ -405,7 +402,6 @@ export const rbcStack: CanvasStackItem = {
     content: {
       board: BOARDS.rbc,
       company: "RBC",
-      index: "04",
       title: "UX Engineer, AIOps",
       logo: rbcLogo,
     },
@@ -462,7 +458,6 @@ export const mosaicStack: CanvasStackItem = {
     content: {
       board: BOARDS.mosaic,
       company: "Mosaic",
-      index: "05",
       title: "UI/UX Designer",
       logo: mosaicLogo,
     },

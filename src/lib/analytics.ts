@@ -10,8 +10,6 @@ export const AnalyticsEvents = {
   MODAL_CLOSE: "modal_close",
   STACK_EXPAND: "stack_expand",
   STACK_CLOSE: "stack_close",
-  CANVAS_VIEW_RESET: "canvas_view_reset",
-  CANVAS_POSITION_RESET: "canvas_position_reset",
   CANVAS_REARRANGEMENT: "canvas_rearrangement",
   MACBOOK_ZOOM: "macbook_zoom",
   STREETMAP_TOGGLE: "streetmap_toggle",

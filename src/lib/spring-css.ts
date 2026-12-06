@@ -43,9 +43,3 @@ export const springCss = (stiffness: number, damping: number, mass = 1) => {
       : "cubic-bezier(0.22, 1.5, 0.28, 1)",
   };
 };
-
-export const OPEN_SPRING = springCss(880, 32);
-/** Critically damped, so the blob settles onto its button without bouncing. */
-export const CLOSE_SPRING = springCss(500, 45);
-/** Tooltip travel: as stiff as opening, damped harder so it overshoots less. */
-export const TIP_SPRING = springCss(880, 46);

@@ -123,8 +123,6 @@ export interface CoverBoard {
 export interface CoverCardContent {
   board: CoverBoard;
   company: string;
-  /** Optional printed archival folio index stamp (e.g. "01"). */
-  index?: string;
   /**
    * `logo` pre-rendered as a bitmap for the desk lamp's relief, for artwork
    * Safari's canvas draws wrongly: it drops SVG masks when it rasterizes one.

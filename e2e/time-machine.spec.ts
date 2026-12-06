@@ -133,7 +133,7 @@ test("the time machine shrinks the canvas, opens an earlier version and restores
   await expect(canvasWindow(page)).toHaveAttribute("inert", "");
   await expect.poll(() => canvasScale(page)).toBeLessThan(0.6);
 
-  // The toolbar's goo filter cannot follow the scale, so it hides.
+  // The canvas controls belong to the desk, so they hide.
   const controls = page.locator('[aria-label="Canvas controls"]');
   await expect(controls).toBeHidden();
 

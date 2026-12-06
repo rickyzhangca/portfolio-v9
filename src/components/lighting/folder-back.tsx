@@ -27,9 +27,9 @@ const rgbMix = (
   `rgba(${Math.round(r + (r2 - r) * t)}, ${Math.round(g + (g2 - g) * t)}, ${Math.round(b + (b2 - b) * t)}, ${a})`;
 
 /**
- * Real physical rear assembly behind every folder's live cards and frosted
- * cover: translucent back sheet, pastel right-side divider tab, and two
- * crooked `#eef3f8` archival backing sheets peeking past `235 × 340`.
+ * Rear assembly behind every folder's live cards and frosted cover: the
+ * translucent back sheet and the pastel right-side divider tab. Only the
+ * folder's real cards sit inside it; there are no decorative extra sheets.
  */
 export const FolderBack = ({
   color,
@@ -51,7 +51,7 @@ export const FolderBack = ({
         style={{ height: size.height, width: size.width }}
       >
         <div
-          className="h-full w-full overflow-hidden brightness-[0.62] saturate-[0.85] dark:brightness-[0.36] dark:saturate-[0.82]"
+          className="h-full w-full overflow-hidden brightness-[calc(0.62_-_0.26*var(--night))] saturate-[calc(0.85_-_0.03*var(--night))]"
           style={{
             backgroundColor: color,
             borderRadius: FOLDER_CORNER_RADIUS * sx,
@@ -98,7 +98,7 @@ export const FolderBack = ({
         }}
       />
       <div
-        className="absolute dark:brightness-[0.82]"
+        className="absolute brightness-[calc(1_-_0.18*var(--night))]"
         data-folder-tab=""
         style={{
           background: `linear-gradient(135deg, ${rgbMix(r, g, b, 201, 222, 222, 0.34, 0.9)}, ${rgbMix(r, g, b, 220, 235, 235, 0.5, 0.93)})`,
@@ -109,36 +109,6 @@ export const FolderBack = ({
           left: 223 * sx,
           top: tabY * sy,
           width: 22 * sx,
-        }}
-      />
-      <div
-        className="absolute dark:brightness-[0.84]"
-        data-folder-sheet="a"
-        style={{
-          background:
-            "linear-gradient(180deg, #eef3f8 0%, #dce6ef 38%, #cbd8e4 100%)",
-          borderRadius: 1.5 * sx,
-          boxShadow: "0 1px 2.5px rgba(0,0,0,0.28)",
-          height: 344 * sy,
-          left: 24 * sx,
-          top: -6 * sy,
-          transform: "rotate(-2.5deg)",
-          width: 204 * sx,
-        }}
-      />
-      <div
-        className="absolute dark:brightness-[0.84]"
-        data-folder-sheet="b"
-        style={{
-          background:
-            "linear-gradient(90deg, #cfdbe7 0%, #eef3f8 48%, #d7e2ec 100%)",
-          borderRadius: 1.5 * sx,
-          boxShadow: "0 1px 2.5px rgba(0,0,0,0.28)",
-          height: 339 * sy,
-          left: 25 * sx,
-          top: 6 * sy,
-          transform: "rotate(1.4deg)",
-          width: 212 * sx,
         }}
       />
     </div>

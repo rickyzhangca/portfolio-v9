@@ -291,14 +291,14 @@ test("initial canvas load", {
     exact: true,
   });
   const toggles = page.getByRole("button", { name: TOGGLE_LABEL_PATTERN });
-  const reset = page.getByRole("button", {
-    name: "Reset canvas",
+  const playground = page.getByRole("button", {
+    name: "Open playground",
     exact: true,
   });
 
   await expect(githubToggle).toBeVisible();
   await expect(toggles).toHaveCount(9);
-  await expect(reset).toBeDisabled();
+  await expect(playground).toBeVisible();
   const paintFeedback = await lab.firstContentfulPaint(token);
   const feedback =
     paintFeedback ??
@@ -311,7 +311,7 @@ test("initial canvas load", {
   const ready = await measureCanvasReady(
     lab,
     token,
-    "Eight stack controls, keyboard-mode toggle, and reset control are rendered"
+    "Eight stack controls, keyboard-mode toggle, and playground control are rendered"
   );
   const sample = await lab.finishCapture(
     token,
@@ -377,10 +377,6 @@ test("102-item Swag expansion with continuous pan", {
     exact: true,
   });
   const swagStack = page.locator('[data-swag-stack-id="swag-stack"]');
-  const reset = page.getByRole("button", {
-    name: "Reset canvas",
-    exact: true,
-  });
   await panElementIntoView(page, swagToggle);
   await page.waitForLoadState("networkidle");
   await expect(swagToggle).toHaveAttribute("aria-expanded", "false");
@@ -404,7 +400,6 @@ test("102-item Swag expansion with continuous pan", {
   );
   const { before, after } = await spinWheelPan(page, CONTINUOUS_PAN_STEPS);
   expect(after).not.toBe(before);
-  await expect(reset).toBeEnabled();
 
   const sample = await lab.finishCapture(
     token,
@@ -507,7 +502,7 @@ test("continuous single-card drag", {
   await saveSamples(lab, [sample]);
 });
 
-test("rapid open, close, pan, and reset", {
+test("rapid open, close, and pan there and back", {
   annotation: { type: SAMPLE_COUNT_ANNOTATION, description: "1" },
 }, async ({ page, lab }) => {
   await prepareCanvasForInteraction(page);
@@ -515,12 +510,12 @@ test("rapid open, close, pan, and reset", {
     name: "Toggle GitHub",
     exact: true,
   });
-  const reset = page.getByRole("button", {
-    name: "Reset canvas",
-    exact: true,
-  });
+  const content = page.locator(".react-transform-component");
+  const restingTransform = await content.evaluate(
+    (element) => (element as HTMLElement).style.transform
+  );
   const token = await lab.startCapture(
-    "rapid-open-close-reset",
+    "rapid-open-close-pan",
     "repeated-cycle"
   );
   let feedback: DurationSignal | null = null;
@@ -540,9 +535,17 @@ test("rapid open, close, pan, and reset", {
     await closeGitHubStack(page, githubToggle);
     await page.mouse.move(20, 20);
     await page.mouse.wheel(9, 8);
-    await expect(reset).toBeEnabled();
-    await reset.click();
-    await expect(reset).toBeDisabled();
+    await expect
+      .poll(() =>
+        content.evaluate((element) => (element as HTMLElement).style.transform)
+      )
+      .not.toBe(restingTransform);
+    await page.mouse.wheel(-9, -8);
+    await expect
+      .poll(() =>
+        content.evaluate((element) => (element as HTMLElement).style.transform)
+      )
+      .toBe(restingTransform);
   }
 
   if (!feedback) {
@@ -551,17 +554,17 @@ test("rapid open, close, pan, and reset", {
   const ready = await measureCanvasReady(
     lab,
     token,
-    "Canvas reset is disabled after all repeated cycles"
+    "Camera is back at rest after all repeated cycles"
   );
   const sample = await lab.finishCapture(
     token,
-    "rapid-open-close-reset",
+    "rapid-open-close-pan",
     "repeated-cycle",
     feedback,
     ready,
     {
       cycles: RAPID_INTERACTION_CYCLES,
-      actionsPerCycle: "open GitHub, Escape close, wheel pan, reset canvas",
+      actionsPerCycle: "open GitHub, Escape close, wheel pan and back",
       wheelDeltaX: 9,
       wheelDeltaY: 8,
     }

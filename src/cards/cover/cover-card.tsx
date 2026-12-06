@@ -56,30 +56,24 @@ const CoverCardComponent = ({ content }: CoverCardProps) => {
       {/* Transmissive covers draw their frosted plastic body at z-10; keeping
           their live text at z-20 preserves native Retina DOM sharpness above
           the shader without altering non-WebGPU layout. Offset clear of the
-          ultrasonic spine hinge so silkscreened ink sits cleanly on the face. */}
+          ultrasonic spine hinge so silkscreened ink sits cleanly on the face.
+          The ink is near-opaque white with only a hairline shadow: silkscreen
+          ink lies flat, and a soft halo read as a heavy smudge. */}
       <div
         className={tw(
           "absolute right-4 bottom-6 left-[32px]",
           content.board.optics && "z-20"
         )}
       >
-        {content.index ? (
-          <p
-            aria-hidden="true"
-            className="mb-1 font-mono text-[10px] font-medium tracking-[0.14em] text-[#e2ecee]/55 uppercase drop-shadow-[0_1px_1.5px_rgba(0,0,0,0.24)]"
-          >
-            {content.index}
-          </p>
-        ) : null}
-        <p className="text-[16px] leading-tight font-semibold tracking-[-0.01em] text-[#eef4f4] drop-shadow-[0_1px_2px_rgba(0,0,0,0.28)]">
+        <p className="text-[16px] leading-tight font-semibold tracking-[-0.01em] text-[#f7fafa] [text-shadow:0_0.5px_1px_rgba(0,0,0,0.16)]">
           {content.company}
         </p>
         {content.title ? (
           <p
-            className="mt-1 text-[12.5px] leading-snug tracking-[0.005em] drop-shadow-[0_1px_1.5px_rgba(0,0,0,0.22)]"
+            className="mt-1 text-[12.5px] leading-snug font-medium tracking-[0.005em] [text-shadow:0_0.5px_1px_rgba(0,0,0,0.14)]"
             style={{
               color: content.board.optics
-                ? "rgba(226, 236, 238, 0.78)"
+                ? "rgba(242, 247, 248, 0.94)"
                 : content.board.accent,
             }}
           >

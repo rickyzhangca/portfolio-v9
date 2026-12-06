@@ -61,8 +61,6 @@ export const COLLAPSED_POSITIONS = [
 
 /** Resting offset between writing cards tucked behind the folder. */
 export const WRITING_COLLAPSED_GAP_PX = 8;
-/** Hover opens the same stack a little, without changing its alignment. */
-export const WRITING_COLLAPSED_HOVER_GAP_PX = 12;
 /** Keeps each tucked card slightly shorter than the folder. */
 const WRITING_COLLAPSED_INSET_PX = 8;
 /** Pulls the tucked stack slightly further under the folder. */

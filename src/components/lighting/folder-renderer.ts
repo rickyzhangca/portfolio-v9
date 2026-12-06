@@ -33,9 +33,10 @@ import {
 } from "./lighting-rig";
 import { buildLitShaderCode } from "./receiver-shadows";
 
-/** Header floats before StudioRig (23 × vec4f = 92 floats). */
-const FOLDER_HEADER_FLOATS = 92;
+/** Header floats before StudioRig (24 × vec4f = 96 floats). */
+const FOLDER_HEADER_FLOATS = 96;
 const FOLDER_CARD_INV_OFFSET = 68;
+const FOLDER_HINGE_OFFSET = 92;
 const FOLDER_RIG_OFFSET = FOLDER_HEADER_FLOATS;
 const FOLDER_CASTERS_OFFSET = FOLDER_RIG_OFFSET + STUDIO_RIG_FLOATS;
 const FOLDER_FLOATS = FOLDER_CASTERS_OFFSET + RECEIVER_PROXIES_FLOATS;
@@ -184,12 +185,13 @@ const LOGO_FINISHES: Record<CoverLogoFinish, LogoFinishParams> = {
     shininess: 10,
     tint: 0,
   },
+  // Foil is pressed into the sheet as it is stamped: a shallow deboss.
   foil: {
     gloss: 0.55,
     glow: 0,
     lightness: 0,
     metal: 0,
-    relief: 0.45,
+    relief: -0.25,
     shininess: 60,
     tint: 1,
   },
@@ -423,6 +425,17 @@ export const parseCssTransform2D = (transform: string): Affine2D => {
         m = mulAffine2D(m, [c, s, -s, c, 0, 0]);
         break;
       }
+      case "rotatey":
+        // Seen straight on, a turn about the vertical axis foreshortens x.
+        m = mulAffine2D(m, [
+          Math.cos(parseAngleRad(args[0] ?? "0")),
+          0,
+          0,
+          1,
+          0,
+          0,
+        ]);
+        break;
       case "matrix":
         if (args.length >= 6) {
           m = mulAffine2D(m, [
@@ -496,11 +509,31 @@ const readLiveCardElements = (
   ];
 };
 
+/**
+ * The cover's hover opening: it foreshortens around its spine (`scaleX`,
+ * origin at the left edge), so the pocket maps folder px into its own px.
+ */
+const readCoverOpen = (stackRootEl: HTMLElement | null) =>
+  stackRootEl?.querySelector<HTMLElement>("[data-folder-open]") ?? null;
+
+const ROTATE_Y_RE = /rotateY\(\s*(-?[\d.]+)deg\s*\)/iu;
+
+/**
+ * How far the cover is open, radians, free edge lifted toward the viewer:
+ * Motion writes `rotateY(-10deg)` on `[data-folder-open]` while it springs.
+ */
+export const readCoverOpenAngle = (coverOpenEl: HTMLElement | null) => {
+  const match = ROTATE_Y_RE.exec(coverOpenEl?.style.transform ?? "");
+  const degrees = match ? Number.parseFloat(match[1] ?? "0") : 0;
+  return Number.isFinite(degrees) ? Math.max(0, (-degrees * Math.PI) / 180) : 0;
+};
+
 const buildLiveSignature = (
   cards: readonly (HTMLElement | null)[],
-  coverRepulsionEl: HTMLElement | null
+  coverRepulsionEl: HTMLElement | null,
+  coverOpenEl: HTMLElement | null = null
 ): string => {
-  let sig = coverRepulsionEl?.style.transform ?? "";
+  let sig = `${coverRepulsionEl?.style.transform ?? ""}~${coverOpenEl?.style.transform ?? ""}`;
   for (let i = 0; i < MAX_LIVE_CARDS; i += 1) {
     const card = cards[i] ?? null;
     if (!card) {
@@ -534,11 +567,16 @@ export const readLiveCardInverseMatrices = (
   const matrices = target ?? new Float32Array(MAX_LIVE_CARDS * 8);
   matrices.fill(0);
   const cards = readLiveCardElements(stackRootEl);
-  const signature = buildLiveSignature(cards, coverRepulsionEl);
+  const coverOpenEl = readCoverOpen(stackRootEl);
+  const signature = buildLiveSignature(cards, coverRepulsionEl, coverOpenEl);
   if (!stackRootEl) {
     return { count: 0, matrices, signature };
   }
   const coverRep = parseCssTransform2D(coverRepulsionEl?.style.transform ?? "");
+  const openScaleX = Math.max(
+    0.5,
+    parseCssTransform2D(coverOpenEl?.style.transform ?? "")[0]
+  );
   let count = 0;
 
   for (let k = 0; k < MAX_LIVE_CARDS; k += 1) {
@@ -556,11 +594,11 @@ export const readLiveCardInverseMatrices = (
     const cardM = parseCssTransform2D(cardEl.style.transform);
 
     // Combine card transform with relative repulsion offset into cover local px.
-    const tx = cardM[4] + (cardRep[4] - coverRep[4]);
+    const tx = (cardM[4] + (cardRep[4] - coverRep[4])) / openScaleX;
     const ty = cardM[5] + (cardRep[5] - coverRep[5]);
-    const A = cardM[0] * cardW;
+    const A = (cardM[0] * cardW) / openScaleX;
     const B = cardM[1] * cardW;
-    const C = cardM[2] * cardH;
+    const C = (cardM[2] * cardH) / openScaleX;
     const D = cardM[3] * cardH;
     const det = A * D - B * C;
     if (Math.abs(det) < 1e-6) {
@@ -835,7 +873,7 @@ const wrapLines = (
  * Renders one canonical square project print (`[0..1] × [0..1]`) with a crisp
  * 5px `#eef3f8` border around rich dark-contrasted `#070f13` artwork so the
  * frosted sleeve reveals dramatic `frostfolder` silhouette contrast against
- * the crooked `#eef3f8` backing sheets.
+ * the translucent back cover.
  */
 const drawProjectCardLayer = (
   ctx: OffscreenCanvasRenderingContext2D,
@@ -1042,7 +1080,7 @@ const createPassPipeline = (
     },
     layout: "auto",
     primitive: { topology: "triangle-strip" },
-    vertex: { entryPoint: "vs", module },
+    vertex: { entryPoint: "vsPass", module },
   });
 
 const getSharedResources = cachePerDevice(async (gpu) => {
@@ -1263,7 +1301,8 @@ export interface AttachFolderOptions {
 
 /**
  * Prepares the 4-pass separable-Gaussian optical pocket compositor over one
- * folder cover (strictly `240 × 340`, zero overhang).
+ * folder cover (strictly `240 × 340`; only the final pass overhangs it by
+ * `FOLDER_CANVAS_MARGIN`).
  */
 export const attachFolder = async ({
   canvas,
@@ -1429,11 +1468,14 @@ export const attachFolder = async ({
       })
     : null;
 
+  // The blur passes read the pocket's air gap to set their radius.
+  const frostMapsView = frostMaps.createView();
   const blurHBindGroup = isTransmissive
     ? gpu.device.createBindGroup({
         entries: [
           { binding: 0, resource: { buffer } },
           { binding: 2, resource: sampler },
+          { binding: 7, resource: frostMapsView },
           { binding: 10, resource: innerRawView },
         ],
         layout: blurHPipeline.getBindGroupLayout(0),
@@ -1446,6 +1488,7 @@ export const attachFolder = async ({
           entries: [
             { binding: 0, resource: { buffer } },
             { binding: 2, resource: sampler },
+            { binding: 7, resource: frostMapsView },
             { binding: 10, resource: innerTempView },
           ],
           layout: blurVPipeline.getBindGroupLayout(0),
@@ -1469,7 +1512,6 @@ export const attachFolder = async ({
         resource: frostPrt.createView({ dimension: "2d-array" }),
       },
       { binding: 11, resource: frostLightmap.createView() },
-      { binding: 12, resource: innerRawView },
       { binding: 13, resource: innerBlurView },
     ],
     layout: pipeline.getBindGroupLayout(0),
@@ -1486,7 +1528,11 @@ export const attachFolder = async ({
       return false;
     }
     const cards = readLiveCardElements(stackRootEl);
-    const sig = buildLiveSignature(cards, coverRepulsionEl);
+    const sig = buildLiveSignature(
+      cards,
+      coverRepulsionEl,
+      readCoverOpen(stackRootEl)
+    );
     if (sig === lastCardSignature) {
       return false;
     }
@@ -1624,6 +1670,10 @@ export const attachFolder = async ({
         0,
       ]);
       data.set(liveMatrices, FOLDER_CARD_INV_OFFSET);
+      data.set(
+        [readCoverOpenAngle(readCoverOpen(stackRootEl)), 0, 0, 0],
+        FOLDER_HINGE_OFFSET
+      );
       packStudioRig(frame.rig, data, FOLDER_RIG_OFFSET);
       packReceiverProxies(frame.shadows, data, FOLDER_CASTERS_OFFSET);
       gpu.device.queue.writeBuffer(buffer, 0, data);

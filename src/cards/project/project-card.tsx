@@ -15,6 +15,14 @@ const PRINT_RADIUS = 4;
 
 const DEFAULT_CAPTION_DELAY_S = 0.08;
 
+/**
+ * The stylesheet shadow without the lamp, drawn by a pseudo-element under
+ * the print's group rather than by each body, so the label's shadow never
+ * falls on the print it belongs to.
+ */
+const PRINT_SHADOW =
+  "before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-[inherit] before:shadow-3xl";
+
 const CAPTION_CLOSE_TRANSITION = {
   opacity: { duration: 0.08, ease: "easeOut" },
   y: { duration: 0.1, ease: "easeIn" },
@@ -45,82 +53,68 @@ const ProjectCardComponent = ({
   const isLampOn = useAtomValue(deskLampAtom);
 
   return (
-    <div className="flex h-full flex-col gap-1.5">
-      {/* Isolated so the lamp's shadow canvas sits behind the print. */}
-      <div className="relative isolate">
-        <div
-          className={tw(
-            "no-pan overflow-hidden rounded-[4px] border-[5px] border-[#eef3f8] bg-[#eef3f8] transition-shadow dark:border-[#cfd8e3] dark:bg-[#12161f]",
-            !isExpanded && "drop-shadow-[0_2px_6px_rgba(0,0,0,0.14)]",
-            isExpanded && !isLampOn && "shadow-3xl"
-          )}
-          data-lamp-contact
-          data-lamp-shadow={isExpanded ? LAMP_LIFT.card : LAMP_LIFT.screenshot}
-        >
-          {imageError ? (
-            <div className="text-foreground2 flex items-center justify-center p-12">
-              No Image
-            </div>
-          ) : (
-            // biome-ignore lint/a11y/noNoninteractiveElementInteractions: error handling
-            <img
-              alt={content.title}
-              className={tw(
-                // FIXME: should support maintaining aspect ratio
-                "aspect-square w-full object-cover transition-[opacity,filter] duration-300",
-                isExpanded
-                  ? "dark:brightness-[0.86] dark:contrast-[1.03]"
-                  : "dark:brightness-[0.80] dark:saturate-[0.92]",
-                imageLoaded ? "opacity-100" : "opacity-0"
-              )}
-              height="200"
-              loading={priority ? "eager" : "lazy"}
-              onError={handleImageError}
-              onLoad={handleImageLoad}
-              src={src}
-              srcSet={srcSet}
-              width="200"
-            />
-          )}
-        </div>
-        <PaperLighting
-          castsShadow
-          covered={!isExpanded || isFlying}
-          kind="photo"
-          radius={PRINT_RADIUS}
-        />
-      </div>
-      <motion.div
-        animate={{
-          opacity: isExpanded ? 1 : 0,
-          y: isExpanded ? 0 : -6,
-        }}
-        className="relative isolate w-fit"
-        data-lamp-shadow={isExpanded ? LAMP_LIFT.caption : undefined}
-        initial={false}
-        transition={
-          isExpanded
-            ? {
-                opacity: {
-                  delay: captionDelay,
-                  duration: 0.2,
-                  ease: "easeOut",
-                },
-                y: {
-                  damping: 36,
-                  delay: captionDelay,
-                  stiffness: 380,
-                  type: "spring",
-                },
-              }
-            : CAPTION_CLOSE_TRANSITION
-        }
+    <div className="flex h-full flex-col gap-1.5 [--print-frame:color-mix(in_oklab,#eef3f8,#cfd8e3_var(--night-amount))]">
+      {/*
+       * One print: the label is a tab of the print's own frame, part of the
+       * same sheet, so the two cast one shadow and move as one. The shadows
+       * sit under both bodies in this isolated group, so neither shades the
+       * other where they join.
+       */}
+      <div
+        className={tw(
+          "relative isolate flex flex-col items-start",
+          !(isExpanded || isLampOn) &&
+            "drop-shadow-[0_2px_6px_rgba(0,0,0,0.14)]"
+        )}
+        // No contact shadow: the lamp draws it as a box-shadow of the
+        // border box, which here spans the blank corner beside the label.
+        data-lamp-shadow={isExpanded ? LAMP_LIFT.card : LAMP_LIFT.screenshot}
       >
-        {isExpanded ? <LampSprite outline="box" /> : null}
+        <LampSprite outline="boxes" />
+        <div className="relative w-full rounded-[4px]">
+          <div
+            className={tw(
+              "no-pan rounded-[4px] border-[5px] border-(--print-frame) bg-[color-mix(in_oklab,#eef3f8,#12161f_var(--night-amount))]",
+              isExpanded && !isLampOn && PRINT_SHADOW
+            )}
+          >
+            {imageError ? (
+              <div className="text-foreground2 flex items-center justify-center p-12">
+                No Image
+              </div>
+            ) : (
+              // biome-ignore lint/a11y/noNoninteractiveElementInteractions: error handling
+              <img
+                alt={content.title}
+                className={tw(
+                  // FIXME: should support maintaining aspect ratio
+                  "aspect-square w-full rounded-xs object-cover transition-[opacity,filter] duration-300",
+                  isExpanded
+                    ? "brightness-[calc(1_-_0.14*var(--night))] contrast-[calc(1_+_0.03*var(--night))]"
+                    : "brightness-[calc(1_-_0.2*var(--night))] saturate-[calc(1_-_0.08*var(--night))]",
+                  imageLoaded ? "opacity-100" : "opacity-0"
+                )}
+                height="200"
+                loading={priority ? "eager" : "lazy"}
+                onError={handleImageError}
+                onLoad={handleImageLoad}
+                src={src}
+                srcSet={srcSet}
+                width="200"
+              />
+            )}
+          </div>
+          <PaperLighting
+            covered={!isExpanded || isFlying}
+            kind="photo"
+            radius={PRINT_RADIUS}
+          />
+        </div>
+        {/* Rises over the frame's bottom edge, hiding the print's rounded corner there. */}
         <div
           className={tw(
-            "no-pan dark:text-foreground1/90 flex w-fit items-center gap-3 rounded-[3px] bg-[#faf9f6] px-3.5 py-2 text-[13px] dark:bg-[#151a24] dark:ring-1 dark:ring-white/[0.06]",
-            !isLampOn && "shadow-2xl"
+            "no-pan relative -mt-[5px] flex items-center gap-3 rounded-b-[4px] bg-(--print-frame) px-3.5 py-2 text-[13px] text-[#1f2633]",
+            isExpanded && !isLampOn && PRINT_SHADOW
           )}
         >
           <span className="font-medium">{content.title}</span>
@@ -143,8 +137,13 @@ const ProjectCardComponent = ({
               </a>
             </div>
           ) : null}
+          {/* The concave fillet where the tab's right side meets the print. */}
+          <span
+            aria-hidden="true"
+            className="absolute top-[5px] left-full size-1 bg-[radial-gradient(circle_at_100%_100%,transparent_3.5px,var(--print-frame)_4px)]"
+          />
         </div>
-      </motion.div>
+      </div>
       {content.description ? (
         <motion.div
           animate={{
@@ -175,7 +174,7 @@ const ProjectCardComponent = ({
           {isExpanded ? <LampSprite outline="box" /> : null}
           <p
             className={tw(
-              "no-pan dark:text-foreground1/90 rounded-[3px] bg-[#faf9f6] px-3.5 py-2.5 text-[13px] leading-relaxed dark:bg-[#151a24] dark:ring-1 dark:ring-white/[0.06]",
+              "no-pan text-foreground1/[calc(100%_-_10%*var(--night))] rounded-[3px] bg-[color-mix(in_oklab,#faf9f6,#151a24_var(--night-amount))] px-3.5 py-2.5 text-[13px] leading-relaxed ring-1 ring-[rgb(255_255_255/calc(0.06*var(--night)))]",
               !isLampOn && "shadow-2xl"
             )}
           >

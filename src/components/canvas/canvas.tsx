@@ -38,6 +38,7 @@ import {
   useCanvasEnvironment,
 } from "@/context/canvas-layout";
 import { useCanvasSession } from "@/context/canvas-session";
+import { usePendingLitFolders } from "@/components/lighting/folder-readiness";
 import { whenPageIdle } from "@/hooks/page-idle";
 import { useCanvasEntrance } from "@/hooks/use-canvas-entrance";
 import {
@@ -46,6 +47,7 @@ import {
 } from "@/hooks/use-canvas-interactions";
 import { useCanvasState } from "@/hooks/use-canvas-state";
 import { useCanvasViewport } from "@/hooks/use-canvas-viewport";
+import { useSystemColorScheme } from "@/hooks/use-color-scheme";
 import {
   useDefaultDeskLamp,
   useDeskLampProbe,
@@ -55,10 +57,7 @@ import {
   useCoarsePointer,
   useIgnoreSyntheticMouseEvents,
 } from "@/hooks/use-touch-input";
-import {
-  useArePositionsModified,
-  useViewportConfig,
-} from "@/hooks/use-viewport-config";
+import { useViewportConfig } from "@/hooks/use-viewport-config";
 import { ENTRANCE_DURATION_MS, getEntranceDelays } from "@/lib/canvas-entrance";
 import { type CanvasLayout, DESKTOP_CANVAS_LAYOUT } from "@/lib/canvas-layout";
 import { getCompactPanBounds, type PanBounds } from "@/lib/pan-bounds";
@@ -68,7 +67,6 @@ import {
 } from "@/lib/repulsion";
 import { tw } from "@/lib/utils";
 import type { CanvasItem, Position, ViewportState } from "@/types/canvas";
-import { CanvasControls } from "./canvas-controls";
 import { CanvasItemRenderer } from "./canvas-item";
 
 interface CanvasProps {
@@ -98,6 +96,17 @@ const DeskLampRoom = lazy(() =>
     default: module.DeskLampRoom,
   }))
 );
+
+/**
+ * The glass controls (WebGL glass and its UI kit) are not part of the first
+ * view: they fade in after the entrance, so they load once the page is idle.
+ */
+const CanvasControls = lazy(() =>
+  import("./canvas-controls").then((module) => ({
+    default: module.CanvasControls,
+  }))
+);
+let isControlsIdle = false;
 
 type DocumentModalsComponent = ComponentType<DocumentModalsProps>;
 let documentModalsPromise: Promise<DocumentModalsComponent> | undefined;
@@ -145,6 +154,25 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
   const [DocumentModals, setDocumentModals] =
     useState<DocumentModalsComponent | null>(() => cachedDocumentModals);
   const session = useCanvasSession();
+  const [showControls, setShowControls] = useState(isControlsIdle);
+
+  useEffect(() => {
+    if (showControls || layout.compact) {
+      return;
+    }
+    let cancelled = false;
+    whenPageIdle()
+      .then(() => {
+        isControlsIdle = true;
+        if (!cancelled) {
+          setShowControls(true);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [layout.compact, showControls]);
 
   // Prewarm document modals once the first view settles (or immediately if a
   // modal opens before idle), keeping `@base-ui/react/dialog` out of initial JS.
@@ -207,15 +235,20 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
   const shadowHostRef = useRef<HTMLDivElement | null>(null);
   // A lamp coming on holds the first view until it has cast its shadows, so
   // they rise with the cards instead of appearing once they have settled.
+  // Lit folders hold it too: turning from their CSS look to frosted glass
+  // after the wave read as a flash of the folders alone.
+  const pendingLitFolders = usePendingLitFolders();
   const isLampComing =
     lampProbe === "pending" ||
-    ((lampProbe === "found" || isLampOn) && !haveLampShadowsCast);
+    ((lampProbe === "found" || isLampOn) && !haveLampShadowsCast) ||
+    (isLampOn && pendingLitFolders > 0);
   const entrance = useCanvasEntrance(
     viewport.containerRef,
     ENTRANCE_DURATION_MS,
     isLampComing
   );
   useDefaultDeskLamp(lampProbe, entrance);
+  useSystemColorScheme();
   useLayoutEffect(() => {
     hideLampScene(entrance === "waiting");
     holdLampShadows(entrance === "playing");
@@ -332,28 +365,8 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
     effectiveRepulsionConfig,
     repulsionConfig,
   ]);
-  const arePositionsModified = useArePositionsModified(
-    state.items,
-    baselineItems
-  );
-  const isViewportReset =
-    state.viewportState.scale === 1 &&
-    state.viewportState.positionX === 0 &&
-    state.viewportState.positionY === 0;
   const onDragStart = useCallback((id: string) => setDraggingItemId(id), []);
   const onDragEnd = useCallback(() => setDraggingItemId(null), []);
-  const { cancelPendingPan, transformRef } = viewport;
-  const resetViewport = useCallback(() => {
-    cancelPendingPan();
-    transformRef.current?.resetTransform();
-  }, [cancelPendingPan, transformRef]);
-  const { clearReturnPositions } = interaction;
-  const { resetItems: resetSceneItems } = actions;
-  const resetItems = useCallback(() => {
-    cancelPendingPan();
-    clearReturnPositions();
-    resetSceneItems();
-  }, [cancelPendingPan, clearReturnPositions, resetSceneItems]);
   const activeItem = documentItemId
     ? state.items.get(documentItemId)
     : undefined;
@@ -650,25 +663,30 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
               {layout.compact ? null : (
                 <div
                   className={tw(
-                    "canvas-entrance-chrome transition-opacity duration-300 ease-out",
+                    // Its own layer above the canvas: while it fades, opacity
+                    // makes it a stacking context, and without a z-index the
+                    // fixed controls inside would sink under the scene until
+                    // the fade ended.
+                    "canvas-entrance-chrome relative z-50 transition-opacity duration-300 ease-out",
                     // Back only once the map has folded out of its corner.
                     isMapUnfolded && "pointer-events-none opacity-0",
                     !isMapUnfolded &&
                       toolbarHiddenBy === "map" &&
                       "delay-[650ms]",
                     // Gone at once while the time machine scales the canvas:
-                    // the liquid toolbar's SVG goo filter does not follow
-                    // the transform and smears. It fades back afterwards.
+                    // the controls belong to the desk, and their glass
+                    // would refract a stale snapshot of the shrinking
+                    // canvas. They fade back afterwards.
                     session.timeMachineOpen &&
                       "invisible opacity-0 transition-none"
                   )}
                   inert={isMapUnfolded || session.timeMachineOpen}
                 >
-                  <CanvasControls
-                    isResetDisabled={isViewportReset && !arePositionsModified}
-                    onReset={resetViewport}
-                    onResetPositions={resetItems}
-                  />
+                  {showControls ? (
+                    <Suspense fallback={null}>
+                      <CanvasControls />
+                    </Suspense>
+                  ) : null}
                 </div>
               )}
               <AnimatePresence>
@@ -681,7 +699,7 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
                     key="close"
                   >
                     <button
-                      className="bg-foreground1/80 active:bg-foreground1 dark:text-foreground1 pointer-events-auto flex items-center gap-2 rounded-full px-5 py-3.5 font-medium text-white shadow-lg backdrop-blur dark:bg-[#1a202c]/90 dark:ring-1 dark:ring-white/15"
+                      className="active:bg-foreground1 pointer-events-auto flex items-center gap-2 rounded-full bg-[color-mix(in_oklab,rgb(38_37_31/0.8),rgb(26_32_44/0.9)_var(--night-amount))] px-5 py-3.5 font-medium text-[color-mix(in_oklab,#fff,#eaeef5_var(--night-amount))] shadow-lg ring-1 ring-[rgb(255_255_255/calc(0.15*var(--night)))] backdrop-blur"
                       data-no-collapse
                       onClick={interaction.closeActive}
                       type="button"

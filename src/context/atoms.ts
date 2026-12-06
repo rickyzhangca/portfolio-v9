@@ -1,4 +1,10 @@
 import { atom } from "jotai";
+import { atomWithStorage, createJSONStorage } from "jotai/utils";
+import {
+  COLOR_SCHEME_STORAGE_KEY,
+  type ColorScheme,
+  isColorScheme,
+} from "@/lib/color-scheme";
 import { DEFAULT_FAN_CONFIG, type FanConfig } from "@/lib/fan";
 import {
   DEFAULT_LAMP_CONFIG,
@@ -17,6 +23,25 @@ export const repulsionConfigAtom = atom<RepulsionConfig>({
 export const fanConfigAtom = atom<FanConfig>({
   ...DEFAULT_FAN_CONFIG,
 });
+
+const colorSchemeStorage = createJSONStorage<ColorScheme>(() => localStorage);
+
+/**
+ * Auto, light or dark, kept across visits. Under the lamp, light is the lit
+ * desk and dark is Nocturne; auto follows the system's preference.
+ */
+export const colorSchemeAtom = atomWithStorage<ColorScheme>(
+  COLOR_SCHEME_STORAGE_KEY,
+  "auto",
+  {
+    ...colorSchemeStorage,
+    getItem: (key, initialValue) => {
+      const stored = colorSchemeStorage.getItem(key, initialValue);
+      return isColorScheme(stored) ? stored : initialValue;
+    },
+  },
+  { getOnInit: true }
+);
 
 /** Active WebGPU lighting mode: plain daylight ("off"), cursor desk lamp ("lamp"), or Nocturne backlit dark mode ("nocturne"). */
 export const lightingModeAtom = atom<LightingMode>("off");

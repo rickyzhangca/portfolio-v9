@@ -14,8 +14,8 @@ import { ProjectCard } from "@/cards/project/project-card";
 import { FolderSurfaceReadyContext } from "@/components/lighting/lit-folder";
 import { deskLampAtom } from "@/context/atoms";
 import { ItemEntranceContext } from "@/context/canvas-entrance";
-import { ENTRANCE_LANDED_MS } from "@/lib/canvas-entrance";
 import { COLLAPSED_POSITIONS } from "@/lib/card-layout";
+import { FOLDER_CANVAS_MARGIN } from "@/lib/folder-shape";
 import {
   githubStack,
   mintlifyStack,
@@ -54,6 +54,8 @@ const callbacks = () => ({
   onPositionUpdate: vi.fn(),
   onToggleExpanded: vi.fn(),
 });
+const ROTATE_Y_DEG_RE = /rotateY\((-?[\d.]+)deg\)/u;
+
 const base = {
   dragDisabled: false,
   repulsionOffset: { x: 0, y: 0 },
@@ -68,11 +70,11 @@ afterEach(() => {
 
 describe("CardStack", () => {
   beforeEach(() => vi.useFakeTimers());
-  it("slides its papers out once the folder has landed", async () => {
+  it("mounts its papers tucked in the folder, so they rise with it", () => {
     const actions = callbacks();
     const { container } = render(
       <Provider>
-        <ItemEntranceContext.Provider value={{ delayMs: 200, started: true }}>
+        <ItemEntranceContext.Provider value={{ delayMs: 200, started: false }}>
           <CardStack {...base} {...actions} isExpanded={false} />
         </ItemEntranceContext.Provider>
       </Provider>
@@ -80,40 +82,7 @@ describe("CardStack", () => {
     const card = container.querySelector<HTMLElement>(
       '[data-repulsion-card-id="one"] > div'
     );
-    act(() => {
-      vi.advanceTimersByTime(200 + ENTRANCE_LANDED_MS - 1);
-    });
-    expect(card?.style.opacity).toBe("0");
-    act(() => {
-      vi.advanceTimersByTime(1);
-    });
-    vi.useRealTimers();
-    await waitFor(() => expect(card?.style.opacity).toBe("1"));
-  });
-
-  it("lets expansion preempt a held scene entrance", async () => {
-    vi.useRealTimers();
-    const actions = callbacks();
-    const held = { delayMs: 0, started: false };
-    const { container, rerender } = render(
-      <Provider>
-        <ItemEntranceContext.Provider value={held}>
-          <CardStack {...base} {...actions} isExpanded={false} />
-        </ItemEntranceContext.Provider>
-      </Provider>
-    );
-    const card = container.querySelector<HTMLElement>(
-      '[data-repulsion-card-id="one"] > div'
-    );
-    expect(card?.style.opacity).toBe("0");
-    rerender(
-      <Provider>
-        <ItemEntranceContext.Provider value={held}>
-          <CardStack {...base} {...actions} isExpanded />
-        </ItemEntranceContext.Provider>
-      </Provider>
-    );
-    await waitFor(() => expect(card?.style.opacity).toBe("1"));
+    expect(card?.style.opacity).toBe("1");
   });
 
   it("starts cards beyond the collapsed pair in the stack before they fan out", () => {
@@ -256,22 +225,158 @@ describe("CardStack", () => {
       expect(card0?.style.transform).toContain("translateX(24px)")
     );
     fireEvent.pointerEnter(cover, { pointerType: "mouse" });
+    // The cover opens on its spine and the card slides straight out right.
+    const coverOpen =
+      container.querySelector<HTMLElement>("[data-folder-open]");
     await waitFor(() => {
-      expect(card0?.style.transform).toContain("translateX(34px)");
-      expect(card0?.style.transform).toContain("translateY(9px)");
+      expect(card0?.style.transform).toContain("translateX(54px)");
+      expect(card0?.style.transform).toContain("translateY(16px)");
+      const tilt = ROTATE_Y_DEG_RE.exec(coverOpen?.style.transform ?? "");
+      expect(Number(tilt?.[1])).toBeCloseTo(-10, 1);
     });
     // Must stay held past the old 200ms twitch timeout while still hovered.
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 300));
     });
-    expect(card0?.style.transform).toContain("translateX(34px)");
-    expect(card0?.style.transform).toContain("translateY(9px)");
+    expect(card0?.style.transform).toContain("translateX(54px)");
+    expect(card0?.style.transform).toContain("translateY(16px)");
     // Releasing hover smoothly returns to resting tucked pose.
     fireEvent.pointerLeave(cover, { pointerType: "mouse" });
     await waitFor(() => {
       expect(card0?.style.transform).toContain("translateX(24px)");
       expect(card0?.style.transform).toContain("translateY(16px)");
     });
+  });
+
+  it("flings the cover wide on opening, rests ajar, and lifts it on hover", async () => {
+    vi.useRealTimers();
+    const actions = callbacks();
+    const { container, rerender } = render(
+      <Provider>
+        <CardStack {...base} {...actions} isExpanded={false} />
+      </Provider>
+    );
+    const cover = screen.getByRole("button", { name: "Toggle Test Company" });
+    const coverOpen =
+      container.querySelector<HTMLElement>("[data-folder-open]");
+    const angle = () =>
+      Number(ROTATE_Y_DEG_RE.exec(coverOpen?.style.transform ?? "")?.[1] ?? 0);
+    const widest = { value: 0 };
+    const sample = () => {
+      widest.value = Math.min(widest.value, angle());
+    };
+
+    rerender(
+      <Provider>
+        <CardStack {...base} {...actions} isExpanded />
+      </Provider>
+    );
+    // Wide for a moment: past any hover the closed folder ever shows.
+    await waitFor(() => {
+      sample();
+      expect(widest.value).toBeLessThan(-18);
+    });
+    // Then it falls back and rests just ajar while the papers lie out.
+    await waitFor(() => expect(angle()).toBeCloseTo(-5, 0), { timeout: 3000 });
+
+    // Past the post-toggle lock, a hover lifts the open cover further.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 750));
+    });
+    fireEvent.pointerEnter(cover, { pointerType: "mouse" });
+    await waitFor(() => expect(angle()).toBeCloseTo(-12, 0), {
+      timeout: 3000,
+    });
+    fireEvent.pointerLeave(cover, { pointerType: "mouse" });
+    await waitFor(() => expect(angle()).toBeCloseTo(-5, 0), { timeout: 3000 });
+
+    // Closing lays it flat on the papers again.
+    rerender(
+      <Provider>
+        <CardStack {...base} {...actions} isExpanded={false} />
+      </Provider>
+    );
+    await waitFor(() => expect(angle()).toBeCloseTo(0, 0), { timeout: 3000 });
+  });
+
+  it("flings the cover open under the press, before the click lands", async () => {
+    vi.useRealTimers();
+    const actions = callbacks();
+    const { container } = render(
+      <Provider>
+        <CardStack {...base} {...actions} isExpanded={false} />
+      </Provider>
+    );
+    const cover = screen.getByRole("button", { name: "Toggle Test Company" });
+    const coverOpen =
+      container.querySelector<HTMLElement>("[data-folder-open]");
+    const angle = () =>
+      Number(ROTATE_Y_DEG_RE.exec(coverOpen?.style.transform ?? "")?.[1] ?? 0);
+
+    fireEvent.pointerDown(cover, { button: 0, clientX: 10, clientY: 10 });
+    // Held, not yet released: wide open, and the folder has not toggled.
+    await waitFor(() => expect(angle()).toBeLessThan(-18));
+    expect(actions.onToggleExpanded).not.toHaveBeenCalled();
+
+    // Sliding off the cover lets go of it, closed.
+    fireEvent.pointerLeave(cover, { pointerType: "mouse" });
+    await waitFor(() => expect(angle()).toBeCloseTo(0, 0), { timeout: 3000 });
+  });
+
+  it("does not fling a folder that mounts open", async () => {
+    vi.useRealTimers();
+    const { container } = render(
+      <Provider>
+        <CardStack {...base} {...callbacks()} isExpanded />
+      </Provider>
+    );
+    const coverOpen =
+      container.querySelector<HTMLElement>("[data-folder-open]");
+    const angles: number[] = [];
+    await waitFor(
+      () => {
+        const value = Number(
+          ROTATE_Y_DEG_RE.exec(coverOpen?.style.transform ?? "")?.[1] ?? 0
+        );
+        angles.push(value);
+        expect(value).toBeCloseTo(-5, 0);
+      },
+      { timeout: 3000 }
+    );
+    expect(Math.min(...angles)).toBeGreaterThan(-10);
+  });
+
+  it("closes the hover peek while the folder is dragged", async () => {
+    vi.useRealTimers();
+    const actions = callbacks();
+    const { container } = render(
+      <Provider>
+        <CardStack {...base} {...actions} isExpanded={false} />
+      </Provider>
+    );
+    const cover = screen.getByRole("button", { name: "Toggle Test Company" });
+    const card0 = container.querySelector<HTMLElement>(
+      '[data-repulsion-card-id="one"] > div'
+    );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 750));
+    });
+    fireEvent.pointerEnter(cover, { pointerType: "mouse" });
+    await waitFor(() =>
+      expect(card0?.style.transform).toContain("translateX(54px)")
+    );
+    fireEvent.mouseDown(cover, { button: 0, clientX: 10, clientY: 10 });
+    fireEvent.mouseMove(window, { clientX: 40, clientY: 50 });
+    await waitFor(() =>
+      expect(card0?.style.transform).toContain("translateX(24px)")
+    );
+    // Re-entering mid-drag must not reopen it.
+    fireEvent.pointerEnter(cover, { pointerType: "mouse" });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+    expect(card0?.style.transform).toContain("translateX(24px)");
+    fireEvent.mouseUp(window);
   });
 });
 
@@ -394,7 +499,7 @@ describe("Optical folder materials and caustics", () => {
     const folderCases = [
       {
         cardSize: "350,350",
-        caustic: "#64727c",
+        caustic: "#2b3036",
         glass: false,
         label: "GitHub",
         name: "Toggle GitHub",
@@ -402,7 +507,7 @@ describe("Optical folder materials and caustics", () => {
       },
       {
         cardSize: "350,350",
-        caustic: "#847c70",
+        caustic: "#877b68",
         glass: false,
         label: "Wealthsimple",
         name: "Toggle Wealthsimple",
@@ -410,7 +515,7 @@ describe("Optical folder materials and caustics", () => {
       },
       {
         cardSize: "350,350",
-        caustic: "#379685",
+        caustic: "#2a6460",
         glass: true,
         label: "Mintlify",
         name: "Toggle Mintlify",
@@ -418,7 +523,7 @@ describe("Optical folder materials and caustics", () => {
       },
       {
         cardSize: "350,350",
-        caustic: "#3d64b8",
+        caustic: "#4a68a6",
         glass: false,
         label: "RBC",
         name: "Toggle RBC",
@@ -426,7 +531,7 @@ describe("Optical folder materials and caustics", () => {
       },
       {
         cardSize: "350,350",
-        caustic: "#6d8262",
+        caustic: "#5eb693",
         glass: false,
         label: "Mosaic",
         name: "Toggle Mosaic",
@@ -434,7 +539,7 @@ describe("Optical folder materials and caustics", () => {
       },
       {
         cardSize: "240,360",
-        caustic: "#cc8638",
+        caustic: "#d9a344",
         glass: false,
         label: "Thoughts",
         name: "Toggle Thoughts folder",
@@ -459,11 +564,10 @@ describe("Optical folder materials and caustics", () => {
       expect(cover.hasAttribute("data-lamp-glass")).toBe(entry.glass);
       expect(container.querySelector("canvas")).toBeNull();
       expect(screen.getByText(entry.label).closest(".z-20")).not.toBeNull();
-      // Real physical FolderBack assembly (back sheet, pastel divider tab, Sheet A & B).
+      // FolderBack holds only the back sheet and divider tab: no fake papers.
       expect(container.querySelector("[data-folder-back]")).not.toBeNull();
       expect(container.querySelector("[data-folder-tab]")).not.toBeNull();
-      expect(container.querySelector('[data-folder-sheet="a"]')).not.toBeNull();
-      expect(container.querySelector('[data-folder-sheet="b"]')).not.toBeNull();
+      expect(container.querySelector("[data-folder-sheet]")).toBeNull();
       // Live DOM card sync attributes on tucked cards.
       const card0 = container.querySelector<HTMLElement>(
         '[data-folder-card="0"]'
@@ -515,8 +619,10 @@ describe("Optical folder materials and caustics", () => {
     );
     const labelBox = screen.getByText("Thoughts").parentElement;
     expect(labelBox?.className).not.toContain("dark:ring-1");
-    expect(labelBox?.className).toContain("bg-[#fbf7ee]");
-    expect(labelBox?.className).toContain("dark:bg-[#ece4d4]");
+    // Day paper blends to the Nocturne paper along the day/night slider.
+    expect(labelBox?.className).toContain(
+      "#fbf7ee,#ece4d4_var(--night-amount)"
+    );
     expect(container.firstElementChild?.className).toContain("bg-transparent");
     expect(container.querySelector("img")?.className).toContain("opacity-0");
     cleanup();
@@ -549,7 +655,7 @@ describe("Optical folder materials and caustics", () => {
     expect(screen.getByText("Mintlify").closest(".z-20")).not.toBeNull();
   });
 
-  it("mounts FolderLighting strictly inset-0 (zero overhang) while keeping live DOM cards visible", () => {
+  it("mounts FolderLighting overhanging the cover by its edge margin while keeping live DOM cards visible", () => {
     const store = createStore();
     store.set(deskLampAtom, true);
     const actions = callbacks();
@@ -568,11 +674,12 @@ describe("Optical folder materials and caustics", () => {
       "canvas[data-folder-lighting]"
     );
     expect(canvas).not.toBeNull();
-    expect(canvas?.className).toContain("inset-0");
-    expect(canvas?.className).toContain("h-full");
-    expect(canvas?.className).toContain("w-full");
-    expect(canvas?.style.left).toBe("");
-    expect(canvas?.style.top).toBe("");
+    // The shader draws the cover's edge inside this margin; see FOLDER_CANVAS_MARGIN.
+    expect(canvas?.style.left).toBe(`-${FOLDER_CANVAS_MARGIN}px`);
+    expect(canvas?.style.top).toBe(`-${FOLDER_CANVAS_MARGIN}px`);
+    expect(canvas?.style.width).toBe(
+      `calc(100% + ${FOLDER_CANVAS_MARGIN * 2}px)`
+    );
     // Masked foreground wrapper sits at z-20 above the z-10 WebGPU canvas.
     const maskedSibling = canvas?.nextElementSibling as HTMLElement | null;
     expect(maskedSibling?.className).toContain("z-20");
@@ -583,7 +690,7 @@ describe("Optical folder materials and caustics", () => {
     cleanup();
   });
 
-  it("renders ProjectCard as an archival print with clean off-white tucked borders", () => {
+  it("renders ProjectCard as an archival print whose title is a tab of its frame", () => {
     const { container, rerender } = render(
       <Provider>
         <ProjectCard
@@ -596,14 +703,25 @@ describe("Optical folder materials and caustics", () => {
         />
       </Provider>
     );
-    const frame = container.querySelector<HTMLElement>("[data-lamp-contact]");
-    expect(frame?.className).toContain("rounded-[4px]");
+    const sheet = container.querySelector<HTMLElement>("[data-lamp-shadow]");
+    const frame = screen.getByRole("img", { name: "Studio print" })
+      .parentElement as HTMLElement;
+    expect(frame.className).toContain("rounded-[4px]");
     expect(frame?.className).not.toContain("rounded-4xl");
     const img = screen.getByRole("img", { name: "Studio print" });
-    expect(img.className).toContain("dark:brightness-[0.86]");
-    const caption = screen.getByText("Studio print").parentElement;
-    expect(caption?.className).toContain("rounded-[3px]");
-    expect(caption?.className).not.toContain("rounded-full");
+    expect(img.className).toContain("brightness-[calc(1_-_0.14*var(--night))]");
+    expect(img.className).toContain("rounded-xs");
+    // The title is a tab of the print's own frame: same colour, square on
+    // top where it joins the print, rounded below.
+    const tab = screen.getByText("Studio print").parentElement;
+    expect(tab?.className).toContain("bg-(--print-frame)");
+    // One sheet: the print and its tab cast one shadow, and the tab is
+    // there from the start rather than unrolling after the print lands.
+    expect(sheet?.contains(frame)).toBe(true);
+    expect(sheet?.contains(tab ?? null)).toBe(true);
+    expect(tab?.style.clipPath ?? "").toBe("");
+    expect(tab?.className).toContain("rounded-b-[4px]");
+    expect(tab?.className).not.toContain("rounded-full");
 
     rerender(
       <Provider>
@@ -616,10 +734,8 @@ describe("Optical folder materials and caustics", () => {
         />
       </Provider>
     );
-    const tuckedFrame = container.querySelector<HTMLElement>(
-      "[data-lamp-contact]"
-    );
-    expect(tuckedFrame?.className).toContain("border-[#eef3f8]");
-    expect(tuckedFrame?.className).toContain("dark:border-[#cfd8e3]");
+    const tuckedFrame = screen.getByRole("img", { name: "Studio print" })
+      .parentElement as HTMLElement;
+    expect(tuckedFrame.className).toContain("border-(--print-frame)");
   });
 });

@@ -1,145 +1,114 @@
-import { motion } from "framer-motion";
 import { useAtom, useAtomValue } from "jotai";
-import { useCallback, useState } from "react";
-import {
-  deskLampAtom,
-  fanConfigAtom,
-  repulsionConfigAtom,
-} from "@/context/atoms";
-import { SPRING_PRESETS } from "@/lib/animation";
-import { EXPAND_MAX_PER_ROW, getFanTransform } from "@/lib/card-layout";
-import { DEFAULT_FAN_CONFIG } from "@/lib/fan";
+import { type ReactNode, useCallback, useMemo, useState } from "react";
+import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
+import { deskLampAtom, repulsionConfigAtom } from "@/context/atoms";
 import { DEFAULT_REPULSION_CONFIG } from "@/lib/repulsion";
-import { Slider } from "../ui/slider";
-import { Tabs, TabsList, TabsPanel, TabsTrigger } from "../ui/tabs";
+import { tw } from "@/lib/utils";
+import { CanvasControlActions } from "./canvas-control-actions";
 import { CanvasControlLightPanel } from "./canvas-control-light-panel";
-import { CanvasControlResetButton } from "./canvas-control-reset-button";
+import { CanvasControlSlider } from "./canvas-control-slider";
 
-const toSingleNumber = (value: number | readonly number[]) =>
-  (Array.isArray(value) ? value[0] : value) ?? 0;
+type PlaygroundTab = "light" | "repulsion";
+
+const formatPx = (value: number) => `${value}px`;
+/** The playground's controls speak at medium weight, the kit's tabs included. */
+const PANEL_TABS = "[&_[role=radio]]:!font-medium";
+/**
+ * The previews sit in the popover's own tone, bleeding through its padding
+ * nearly to its edges: they stop 1.5px short, so the glass's own hairline
+ * rim runs unbroken past them.
+ */
+const PREVIEW_WELL =
+  "relative -mx-[calc(0.75rem_-_1.5px)] h-48 overflow-hidden bg-current/[0.06]";
+
+interface TabPanelProps {
+  children: ReactNode;
+  isActive: boolean;
+}
+
+/**
+ * Every tab's panel shares one grid cell, the hidden ones invisible and
+ * inert, so the popover keeps the tallest panel's height on every tab.
+ */
+const TabPanel = ({ children, isActive }: TabPanelProps) => (
+  <div
+    aria-hidden={isActive ? undefined : true}
+    className={tw(
+      "col-start-1 row-start-1 flex flex-col gap-3 [&>:last-child]:mt-auto",
+      !isActive && "invisible"
+    )}
+    inert={!isActive}
+  >
+    {children}
+  </div>
+);
 
 export const CanvasControlPanel = () => {
   const [config, setConfig] = useAtom(repulsionConfigAtom);
-  const [fanConfig, setFanConfig] = useAtom(fanConfigAtom);
   const isLampOn = useAtomValue(deskLampAtom);
-  const [selectedTab, setSelectedTab] = useState(
+  const [selectedTab, setSelectedTab] = useState<PlaygroundTab>(
     isLampOn ? "light" : "repulsion"
   );
   // The Light tab exists only under the lamp.
   const activeTab =
     !isLampOn && selectedTab === "light" ? "repulsion" : selectedTab;
-  const handleTabChange = useCallback(
-    (value: unknown) => setSelectedTab(String(value)),
-    []
+  const tabOptions = useMemo(
+    () => [
+      ...(isLampOn ? [{ label: "Light", value: "light" as const }] : []),
+      { label: "Repulsion", value: "repulsion" as const },
+    ],
+    [isLampOn]
   );
-
-  // Calculate transform for each card in the fan preview
-  const calculateCardTransform = (index: number, isCover: boolean) => {
-    if (isCover) {
-      return { rotate: 0, x: 0, y: 0 };
-    }
-
-    // Calculate row and column (max 3 per row, matching card-group.tsx)
-    const cardIndex = index - 1; // Subtract cover card
-    const row = Math.floor(cardIndex / EXPAND_MAX_PER_ROW);
-    const colInRow = cardIndex % EXPAND_MAX_PER_ROW;
-
-    // Apply fan formulas from card-group.tsx, scaled down for preview
-    const SCALE = 0.15; // Scale factor for preview area
-    const fan = getFanTransform(cardIndex, fanConfig);
-    const { rotate } = fan;
-    const arcY = fan.arcY * SCALE;
-    const gapX = (colInRow + 1) * fanConfig.expandGapPx * SCALE;
-    const gapY = row * fanConfig.expandRowGapPx * SCALE;
-
-    return { rotate, x: gapX, y: arcY + gapY };
-  };
 
   const isRepulsionModified =
     config.radiusPx !== DEFAULT_REPULSION_CONFIG.radiusPx ||
     config.strengthPx !== DEFAULT_REPULSION_CONFIG.strengthPx;
 
-  const isFanModified =
-    fanConfig.rotateStepDeg !== DEFAULT_FAN_CONFIG.rotateStepDeg ||
-    fanConfig.arcStepPx !== DEFAULT_FAN_CONFIG.arcStepPx ||
-    fanConfig.expandGapPx !== DEFAULT_FAN_CONFIG.expandGapPx ||
-    fanConfig.expandRowGapPx !== DEFAULT_FAN_CONFIG.expandRowGapPx;
-
   const handleRadiusChange = useCallback(
-    (value: number | readonly number[]) =>
+    (value: number) =>
       setConfig((current) => ({
         ...current,
-        radiusPx: toSingleNumber(value),
+        radiusPx: value,
       })),
     [setConfig]
   );
   const handleStrengthChange = useCallback(
-    (value: number | readonly number[]) =>
+    (value: number) =>
       setConfig((current) => ({
         ...current,
-        strengthPx: toSingleNumber(value),
+        strengthPx: value,
       })),
     [setConfig]
   );
-  const handleRotateStepChange = useCallback(
-    (value: number | readonly number[]) =>
-      setFanConfig((current) => ({
-        ...current,
-        rotateStepDeg: toSingleNumber(value),
-      })),
-    [setFanConfig]
-  );
-  const handleArcStepChange = useCallback(
-    (value: number | readonly number[]) =>
-      setFanConfig((current) => ({
-        ...current,
-        arcStepPx: toSingleNumber(value),
-      })),
-    [setFanConfig]
-  );
-  const handleExpandGapChange = useCallback(
-    (value: number | readonly number[]) =>
-      setFanConfig((current) => ({
-        ...current,
-        expandGapPx: toSingleNumber(value),
-      })),
-    [setFanConfig]
-  );
-  const handleExpandRowGapChange = useCallback(
-    (value: number | readonly number[]) =>
-      setFanConfig((current) => ({
-        ...current,
-        expandRowGapPx: toSingleNumber(value),
-      })),
-    [setFanConfig]
-  );
-
   const handleResetRepulsion = () => {
     setConfig({ ...DEFAULT_REPULSION_CONFIG });
   };
 
-  const handleResetFan = () => {
-    setFanConfig({ ...DEFAULT_FAN_CONFIG });
-  };
-
   return (
-    // The toolbar's liquid blob draws the panel's surface and shadow.
-    <div className="flex flex-col">
-      <Tabs onValueChange={handleTabChange} value={activeTab}>
-        <TabsList className="bg-transparent px-3 pt-3">
-          {isLampOn ? <TabsTrigger value="light">Light</TabsTrigger> : null}
-          <TabsTrigger value="repulsion">Repulsion</TabsTrigger>
-          <TabsTrigger value="visual">Fan</TabsTrigger>
-        </TabsList>
+    // The popover's glass draws the panel's surface and shadow.
+    <div className="flex flex-col gap-3">
+      <div className="flex justify-center">
+        <GlassTabs
+          aria-label="Playground"
+          className={PANEL_TABS}
+          onValueChange={setSelectedTab}
+          options={tabOptions}
+          size="sm"
+          value={activeTab}
+        />
+      </div>
+
+      <div className="grid">
         {isLampOn ? (
-          <TabsPanel value="light">
+          <TabPanel isActive={activeTab === "light"}>
             <CanvasControlLightPanel />
-          </TabsPanel>
+          </TabPanel>
         ) : null}
-        <TabsPanel value="repulsion">
-          <div className="bg-background3 relative h-48 w-60 p-4">
+
+        <TabPanel isActive={activeTab === "repulsion"}>
+          <div className={PREVIEW_WELL}>
             <div
-              className="outline-accent absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full outline"
+              className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full outline outline-current/40"
               style={{
                 width: config.radiusPx / 13,
                 height: config.radiusPx / 13,
@@ -148,7 +117,7 @@ export const CanvasControlPanel = () => {
               }}
             />
             <div
-              className="absolute top-1/2 left-1/2 size-6 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[repeating-linear-gradient(315deg,var(--pattern-fg)_0,var(--pattern-fg)_1px,transparent_0,transparent_50%)] bg-size-[8px_8px] bg-fixed [--pattern-fg:var(--color-accent)]/20"
+              className="absolute top-1/2 left-1/2 size-6 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[repeating-linear-gradient(315deg,var(--pattern-fg)_0,var(--pattern-fg)_1px,transparent_0,transparent_50%)] bg-size-[8px_8px] bg-fixed opacity-20 [--pattern-fg:currentColor]"
               style={{
                 width: config.radiusPx / 13,
                 height: config.radiusPx / 13,
@@ -156,7 +125,7 @@ export const CanvasControlPanel = () => {
                 minHeight: 36,
               }}
             />
-            <div className="bg-background3 outline-accent absolute top-1/2 left-1/2 size-6 -translate-x-1/2 -translate-y-1/2 rounded-full outline" />
+            <div className="outline-accent absolute top-1/2 left-1/2 size-6 -translate-x-1/2 -translate-y-1/2 rounded-full outline" />
             <div
               className="bg-accent absolute top-1/2 left-1/2 size-6 -translate-x-1/2 -translate-y-1/2 rounded-full"
               style={{
@@ -165,219 +134,33 @@ export const CanvasControlPanel = () => {
             />
           </div>
 
-          <div className="flex flex-col gap-4 px-4 pt-4 pb-5">
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between">
-                <label
-                  className="text-muted-foreground text-sm"
-                  htmlFor="radius-slider"
-                >
-                  Radius
-                </label>
-                <span className="text-foreground2 text-sm font-medium">
-                  {config.radiusPx}px
-                </span>
-              </div>
-              <Slider
-                aria-label="Radius"
-                max={2000}
-                min={200}
-                onValueChange={handleRadiusChange}
-                step={100}
-                value={config.radiusPx}
-              />
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between">
-                <label
-                  className="text-muted-foreground text-sm"
-                  htmlFor="strength-slider"
-                >
-                  Strength
-                </label>
-                <span className="text-foreground2 text-sm font-medium">
-                  {config.strengthPx}px
-                </span>
-              </div>
-              <Slider
-                aria-label="Strength"
-                max={500}
-                min={0}
-                onValueChange={handleStrengthChange}
-                step={50}
-                value={config.strengthPx}
-              />
-            </div>
-          </div>
-
-          <div className="px-4 pb-4">
-            <CanvasControlResetButton
-              disabled={!isRepulsionModified}
-              onClick={handleResetRepulsion}
+          <div className="flex flex-col gap-4 px-1">
+            <CanvasControlSlider
+              format={formatPx}
+              label="Radius"
+              max={2000}
+              min={200}
+              onChange={handleRadiusChange}
+              step={100}
+              value={config.radiusPx}
+            />
+            <CanvasControlSlider
+              format={formatPx}
+              label="Strength"
+              max={500}
+              min={0}
+              onChange={handleStrengthChange}
+              step={50}
+              value={config.strengthPx}
             />
           </div>
-        </TabsPanel>
 
-        <TabsPanel value="visual">
-          <div className="bg-background3 relative h-48 w-60 p-4">
-            <div className="absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-start justify-center">
-              {/* Cover card - index 0 */}
-              <motion.div
-                animate={calculateCardTransform(0, true)}
-                className="bg-accent/10 outline-accent size-8 rounded-md outline"
-                style={{ transformOrigin: "center center" }}
-                transition={{ type: "spring", stiffness: 300, damping: 30 }}
-              />
-              <div className="flex flex-col">
-                <div className="flex">
-                  {/* Row 1, Card 1 - index 1 */}
-                  <motion.div
-                    animate={calculateCardTransform(1, false)}
-                    className="bg-accent/10 outline-accent size-8 rounded-md outline"
-                    style={{ transformOrigin: "center center" }}
-                    transition={SPRING_PRESETS.smooth}
-                  />
-                  {/* Row 1, Card 2 - index 2 */}
-                  <motion.div
-                    animate={calculateCardTransform(2, false)}
-                    className="bg-accent/10 outline-accent size-8 rounded-md outline"
-                    style={{ transformOrigin: "center center" }}
-                    transition={SPRING_PRESETS.smooth}
-                  />
-                  {/* Row 1, Card 3 - index 3 */}
-                  <motion.div
-                    animate={calculateCardTransform(3, false)}
-                    className="bg-accent/10 outline-accent size-8 rounded-md outline"
-                    style={{ transformOrigin: "center center" }}
-                    transition={SPRING_PRESETS.smooth}
-                  />
-                </div>
-                <div className="flex">
-                  {/* Row 2, Card 1 - index 4 */}
-                  <motion.div
-                    animate={calculateCardTransform(4, false)}
-                    className="bg-accent/10 outline-accent size-8 rounded-md outline"
-                    style={{ transformOrigin: "center center" }}
-                    transition={SPRING_PRESETS.smooth}
-                  />
-                  {/* Row 2, Card 2 - index 5 */}
-                  <motion.div
-                    animate={calculateCardTransform(5, false)}
-                    className="bg-accent/10 outline-accent size-8 rounded-md outline"
-                    style={{ transformOrigin: "center center" }}
-                    transition={SPRING_PRESETS.smooth}
-                  />
-                  {/* Row 2, Card 3 - index 6 */}
-                  <motion.div
-                    animate={calculateCardTransform(6, false)}
-                    className="bg-accent/10 outline-accent size-8 rounded-md outline"
-                    style={{ transformOrigin: "center center" }}
-                    transition={SPRING_PRESETS.smooth}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-4 px-4 pt-4 pb-5">
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between">
-                <label
-                  className="text-muted-foreground text-sm"
-                  htmlFor="rotate-slider"
-                >
-                  Rotation step
-                </label>
-                <span className="text-foreground2 text-sm font-medium">
-                  {fanConfig.rotateStepDeg}°
-                </span>
-              </div>
-              <Slider
-                aria-label="Rotation step"
-                max={5}
-                min={0}
-                onValueChange={handleRotateStepChange}
-                step={0.5}
-                value={fanConfig.rotateStepDeg}
-              />
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between">
-                <label
-                  className="text-muted-foreground text-sm"
-                  htmlFor="arc-slider"
-                >
-                  Arc step
-                </label>
-                <span className="text-foreground2 text-sm font-medium">
-                  {fanConfig.arcStepPx}px
-                </span>
-              </div>
-              <Slider
-                aria-label="Arc step"
-                max={20}
-                min={0}
-                onValueChange={handleArcStepChange}
-                step={1}
-                value={fanConfig.arcStepPx}
-              />
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between">
-                <label
-                  className="text-muted-foreground text-sm"
-                  htmlFor="h-gap-slider"
-                >
-                  Horizontal gap
-                </label>
-                <span className="text-foreground2 text-sm font-medium">
-                  {fanConfig.expandGapPx}px
-                </span>
-              </div>
-              <Slider
-                aria-label="Horizontal gap"
-                max={70}
-                min={-70}
-                onValueChange={handleExpandGapChange}
-                step={1}
-                value={fanConfig.expandGapPx}
-              />
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between">
-                <label
-                  className="text-muted-foreground text-sm"
-                  htmlFor="v-gap-slider"
-                >
-                  Vertical gap
-                </label>
-                <span className="text-foreground2 text-sm font-medium">
-                  {fanConfig.expandRowGapPx}px
-                </span>
-              </div>
-              <Slider
-                aria-label="Vertical gap"
-                max={70}
-                min={-70}
-                onValueChange={handleExpandRowGapChange}
-                step={1}
-                value={fanConfig.expandRowGapPx}
-              />
-            </div>
-          </div>
-
-          <div className="px-4 pb-4">
-            <CanvasControlResetButton
-              disabled={!isFanModified}
-              onClick={handleResetFan}
-            />
-          </div>
-        </TabsPanel>
-      </Tabs>
+          <CanvasControlActions
+            isResetDisabled={!isRepulsionModified}
+            onReset={handleResetRepulsion}
+          />
+        </TabPanel>
+      </div>
     </div>
   );
 };

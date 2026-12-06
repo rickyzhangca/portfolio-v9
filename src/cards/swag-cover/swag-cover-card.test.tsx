@@ -10,6 +10,6 @@ describe("SwagCoverCard", () => {
 
     const wrapper = container.firstElementChild;
     expect(wrapper).not.toBeNull();
-    expect(wrapper?.className).toContain("bg-yellow-200");
+    expect(wrapper?.className).toContain("var(--color-yellow-200)");
   });
 });

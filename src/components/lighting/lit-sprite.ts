@@ -75,11 +75,13 @@ interface Shape {
 /**
  * The outline a sprite casts: the caster's image (a sticker, its alpha as
  * printed with `object-contain`), the rounded border box of its first other
- * child (a card), or an SVG path over its whole box (a folder cover's
- * mask), given with the path's own size.
+ * child (a card), the rounded border boxes of all its other children joined
+ * into one shape (a print and its label tab), or an SVG path over its whole
+ * box (a folder cover's mask), given with the path's own size.
  */
 export type SpriteOutline =
   | "box"
+  | "boxes"
   | "image"
   | { radius: number }
   | { path: string; size: { height: number; width: number } };
@@ -140,6 +142,63 @@ const boxShape = (caster: HTMLElement): Shape | null => {
   };
 };
 
+const RADIUS_PROPERTIES = [
+  "borderTopLeftRadius",
+  "borderTopRightRadius",
+  "borderBottomRightRadius",
+  "borderBottomLeftRadius",
+] as const;
+
+/** Every child but the sprite's own canvas, joined into one silhouette. */
+const boxesShape = (caster: HTMLElement): Shape | null => {
+  const boxes = [...caster.children]
+    .filter(
+      (child): child is HTMLElement =>
+        child instanceof HTMLElement &&
+        child.tagName !== "CANVAS" &&
+        child.offsetWidth > 0 &&
+        child.offsetHeight > 0
+    )
+    .map((child) => {
+      const style = getComputedStyle(child);
+      return {
+        height: child.offsetHeight,
+        left: child.offsetLeft,
+        radii: RADIUS_PROPERTIES.map(
+          (property) => Number.parseFloat(style[property]) || 0
+        ),
+        top: child.offsetTop,
+        width: child.offsetWidth,
+      };
+    });
+  if (boxes.length === 0) {
+    return null;
+  }
+  const left = Math.min(...boxes.map((box) => box.left));
+  const top = Math.min(...boxes.map((box) => box.top));
+  const right = Math.max(...boxes.map((box) => box.left + box.width));
+  const bottom = Math.max(...boxes.map((box) => box.top + box.height));
+  return {
+    fill: (context) => {
+      context.beginPath();
+      for (const box of boxes) {
+        context.roundRect(
+          box.left - left,
+          box.top - top,
+          box.width,
+          box.height,
+          box.radii
+        );
+      }
+      context.fill("nonzero");
+    },
+    height: bottom - top,
+    left,
+    top,
+    width: right - left,
+  };
+};
+
 const pathShape = (
   caster: HTMLElement,
   { path, size }: { path: string; size: { height: number; width: number } }
@@ -165,6 +224,9 @@ const readShape = (caster: HTMLElement, outline: SpriteOutline) => {
   }
   if (outline === "box") {
     return boxShape(caster);
+  }
+  if (outline === "boxes") {
+    return boxesShape(caster);
   }
   if ("path" in outline) {
     return pathShape(caster, outline);

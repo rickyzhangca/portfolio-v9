@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   computeLightmapColorMatrix,
   parseCssTransform2D,
+  readCoverOpenAngle,
   readLiveCardInverseMatrices,
 } from "./folder-renderer";
 
@@ -38,12 +39,12 @@ const evalCardUv = (
 describe("computeLightmapColorMatrix", () => {
   it("preserves neutral ivory spine values across all 6 folder tints", () => {
     const tints = [
-      "#64727c",
-      "#847c70",
-      "#379685",
-      "#3d64b8",
-      "#6d8262",
-      "#cc8638",
+      "#2b3036",
+      "#877b68",
+      "#2a6460",
+      "#4a68a6",
+      "#5eb693",
+      "#d9a344",
     ];
     for (const tint of tints) {
       const mat = computeLightmapColorMatrix(tint);
@@ -66,8 +67,8 @@ describe("computeLightmapColorMatrix", () => {
     const [ar, , ab] = applyMat3(amber, [19 / 255, 39 / 255, 46 / 255]);
     expect(ar).toBeGreaterThan(ab);
 
-    // Royal cobalt (#3d64b8) keeps blue dominant over red on the edge halo.
-    const cobalt = computeLightmapColorMatrix("#3d64b8");
+    // Royal cobalt (#4a68a6) keeps blue dominant over red on the edge halo.
+    const cobalt = computeLightmapColorMatrix("#4a68a6");
     const [cr, , cb] = applyMat3(cobalt, [19 / 255, 39 / 255, 46 / 255]);
     expect(cb).toBeGreaterThan(cr);
   });
@@ -161,5 +162,18 @@ describe("parseCssTransform2D & readLiveCardInverseMatrices", () => {
     // Slot 1 (opacity 0) and Slot 2 (degenerate scale) stay inactive.
     expect(evalCardUv(matrices, 1, 50, 120).valid).toBe(0);
     expect(evalCardUv(matrices, 2, 50, 120).valid).toBe(0);
+  });
+});
+
+describe("readCoverOpenAngle", () => {
+  it("reads the cover's lift from Motion's rotateY, free edge up only", () => {
+    const el = document.createElement("div");
+    el.style.transform = "perspective(700px) rotateY(-10deg)";
+    expect(readCoverOpenAngle(el)).toBeCloseTo((10 * Math.PI) / 180, 5);
+    el.style.transform = "perspective(700px) rotateY(4deg)";
+    expect(readCoverOpenAngle(el)).toBe(0);
+    el.style.transform = "none";
+    expect(readCoverOpenAngle(el)).toBe(0);
+    expect(readCoverOpenAngle(null)).toBe(0);
   });
 });

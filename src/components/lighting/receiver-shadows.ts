@@ -32,16 +32,28 @@ fn proxySdRoundBox(p: vec2f, halfSize: vec2f, radius: f32) -> f32 {
   return length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0) - r;
 }
 
-// Oriented signed distance to a rounded box (circles use radius = min(halfW, halfH)).
-// Folders always have a solid rectangular back panel and papers behind their
-// notched front cover, so their cast shadow is a clean rounded rectangle.
-fn proxySdf(point: vec2f, caster: ShadowCaster) -> f32 {
+// Gaussian-penumbra occlusion, matching DeskShadowPlane's casterCoverage: box
+// casters use the exact separable convolution of their rectangle (a corner
+// hides a quarter of the light, so it fades round), round casters erf of
+// their signed distance.
+fn proxyCoverage(point: vec2f, caster: ShadowCaster, sigma: f32) -> f32 {
   let d = point - caster.box.xy;
   let local = vec2f(
     d.x * caster.axes.x + d.y * caster.axes.y,
     -d.x * caster.axes.y + d.y * caster.axes.x,
   );
-  return proxySdRoundBox(local, caster.box.zw, caster.axes.z);
+  let half = caster.box.zw;
+  let k = 0.70710678 / max(sigma, 0.5);
+  let rect = 0.25
+    * (proxyErf((half.x - local.x) * k) + proxyErf((half.x + local.x) * k))
+    * (proxyErf((half.y - local.y) * k) + proxyErf((half.y + local.y) * k));
+  let roundness = clamp(caster.axes.z / max(min(half.x, half.y), 1.0) * 2.0, 0.0, 1.0);
+  if (roundness <= 0.001) {
+    return clamp(rect, 0.0, 1.0);
+  }
+  let sd = proxySdRoundBox(local, half, caster.axes.z);
+  let energy = proxyErf(half.x * k) * proxyErf(half.y * k);
+  return clamp(mix(rect, 0.5 * (1.0 - proxyErf(sd * k)) * energy, roundness), 0.0, 1.0);
 }
 
 // Soft Gaussian shadow occlusion of one caster evaluated at height h above zr.
@@ -58,13 +70,8 @@ fn proxyCoverageAt(
   let rawReach = dist * h / max(lamp.z - zr - h, 1.0);
   let reach = min(rawReach, h * 1.6);
   let q = p + dir * reach;
-  let sd = proxySdf(q, caster);
   let sigma = max(1.5 + h * 0.45 + reach * 0.15, 1.0);
-  let invSqrt2Sigma = 0.70710678 / sigma;
-  let cov = 0.5 * (1.0 - proxyErf(sd * invSqrt2Sigma));
-  // Finite-size energy conservation for small casters at large blur.
-  let energy = proxyErf(caster.box.z * invSqrt2Sigma) * proxyErf(caster.box.w * invSqrt2Sigma);
-  return clamp(cov * energy, 0.0, 1.0);
+  return proxyCoverage(q, caster, sigma);
 }
 
 // Evaluates combined receiver occlusion from up to 4 elevated neighbor proxies.
@@ -113,8 +120,7 @@ fn evalReceiverShadow(
 
     // Subtle contact darkening right under a resting/low-hovering card.
     let aoSigma = max(3.0 + hBottom * 0.55, 3.0);
-    let aoSd = proxySdf(p, caster);
-    let aoCov = 0.5 * (1.0 - proxyErf(aoSd * (0.70710678 / aoSigma)));
+    let aoCov = proxyCoverage(p, caster, aoSigma);
     let aoShadow = clamp(aoCov * 0.18 * exp(-hBottom * 0.12) * min(caster.axes.w, 1.0), 0.0, 0.5);
 
     let combined = 1.0 - (1.0 - dirShadow) * (1.0 - aoShadow);
@@ -165,12 +171,8 @@ fn evalReceiverShadowNocturne(
       let rawReach = dist * h / max(lamp.z - zr - h, 1.0);
       let reach = min(rawReach, h * maxReachMult);
       let q = p + dir * reach;
-      let sd = proxySdf(q, caster);
       let sigma = max(1.5 + h * (0.45 + nocturne * 0.16) + reach * (0.15 + nocturne * 0.06), 1.0);
-      let invSqrt2Sigma = 0.70710678 / sigma;
-      let sampleCov = 0.5 * (1.0 - proxyErf(sd * invSqrt2Sigma));
-      let energy = proxyErf(caster.box.z * invSqrt2Sigma) * proxyErf(caster.box.w * invSqrt2Sigma);
-      cov = max(cov, clamp(sampleCov * energy, 0.0, 1.0));
+      cov = max(cov, proxyCoverage(q, caster, sigma));
     }
 
     let directBlock = clamp(cov * (0.62 + 0.32 * falloff) * min(caster.axes.w, 1.2) / (1.0 + hBottom * 0.015), 0.0, 0.94);
@@ -180,8 +182,7 @@ fn evalReceiverShadowNocturne(
     let dirShadow = clamp(cov * dirOpacity, 0.0, 0.90);
 
     let aoSigma = max(3.0 + hBottom * 0.55, 3.0);
-    let aoSd = proxySdf(p, caster);
-    let aoCov = 0.5 * (1.0 - proxyErf(aoSd * (0.70710678 / aoSigma)));
+    let aoCov = proxyCoverage(p, caster, aoSigma);
     let aoShadow = clamp(aoCov * (0.18 + 0.20 * nocturne) * exp(-hBottom * 0.12) * min(caster.axes.w, 1.0), 0.0, 0.65);
 
     let combined = 1.0 - (1.0 - dirShadow) * (1.0 - aoShadow);

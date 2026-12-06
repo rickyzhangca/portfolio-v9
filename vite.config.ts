@@ -16,6 +16,17 @@ export default defineConfig({
   build: {
     manifest: true,
   },
+  // The glass controls' lazy playground imports these; pre-bundled up front,
+  // a first dev visit does not re-optimize mid-session and reject the chunk.
+  optimizeDeps: {
+    include: [
+      "@ui-sdk/react/button",
+      "@ui-sdk/react/field",
+      "@ui-sdk/react/popover",
+      "@ui-sdk/react/segmented-control",
+      "@ui-sdk/react/slider",
+    ],
+  },
   plugins: [
     articlesPlugin(),
     {

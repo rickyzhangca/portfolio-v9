@@ -1,8 +1,10 @@
-import { useSetAtom } from "jotai";
+import { useStore } from "jotai";
 import { useEffect, useState } from "react";
 import { isDeskLampSupported } from "@/components/lighting/desk-lamp";
-import { lightingModeAtom } from "@/context/atoms";
+import { colorSchemeAtom, lightingModeAtom } from "@/context/atoms";
+import { resolveLightingMode } from "@/hooks/use-color-scheme";
 import type { CanvasEntrancePhase } from "@/hooks/use-canvas-entrance";
+import type { ColorScheme } from "@/lib/color-scheme";
 import type { LightingMode } from "@/lib/lamp-config";
 
 /**
@@ -16,12 +18,10 @@ export type DeskLampProbe = "pending" | "found" | "none";
 // when the canvas remounts.
 let hasSwitchedOn = false;
 
-const getRequestedLightingMode = (): LightingMode => {
-  if (typeof window === "undefined") {
-    return "lamp";
-  }
+/** `?lighting=nocturne` forces the night desk; otherwise the visitor's scheme. */
+const getRequestedLightingMode = (scheme: ColorScheme): LightingMode => {
   const requested = new URLSearchParams(window.location.search).get("lighting");
-  return requested === "nocturne" ? "nocturne" : "lamp";
+  return requested === "nocturne" ? "nocturne" : resolveLightingMode(scheme);
 };
 
 /**
@@ -61,8 +61,9 @@ export const useDeskLampProbe = (enabled: boolean): DeskLampProbe => {
 };
 
 /**
- * Switches studio lighting on once the probe finds an adapter (defaulting to
- * Desk Lamp mode, or Nocturne when `?lighting=nocturne` is present).
+ * Switches studio lighting on once the probe finds an adapter, in the
+ * visitor's colour scheme (Desk Lamp by day, Nocturne by night), or Nocturne
+ * when `?lighting=nocturne` is present.
  *
  * The adapter usually answers while the scene still waits, hidden, for its
  * first view; the lamp then comes on unseen and the cards rise already lit.
@@ -73,12 +74,15 @@ export const useDefaultDeskLamp = (
   probe: DeskLampProbe,
   entrance: CanvasEntrancePhase
 ) => {
-  const setLightingMode = useSetAtom(lightingModeAtom);
+  const store = useStore();
 
   useEffect(() => {
     if (probe === "found" && entrance !== "playing" && !hasSwitchedOn) {
       hasSwitchedOn = true;
-      setLightingMode(getRequestedLightingMode());
+      store.set(
+        lightingModeAtom,
+        getRequestedLightingMode(store.get(colorSchemeAtom))
+      );
     }
-  }, [entrance, probe, setLightingMode]);
+  }, [entrance, probe, store]);
 };

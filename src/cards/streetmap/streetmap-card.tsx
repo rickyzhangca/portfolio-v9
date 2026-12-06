@@ -104,7 +104,7 @@ export const StreetmapCard = ({
           {STACK_LAYERS.map((layer) => (
             <div
               aria-hidden
-              className="absolute inset-0 rounded-[1px] bg-[linear-gradient(135deg,#f6f2e7,#e6dfcd)] shadow-[0_0_0_0.5px_rgba(60,48,30,0.22)] dark:brightness-[0.58]"
+              className="absolute inset-0 rounded-[1px] bg-[linear-gradient(135deg,#f6f2e7,#e6dfcd)] shadow-[0_0_0_0.5px_rgba(60,48,30,0.22)] brightness-[calc(1_-_0.42*var(--night))]"
               key={layer.key}
               style={{
                 transform: `translate(${layer.x}px, ${layer.y}px) rotate(${layer.turn}deg)`,

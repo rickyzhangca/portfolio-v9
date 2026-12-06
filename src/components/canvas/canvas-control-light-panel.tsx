@@ -1,10 +1,9 @@
-import { useAtom } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import { useCallback, useLayoutEffect, useRef } from "react";
 import { lampConfigAtom, lightingModeAtom } from "@/context/atoms";
 import {
   DEFAULT_LAMP_CONFIG,
   getNocturneHorizonAnchor,
-  LAMP_FOLLOW_RATE,
   type LampConfig,
   type LightingMode,
 } from "@/lib/lamp-config";
@@ -15,8 +14,8 @@ import {
 } from "@/lib/lamp-shadow";
 import { getRoomGradient } from "@/lib/room-gradient";
 import { tw } from "@/lib/utils";
-import { Slider } from "../ui/slider";
-import { CanvasControlResetButton } from "./canvas-control-reset-button";
+import { CanvasControlActions } from "./canvas-control-actions";
+import { CanvasControlSlider } from "./canvas-control-slider";
 
 /**
  * The preview is a small desk, so lengths are scaled down to keep each
@@ -24,18 +23,24 @@ import { CanvasControlResetButton } from "./canvas-control-reset-button";
  * proportionally lower over cards standing proportionally higher, which
  * keeps the real shadows' proportions at a size that reads.
  */
-const PREVIEW_WIDTH = 240;
+/** As wide as the popover (18.5rem) inside its 1.5px rim. */
+const PREVIEW_WIDTH = 293;
 const PREVIEW_HEIGHT = 192;
 const PREVIEW_POOL_SCALE = 0.12;
 const PREVIEW_HEIGHT_SCALE = 0.25;
+/**
+ * The real room dims a whole desk around a wide pool. Seen whole in a small
+ * frame it read as a dark box, so the preview dims half as much.
+ */
+const PREVIEW_DIM_SCALE = 0.5;
 const PREVIEW_CARD_LIFT = 24;
 const PREVIEW_CARDS = [
-  { height: 34, tint: "16 185 129", width: 48, x: 22, y: 116 },
-  { height: 34, tint: "86 164 196", width: 48, x: 150, y: 24 },
-  { height: 34, tint: "235 158 84", width: 48, x: 166, y: 128 },
+  { height: 34, tint: "16 185 129", width: 48, x: 32, y: 116 },
+  { height: 34, tint: "86 164 196", width: 48, x: 186, y: 24 },
+  { height: 34, tint: "235 158 84", width: 48, x: 206, y: 128 },
 ] as const;
-/** Without a pointer over it, the lamp circles the desk. */
-const ORBIT = { period: 7000, radiusX: 64, radiusY: 40, x: 120, y: 96 };
+/** The lamp circles the desk. */
+const ORBIT = { period: 7000, radiusX: 84, radiusY: 40, x: 148, y: 96 };
 const IDENTITY = { a: 1, b: 0, c: 0, d: 1 };
 
 const LAMP_SETTINGS = ["heightPx", "poolRadiusPx", "roomDim"] as const;
@@ -66,39 +71,12 @@ interface LightSliderProps {
   value: number;
 }
 
-const LightSlider = ({
-  format,
-  label,
-  max,
-  min,
-  onChange,
-  setting,
-  step,
-  value,
-}: LightSliderProps) => {
+const LightSlider = ({ onChange, setting, ...props }: LightSliderProps) => {
   const handleChange = useCallback(
-    (next: number | readonly number[]) =>
-      onChange(setting, (Array.isArray(next) ? next[0] : next) ?? min),
-    [min, onChange, setting]
+    (next: number) => onChange(setting, next),
+    [onChange, setting]
   );
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between">
-        <span className="text-muted-foreground text-sm">{label}</span>
-        <span className="text-foreground2 text-sm font-medium">
-          {format(value)}
-        </span>
-      </div>
-      <Slider
-        aria-label={label}
-        max={max}
-        min={min}
-        onValueChange={handleChange}
-        step={step}
-        value={value}
-      />
-    </div>
-  );
+  return <CanvasControlSlider onChange={handleChange} {...props} />;
 };
 
 const formatPx = (value: number) => `${value}px`;
@@ -107,7 +85,7 @@ const formatPercent = (value: number) => `${Math.round(value * 100)}%`;
 
 /**
  * A small desk under the active studio rig:
- * - In Desk Lamp mode, mirrors the orbiting/pointer-following pool and shadows.
+ * - In Desk Lamp mode, the pool and shadows of a lamp circling the desk.
  * - In Nocturne mode, renders the velvety obsidian desk, a sleek translucent
  *   studio horizon rim glow along the frame edge, and crisp miniature cards
  *   catching directional single-sided rim highlights and long dark shadows.
@@ -223,15 +201,16 @@ const LightPreview = ({
     const isReduced =
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     const lamp = orbitAt(0);
-    let pointer: { x: number; y: number } | null = null;
-    let lastTime = 0;
     let frame = 0;
 
     const paint = () => {
       const { heightPx, poolRadiusPx, roomDim } = configRef.current;
       if (roomRef.current) {
         roomRef.current.style.background = getRoomGradient(
-          { poolRadiusPx: poolRadiusPx * PREVIEW_POOL_SCALE, roomDim },
+          {
+            poolRadiusPx: poolRadiusPx * PREVIEW_POOL_SCALE,
+            roomDim: roomDim * PREVIEW_DIM_SCALE,
+          },
           `${lamp.x.toFixed(1)}px ${lamp.y.toFixed(1)}px`
         );
       }
@@ -258,42 +237,25 @@ const LightPreview = ({
 
     const tick = (time: number) => {
       frame = requestAnimationFrame(tick);
-      const elapsed = lastTime ? Math.min((time - lastTime) / 1000, 0.1) : 0;
-      lastTime = time;
-      const goal = pointer ?? (isReduced ? lamp : orbitAt(time));
-      const follow = 1 - Math.exp(-elapsed * LAMP_FOLLOW_RATE);
-      lamp.x += (goal.x - lamp.x) * follow;
-      lamp.y += (goal.y - lamp.y) * follow;
+      // Reduced motion keeps the lamp still; the sliders still repaint it.
+      if (!isReduced) {
+        Object.assign(lamp, orbitAt(time));
+      }
       paint();
-    };
-
-    const handleMove = (event: PointerEvent) => {
-      const bounds = root.getBoundingClientRect();
-      pointer = {
-        x: event.clientX - bounds.left,
-        y: event.clientY - bounds.top,
-      };
-    };
-    const handleLeave = () => {
-      pointer = null;
     };
 
     paint();
     frame = requestAnimationFrame(tick);
-    root.addEventListener("pointermove", handleMove);
-    root.addEventListener("pointerleave", handleLeave);
-    return () => {
-      cancelAnimationFrame(frame);
-      root.removeEventListener("pointermove", handleMove);
-      root.removeEventListener("pointerleave", handleLeave);
-    };
+    return () => cancelAnimationFrame(frame);
   }, [isNocturne]);
 
   return (
     <div
       className={tw(
-        "relative h-48 w-60 overflow-hidden",
-        isNocturne ? "bg-[#07090d]" : "bg-background3"
+        // Bleeds through the popover's padding, stopping short of the
+        // glass's own hairline rim so it runs unbroken.
+        "relative -mx-[calc(0.75rem_-_1.5px)] h-48 overflow-hidden",
+        isNocturne ? "bg-[#07090d]" : "bg-background1"
       )}
       data-testid="light-preview"
       ref={rootRef}
@@ -339,20 +301,11 @@ const LightPreview = ({
   );
 };
 
-/** The playground's Light tab: mode switcher + Desk Lamp / Nocturne rig settings. */
+/** The playground's Light tab: the Desk Lamp or Nocturne rig's settings. */
 export const CanvasControlLightPanel = () => {
   const [config, setConfig] = useAtom(lampConfigAtom);
-  const [lightingMode, setLightingMode] = useAtom(lightingModeAtom);
+  const lightingMode = useAtomValue(lightingModeAtom);
   const isNocturne = lightingMode === "nocturne";
-
-  const selectLamp = useCallback(
-    () => setLightingMode("lamp"),
-    [setLightingMode]
-  );
-  const selectNocturne = useCallback(
-    () => setLightingMode("nocturne"),
-    [setLightingMode]
-  );
 
   const handleChange = useCallback(
     (setting: LampSetting, value: number) =>
@@ -377,45 +330,9 @@ export const CanvasControlLightPanel = () => {
 
   return (
     <>
-      <div className="px-4 pt-2 pb-3">
-        {/* biome-ignore lint/a11y/useSemanticElements: segmented mode switcher styled as a pill group */}
-        <div
-          aria-label="Lighting mode"
-          className="bg-background2 grid grid-cols-2 gap-0.5 rounded-lg p-0.5"
-          role="group"
-        >
-          <button
-            aria-pressed={!isNocturne}
-            className={tw(
-              "cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",
-              isNocturne
-                ? "text-foreground2 hover:text-foreground1"
-                : "bg-background3 text-foreground1 shadow-xs"
-            )}
-            onClick={selectLamp}
-            type="button"
-          >
-            Desk Lamp
-          </button>
-          <button
-            aria-pressed={isNocturne}
-            className={tw(
-              "cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",
-              isNocturne
-                ? "bg-background3 text-foreground1 shadow-xs"
-                : "text-foreground2 hover:text-foreground1"
-            )}
-            onClick={selectNocturne}
-            type="button"
-          >
-            Nocturne
-          </button>
-        </div>
-      </div>
-
       <LightPreview config={config} mode={lightingMode} />
 
-      <div className="flex flex-col gap-4 px-4 pt-4 pb-5">
+      <div className="flex flex-col gap-4 px-1">
         {isNocturne ? (
           <>
             <LightSlider
@@ -485,12 +402,10 @@ export const CanvasControlLightPanel = () => {
         )}
       </div>
 
-      <div className="px-4 pb-4">
-        <CanvasControlResetButton
-          disabled={!isModified}
-          onClick={handleReset}
-        />
-      </div>
+      <CanvasControlActions
+        isResetDisabled={!isModified}
+        onReset={handleReset}
+      />
     </>
   );
 };

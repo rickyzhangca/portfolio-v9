@@ -2,14 +2,15 @@ import { useAtomValue } from "jotai";
 import { createContext, useEffect, useRef, useState } from "react";
 import type { BoardGlow, FolderMaterial, FolderOptics } from "@/cards/registry";
 import { deskLampAtom } from "@/context/atoms";
-import { FOLDER_SHAPE_SIZE } from "@/lib/folder-shape";
-import { wakeLamp } from "./desk-lamp";
+import { FOLDER_CANVAS_MARGIN, FOLDER_SHAPE_SIZE } from "@/lib/folder-shape";
+import { isLampSceneHidden, wakeLamp } from "./desk-lamp";
 import { getLiveCasterHeight } from "./desk-proxies";
 import type {
   FolderCardPreview,
   FolderLogoInput,
   FolderSurface,
 } from "./folder-renderer";
+import { holdFolderReadiness } from "./folder-readiness";
 import { LAMP_LIFT, LAMP_SHADOW_ATTRIBUTE } from "./lamp-shadows";
 import { runLitSurface } from "./lit-surface";
 
@@ -32,7 +33,6 @@ interface FolderLightingProps {
   optics?: FolderOptics;
   papers: number;
   pattern?: "grid";
-  showCards?: boolean;
   tint?: string;
 }
 
@@ -41,6 +41,11 @@ const BULGE_PER_PAPER = 0.9;
 const MAX_BULGE = 6;
 const BULGE_RATE = 7;
 const MOTION_WAKE_MS = 750;
+/**
+ * A folder lit after the scene is on screen fades its glass in over its CSS
+ * look, and the cover drops that look only once the glass covers it.
+ */
+const LATE_FADE_MS = 300;
 const POSE_SETTLE_MS = 120;
 
 const bulgeFor = (papers: number) =>
@@ -64,7 +69,6 @@ const LitFolder = ({
   optics,
   papers,
   pattern,
-  showCards = true,
   tint,
 }: FolderLightingProps) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -97,7 +101,7 @@ const LitFolder = ({
     targetBulgeRef.current = bulgeFor(papers);
     activeUntilRef.current = performance.now() + MOTION_WAKE_MS;
     wakeLamp();
-  }, [isExpanded, isPeeking, papers, showCards]);
+  }, [isExpanded, isPeeking, papers]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: opticsKey and previewKey track structural changes cleanly
   useEffect(() => {
@@ -119,6 +123,8 @@ const LitFolder = ({
     let poseRevision = 0;
     let settleUntil = 0;
     let attached: FolderSurface | null = null;
+    const releaseReadiness = holdFolderReadiness();
+    let handOffTimer = 0;
 
     const readReceiverHeight = () => {
       const caster = element.closest<HTMLElement>(`[${LAMP_SHADOW_ATTRIBUTE}]`);
@@ -160,8 +166,12 @@ const LitFolder = ({
           light: view.light,
           nocturne: view.nocturne,
           nocturneGlow: view.nocturneGlow,
-          pixelHeight: Math.round(view.height * view.pixelScale),
-          pixelWidth: Math.round(view.width * view.pixelScale),
+          pixelHeight: Math.round(
+            (view.height + FOLDER_CANVAS_MARGIN * 2) * view.pixelScale
+          ),
+          pixelWidth: Math.round(
+            (view.width + FOLDER_CANVAS_MARGIN * 2) * view.pixelScale
+          ),
           receiverZ: readReceiverHeight(),
           rig: view.rig,
           seed,
@@ -174,13 +184,25 @@ const LitFolder = ({
       element,
       label: "Folder lighting",
       motionScale: hasOptics ? 1 : 0.5,
+      overhang: FOLDER_CANVAS_MARGIN,
       onFail: () => {
+        releaseReadiness();
         setReady(false);
         onReadyChangeRef.current?.(false);
       },
       onReady: () => {
+        releaseReadiness();
         setReady(true);
-        onReadyChangeRef.current?.(true);
+        // While the first view is hidden the swap is unseen; later, the cover
+        // keeps its CSS look under the fading glass until the glass is opaque.
+        if (isLampSceneHidden()) {
+          onReadyChangeRef.current?.(true);
+          return;
+        }
+        handOffTimer = window.setTimeout(
+          () => onReadyChangeRef.current?.(true),
+          LATE_FADE_MS
+        );
       },
       receiverHeight: readReceiverHeight,
       step: (elapsed) => {
@@ -204,6 +226,8 @@ const LitFolder = ({
     return () => {
       attached = null;
       cleanup();
+      releaseReadiness();
+      window.clearTimeout(handOffTimer);
       setReady(false);
       onReadyChangeRef.current?.(false);
     };
@@ -223,10 +247,17 @@ const LitFolder = ({
 
   return (
     <canvas
-      className="pointer-events-none absolute inset-0 z-10 h-full w-full"
+      className="pointer-events-none absolute z-10"
       data-folder-lighting=""
       ref={canvasRef}
-      style={{ opacity: isReady ? 1 : 0 }}
+      style={{
+        height: `calc(100% + ${FOLDER_CANVAS_MARGIN * 2}px)`,
+        left: -FOLDER_CANVAS_MARGIN,
+        top: -FOLDER_CANVAS_MARGIN,
+        width: `calc(100% + ${FOLDER_CANVAS_MARGIN * 2}px)`,
+        opacity: isReady ? 1 : 0,
+        transition: `opacity ${LATE_FADE_MS}ms ease-out`,
+      }}
     />
   );
 };

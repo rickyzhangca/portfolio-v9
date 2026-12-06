@@ -29,6 +29,7 @@ type LampListener = (
 let config: LampConfig = DEFAULT_LAMP_CONFIG;
 let lightingMode: LightingMode = "lamp";
 let nocturneMix = 0;
+let writtenNight = -1;
 let effectiveHeightPx = DEFAULT_LAMP_CONFIG.heightPx;
 
 /** Smoothly glides between Desk Lamp and Nocturne in ~450ms. */
@@ -73,6 +74,47 @@ export const getLightingMode = (): LightingMode => lightingMode;
 /** Smooth 0..1 blend from Desk Lamp (0) to Nocturne Backlit Mode (1). */
 export const getNocturneMix = (): number => nocturneMix;
 
+const targetNightMix = () => (lightingMode === "nocturne" ? 1 : 0);
+
+const NIGHT_VARIABLES = ["--night", "--night-surface", "--night-ink"];
+
+const rampBetween = (value: number, from: number, to: number) =>
+  smoothStep(Math.min(1, Math.max(0, (value - from) / (to - from))));
+
+/**
+ * Mirrors the blend into the root so document tokens and canvas surfaces
+ * cross-fade with the lighting instead of flipping at a class change:
+ * - `--night`: linear, for the desk, filters and shadow strengths.
+ * - `--night-surface`: eased over the middle, for surfaces that carry text.
+ * - `--night-ink`: steep around the midpoint, for text, so ink crosses its
+ *   surface quickly and stays readable through the rest of the glide.
+ * Runs in the write phase, after listeners have read the DOM.
+ */
+const writeNightVariable = () => {
+  if (typeof document === "undefined") {
+    return;
+  }
+  const value = Math.round(nocturneMix * 1000) / 1000;
+  if (value === writtenNight) {
+    return;
+  }
+  writtenNight = value;
+  const { style } = document.documentElement;
+  style.setProperty("--night", String(value));
+  style.setProperty("--night-surface", rampBetween(value, 0.2, 0.8).toFixed(3));
+  style.setProperty("--night-ink", rampBetween(value, 0.4, 0.6).toFixed(3));
+};
+
+const clearNightVariable = () => {
+  if (typeof document === "undefined") {
+    return;
+  }
+  writtenNight = -1;
+  for (const name of NIGHT_VARIABLES) {
+    document.documentElement.style.removeProperty(name);
+  }
+};
+
 /** Effective primary light height in screen px (blends Desk Lamp height -> Nocturne grazing elevation). */
 export const getEffectiveLampHeight = (): number => effectiveHeightPx;
 
@@ -87,11 +129,15 @@ export const getStudioRig = (): ScreenStudioRig => studioRig;
 export const setLightingMode = (next: LightingMode) => {
   const previous = lightingMode;
   lightingMode = next;
-  const targetMix = next === "nocturne" ? 1 : 0;
   if (!hasListeners() || sceneHidden || previous === "off" || next === "off") {
-    nocturneMix = targetMix;
+    nocturneMix = next === "off" ? 0 : targetNightMix();
     effectiveHeightPx = computeEffectiveHeight(nocturneMix);
     updateStudioRig();
+    if (next === "off") {
+      clearNightVariable();
+    } else {
+      writeNightVariable();
+    }
   }
   if (previous !== next) {
     wakeLamp();
@@ -345,7 +391,7 @@ const MAX_CATCH_UP_MS = 600;
  * resolution through these glides instead of dropping to motionScale.
  */
 export const isLampCatchingUp = () =>
-  catchingUp || (nocturneMix > 0 && nocturneMix < 1);
+  catchingUp || Math.abs(targetNightMix() - nocturneMix) >= NOCTURNE_EPSILON;
 
 /** Transforms measured during the current lamp frame. */
 export const getFrameTransformCache = () => transformCache;
@@ -432,7 +478,7 @@ const tick = (time: number) => {
     : 1 / 60;
   lastTime = time;
 
-  const targetNocturne = lightingMode === "nocturne" ? 1 : 0;
+  const targetNocturne = targetNightMix();
   let transitioningNocturne = false;
   if (Math.abs(targetNocturne - nocturneMix) >= NOCTURNE_EPSILON) {
     const mixFollow = 1 - Math.exp(-elapsed * NOCTURNE_TRANSITION_RATE);
@@ -490,6 +536,7 @@ const tick = (time: number) => {
     wakeLamp();
   }
   runListeners(time, elapsed);
+  writeNightVariable();
 };
 
 /**
@@ -527,9 +574,10 @@ export const subscribeLamp = (
   bucket.add(listener);
   if (wasEmpty) {
     Object.assign(lamp, target ?? restingPosition());
-    nocturneMix = lightingMode === "nocturne" ? 1 : 0;
+    nocturneMix = targetNightMix();
     effectiveHeightPx = computeEffectiveHeight(nocturneMix);
     updateStudioRig();
+    writeNightVariable();
     lastTime = 0;
     window.addEventListener("pointermove", handlePointerMove, {
       passive: true,

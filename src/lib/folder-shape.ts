@@ -18,3 +18,13 @@ export const FOLDER_SHAPE_SIZE = { height: 340, width: 240 } as const;
 
 /** The outline as a CSS mask image, stretched to the cover with mask-size. */
 export const FOLDER_MASK_IMAGE = `url("data:image/svg+xml,%3Csvg viewBox='0 0 ${FOLDER_SHAPE_SIZE.width} ${FOLDER_SHAPE_SIZE.height}' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='${FOLDER_SHAPE_PATH}'/%3E%3C/svg%3E")`;
+
+/**
+ * Transparent room the lit cover's canvas keeps past the outline on each
+ * side, in local CSS px. The cover turns in 3D (`rotateY`) on hover, which
+ * slants its top and bottom edges, and Chrome composites a 3D-transformed
+ * layer without smoothing its edges: an outline flush with the canvas edge
+ * showed stair steps. Inside this margin the shader's own coverage draws the
+ * edge.
+ */
+export const FOLDER_CANVAS_MARGIN = 2;

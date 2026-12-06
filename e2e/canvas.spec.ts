@@ -57,28 +57,6 @@ test("keyboard activation keeps an oversized collection at its reading anchor", 
     .toBeLessThan(1);
 });
 
-test("wheel pan and reset synchronize the reset control", async ({
-  page,
-  browserName,
-  isMobile,
-}) => {
-  test.skip(
-    browserName === "webkit" && isMobile,
-    "Playwright mobile WebKit does not support mouse wheel input"
-  );
-  test.skip(
-    (page.viewportSize()?.width ?? Number.POSITIVE_INFINITY) < 640,
-    "The phone layout has no reset control"
-  );
-  const reset = page.getByRole("button", { name: "Reset canvas", exact: true });
-  await expect(reset).toBeDisabled();
-  await page.mouse.move(10, 10);
-  await page.mouse.wheel(200, 100);
-  await expect(reset).toBeEnabled();
-  await reset.click();
-  await expect(reset).toBeDisabled();
-});
-
 test("project videos stay unloaded offscreen and activate when panned into view", async ({
   page,
   browserName,
@@ -240,17 +218,18 @@ test("cancelled touch drag releases the card without expanding it", async ({
   await client.detach();
 });
 
-test("repeated open-close-reset cycles stay synchronized across resizes", async ({
+test("repeated open-close cycles stay synchronized across resizes", async ({
   page,
-  browserName,
-  isMobile,
 }) => {
   const cover = page.getByRole("button", {
     name: "Toggle GitHub",
     exact: true,
   });
-  const reset = page.getByRole("button", { name: "Reset canvas", exact: true });
-  // The phone layout has no controls to keep in view or to reset with.
+  const controls = page.getByRole("button", {
+    name: "Open playground",
+    exact: true,
+  });
+  // The phone layout has no controls to keep in view.
   const hasControls =
     (page.viewportSize()?.width ?? Number.POSITIVE_INFINITY) >= 640;
   const viewports = [
@@ -259,49 +238,24 @@ test("repeated open-close-reset cycles stay synchronized across resizes", async 
     { width: 390, height: 844 },
     { width: 1440, height: 1000 },
   ];
-  const expectResetWithinViewport = async (viewport: {
+  const expectControlsWithinViewport = async (viewport: {
     width: number;
     height: number;
   }) => {
     if (!hasControls) {
-      await expect(reset).toHaveCount(0);
+      await expect(controls).toHaveCount(0);
       return;
     }
-    const bounds = await reset.boundingBox();
+    const bounds = await controls.boundingBox();
     expect(bounds).not.toBeNull();
     if (!bounds) {
-      throw new Error("Reset control has no rendered bounds");
+      throw new Error("Playground control has no rendered bounds");
     }
     expect(bounds.x).toBeGreaterThanOrEqual(0);
     expect(bounds.y).toBeGreaterThanOrEqual(0);
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width);
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height);
   };
-
-  if (!hasControls) {
-    await expect(reset).toHaveCount(0);
-  } else if (browserName === "webkit" && isMobile) {
-    const swagCollection = page.getByRole("button", {
-      name: "Toggle swag collection",
-      exact: true,
-    });
-    await swagCollection.press("Enter");
-    await expect(swagCollection).toHaveAttribute("aria-expanded", "true");
-    await expect(reset).toBeEnabled();
-    await reset.click();
-    await expect(reset).toBeDisabled();
-    await expect(swagCollection).toHaveAttribute("aria-expanded", "false");
-  } else {
-    await expect(reset).toBeDisabled();
-    for (let iteration = 0; iteration < 3; iteration += 1) {
-      // biome-ignore lint/performance/noAwaitInLoops: each step depends on the browser state left by the previous one
-      await page.mouse.move(10, 10);
-      await page.mouse.wheel(200, 100);
-      await expect(reset).toBeEnabled();
-      await reset.click();
-      await expect(reset).toBeDisabled();
-    }
-  }
 
   for (let iteration = 0; iteration < 3; iteration += 1) {
     // biome-ignore lint/performance/noAwaitInLoops: each step depends on the browser state left by the previous one
@@ -320,12 +274,12 @@ test("repeated open-close-reset cycles stay synchronized across resizes", async 
     // biome-ignore lint/performance/noAwaitInLoops: each step depends on the browser state left by the previous one
     await page.setViewportSize(viewport);
     await expect(cover).toBeVisible();
-    await expectResetWithinViewport(viewport);
+    await expectControlsWithinViewport(viewport);
 
     await cover.click();
     await expect(cover).toHaveAttribute("aria-expanded", "true");
     await page.setViewportSize(resizedViewport);
-    await expectResetWithinViewport(resizedViewport);
+    await expectControlsWithinViewport(resizedViewport);
     await page.keyboard.press("Escape");
     await expect(cover).toHaveAttribute("aria-expanded", "false");
   }

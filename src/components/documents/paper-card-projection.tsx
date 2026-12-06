@@ -127,25 +127,31 @@ export function PaperCardProjection({
       ref={frameRef}
       style={{ height: size.height, width: size.width }}
     >
+      {/* Night-only paper edges: the wrapper follows the day/night blend
+          frame by frame, the inner fade belongs to the opening motion. */}
       <div
         aria-hidden="true"
-        className={tw(
-          "pointer-events-none absolute inset-0 hidden rounded-[3px] dark:block",
-          shadow === "soft"
-            ? "shadow-[0_4px_12px_rgba(0,0,0,0.4)]"
-            : "shadow-[0_2px_0_-0.5px_#0d1017,0_3px_0_-0.5px_rgba(255,255,255,0.06),0_5px_0_-1.5px_#0a0c12,0_6px_0_-1.5px_rgba(255,255,255,0.04),0_14px_24px_rgba(0,0,0,0.45)]"
-        )}
-        style={{
-          opacity: isOpening ? 0 : 1,
-          transition: reducedMotion || isOpening ? "none" : LABEL_FADE_IN,
-        }}
-      />
+        className="pointer-events-none absolute inset-0 opacity-(--night)"
+      >
+        <div
+          className={tw(
+            "absolute inset-0 rounded-[3px]",
+            shadow === "soft"
+              ? "shadow-[0_4px_12px_rgba(0,0,0,0.4)]"
+              : "shadow-[0_2px_0_-0.5px_#0d1017,0_3px_0_-0.5px_rgba(255,255,255,0.06),0_5px_0_-1.5px_#0a0c12,0_6px_0_-1.5px_rgba(255,255,255,0.04),0_14px_24px_rgba(0,0,0,0.45)]"
+          )}
+          style={{
+            opacity: isOpening ? 0 : 1,
+            transition: reducedMotion || isOpening ? "none" : LABEL_FADE_IN,
+          }}
+        />
+      </div>
       <motion.div
         className={tw(
           "pointer-events-none absolute inset-0 transition-[filter,background-color] duration-300",
           covered
-            ? "bg-[#eef3f8] dark:bg-[#d4dce6]"
-            : "bg-white dark:bg-[#14171f] dark:outline-1 dark:-outline-offset-1 dark:outline-white/[0.08]",
+            ? "bg-[color-mix(in_oklab,#eef3f8,#d4dce6_var(--night-amount))]"
+            : "bg-[color-mix(in_oklab,#fff,#14171f_var(--night-amount))] outline-1 outline-[rgb(255_255_255/calc(0.08*var(--night)))] -outline-offset-1",
           shadow === "soft"
             ? "drop-shadow-[0_6px_10px_rgba(0,0,0,0.06)]"
             : "drop-shadow-[0_16px_16px_rgba(0,0,0,0.12)] group-hover:drop-shadow-[0_12px_24px_rgba(0,0,0,0.24)]"

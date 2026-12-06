@@ -19,7 +19,7 @@ import {
   useState,
 } from "react";
 import { pauseLamp } from "@/components/lighting/desk-lamp";
-import { springCss } from "@/components/toolbar/spring-css";
+import { springCss } from "@/lib/spring-css";
 import { AnalyticsEvents, track } from "@/lib/analytics";
 import {
   type Camera,

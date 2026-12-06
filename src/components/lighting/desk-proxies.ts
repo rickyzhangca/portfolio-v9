@@ -117,6 +117,8 @@ export interface DeskProxy {
   halfW: number;
   itemRoot: Element | null;
   opacity: number;
+  /** A desk-plane copy of another proxy's shadow; receivers skip it. */
+  planeOnly?: boolean;
   planeOwned: boolean;
   radius: number;
   shape: DeskCasterKind;
@@ -276,7 +278,11 @@ export const queryReceiverProxies = (
   const hits: { proxy: LocalShadowProxy; score: number }[] = [];
 
   for (const proxy of proxies) {
-    if (proxy.opacity <= 0.005 || proxy.element === element) {
+    if (
+      proxy.opacity <= 0.005 ||
+      proxy.planeOnly ||
+      proxy.element === element
+    ) {
       continue;
     }
     if (

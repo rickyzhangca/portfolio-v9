@@ -11,7 +11,6 @@ test("initial canvas and resize preserve the scene origin", async ({
     name: "Toggle GitHub",
     exact: true,
   });
-  const reset = page.getByRole("button", { name: "Reset canvas", exact: true });
 
   for (const viewport of [
     { width: 2000, height: 1080 },
@@ -39,6 +38,5 @@ test("initial canvas and resize preserve the scene origin", async ({
         return bounds && { x: bounds.x, y: bounds.y };
       })
       .toEqual({ x: 80, y: 200 });
-    await expect(reset).toBeDisabled();
   }
 });

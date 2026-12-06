@@ -45,6 +45,7 @@ import {
 } from "./desk-proxies";
 import { runDeskShadowPlane } from "./desk-shadow-plane";
 import {
+  getShadowDepth,
   hasOwnTransform,
   isLampVisible,
   LAMP_CONTACT_ATTRIBUTE,
@@ -64,10 +65,13 @@ import { getLampShadowClaim, setClaimedLampShadow } from "./lit-shadow";
 const ROOM_FADE_MS = 700;
 /** Fixed backing store for the room radial gradient (0.26 Mpx, compositor-translated). */
 const ROOM_CANVAS_SIZE = 512;
-/** The desk's colour under the lamp, before the room's tone. */
-const LIT_DESK = "#fff";
-/** The obsidian desk colour in Nocturne backlit mode. */
-const NOCTURNE_DESK = "#080a0e";
+/**
+ * The desk under the lamp (#fff) blended toward Nocturne's obsidian (#080a0e)
+ * by the root's `--night`, so the desk follows the day/night glide frame by
+ * frame.
+ */
+const DESK_COLOR =
+  "color-mix(in oklab, #fff, #080a0e calc(var(--night) * 100%))";
 /** Top 2D overlay hides completely once faded past this threshold. */
 const ROOM_OVERLAY_EPSILON = 0.002;
 /**
@@ -496,6 +500,16 @@ const startLampShadows = (
       ? Number(dofBackdrop.style.zIndex) || 0
       : Number.POSITIVE_INFINITY;
     const planeActive = isDeskShadowPlaneReady();
+    // The backdrop fades in and out; shadows above it cross-fade with it
+    // between the desk plane (under the blur) and their own canvas or
+    // filter (above it). Switching at once made an opening folder's shadow
+    // jump darker, and lighter again as it closed.
+    const dofMix = dofBackdrop
+      ? Math.min(1, Math.max(0, Number(getComputedStyle(dofBackdrop).opacity)))
+      : 0;
+    if (dofMix > 0 && dofMix < 1) {
+      wakeLamp();
+    }
     const proxies: DeskProxy[] = [];
 
     // Reads, and the shadows they give; the DOM is written afterwards.
@@ -609,6 +623,10 @@ const startLampShadows = (
         );
       }
       const isPlaneOwned = planeActive && !aboveDof && !isCustomShadow;
+      // Above a backdrop that is still fading: the share the backdrop has
+      // not yet covered stays on the desk plane.
+      const planeFade =
+        aboveDof && planeActive && !isCustomShadow ? 1 - dofMix : 0;
       const thickness = shape === "folder" ? 3 : 0.8;
       setLiveCasterHeight(element, state.lift + thickness);
 
@@ -631,7 +649,7 @@ const startLampShadows = (
           cosA: linear.a / scaleX,
           cx: rect.left + rect.width / 2,
           cy: rect.top + rect.height / 2,
-          depth: depth * intensity,
+          depth: getShadowDepth(depth, intensity),
           element,
           extraLift: Math.max(0, state.lift - height) * cameraScale,
           glass: isGlass,
@@ -646,6 +664,17 @@ const startLampShadows = (
           topZ: (state.lift + thickness) * cameraScale,
           zIndex: itemZ,
         });
+        if (planeFade > 0.005) {
+          const own = proxies.at(-1);
+          if (own) {
+            proxies.push({
+              ...own,
+              opacity: opacity * planeFade,
+              planeOnly: true,
+              planeOwned: true,
+            });
+          }
+        }
       }
 
       if (isPlaneOwned || isTucked || opacity <= 0.005) {
@@ -682,7 +711,11 @@ const startLampShadows = (
       }
       const cast = {
         ...shadow,
-        opacity: shadow.opacity * depth * intensity * opacity,
+        opacity:
+          shadow.opacity *
+          getShadowDepth(depth, intensity) *
+          opacity *
+          (aboveDof && planeActive ? dofMix : 1),
       };
       // A canvas draws the caster's shadow while it can (see
       // `claimLampShadow`); it rides along, so it needs no box-shadow in
@@ -839,7 +872,7 @@ const startLampShadows = (
         cosA: linear.a / scaleX,
         cx: rect.left + rect.width / 2,
         cy: rect.top + rect.height / 2,
-        depth: (caster.depth ?? 1) * intensity,
+        depth: getShadowDepth(caster.depth ?? 1, intensity),
         element,
         extraLift: Math.max(0, caster.topZ + dragLift - restZ) * screenScale,
         glass: caster.glass ?? false,
@@ -1043,6 +1076,9 @@ export const DeskLampRoom = ({
     );
   }, [shadowHost]);
 
+  // The desk fades in from the page colour when the lamp switches on; after
+  // that the transition is dropped, because `--night` already eases every
+  // frame and a second easing would make the desk lag the day/night slider.
   useEffect(() => {
     const { body } = document;
     const bodyStyle = {
@@ -1050,21 +1086,19 @@ export const DeskLampRoom = ({
       transition: body.style.transition,
     };
     body.style.transition = `background-color ${ROOM_FADE_MS}ms`;
+    const fade = requestAnimationFrame(() => {
+      body.style.backgroundColor = DESK_COLOR;
+    });
+    const settle = window.setTimeout(() => {
+      body.style.transition = bodyStyle.transition;
+    }, ROOM_FADE_MS + 50);
     return () => {
+      cancelAnimationFrame(fade);
+      window.clearTimeout(settle);
       body.style.backgroundColor = bodyStyle.background;
       body.style.transition = bodyStyle.transition;
     };
   }, []);
-
-  useEffect(() => {
-    const deskColor = lightingMode === "nocturne" ? NOCTURNE_DESK : LIT_DESK;
-    const fade = requestAnimationFrame(() => {
-      document.body.style.backgroundColor = deskColor;
-    });
-    return () => {
-      cancelAnimationFrame(fade);
-    };
-  }, [lightingMode]);
 
   useEffect(() => {
     const element = ref.current;

@@ -111,8 +111,6 @@ describe("AnalyticsEvents", () => {
     expect(AnalyticsEvents.MODAL_CLOSE).toBe("modal_close");
     expect(AnalyticsEvents.STACK_EXPAND).toBe("stack_expand");
     expect(AnalyticsEvents.STACK_CLOSE).toBe("stack_close");
-    expect(AnalyticsEvents.CANVAS_VIEW_RESET).toBe("canvas_view_reset");
-    expect(AnalyticsEvents.CANVAS_POSITION_RESET).toBe("canvas_position_reset");
     expect(AnalyticsEvents.CANVAS_REARRANGEMENT).toBe("canvas_rearrangement");
     expect(AnalyticsEvents.MACBOOK_ZOOM).toBe("macbook_zoom");
     expect(AnalyticsEvents.KEYBOARD_ESCAPE).toBe("keyboard_escape");

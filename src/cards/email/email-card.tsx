@@ -128,7 +128,7 @@ const EmailCardComponent = ({ content }: EmailCardProps) => {
         className={tw(
           "relative flex h-full items-center justify-center gap-1 overflow-hidden rounded-full p-2",
           !isDomHidden &&
-            "to-background2 bg-linear-to-b from-white dark:from-[#1a202c] dark:to-[#11151e]"
+            "bg-linear-to-b from-[color-mix(in_oklab,#fff,#1a202c_var(--night-amount))] to-[color-mix(in_oklab,var(--background2),#11151e_var(--night-amount))]"
         )}
       >
         <motion.button

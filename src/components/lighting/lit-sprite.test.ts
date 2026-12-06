@@ -36,7 +36,10 @@ const SHADOW = {
 const cleanups: (() => void)[] = [];
 let time = 0;
 
-const sprite = (x = 0) => {
+const sprite = (
+  x = 0,
+  outline: Parameters<typeof runLampSprite>[0]["outline"] = { radius: 4 }
+) => {
   const caster = document.createElement("div");
   Object.defineProperties(caster, {
     offsetHeight: { configurable: true, value: 80 },
@@ -59,9 +62,7 @@ const sprite = (x = 0) => {
   vi.spyOn(canvas, "getContext").mockReturnValue(
     context as CanvasRenderingContext2D
   );
-  cleanups.push(
-    runLampSprite({ canvas, caster, inside: false, outline: { radius: 4 } })
-  );
+  cleanups.push(runLampSprite({ canvas, caster, inside: false, outline }));
   return { canvas, caster, context, fill };
 };
 
@@ -90,7 +91,43 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** A child box of the caster, as a print or its label tab. */
+const addBox = (
+  caster: HTMLElement,
+  box: { height: number; left: number; top: number; width: number },
+  [topLeft, topRight, bottomRight, bottomLeft]: number[]
+) => {
+  const child = document.createElement("div");
+  child.style.borderTopLeftRadius = `${topLeft}px`;
+  child.style.borderTopRightRadius = `${topRight}px`;
+  child.style.borderBottomRightRadius = `${bottomRight}px`;
+  child.style.borderBottomLeftRadius = `${bottomLeft}px`;
+  Object.defineProperties(child, {
+    offsetHeight: { value: box.height },
+    offsetLeft: { value: box.left },
+    offsetTop: { value: box.top },
+    offsetWidth: { value: box.width },
+  });
+  caster.append(child);
+};
+
 describe("paper shadow sprites", () => {
+  it("joins a print and its label tab into one outline", () => {
+    const { caster, canvas, context } = sprite(0, "boxes");
+    // Attached, so the children's corners resolve.
+    document.body.append(caster);
+    cleanups.push(() => caster.remove());
+    caster.append(document.createElement("canvas"));
+    addBox(caster, { height: 60, left: 0, top: 0, width: 100 }, [4, 4, 4, 4]);
+    addBox(caster, { height: 20, left: 0, top: 55, width: 40 }, [0, 0, 4, 4]);
+    frame([caster]);
+    // Both boxes in one path, under the union's bounds, filled once.
+    expect(context.roundRect).toHaveBeenCalledTimes(2);
+    expect(context.roundRect).toHaveBeenCalledWith(0, 55, 40, 20, [0, 0, 4, 4]);
+    expect(context.fill).toHaveBeenCalledTimes(1);
+    expect(Number.parseFloat(canvas.style.height)).toBeGreaterThan(75);
+  });
+
   it("draws one bounded bitmap, then only moves it during a lamp sweep", () => {
     const { canvas, caster, fill } = sprite();
     frame([caster]);

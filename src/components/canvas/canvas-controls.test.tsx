@@ -1,15 +1,15 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { Provider } from "jotai";
-import { describe, expect, it, vi } from "vitest";
-import { AnalyticsEvents, track } from "@/lib/analytics";
-
-vi.mock("@/lib/analytics", () => ({
-  AnalyticsEvents: {
-    CANVAS_POSITION_RESET: "canvas_position_reset",
-    CANVAS_VIEW_RESET: "canvas_view_reset",
-  },
-  track: vi.fn(),
-}));
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { createStore, Provider } from "jotai";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { colorSchemeAtom, lightingModeAtom } from "@/context/atoms";
+import { COLOR_SCHEME_STORAGE_KEY } from "@/lib/color-scheme";
+import type { LightingMode } from "@/lib/lamp-config";
 
 vi.mock("./canvas-control-panel", () => ({
   CanvasControlPanel: () => <div>Repulsion</div>,
@@ -17,37 +17,48 @@ vi.mock("./canvas-control-panel", () => ({
 
 import { CanvasControls } from "./canvas-controls";
 
-const SAFARI_MAC =
-  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
-const FIREFOX_MAC =
-  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:145.0) Gecko/20100101 Firefox/145.0";
-const CHROME_MAC =
-  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
+const renderLit = (mode: LightingMode) => {
+  const store = createStore();
+  store.set(lightingModeAtom, mode);
+  render(
+    <Provider store={store}>
+      <CanvasControls />
+    </Provider>
+  );
+  return store;
+};
+
+/** Stands in for the system's light or dark preference. */
+const mockSystemScheme = (isDark: boolean) =>
+  vi.spyOn(window, "matchMedia").mockImplementation(
+    (query: string) =>
+      ({
+        addEventListener: vi.fn(),
+        matches: isDark && query.includes("dark"),
+        media: query,
+        removeEventListener: vi.fn(),
+      }) as unknown as MediaQueryList
+  );
+
+afterEach(() => {
+  localStorage.clear();
+  vi.restoreAllMocks();
+});
 
 describe("CanvasControls", () => {
-  it("renders the main controls", () => {
-    const onReset = vi.fn();
-    const onResetPositions = vi.fn();
+  it("renders the playground at the foot of the controls, with no reset", () => {
+    renderLit("lamp");
 
-    render(
-      <CanvasControls onReset={onReset} onResetPositions={onResetPositions} />
-    );
-
-    expect(
-      screen.getByRole("button", { name: "Open playground" })
-    ).toBeDefined();
-    expect(screen.getByRole("button", { name: "Reset canvas" })).toBeDefined();
+    const toolbar = screen.getByRole("toolbar", { name: "Canvas controls" });
+    const playground = screen.getByRole("button", { name: "Open playground" });
+    expect(toolbar.lastElementChild?.contains(playground)).toBe(true);
+    expect(screen.queryByRole("button", { name: "Reset canvas" })).toBeNull();
     // The time machine opens from the toy car on the desk, not from here.
     expect(screen.queryByRole("button", { name: "Time machine" })).toBeNull();
   });
 
   it("toggles panel open when playground button is clicked", async () => {
-    const onReset = vi.fn();
-    const onResetPositions = vi.fn();
-
-    render(
-      <CanvasControls onReset={onReset} onResetPositions={onResetPositions} />
-    );
+    render(<CanvasControls />);
 
     const playgroundButton = screen.getByRole("button", {
       name: "Open playground",
@@ -58,12 +69,7 @@ describe("CanvasControls", () => {
   });
 
   it("closes panel when playground button is clicked again", async () => {
-    const onReset = vi.fn();
-    const onResetPositions = vi.fn();
-
-    render(
-      <CanvasControls onReset={onReset} onResetPositions={onResetPositions} />
-    );
+    render(<CanvasControls />);
 
     const playgroundButton = screen.getByRole("button", {
       name: "Open playground",
@@ -75,7 +81,7 @@ describe("CanvasControls", () => {
 
     fireEvent.click(playgroundButton);
 
-    // The panel stays mounted while the blob morphs back into the button.
+    // The panel stays mounted while the glass folds back into the button.
     expect(playgroundButton.getAttribute("aria-expanded")).toBe("false");
     await waitFor(() => expect(screen.queryByText("Repulsion")).toBeNull(), {
       timeout: 3000,
@@ -83,13 +89,14 @@ describe("CanvasControls", () => {
   });
 
   it("closes the panel with Escape and returns focus to its button", async () => {
-    render(<CanvasControls onReset={vi.fn()} onResetPositions={vi.fn()} />);
+    render(<CanvasControls />);
 
     const playgroundButton = screen.getByRole("button", {
       name: "Open playground",
     });
     fireEvent.click(playgroundButton);
-    const panel = await screen.findByRole("region", { name: "Playground" });
+    await screen.findByText("Repulsion");
+    const panel = screen.getByRole("dialog");
 
     fireEvent.keyDown(panel, { key: "Escape" });
 
@@ -97,214 +104,90 @@ describe("CanvasControls", () => {
     expect(document.activeElement).toBe(playgroundButton);
   });
 
-  it("tracks reset analytics and calls both reset handlers", () => {
-    const onReset = vi.fn();
-    const onResetPositions = vi.fn();
-
-    render(
-      <CanvasControls onReset={onReset} onResetPositions={onResetPositions} />
-    );
-
-    const resetButton = screen.getByRole("button", { name: "Reset canvas" });
-    fireEvent.click(resetButton);
-
-    expect(track).toHaveBeenNthCalledWith(
-      1,
-      AnalyticsEvents.CANVAS_VIEW_RESET,
-      {
-        zoom_level: 1,
-      }
-    );
-    expect(track).toHaveBeenNthCalledWith(
-      2,
-      AnalyticsEvents.CANVAS_POSITION_RESET
-    );
-    expect(onReset).toHaveBeenCalledTimes(1);
-    expect(onResetPositions).toHaveBeenCalledTimes(1);
-  });
-
-  it("disables reset button when requested", () => {
-    const onReset = vi.fn();
-    const onResetPositions = vi.fn();
-
-    render(
-      <CanvasControls
-        isResetDisabled
-        onReset={onReset}
-        onResetPositions={onResetPositions}
-      />
-    );
-
-    const resetButton = screen.getByRole("button", { name: "Reset canvas" });
-    expect(resetButton.getAttribute("disabled")).toBe("");
-  });
-
-  it("hides the desk lamp without WebGPU", () => {
-    render(<CanvasControls onReset={vi.fn()} onResetPositions={vi.fn()} />);
+  it("hides the color scheme while the lamp is off", () => {
+    // Browsers the lamp skips, and GPUs with no adapter, never switch it on.
+    renderLit("off");
 
     expect(
-      screen.queryByRole("button", { name: "Realistic lighting" })
+      screen.queryByRole("radiogroup", { name: "Color scheme" })
     ).toBeNull();
   });
 
-  it.each([
-    ["Chrome on a phone", ["Chromium", "Google Chrome"], "Android", true],
-    [
-      "Chrome on an Android tablet",
-      ["Chromium", "Google Chrome"],
-      "Android",
-      false,
-    ],
-    ["a browser with no Chromium brand", ["Google Chrome"], "macOS", false],
-  ])("hides the desk lamp in %s", (_, brands, platform, mobile) => {
-    vi.stubGlobal("navigator", {
-      ...navigator,
-      gpu: {},
-      userAgentData: {
-        brands: brands.map((brand) => ({ brand })),
-        mobile,
-        platform,
-      },
-    });
-    try {
-      render(<CanvasControls onReset={vi.fn()} onResetPositions={vi.fn()} />);
+  it("offers auto, light and dark as upright tabs, auto first", () => {
+    renderLit("lamp");
+    const group = screen.getByRole("radiogroup", { name: "Color scheme" });
+    const options = [...group.querySelectorAll("[role=radio]")].map((element) =>
+      element.getAttribute("aria-label")
+    );
 
-      expect(
-        screen.queryByRole("button", { name: "Realistic lighting" })
-      ).toBeNull();
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    expect(options).toEqual(["Auto", "Light", "Dark"]);
+    expect(screen.getByRole("radio", { name: "Auto" }).textContent).toBe("A");
+    expect(
+      screen.getByRole("radio", { checked: true, name: "Auto" })
+    ).toBeDefined();
   });
 
-  it.each([
-    ["Firefox on a Mac", FIREFOX_MAC, 0],
-    ["Chrome without client hints", CHROME_MAC, 0],
-    ["an iPad asking for the desktop site", SAFARI_MAC, 5],
-  ])("hides the desk lamp in %s", (_, userAgent, maxTouchPoints) => {
-    vi.stubGlobal("navigator", {
-      ...navigator,
-      gpu: {},
-      maxTouchPoints,
-      userAgent,
-    });
-    try {
-      render(<CanvasControls onReset={vi.fn()} onResetPositions={vi.fn()} />);
+  it("switches the lamp between day and night and remembers the choice", () => {
+    mockSystemScheme(false);
+    const store = renderLit("lamp");
 
-      expect(
-        screen.queryByRole("button", { name: "Realistic lighting" })
-      ).toBeNull();
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    fireEvent.click(screen.getByRole("radio", { name: "Dark" }));
+    expect(store.get(lightingModeAtom)).toBe("nocturne");
+    expect(store.get(colorSchemeAtom)).toBe("dark");
+    expect(localStorage.getItem(COLOR_SCHEME_STORAGE_KEY)).toBe('"dark"');
+
+    fireEvent.click(screen.getByRole("radio", { name: "Light" }));
+    expect(store.get(lightingModeAtom)).toBe("lamp");
   });
 
-  it("shows the desk lamp in Safari on a Mac", () => {
-    vi.stubGlobal("navigator", {
-      ...navigator,
-      gpu: {},
-      maxTouchPoints: 0,
-      userAgent: SAFARI_MAC,
-    });
-    try {
-      render(<CanvasControls onReset={vi.fn()} onResetPositions={vi.fn()} />);
+  it("follows the system in auto", () => {
+    mockSystemScheme(true);
+    const store = renderLit("lamp");
+    act(() => store.set(colorSchemeAtom, "light"));
 
-      expect(
-        screen.getByRole("button", { name: "Realistic lighting" })
-      ).toBeDefined();
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    fireEvent.click(screen.getByRole("radio", { name: "Auto" }));
+    expect(store.get(lightingModeAtom)).toBe("nocturne");
   });
 
-  it("shows the desk lamp without client hints when forced", () => {
-    vi.stubGlobal("navigator", { ...navigator, gpu: {} });
-    window.history.replaceState(null, "", "/?lamp=force");
-    try {
-      render(<CanvasControls onReset={vi.fn()} onResetPositions={vi.fn()} />);
-
-      expect(
-        screen.getByRole("button", { name: "Realistic lighting" })
-      ).toBeDefined();
-    } finally {
-      window.history.replaceState(null, "", "/");
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it.each([
-    ["Google Chrome", "macOS"],
-    ["Microsoft Edge", "Windows"],
-    ["Brave", "Linux"],
-    ["Not?A_Brand", "Chrome OS"],
-  ])("toggles the desk lamp in desktop %s on %s", (brand, platform) => {
-    vi.stubGlobal("navigator", {
-      ...navigator,
-      gpu: {},
-      userAgentData: {
-        brands: [{ brand: "Chromium" }, { brand }],
-        mobile: false,
-        platform,
-      },
-    });
-    try {
-      // A store per case: the lamp switched on in one must not carry over.
-      render(
-        <Provider>
-          <CanvasControls onReset={vi.fn()} onResetPositions={vi.fn()} />
-        </Provider>
+  it("carries the lens up and down the upright tabs, choosing on release", () => {
+    mockSystemScheme(false);
+    const store = renderLit("lamp");
+    const radios = screen.getAllByRole("radio");
+    // Upright 32px options, one under the other.
+    for (const [index, radio] of radios.entries()) {
+      vi.spyOn(radio, "getBoundingClientRect").mockReturnValue(
+        new DOMRect(0, index * 32, 32, 32)
       );
-
-      const lamp = screen.getByRole("button", { name: "Realistic lighting" });
-      expect(lamp.getAttribute("aria-pressed")).toBe("false");
-      fireEvent.click(lamp);
-      expect(lamp.getAttribute("aria-pressed")).toBe("true");
-    } finally {
-      vi.unstubAllGlobals();
     }
-  });
-
-  it("toggles Nocturne backlit mode and switches cleanly with Realistic lighting", () => {
-    vi.stubGlobal("navigator", {
-      ...navigator,
-      gpu: {},
-      userAgentData: {
-        brands: [{ brand: "Chromium" }, { brand: "Google Chrome" }],
-        mobile: false,
-        platform: "macOS",
-      },
-    });
-    try {
-      render(
-        <Provider>
-          <CanvasControls onReset={vi.fn()} onResetPositions={vi.fn()} />
-        </Provider>
-      );
-
-      const lamp = screen.getByRole("button", { name: "Realistic lighting" });
-      const nocturne = screen.getByRole("button", {
-        name: "Nocturne backlit mode",
+    const press = () =>
+      fireEvent.pointerDown(screen.getByRole("radio", { name: "Auto" }), {
+        button: 0,
+        clientY: 16,
+        pointerId: 1,
       });
-      expect(lamp.getAttribute("aria-pressed")).toBe("false");
-      expect(nocturne.getAttribute("aria-pressed")).toBe("false");
 
-      fireEvent.click(nocturne);
-      expect(nocturne.getAttribute("aria-pressed")).toBe("true");
-      expect(lamp.getAttribute("aria-pressed")).toBe("false");
+    press();
+    fireEvent.pointerMove(window, { clientY: 80, pointerId: 1 });
+    // The lens shows where the press is; nothing is chosen yet.
+    expect(
+      screen.getByRole("radio", { checked: true, name: "Dark" })
+    ).toBeDefined();
+    expect(store.get(colorSchemeAtom)).toBe("auto");
+    expect(store.get(lightingModeAtom)).toBe("lamp");
 
-      // Switching directly to Realistic lighting turns Nocturne off.
-      fireEvent.click(lamp);
-      expect(lamp.getAttribute("aria-pressed")).toBe("true");
-      expect(nocturne.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.pointerMove(window, { clientY: 44, pointerId: 1 });
+    fireEvent.pointerUp(window, { pointerId: 1 });
+    expect(store.get(colorSchemeAtom)).toBe("light");
+    fireEvent.pointerMove(window, { clientY: 80, pointerId: 1 });
+    expect(store.get(colorSchemeAtom)).toBe("light");
 
-      // Switching back to Nocturne, then clicking Nocturne again turns lighting off.
-      fireEvent.click(nocturne);
-      expect(nocturne.getAttribute("aria-pressed")).toBe("true");
-      fireEvent.click(nocturne);
-      expect(nocturne.getAttribute("aria-pressed")).toBe("false");
-      expect(lamp.getAttribute("aria-pressed")).toBe("false");
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    // A cancelled press leaves the choice, and the lens, where they were.
+    press();
+    fireEvent.pointerMove(window, { clientY: 80, pointerId: 1 });
+    fireEvent.pointerCancel(window, { pointerId: 1 });
+    expect(store.get(colorSchemeAtom)).toBe("light");
+    expect(
+      screen.getByRole("radio", { checked: true, name: "Light" })
+    ).toBeDefined();
   });
 });

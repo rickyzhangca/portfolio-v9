@@ -3,6 +3,24 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@property --night {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --night-surface {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --night-ink {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
 @theme {
   --font-sans: "Inter", sans-serif;
   --font-hand: "Playpen Sans", sans-serif;
@@ -26,36 +44,56 @@
 
 :root {
   --radius: 0.625rem;
-  --background1: #f7f7f4;
+  /* 0 at day, 1 at night: the desk lamp writes these every frame of a glide
+     (see desk-lamp.ts), so every token below cross-fades with the lighting
+     instead of flipping. Surfaces follow an eased curve and ink a steep one,
+     so text crosses its background quickly and stays readable. */
+  --night-amount: calc(var(--night-surface) * 100%);
+  --night-ink-amount: calc(var(--night-ink) * 100%);
+  --background1: color-mix(in oklab, #f7f7f4, #080a0e var(--night-amount));
   --background2: color-mix(
-    in srgb,
-    var(--background1) 100%,
-    var(--foreground1) 3%
+    in oklab,
+    color-mix(in srgb, #f7f7f4 100%, #26251f 3%),
+    #1b2130 var(--night-amount)
   );
   --background3: color-mix(
-    in srgb,
-    var(--background2) 100%,
-    var(--foreground1) 5%
+    in oklab,
+    color-mix(
+      in srgb,
+      color-mix(in srgb, #f7f7f4 100%, #26251f 3%) 100%,
+      #26251f 5%
+    ),
+    #22293a var(--night-amount)
   );
   --background4: color-mix(
-    in srgb,
-    var(--background3) 100%,
-    var(--foreground1) 5%
+    in oklab,
+    color-mix(
+      in srgb,
+      color-mix(
+          in srgb,
+          color-mix(in srgb, #f7f7f4 100%, #26251f 3%) 100%,
+          #26251f 5%
+        )
+        100%,
+      #26251f 5%
+    ),
+    #2a3347 var(--night-amount)
   );
-  --foreground1: #26251f;
-  --foreground2: color-mix(in srgb, var(--foreground1) 40%, transparent);
+  --foreground1: color-mix(in oklab, #26251f, #eaeef5 var(--night-ink-amount));
+  --foreground2: color-mix(
+    in srgb,
+    var(--foreground1) calc(40% + 18% * var(--night)),
+    transparent
+  );
   --accent: #e35b28;
-  --border: color-mix(in srgb, var(--foreground1) 10%, transparent);
+  --border: color-mix(
+    in srgb,
+    var(--foreground1) calc(10% + 2% * var(--night)),
+    transparent
+  );
 }
 
 .dark {
-  --background1: #080a0e;
-  --background2: #1b2130;
-  --background3: #22293a;
-  --background4: #2a3347;
-  --foreground1: #eaeef5;
-  --foreground2: color-mix(in srgb, var(--foreground1) 58%, transparent);
-  --border: color-mix(in srgb, var(--foreground1) 12%, transparent);
   color-scheme: dark;
 }
 

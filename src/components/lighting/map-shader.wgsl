@@ -23,6 +23,9 @@ struct MapUniforms {
 }
 
 @group(0) @binding(0) var<uniform> map: MapUniforms;
+
+// How far in from the cover's rim the bake's fold edges stay (local px).
+const COVER_FOLD_EDGE_PX: f32 = 3.0;
 @group(0) @binding(1) var creaseMap: texture_2d<f32>;
 @group(0) @binding(2) var creaseSampler: sampler;
 
@@ -119,10 +122,16 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
 
   // Decode V2 Cycles 6-facet origami normals, tent lift, and AO / ultra-tight
   // 2px mountain-ridge thinning (anchored at 0.50 on flat planar panels).
-  let nxy = tex.rg * 2.0 - vec2f(1.0);
+  // The bake folds the sheet into a 2 x 3 grid of panels, but the folded
+  // booklet shows only its outermost panel: a crease down or across the
+  // cover's middle is where no fold lies. Only the rim keeps the bake's
+  // rounded fold edges; inside it the cover is one flat panel.
+  let rimDistance = min(min(p.x, size.x - p.x), min(p.y, size.y - p.y));
+  let foldEdge = 1.0 - smoothstep(COVER_FOLD_EDGE_PX, COVER_FOLD_EDGE_PX * 2.0, rimDistance);
+  let nxy = (tex.rg * 2.0 - vec2f(1.0)) * foldEdge;
   let nz = sqrt(max(1.0 - dot(nxy, nxy), 0.0));
-  let lift = tex.b * MAX_TENT_LIFT;
-  let aoAndThin = tex.a;
+  let lift = tex.b * MAX_TENT_LIFT * foldEdge;
+  let aoAndThin = mix(0.50, tex.a, foldEdge);
   let valleyAo = clamp((0.50 - aoAndThin) / 0.14, 0.0, 1.0);
   let ridgeThin = clamp((aoAndThin - 0.502) / 0.26, 0.0, 1.0);
 

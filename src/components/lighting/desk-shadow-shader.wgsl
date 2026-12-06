@@ -84,16 +84,35 @@ fn sdRoundBox(p: vec2f, halfSize: vec2f, radius: f32) -> f32 {
   return length(max(q, vec2f(0.0))) + min(max(q.x, q.y), 0.0) - r;
 }
 
-fn casterSdf(point: vec2f, caster: DeskCaster) -> f32 {
+fn casterLocal(point: vec2f, caster: DeskCaster) -> vec2f {
   let d = point - caster.box.xy;
-  let local = vec2f(
+  return vec2f(
     d.x * caster.axes.x + d.y * caster.axes.y,
     -d.x * caster.axes.y + d.y * caster.axes.x,
   );
-  // Folders always have a full rectangular back panel (and papers when closed)
-  // behind the notched front cover, so their silhouette on the desk is a clean
-  // rounded rectangle with no notch cutout.
-  return sdRoundBox(local, caster.box.zw, caster.axes.z);
+}
+
+// How much of a soft light a caster hides at `point`, for a Gaussian penumbra
+// of `sigma`. A box-like caster uses the exact convolution of its rectangle,
+// which is separable: at a corner only a quarter of the light is hidden, so
+// corners fade round. erf of the signed distance (kept for round casters,
+// where it is close to exact) hides half at a corner as along an edge, and
+// boxes got a stamped-out, square-cornered shadow.
+fn casterCoverage(point: vec2f, caster: DeskCaster, sigma: f32) -> f32 {
+  let local = casterLocal(point, caster);
+  let half = caster.box.zw;
+  let k = 0.70710678 / max(sigma, 0.5);
+  let rect = 0.25
+    * (fastErf((half.x - local.x) * k) + fastErf((half.x + local.x) * k))
+    * (fastErf((half.y - local.y) * k) + fastErf((half.y + local.y) * k));
+  let roundness = clamp(caster.axes.z / max(min(half.x, half.y), 1.0) * 2.0, 0.0, 1.0);
+  if (roundness <= 0.001) {
+    return clamp(rect, 0.0, 1.0);
+  }
+  let sd = sdRoundBox(local, half, caster.axes.z);
+  let energy = fastErf(half.x * k) * fastErf(half.y * k);
+  let rounded = 0.5 * (1.0 - fastErf(sd * k)) * energy;
+  return clamp(mix(rect, rounded, roundness), 0.0, 1.0);
 }
 
 fn shadowCoverageAt(
@@ -110,15 +129,11 @@ fn shadowCoverageAt(
   let rawReach = dist * h / max(lamp.z - h, 1.0);
   let reach = min(rawReach, h * maxReachMult);
   let q = p + dir * reach;
-  let sd = casterSdf(q, caster);
   let sigma = max(
     1.5 + h * (0.45 + nocturne * 0.16) + reach * (0.15 + nocturne * 0.06),
     1.0,
   );
-  let invSqrt2Sigma = 0.70710678 / sigma;
-  let cov = 0.5 * (1.0 - fastErf(sd * invSqrt2Sigma));
-  let energy = fastErf(caster.box.z * invSqrt2Sigma) * fastErf(caster.box.w * invSqrt2Sigma);
-  return clamp(cov * energy, 0.0, 1.0);
+  return casterCoverage(q, caster, sigma);
 }
 
 // Trig-free hash for world-locked procedural matte linoleum desk micro-grain.
@@ -243,9 +258,7 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     let contactAlpha = CONTACT_OPACITY * mix(1.0, 2.8, nocturne) * exp(-extraLift * CONTACT_FADE) * min(caster.axes.w, 1.0);
     var contactShadow = 0.0;
     if (contactAlpha > 0.003) {
-      let cSd = casterSdf(p, caster);
-      let invS = 0.70710678 / max(contactBlur, 1.0);
-      contactShadow = 0.5 * (1.0 - fastErf(cSd * invS)) * contactAlpha;
+      contactShadow = casterCoverage(p, caster, max(contactBlur, 1.0)) * contactAlpha;
     }
 
     let combined = 1.0 - (1.0 - clamp(dirShadow, 0.0, 0.95)) * (1.0 - clamp(contactShadow, 0.0, 0.95));

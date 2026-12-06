@@ -22,6 +22,15 @@ export const LAMP_CONTACT_ATTRIBUTE = "data-lamp-contact";
 export const LAMP_DEPTH_ATTRIBUTE = "data-lamp-depth";
 
 /**
+ * A caster's shadow opacity multiplier under the lamp's `intensity` (1, or
+ * more while a flare such as the time machine's plasma outshines it). The
+ * flare deepens every shadow to the same darkness: multiplied by a folder's
+ * own depth it reached ~5 times a sheet's, a near-black slab.
+ */
+export const getShadowDepth = (depth: number, intensity: number) =>
+  Math.max(depth, intensity);
+
+/**
  * Marks casters with an irregular image silhouette (e.g. swag stickers) whose
  * z = 0 shadow stays on their own blurred-alpha sprite rather than the shared
  * analytic DeskShadowPlane.
@@ -69,8 +78,12 @@ export const LAMP_LIFT = {
   folderBack: 2,
   /** Fun-project icons are thick keycaps standing on the desk. */
   keycap: 6,
-  /** A label stuck on a folder barely stands off it. */
-  label: 1.5,
+  /**
+   * A label stuck on a folder is a sheet of paper glued flat: a fraction of a
+   * px. At 1.5, Nocturne's grazing light threw its shadow ~6px at 0.66 alpha
+   * and the label seemed to hover over the sleeve.
+   */
+  label: 0.35,
   screenshot: 4,
   swag: 3,
 } as const;

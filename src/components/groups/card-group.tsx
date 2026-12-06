@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { motion, type Transition } from "framer-motion";
 import { useAtomValue } from "jotai";
 import {
   type KeyboardEvent,
@@ -28,7 +28,6 @@ import {
   FolderSurfaceReadyContext,
 } from "@/components/lighting/lit-folder";
 import { deskLampAtom, fanConfigAtom } from "@/context/atoms";
-import { useItemEntrance } from "@/context/canvas-entrance";
 import { useCanvasEnvironment } from "@/context/canvas-layout";
 import { useDraggable } from "@/hooks/use-draggable";
 import { AnalyticsEvents, track } from "@/lib/analytics";
@@ -48,7 +47,6 @@ import {
   getArticleDate,
   getArticleLocale,
 } from "@/lib/articles/catalogue";
-import { ENTRANCE_LANDED_MS } from "@/lib/canvas-entrance";
 import {
   COLLAPSED_POSITIONS,
   COLLAPSED_VISIBLE_COUNT,
@@ -56,7 +54,6 @@ import {
   getStackPage,
   getWritingCollapsedPose,
   WRITING_COLLAPSED_GAP_PX,
-  WRITING_COLLAPSED_HOVER_GAP_PX,
 } from "@/lib/card-layout";
 import { getDocumentLayoutId } from "@/lib/document-motion";
 import { FOLDER_CORNER_RADIUS, FOLDER_MASK_IMAGE } from "@/lib/folder-shape";
@@ -74,11 +71,88 @@ const COVER_PRESS = { damping: 50, stiffness: 700, type: "spring" } as const;
 const FOLDER_COVER_COLOR = "#cc8638";
 /** The camera move after a toggle, plus time for the cards to settle. */
 const PEEK_LOCK_AFTER_TOGGLE_MS = 700;
-/** Physical hover peek offsets for closed company folder cards (Card 0, Card 1). */
-const COLLAPSED_HOVER_OFFSET = [
-  { x: 10, y: -7 },
-  { x: 6, y: -3 },
-] as const;
+/**
+ * Hovering a closed folder opens it a little: the cover turns on its left
+ * spine in perspective, its free edge rising toward the viewer, and what is
+ * inside slides out to the right, the front card furthest. A flat scaleX read
+ * as a cheap squash; the perspective's taller free edge is what reads as a lift.
+ * The folder shader reads the live angle (`readCoverOpenAngle`) and bends the
+ * spine, lights the lifted sheet at its real height, and lets the frost grow
+ * with distance from the papers.
+ */
+const COVER_PEEK_TILT_DEG = -10;
+/**
+ * Opening a folder flings the cover wide for a moment, as a hand does pulling
+ * the papers out, then lets it fall back to rest just ajar while the papers
+ * lie out. Hovering the open folder lifts it a little further.
+ */
+const COVER_OPEN_BURST_DEG = -24;
+const COVER_OPEN_REST_DEG = -5;
+const COVER_OPEN_HOVER_DEG = -12;
+/**
+ * How long the cover stays wide once the folder has opened: from a key, the
+ * whole fling; from a press, the cover is already wide in the hand, so only
+ * a beat before it lets go.
+ */
+const COVER_OPEN_BURST_MS = 240;
+const COVER_OPEN_RELEASE_HOLD_MS = 120;
+const COVER_PEEK_PERSPECTIVE_PX = 2400;
+const COLLAPSED_HOVER_SLIDE_X = [30, 22] as const;
+/**
+ * Paper dragged out by one edge turns a little against the friction of the
+ * paper under it.
+ */
+const COLLAPSED_HOVER_DRAG_ROTATE = [0.7, -0.45] as const;
+/**
+ * Polypropylene is springy: the cover overshoots its lift slightly and
+ * settles, unlike the damped papers.
+ */
+const COVER_PEEK_SPRING = {
+  damping: 15,
+  mass: 0.9,
+  restDelta: 0.005,
+  restSpeed: 0.02,
+  stiffness: 240,
+  type: "spring",
+} as const;
+/**
+ * Cause before effect: opening, the cover lifts before the papers can slide;
+ * closing, the papers slide home before the cover drops onto them.
+ */
+const COVER_CLOSE_DELAY_S = 0.07;
+/**
+ * Falling back from the fling to rest ajar: damped harder than the hover, so
+ * it does not swing nearly shut on the way.
+ */
+const COVER_SETTLE_SPRING = {
+  damping: 22,
+  mass: 0.9,
+  restDelta: 0.005,
+  restSpeed: 0.02,
+  stiffness: 260,
+  type: "spring",
+} as const;
+/**
+ * The fling follows the press: wide within ~80ms of pointer down, so it
+ * answers the hand rather than the click that comes after it.
+ */
+const COVER_FLING_SPRING = {
+  damping: 28,
+  mass: 0.9,
+  restDelta: 0.005,
+  restSpeed: 0.02,
+  stiffness: 560,
+  type: "spring",
+} as const;
+/** Occlusion under the lifted free edge, falling off over the papers. */
+const COVER_EDGE_SHADOW =
+  "linear-gradient(90deg, rgb(12 18 24 / 0.30) 0%, rgb(12 18 24 / 0.16) 28%, rgb(12 18 24 / 0.05) 62%, transparent 100%)";
+const COVER_EDGE_SHADOW_MASK =
+  "linear-gradient(180deg, transparent 0%, black 9%, black 91%, transparent 100%)";
+const COVER_EDGE_SHADOW_INSET = 6;
+const COVER_EDGE_SHADOW_WIDTH = 44;
+const PAPER_SLIDE_DELAY_S = 0.06;
+const PAPER_SLIDE_STAGGER_S = 0.04;
 /** Resting poses placing tucked project prints behind the 235px cover with exposed white borders. */
 const TUCKED_PROJECT_POSES = [
   { rotate: 1.6, scaleFactor: 0.89, x: 24, y: 16 },
@@ -194,30 +268,6 @@ export const CardStack = ({
   const movedItemsRef = useRef<Set<string>>(new Set());
   const dragTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isMountedRef = useRef<boolean>(false);
-  // The papers slide out from under the cover once the folder has landed.
-  const [hasShownProjects, setHasShownProjects] = useState(isExpanded);
-  const showProjects = isExpanded || hasShownProjects;
-  const { delayMs: entranceDelay, started: entranceStarted } =
-    useItemEntrance();
-
-  // Expansion takes precedence over the one-time entrance.
-  useEffect(() => {
-    if (hasShownProjects) {
-      return;
-    }
-    if (isExpanded) {
-      setHasShownProjects(true);
-      return;
-    }
-    if (!entranceStarted) {
-      return;
-    }
-    const timer = setTimeout(() => {
-      setHasShownProjects(true);
-    }, entranceDelay + ENTRANCE_LANDED_MS);
-    return () => clearTimeout(timer);
-  }, [entranceDelay, entranceStarted, hasShownProjects, isExpanded]);
-
   // Cleanup timeout on unmount
   useEffect(() => {
     isMountedRef.current = true;
@@ -358,16 +408,48 @@ export const CardStack = ({
 
   const isWritingFolder = stack.cover.kind === "folder-cover";
   const peekLockedUntilRef = useRef(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: isExpanded is the trigger, not a value the effect reads
+  const [isCoverFlung, setIsCoverFlung] = useState(false);
+  const hasToggledRef = useRef(false);
+  /** The opening came from a press that already flung the cover wide. */
+  const wasOpenedByPressRef = useRef<boolean>(false);
+  /** Lets go of a release's fling if the opening it asked for never comes. */
+  const releaseFlingTimerRef = useRef(0);
+  useEffect(
+    () => () => {
+      window.clearTimeout(releaseFlingTimerRef.current);
+    },
+    []
+  );
   useEffect(() => {
     // Opening or closing moves the camera. A cover that slides under or away
     // from a still pointer is not a hover, and reading it as one makes the
     // tucked cards shift again once the camera settles.
     peekLockedUntilRef.current = performance.now() + PEEK_LOCK_AFTER_TOGGLE_MS;
     setIsPeeking(false);
+    // A folder that mounts open (a restored scene) was not just opened.
+    const isFirstRun = !hasToggledRef.current;
+    hasToggledRef.current = true;
+    if (!isExpanded || isFirstRun) {
+      setIsCoverFlung(false);
+      return;
+    }
+    window.clearTimeout(releaseFlingTimerRef.current);
+    const hold = wasOpenedByPressRef.current
+      ? COVER_OPEN_RELEASE_HOLD_MS
+      : COVER_OPEN_BURST_MS;
+    wasOpenedByPressRef.current = false;
+    setIsCoverFlung(true);
+    const timer = setTimeout(() => setIsCoverFlung(false), hold);
+    return () => clearTimeout(timer);
   }, [isExpanded]);
+  // A folder being carried around is closed: the peek is a hover on a resting
+  // folder, and held open it swung its papers about under the pointer.
+  const isDraggedRef = useRef<boolean>(false);
   const triggerPeek = useCallback(() => {
-    if (performance.now() < peekLockedUntilRef.current) {
+    if (
+      isDraggedRef.current ||
+      performance.now() < peekLockedUntilRef.current
+    ) {
       return;
     }
     setIsPeeking(true);
@@ -421,6 +503,35 @@ export const CardStack = ({
       position: stack.position,
       scale,
     });
+
+  useEffect(() => {
+    isDraggedRef.current = isDragged;
+    if (isDragged) {
+      setIsPeeking(false);
+    }
+  }, [isDragged]);
+
+  let coverOpenDeg = isPeeking ? COVER_PEEK_TILT_DEG : 0;
+  if (isExpanded) {
+    coverOpenDeg = isPeeking ? COVER_OPEN_HOVER_DEG : COVER_OPEN_REST_DEG;
+  }
+  // Pressing a closed folder flings it open in the hand; a press that turns
+  // into a drag carries the folder closed.
+  const isFlingHeld = isFolderPressed && !isDragged;
+  if (isCoverFlung || isFlingHeld) {
+    coverOpenDeg = COVER_OPEN_BURST_DEG;
+  }
+  let coverOpenTransition: Transition = {
+    ...COVER_PEEK_SPRING,
+    delay: COVER_CLOSE_DELAY_S,
+  };
+  if (isCoverFlung || isFlingHeld) {
+    coverOpenTransition = COVER_FLING_SPRING;
+  } else if (isPeeking) {
+    coverOpenTransition = COVER_PEEK_SPRING;
+  } else if (isExpanded) {
+    coverOpenTransition = COVER_SETTLE_SPRING;
+  }
 
   const handlePreviousPage = useCallback(
     () => onPageChange?.(stackPage.page - 1),
@@ -485,6 +596,15 @@ export const CardStack = ({
       // Treat as a click only when the pointer didn't move (pan/drag should not toggle).
       if (moved < 6) {
         if (!isExpanded) {
+          // The press lets go before the folder reports open: stay wide
+          // across that gap instead of dipping toward the hover pose.
+          wasOpenedByPressRef.current = true;
+          setIsCoverFlung(true);
+          window.clearTimeout(releaseFlingTimerRef.current);
+          releaseFlingTimerRef.current = window.setTimeout(
+            () => setIsCoverFlung(false),
+            COVER_OPEN_BURST_MS
+          );
           track(AnalyticsEvents.STACK_EXPAND, {
             item_count: stack.stack.length,
             stack_type: stack.id,
@@ -558,8 +678,8 @@ export const CardStack = ({
           transition={COVER_PRESS}
         >
           {coverWithSize ? (
-            // Real physical rear assembly (back cover sheet, pastel divider tab,
-            // and crooked archival backing sheets) at zIndex = 0 behind live cards.
+            // Rear assembly (back cover sheet, pastel divider tab) at
+            // zIndex = 0 behind the live cards.
             <motion.div
               animate={{
                 x: coverRepulsionOffset.x,
@@ -598,11 +718,44 @@ export const CardStack = ({
               </motion.div>
             </motion.div>
           ) : null}
+          {coverWithSize && !isExpanded ? (
+            // The lifted free edge overhangs the papers it lets out, and they
+            // lie in its shadow: between the cover and the papers.
+            <motion.div
+              animate={{
+                opacity: isPeeking ? 1 : 0,
+                x: coverRepulsionOffset.x,
+                y: coverRepulsionOffset.y,
+              }}
+              aria-hidden="true"
+              className="pointer-events-none absolute"
+              data-folder-edge-shadow=""
+              initial={false}
+              style={{
+                background: COVER_EDGE_SHADOW,
+                height: coverWithSize.size.height ?? 340,
+                left:
+                  (coverWithSize.size.width ?? 240) - COVER_EDGE_SHADOW_INSET,
+                maskImage: COVER_EDGE_SHADOW_MASK,
+                top: 0,
+                WebkitMaskImage: COVER_EDGE_SHADOW_MASK,
+                width: COVER_EDGE_SHADOW_WIDTH,
+                zIndex: projectsWithSizes.length + 1,
+              }}
+              transition={{
+                opacity: isPeeking
+                  ? { delay: PAPER_SLIDE_DELAY_S, duration: 0.32 }
+                  : { duration: 0.2 },
+                x: SPRING_PRESETS.smooth,
+                y: SPRING_PRESETS.smooth,
+              }}
+            />
+          ) : null}
           {coverWithSize && (
             <CardRepulsionFrame
               cardId={coverWithSize.id}
               offset={cardRepulsionOffsets?.get(coverWithSize.id)}
-              zIndex={projectsWithSizes.length + 1}
+              zIndex={projectsWithSizes.length + 2}
             >
               <motion.div
                 animate={{
@@ -643,7 +796,7 @@ export const CardStack = ({
                 role="button"
                 style={{
                   pointerEvents: "auto",
-                  zIndex: (stack.cover ? 1 : 0) + projectsWithSizes.length,
+                  zIndex: (stack.cover ? 2 : 0) + projectsWithSizes.length,
                 }}
                 tabIndex={0}
               >
@@ -658,74 +811,89 @@ export const CardStack = ({
                   initial={false}
                   transition={COVER_PRESS}
                 >
-                  <FolderLighting
-                    boardBase={
-                      coverWithSize.kind === "cover"
-                        ? coverWithSize.content.board.base
-                        : FOLDER_COVER_COLOR
-                    }
-                    cardPreviews={cardPreviews}
-                    glows={
-                      coverWithSize.kind === "cover"
-                        ? coverWithSize.content.board.glows
-                        : undefined
-                    }
-                    isExpanded={isExpanded}
-                    isPeeking={isPeeking}
-                    logo={
-                      coverWithSize.kind === "cover"
-                        ? {
-                            finish: coverWithSize.content.board.logoFinish,
-                            rect: coverLogoRect,
-                            src:
-                              coverWithSize.content.litLogo ??
-                              coverWithSize.content.logo,
-                          }
-                        : undefined
-                    }
-                    material={coverMaterial ?? "cardstock"}
-                    onReadyChange={setFolderLitReady}
-                    optics={coverOptics}
-                    papers={isExpanded ? 0 : stack.stack.length}
-                    pattern={
-                      coverWithSize.kind === "cover"
-                        ? coverWithSize.content.board.pattern
-                        : undefined
-                    }
-                    showCards={showProjects}
-                    tint={
-                      coverWithSize.kind === "cover"
-                        ? coverWithSize.content.board.accent
-                        : coverWithSize.content.optics?.tint
-                    }
-                  />
-                  <div
-                    className={tw("relative", hasOptics && "z-20")}
+                  <motion.div
+                    animate={{ rotateY: coverOpenDeg }}
+                    className="relative"
+                    data-folder-open=""
+                    initial={false}
+                    // The folder shader reads this inline angle every frame;
+                    // a WAAPI transform would leave it flat until the end and
+                    // the frost, lift and light would jump as it settled.
+                    transformTemplate={KEEP_TRANSFORM_ON_MAIN_THREAD}
                     style={{
-                      maskImage: FOLDER_MASK_IMAGE,
-                      maskPosition: "center",
-                      maskRepeat: "no-repeat",
-                      maskSize: `${coverWithSize.size.width}px ${coverWithSize.size.height ?? 0}px`,
-                      WebkitMaskImage: FOLDER_MASK_IMAGE,
-                      WebkitMaskPosition: "center",
-                      WebkitMaskRepeat: "no-repeat",
-                      WebkitMaskSize: `${coverWithSize.size.width}px ${coverWithSize.size.height ?? 0}px`,
+                      transformOrigin: "0 50%",
+                      transformPerspective: COVER_PEEK_PERSPECTIVE_PX,
                     }}
+                    transition={coverOpenTransition}
                   >
-                    <FolderSurfaceReadyContext.Provider
-                      value={isTransmissiveLitReady}
+                    <FolderLighting
+                      boardBase={
+                        coverWithSize.kind === "cover"
+                          ? coverWithSize.content.board.base
+                          : FOLDER_COVER_COLOR
+                      }
+                      cardPreviews={cardPreviews}
+                      glows={
+                        coverWithSize.kind === "cover"
+                          ? coverWithSize.content.board.glows
+                          : undefined
+                      }
+                      isExpanded={isExpanded}
+                      isPeeking={isPeeking}
+                      logo={
+                        coverWithSize.kind === "cover"
+                          ? {
+                              finish: coverWithSize.content.board.logoFinish,
+                              rect: coverLogoRect,
+                              src:
+                                coverWithSize.content.litLogo ??
+                                coverWithSize.content.logo,
+                            }
+                          : undefined
+                      }
+                      material={coverMaterial ?? "cardstock"}
+                      onReadyChange={setFolderLitReady}
+                      optics={coverOptics}
+                      papers={isExpanded ? 0 : stack.stack.length}
+                      pattern={
+                        coverWithSize.kind === "cover"
+                          ? coverWithSize.content.board.pattern
+                          : undefined
+                      }
+                      tint={
+                        coverWithSize.kind === "cover"
+                          ? coverWithSize.content.board.accent
+                          : coverWithSize.content.optics?.tint
+                      }
+                    />
+                    <div
+                      className={tw("relative", hasOptics && "z-20")}
+                      style={{
+                        maskImage: FOLDER_MASK_IMAGE,
+                        maskPosition: "center",
+                        maskRepeat: "no-repeat",
+                        maskSize: `${coverWithSize.size.width}px ${coverWithSize.size.height ?? 0}px`,
+                        WebkitMaskImage: FOLDER_MASK_IMAGE,
+                        WebkitMaskPosition: "center",
+                        WebkitMaskRepeat: "no-repeat",
+                        WebkitMaskSize: `${coverWithSize.size.width}px ${coverWithSize.size.height ?? 0}px`,
+                      }}
                     >
-                      <RenderCard
-                        card={coverWithSize}
-                        className="shadow-none hover:shadow-none"
-                        onMeasure={
-                          coverWithSize.kind === "folder-cover"
-                            ? undefined
-                            : (h) => handleCardMeasure(coverWithSize.id, h)
-                        }
-                      />
-                    </FolderSurfaceReadyContext.Provider>
-                  </div>
+                      <FolderSurfaceReadyContext.Provider
+                        value={isTransmissiveLitReady}
+                      >
+                        <RenderCard
+                          card={coverWithSize}
+                          className="shadow-none hover:shadow-none"
+                          onMeasure={
+                            coverWithSize.kind === "folder-cover"
+                              ? undefined
+                              : (h) => handleCardMeasure(coverWithSize.id, h)
+                          }
+                        />
+                      </FolderSurfaceReadyContext.Provider>
+                    </div>
+                  </motion.div>
                 </motion.div>
               </motion.div>
             </CardRepulsionFrame>
@@ -760,42 +928,22 @@ export const CardStack = ({
                     height: card.size.height ?? 360,
                     width: card.size.width ?? 240,
                   },
-                  isTuckedPeeking && index < COLLAPSED_VISIBLE_COUNT
-                    ? WRITING_COLLAPSED_HOVER_GAP_PX
-                    : WRITING_COLLAPSED_GAP_PX
+                  WRITING_COLLAPSED_GAP_PX
                 )
               : null;
 
-            // Subtle, steady physical hover peek while pointer stays on the cover.
-            let jigX = 0;
-            let jigY = 0;
-
-            if (!writingPose && isTuckedPeeking && index < 2) {
-              const hoverOffset = COLLAPSED_HOVER_OFFSET[index];
-              if (hoverOffset) {
-                jigX = hoverOffset.x;
-                jigY = hoverOffset.y;
-              }
-            }
+            // While the cover is hovered, the contents slide out to the right.
+            const jigX = isTuckedPeeking
+              ? (COLLAPSED_HOVER_SLIDE_X[index] ?? 0)
+              : 0;
 
             // Calculate collapsed opacity - hidden cards get 0, visible cards get gradual reduction
             const collapsedOpacity = isHiddenWhenCollapsed ? 0 : 1;
 
             // Compute animation values to avoid nested ternaries
-            const opacity = (() => {
-              if (!showProjects) {
-                return 0;
-              }
-              return isExpanded ? 1 : collapsedOpacity;
-            })();
+            const opacity = isExpanded ? 1 : collapsedOpacity;
 
             const cardScale = (() => {
-              if (!showProjects) {
-                return (
-                  (writingPose?.scale ??
-                    collapsedScale * tuckedProjectPose.scaleFactor) * 0.5
-                );
-              }
               if (isExpanded) {
                 return 1;
               }
@@ -807,21 +955,21 @@ export const CardStack = ({
 
             const rotate = isExpanded
               ? placement.rotate
-              : (writingPose?.rotate ?? tuckedProjectPose.rotate);
+              : (writingPose?.rotate ?? tuckedProjectPose.rotate) +
+                (isTuckedPeeking
+                  ? (COLLAPSED_HOVER_DRAG_ROTATE[index] ?? 0)
+                  : 0);
 
             const x = (() => {
-              if (!showProjects) {
-                return (writingPose?.x ?? tuckedProjectPose.x) - 12;
-              }
               if (isExpanded) {
                 return placement.x;
               }
-              return writingPose?.x ?? tuckedProjectPose.x + jigX;
+              return (writingPose?.x ?? tuckedProjectPose.x) + jigX;
             })();
 
             const y = isExpanded
               ? placement.y
-              : (writingPose?.y ?? tuckedProjectPose.y + jigY);
+              : (writingPose?.y ?? tuckedProjectPose.y);
             // Cards past the visible pair are unmounted while collapsed.
             // Without a collapsed start, the first expand paints them at the fan position.
             const collapsedStackPose = writingPose
@@ -923,7 +1071,13 @@ export const CardStack = ({
                             to: flight === "out" ? placement : openPath.from,
                           }
                         )
-                      : FOLDER_PEEK_SPRING
+                      : {
+                          ...FOLDER_PEEK_SPRING,
+                          delay: isTuckedPeeking
+                            ? PAPER_SLIDE_DELAY_S +
+                              index * PAPER_SLIDE_STAGGER_S
+                            : 0,
+                        }
                   }
                 >
                   {card.kind === "article" ? (
@@ -959,7 +1113,7 @@ export const CardStack = ({
           <motion.nav
             animate={{ x: coverRepulsionOffset.x, y: coverRepulsionOffset.y }}
             aria-label="Folder pages"
-            className="no-drag no-pan dark:text-foreground1 absolute flex items-center gap-3 rounded-full bg-white px-4 py-2 text-sm shadow-lg dark:bg-[#161b26]"
+            className="no-drag no-pan absolute flex items-center gap-3 rounded-full bg-[color-mix(in_oklab,#fff,#161b26_var(--night-amount))] px-4 py-2 text-sm shadow-lg"
             initial={false}
             // The compact layout hides the cover, so the pager sits under the cards.
             style={

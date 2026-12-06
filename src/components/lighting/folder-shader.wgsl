@@ -3,7 +3,7 @@
 //
 // Pipeline for transmissive frosted sleeves (`folder.optics.x > 0.5`):
 //   Pass 1 (`fsCompositeInner` -> 480×680 `innerRawTex`):
-//     Desk bg + translucent back cover + exact crooked Sheet A (-2.5°) & Sheet B (+1.4°)
+//     Desk bg + translucent back cover
 //     + live DOM-synchronized Cards 2 -> 1 -> 0 via exact inverse 2×3 matrices.
 //   Pass 2 (`fsBlurH` -> 240×340 `innerTempTex`):
 //     Separable horizontal exact Gaussian blur (`sigma = maxFrostPx`).
@@ -59,9 +59,12 @@ struct Folder {
   //   cardInv[2*k]   = (invA, invC, invTx, opacity)
   //   cardInv[2*k+1] = (invB, invD, invTy, valid)
   cardInv: array<vec4f, 6>,
-  // 92..103: World-consistent StudioRig (stripA, stripB, softbox).
+  // 92..95: x: cover opening angle (rad, free edge lifted toward the viewer),
+  //   yzw: reserved.
+  hinge: vec4f,
+  // 96..107: World-consistent StudioRig (stripA, stripB, softbox).
   rig: StudioRig,
-  // 104..151: Up to 4 elevated neighbor proxies casting soft shadows onto this folder.
+  // 108..155: Up to 4 elevated neighbor proxies casting soft shadows onto this folder.
   casters: array<ShadowCaster, 4>,
 }
 
@@ -77,7 +80,6 @@ struct Folder {
 @group(0) @binding(9) var innerCards: texture_2d_array<f32>;
 @group(0) @binding(10) var blurSrc: texture_2d<f32>;
 @group(0) @binding(11) var frostLightmap: texture_2d<f32>;
-@group(0) @binding(12) var innerRawMap: texture_2d<f32>;
 @group(0) @binding(13) var innerBlurMap: texture_2d<f32>;
 
 struct VertexOut {
@@ -85,8 +87,24 @@ struct VertexOut {
   @location(0) local: vec2f,
 }
 
+// Matches FOLDER_CANVAS_MARGIN in src/lib/folder-shape.ts: the visible
+// canvas overhangs the cover so its edge is drawn here, smoothed, rather than
+// cut by the canvas's own edge (unsmoothed once the cover turns in 3D).
+const CANVAS_MARGIN: f32 = 2.0;
+
+/** The visible cover canvas, overhanging the cover by `CANVAS_MARGIN`. */
 @vertex
 fn vs(@builtin(vertex_index) index: u32) -> VertexOut {
+  let corner = vec2f(f32(index & 1u), f32(index >> 1u));
+  var out: VertexOut;
+  out.position = vec4f(corner * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0), 0.0, 1.0);
+  out.local = corner * (folder.sizeAndMode.xy + vec2f(CANVAS_MARGIN * 2.0)) - vec2f(CANVAS_MARGIN);
+  return out;
+}
+
+/** Offscreen passes (bake, inner composite, blur): exactly the cover. */
+@vertex
+fn vsPass(@builtin(vertex_index) index: u32) -> VertexOut {
   let corner = vec2f(f32(index & 1u), f32(index >> 1u));
   var out: VertexOut;
   out.position = vec4f(corner * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0), 0.0, 1.0);
@@ -98,8 +116,11 @@ const PI = 3.14159265;
 const TAU = 6.2831853;
 const LAMP_COLOR = vec3f(1.0, 0.97, 0.92);
 const LEAF_SHADE = 0.92;
-const RECESS_OCCLUSION_LOD = 3.0;
-const RECESS_SHADOW_REACH = 3.0;
+// A heat deboss in a 0.45 mm sheet is shallow: its occlusion and the shadow
+// of its wall reach well under a CSS px. Wider, blurrier values drew a soft
+// grey halo around every debossed mark.
+const RECESS_OCCLUSION_LOD = 1.0;
+const RECESS_SHADOW_REACH = 1.1;
 const THICKNESS = 2.0;
 const BAKE_FOOTPRINT = 0.5;
 const BAKE_E = 0.6;
@@ -109,12 +130,6 @@ const KRAFT_LIGHT_RANGE = 0.15;
 // Matches src/assets/folders/README.md (`folder-frost-prt.webp`: 16° ring elevation).
 const PRT_MAX_IRRADIANCE = 1.35;
 const PRT_RING_EL = 0.2792527;
-// Exact Sheet A (-2.5°) and Sheet B (+1.4°) rotation trig constants matching FolderBack.
-const SHEET_A_COS = 0.99904822;
-const SHEET_A_SIN = -0.04361939;
-const SHEET_B_COS = 0.99970149;
-const SHEET_B_SIN = 0.02443218;
-
 fn folderSize() -> vec2f {
   return folder.sizeAndMode.xy;
 }
@@ -356,8 +371,8 @@ fn fsBake(in: VertexOut) -> @location(0) vec4f {
 
 // ===========================================================================
 // PASS 1: COMPOSITE LIVE POCKET INTERIOR (`innerRawTex`, 480×680 sRGB)
-// Desk background + translucent back cover + exact crooked Sheet A (-2.5°) &
-// Sheet B (+1.4°) + live DOM-synchronized Cards 2 -> 1 -> 0 with soft shadows.
+// Desk background + translucent back cover + live DOM-synchronized
+// Cards 2 -> 1 -> 0 with soft shadows: only what the folder really holds.
 // ===========================================================================
 @fragment
 fn fsCompositeInner(in: VertexOut) -> @location(0) vec4f {
@@ -374,53 +389,7 @@ fn fsCompositeInner(in: VertexOut) -> @location(0) vec4f {
   let backCov = smoothstep(0.6, -0.6, sdBack);
   col = mix(col, folder.opticTint.rgb, 0.28 * backCov);
 
-  // 3. Archival Sheet A: left 24, top -6, w 204, h 344, rot -2.5° around (126, 166).
-  let dqA = q - vec2f(126.0, 166.0);
-  let localA = vec2f(
-    dqA.x * SHEET_A_COS + dqA.y * SHEET_A_SIN,
-    -dqA.x * SHEET_A_SIN + dqA.y * SHEET_A_COS,
-  );
-  let sdA = proxySdRoundBox(localA, vec2f(102.0, 172.0), 1.5);
-  let covA = smoothstep(0.6, -0.6, sdA);
-  let shadA = smoothstep(3.5, -0.5, proxySdRoundBox(localA - vec2f(0.0, 1.0), vec2f(102.0, 172.0), 2.0)) * 0.26;
-  col *= 1.0 - shadA * (1.0 - covA);
-  if (covA > 0.001) {
-    let tY = clamp((localA.y + 172.0) / 344.0, 0.0, 1.0);
-    let a0 = vec3f(0.933, 0.953, 0.973); // #eef3f8
-    let a1 = vec3f(0.863, 0.902, 0.937); // #dce6ef
-    let a2 = vec3f(0.796, 0.847, 0.894); // #cbd8e4
-    let paperA = mix(
-      mix(a0, a1, clamp(tY / 0.38, 0.0, 1.0)),
-      a2,
-      clamp((tY - 0.38) / 0.62, 0.0, 1.0),
-    ) * mix(1.0, 0.80, nocturne);
-    col = mix(col, paperA, covA);
-  }
-
-  // 4. Archival Sheet B: left 25, top 6, w 212, h 339, rot +1.4° around (131, 175.5).
-  let dqB = q - vec2f(131.0, 175.5);
-  let localB = vec2f(
-    dqB.x * SHEET_B_COS + dqB.y * SHEET_B_SIN,
-    -dqB.x * SHEET_B_SIN + dqB.y * SHEET_B_COS,
-  );
-  let sdB = proxySdRoundBox(localB, vec2f(106.0, 169.5), 1.5);
-  let covB = smoothstep(0.6, -0.6, sdB);
-  let shadB = smoothstep(3.5, -0.5, proxySdRoundBox(localB - vec2f(0.0, 1.0), vec2f(106.0, 169.5), 2.0)) * 0.28;
-  col *= 1.0 - shadB * (1.0 - covB);
-  if (covB > 0.001) {
-    let tX = clamp((localB.x + 106.0) / 212.0, 0.0, 1.0);
-    let b0 = vec3f(0.812, 0.859, 0.906); // #cfdbe7
-    let b1 = vec3f(0.933, 0.953, 0.973); // #eef3f8
-    let b2 = vec3f(0.843, 0.886, 0.925); // #d7e2ec
-    let paperB = mix(
-      mix(b0, b1, clamp(tX / 0.48, 0.0, 1.0)),
-      b2,
-      clamp((tX - 0.48) / 0.52, 0.0, 1.0),
-    ) * mix(1.0, 0.80, nocturne);
-    col = mix(col, paperB, covB);
-  }
-
-  // 5. Live DOM-synchronized Cards 2 -> 1 -> 0 using their exact inverse 2x3 matrices.
+  // 3. Live DOM-synchronized Cards 2 -> 1 -> 0 using their exact inverse 2x3 matrices.
   let p3 = vec3f(p, 1.0);
   let pShad3 = vec3f(p - vec2f(1.2, 2.0), 1.0);
   for (var rev = 0u; rev < 3u; rev++) {
@@ -468,11 +437,14 @@ fn evalSeparableGaussian(uv: vec2f, stepDir: vec2f, sigma: f32) -> vec3f {
   let uvMin = vec2f(0.002);
   let uvMax = vec2f(0.998);
   let invTwoSigma2 = 0.5 / max(sigma * sigma, 0.25);
+  // 20 taps reach ±20 px at σ = 8; wider frost stretches the stride so the
+  // kernel still spans ±2.5σ (the extra spacing is far below what σ resolves).
+  let stride = max(1.0, sigma / 8.0);
   var sum = textureSampleLevel(blurSrc, shapeSampler, uv, 0.0).rgb;
   var wSum = 1.0;
   for (var i = 1; i <= 10; i++) {
-    let k1 = f32(i * 2 - 1);
-    let k2 = f32(i * 2);
+    let k1 = f32(i * 2 - 1) * stride;
+    let k2 = f32(i * 2) * stride;
     let w1 = exp(-(k1 * k1) * invTwoSigma2);
     let w2 = exp(-(k2 * k2) * invTwoSigma2);
     let w = w1 + w2;
@@ -487,11 +459,36 @@ fn evalSeparableGaussian(uv: vec2f, stepDir: vec2f, sigma: f32) -> vec3f {
   return sum / wSum;
 }
 
+/** Frost blur where the sleeve lies on the papers (welded spine, rim). */
+const FROST_CONTACT_SIGMA = 2.0;
+/** Half-width of the air-gap average that sets the blur, in local px. */
+const FROST_GAP_REACH = 36.0;
+
+/**
+ * A diffuser blurs in proportion to its distance from what is behind it, so
+ * the blur radius follows the pocket's air gap pixel by pixel: from a couple
+ * of px where the sleeve presses the papers to `maxFrostPx` under the dome.
+ * The baked gap climbs over ~20px beside the spine, so it is averaged over
+ * ±36px first; a single blur level crossfaded with the sharp papers there
+ * read as a sharp image ghosting into a blurred one.
+ */
+fn frostSigmaAt(uv: vec2f, size: vec2f) -> f32 {
+  var gap = 0.0;
+  for (var i = -2; i <= 2; i++) {
+    for (var j = -2; j <= 2; j++) {
+      let o = vec2f(f32(i), f32(j)) * (FROST_GAP_REACH * 0.5) / size;
+      gap += textureSampleLevel(structMap, shapeSampler, clamp(uv + o, vec2f(0.0), vec2f(1.0)), 0.0).b;
+    }
+  }
+  gap /= 25.0;
+  return mix(FROST_CONTACT_SIGMA, max(folder.optics.z, FROST_CONTACT_SIGMA), smoothstep(0.0, 0.85, gap));
+}
+
 @fragment
 fn fsBlurH(in: VertexOut) -> @location(0) vec4f {
   let size = max(folderSize(), vec2f(1.0));
   let uv = in.local / size;
-  let sigma = max(folder.optics.z, 1.0);
+  let sigma = frostSigmaAt(uv, size);
   return vec4f(evalSeparableGaussian(uv, vec2f(1.0 / size.x, 0.0), sigma), 1.0);
 }
 
@@ -499,7 +496,7 @@ fn fsBlurH(in: VertexOut) -> @location(0) vec4f {
 fn fsBlurV(in: VertexOut) -> @location(0) vec4f {
   let size = max(folderSize(), vec2f(1.0));
   let uv = in.local / size;
-  let sigma = max(folder.optics.z, 1.0);
+  let sigma = frostSigmaAt(uv, size);
   return vec4f(evalSeparableGaussian(uv, vec2f(0.0, 1.0 / size.y), sigma), 1.0);
 }
 
@@ -552,6 +549,112 @@ fn evalMosaicGrid(localP: vec2f, uv: vec2f, aa: f32) -> f32 {
 // ===========================================================================
 // PASS 4: MAIN FROSTED OPTICAL COVER (OR OPAQUE FOLIO FALLBACK)
 // ===========================================================================
+// ---------------------------------------------------------------------------
+// LIVING HINGE: a polypropylene cover does not turn like a rigid door. It
+// bends across the welded spine (`x = HINGE_X0..HINGE_X1`, cover px), so the
+// local tilt sweeps 0 -> θ there and stays θ beyond. Height is the exact
+// integral of sin(tilt) under the smoothstep ramp: ∫ (3t² - 2t³) = t³ - t⁴/2.
+// ---------------------------------------------------------------------------
+const HINGE_X0 = 2.0;
+const HINGE_X1 = 24.0;
+/** Extra frost spread per px of distance between sheet and contents. */
+const FROST_SPREAD_PER_PX = 0.2;
+/**
+ * Linear reflectance of a pocket's contents that shows the sleeve at
+ * exactly its dye colour: the pale desk inside an empty pocket and the
+ * white papers sit around it, so open and closed folders read the same.
+ */
+const FROST_PAPER = 0.62;
+/**
+ * The face's brightness over black contents, relative to its dye colour.
+ * A frosted sheet scatters light from all around into what lies under it,
+ * so a dark card only shades the sleeve: it never shows through as black.
+ */
+const FROST_FLOOR = 0.82;
+/** The same floor at night, when only the grazing strip lights the face. */
+const FROST_FLOOR_NIGHT = 0.3;
+/** How far the contents may lift the face above its dye colour. */
+const FROST_LIFT_MAX = 1.15;
+/**
+ * The face's own brightness under the lamp, which the incidence term then
+ * shades: it carries the light the rim halo used to add around the edges.
+ */
+const FROST_FACE_GAIN = 1.16;
+/** Share of the contents the frost lets straight through, on top of the dye. */
+const FROST_SHOW = 0.12;
+/** How much of the contents' own hue tints the sleeve, and its cap. */
+const FROST_CONTENT_HUE = 1.0;
+const FROST_HUE_MAX = 2.2;
+/** The dye against the tint: a touch more chroma around its luma, in linear light. */
+const FROST_DYE_CHROMA = 1.25;
+/** Share of the dye's chroma the piped rim light keeps. */
+const LIGHTMAP_CHROMA = 0.45;
+/**
+ * Rim light piped under the lit desk lamp, relative to the bake: at full
+ * strength its halo lifted the labels' backdrop by ~0.04 L.
+ */
+const DAY_PIPE_GAIN = 0.6;
+/**
+ * Its base at night. The halo lights the rims, not the face: stronger, it
+ * framed an empty pocket as a dark core inside a bright ring.
+ */
+const NIGHT_PIPE_GAIN = 0.36;
+
+/** The sleeve's colour over white paper under the lamp, in linear light. */
+fn dyeColor(tintSrgb: vec3f) -> vec3f {
+  let tintLin = toLinear(tintSrgb);
+  let luma = dot(tintLin, vec3f(0.2126, 0.7152, 0.0722));
+  // A light tint is already loud under the lamp: with the full chroma and
+  // face gain, jade glared. It keeps roughly its own swatch instead.
+  let light = smoothstep(0.12, 0.36, luma);
+  let chroma = mix(FROST_DYE_CHROMA, 0.97, light);
+  let gain = mix(FROST_FACE_GAIN, 0.9, light);
+  return clamp((vec3f(luma) + (tintLin - vec3f(luma)) * chroma) * gain, vec3f(0.0), vec3f(1.0));
+}
+
+fn toLinear(c: vec3f) -> vec3f {
+  return pow(max(c, vec3f(0.0)), vec3f(2.2));
+}
+
+fn toSrgb(c: vec3f) -> vec3f {
+  return pow(max(c, vec3f(0.0)), vec3f(1.0 / 2.2));
+}
+
+fn maxComponent(c: vec3f) -> f32 {
+  return max(c.r, max(c.g, c.b));
+}
+
+fn hingeTilt(x: f32, theta: f32) -> f32 {
+  return theta * smoothstep(HINGE_X0, HINGE_X1, x);
+}
+
+fn hingeLift(x: f32, theta: f32) -> f32 {
+  let w = HINGE_X1 - HINGE_X0;
+  let t = clamp((x - HINGE_X0) / w, 0.0, 1.0);
+  let ramp = w * (t * t * t - 0.5 * t * t * t * t);
+  return sin(theta) * (ramp + max(x - HINGE_X1, 0.0));
+}
+
+/** Turns a surface normal by the hinge's local tilt (free edge toward +z). */
+fn hingeNormal(n: vec3f, phi: f32) -> vec3f {
+  let c = cos(phi);
+  let s = sin(phi);
+  return normalize(vec3f(n.x * c - n.z * s, n.y, n.x * s + n.z * c));
+}
+
+/** 8 golden-angle taps of the frosted pocket, for distance-grown blur. */
+fn frostSpread(uv: vec2f, radiusPx: f32, size: vec2f) -> vec3f {
+  var acc = vec3f(0.0);
+  for (var i = 0u; i < 8u; i++) {
+    let fi = f32(i) + 0.5;
+    let r = sqrt(fi / 8.0) * radiusPx;
+    let a = fi * 2.39996323;
+    let o = vec2f(cos(a), sin(a)) * r / size;
+    acc += textureSampleLevel(innerBlurMap, shapeSampler, clamp(uv + o, vec2f(0.001), vec2f(0.999)), 0.0).rgb;
+  }
+  return acc / 8.0;
+}
+
 @fragment
 fn fs(in: VertexOut) -> @location(0) vec4f {
   let p = in.local;
@@ -590,13 +693,18 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     let airGap = structTex.b;
     let thickness = structTex.a;
     let bulge = folderBulge();
-    let h = 1.6 + airGap * bulge;
+    // Opening: the sheet's own height above its rest and its local tilt.
+    let theta = max(folder.hinge.x, 0.0);
+    let openK = clamp(theta / 0.2, 0.0, 1.0);
+    let phi = hingeTilt(localP.x, theta);
+    let zLift = hingeLift(localP.x, theta) * size.x / 240.0;
+    let h = 1.6 + airGap * bulge + zLift;
     let zrCover = folder.effects.w + h;
 
-    let n = normalize(vec3f(
+    let n = hingeNormal(normalize(vec3f(
       structNxy - staticSlope * 0.45,
       max(structNz, 0.16),
-    ));
+    )), phi);
 
     let rShadow = evalReceiverShadowNocturne(p, zrCover, primaryLight, folder.casters, nocturne);
 
@@ -610,15 +718,19 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     let horiz = smoothstep(0.02, 0.25, length(lActive.xy));
     let grazing = smoothstep(0.08, 0.55, 1.0 - max(lActive.z, 0.0));
 
-    // 1. Sample crisp `innerRawMap` + creamy Gaussian `innerBlurMap` by `airGap`
-    //    with subtle thickness-scaled refraction along the 3D spine & cut bevel.
-    //    Keep a 0.60 Gaussian floor even at the pressed hinge crease so tucked
-    //    card borders never slice as sharp 1px unblurred lines through frosted PP.
+    // 1. The pocket as the frost diffuses it (blur grows with the air gap,
+    //    see `frostSigmaAt`), with slight thickness-scaled refraction along
+    //    the spine and cut bevel.
     let refractUv = clamp((p - structNxy * thickness * 2.2) / size, vec2f(0.001), vec2f(0.999));
-    let innerRaw = textureSampleLevel(innerRawMap, shapeSampler, refractUv, 0.0).rgb;
-    let innerBlur = textureSampleLevel(innerBlurMap, shapeSampler, refractUv, 0.0).rgb;
-    let frostMix = mix(0.60, 1.0, smoothstep(0.04, 0.36, airGap));
-    var inner = mix(innerRaw, innerBlur, frostMix);
+    var inner = textureSampleLevel(innerBlurMap, shapeSampler, refractUv, 0.0).rgb;
+    // A diffuser blurs in proportion to distance: lifted toward the free edge,
+    // the sleeve sits further from the papers, so they melt further into it.
+    if (zLift > 0.25) {
+      let spread = frostSpread(refractUv, zLift * FROST_SPREAD_PER_PX * 3.0, size);
+      inner = mix(inner, spread, smoothstep(0.5, 9.0, zLift));
+      let innerAvg = dot(inner, vec3f(0.3333));
+      inner = mix(inner, vec3f(innerAvg), 0.18 * smoothstep(4.0, 40.0, zLift));
+    }
 
     // 2. Cast subtle air-gap shadow of the front logo & Mosaic grid onto `inner`
     //    BEFORE polymer transmission so marks feel physically printed on top.
@@ -627,10 +739,15 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
       && all(p >= folder.logoRect.xy - vec2f(6.0))
       && all(p <= folder.logoRect.xy + folder.logoRect.zw + vec2f(6.0));
     if (folder.logoRect.z > 0.5) {
-      let gapPx = 1.3 + airGap * 3.4;
+      // The mark is printed on the outside of the sleeve; its shadow falls on
+      // the papers below and is seen back through the same frost, so it is
+      // as soft as they are (mip 3..5 of a 3x texture: ~3..10px), faint, and
+      // drifts as the sheet rises off them. A crisp offset shadow made the
+      // print read as a thick object standing on the sleeve.
+      let gapPx = 1.0 + airGap * 3.0 + zLift;
       let shadowOffset = lActive.xy / max(lActive.z, 0.38) * gapPx;
-      let logoShadowCov = logoAt(p + shadowOffset, 1.2 + airGap * 1.6).a;
-      let innerShadow = logoShadowCov * (0.24 + 0.12 * nocturne) * rShadow.x * (1.0 - mark.a * 0.5);
+      let logoShadowCov = logoAt(p + shadowOffset, 3.0 + airGap * 2.0).a;
+      let innerShadow = logoShadowCov * (0.13 + 0.08 * nocturne) * rShadow.x * (1.0 - mark.a);
       inner *= 1.0 - innerShadow;
     }
 
@@ -644,15 +761,41 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
       inner *= 1.0 - gridShadow * 0.045 * rShadow.x;
     }
 
-    // 3. Exact `frostfolder` multiplicative frosted polymer transmission
-    //    (zero opaque frostVeil paint, zero titleZone bruise!).
+    // 3. The sleeve is a dyed, frosted sheet lying on the papers. Over
+    //    paper it is its dye colour; the frost then gathers light from all
+    //    around into what lies under it, so the contents only shade or lift
+    //    that colour (`FROST_FLOOR`..`FROST_LIFT_MAX`) and tint it with their
+    //    own hue, softly, instead of showing through at their own depth.
+    //    History: multiplying the contents by ~0.6 read black and dirty; a
+    //    Kubelka-Munk sheet either let dark cards through as black blotches
+    //    (thin) or hid the cards behind a dark slab (thick).
     let tintSrgb = folder.opticTint.rgb;
     let density = folder.optics.y;
     let innerLuma = dot(inner, vec3f(0.2126, 0.7152, 0.0722));
-    let innerSat = max(0.08, 1.0 - 1.28 * density);
+    let innerSat = max(0.6, 1.0 - 0.5 * density);
     let innerDesat = mix(vec3f(innerLuma), inner, innerSat);
-    let polyMul = mix(tintSrgb, vec3f(1.0), 0.58) * (1.0 - 0.43 * density);
-    var rgb = innerDesat * polyMul;
+    // Light enters the opened gap from the free edge and falls off toward the
+    // pinched hinge, which closes into an occluded wedge.
+    let gapT = clamp((localP.x - HINGE_X0) / (235.0 - HINGE_X0), 0.0, 1.0);
+    let leakSide = 0.65 + 0.35 * max(lDir.x, 0.0);
+    let gapLight = 1.0 + openK * (0.34 * pow(gapT, 1.6) * leakSide - 0.16 * pow(1.0 - gapT, 3.0));
+    let rho = toLinear(innerDesat) * gapLight;
+    let rhoLuma = dot(rho, vec3f(0.2126, 0.7152, 0.0722));
+    let floorK = mix(FROST_FLOOR, FROST_FLOOR_NIGHT, nocturne);
+    let shade = clamp(floorK + (1.0 - floorK) * rhoLuma / FROST_PAPER, 0.0, FROST_LIFT_MAX);
+    // The contents' hue, at the sleeve's brightness: a dark magenta card is a
+    // plum patch on a slate sleeve, not a dark hole.
+    let contentHue = clamp(rho / max(rhoLuma, 0.004), vec3f(0.0), vec3f(FROST_HUE_MAX));
+    // Near black the hue is noise, and amplified it read as dark blotches.
+    let hueAmount = FROST_CONTENT_HUE * smoothstep(0.02, 0.16, rhoLuma);
+    let dyeLin = dyeColor(tintSrgb);
+    // What the frost lets straight through, filtered by the dye's hue: on a
+    // dark sleeve this is most of what shows of the papers.
+    // A darker dye passes less: a black sleeve stays smoked, not grey.
+    let passK = FROST_SHOW * mix(0.45, 1.0, sqrt(maxComponent(dyeLin)));
+    let seen = rho * mix(vec3f(1.0), dyeLin / max(maxComponent(dyeLin), 0.02), 0.6) * passK;
+    let layered = dyeLin * shade * mix(vec3f(1.0), contentHue, hueAmount) + seen;
+    var rgb = toSrgb(layered);
 
     // Gentle incidence modulation (0.88..1.08 in Light Mode; cohesive studio depth in Nocturne).
     let rigLit = evalNocturneIrradiance(p, zrCover, n, v, folder.rig, 0.32, vec3f(0.04), rShadow.x);
@@ -670,7 +813,7 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     //    hue/sat-rotated via `lightmapColorMatrix` so ivory spine stays neutral ivory-white
     //    while the 60px subsurface Beer-Lambert halo shifts to this folder's exact hue!
     let rawLm = textureSampleLevel(frostLightmap, shapeSampler, uv, 0.0).rgb;
-    let tintedLm = clamp(
+    let rotatedLm = clamp(
       vec3f(
         dot(folder.lightmapRow0.xyz, rawLm),
         dot(folder.lightmapRow1.xyz, rawLm),
@@ -679,14 +822,21 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
       vec3f(0.0),
       vec3f(1.0),
     );
+    // Light piped along the rims keeps some of the lamp's whiteness: at the
+    // dye's full chroma, screen-blended, the edges glowed neon while the body
+    // stayed grey.
+    let tintedLm = mix(vec3f(dot(rotatedLm, vec3f(0.2126, 0.7152, 0.0722))), rotatedLm, LIGHTMAP_CHROMA);
     let prt = evalFrostPrt(uv, lActive);
     let prtRatio = clamp(prt.x / max(prt.z * 0.88 + 0.16, 0.25), 0.0, 1.35);
     let lampDirWeight = clamp(prtRatio * (0.42 + 0.58 * lampFalloff), 0.0, 1.0);
     let nocturneDirWeight = clamp(prtRatio * 0.92, 0.0, 1.0);
+    // The baked rim halo is for the sheet lying flat. Lifted, its free edge
+    // turns toward the lamp and the full directional boost filled the halo
+    // into a solid bright strip down that edge, so it mostly fades out.
     let dynWeight = mix(
       1.0,
       mix(0.78, 1.28, mix(lampDirWeight, nocturneDirWeight, nocturne) * (0.42 + 0.58 * rShadow.x)),
-      intensity,
+      intensity * (1.0 - 0.75 * openK),
     );
 
     // Subtle live studio specular sheen (Desk Lamp Blinn-Phong + StudioRig 45° softbox).
@@ -698,10 +848,31 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     let sbMask = evalStudioSoftboxDir(n, v, folder.rig.softbox.xyz, 0.30);
     let nocturneSpec = (dot(rigLit.specular, vec3f(0.3333)) * 0.55 + sbMask * 0.065 * (0.45 + 0.55 * rShadow.x))
       * nocturne;
-    let specSheen = mix(vec3f(1.0), tintSrgb, 0.16) * (lampSpec + nocturneSpec) * intensity;
+    // The bending hinge sweeps its normal through every angle between flat and
+    // θ, so some line along it always mirrors the lamp: a travelling sheen.
+    let foldBand = smoothstep(HINGE_X0, HINGE_X0 + 4.0, localP.x)
+      * (1.0 - smoothstep(HINGE_X1 - 4.0, HINGE_X1 + 2.0, localP.x));
+    let foldSpec = (pow(nhLamp, 36.0) * 0.30 + pow(nhLamp, 120.0) * 0.22)
+      * foldBand * openK * lampFalloff * rShadow.x * (1.0 - nocturne)
+      + sbMask * foldBand * openK * 0.12 * nocturne;
+    let specSheen = mix(vec3f(1.0), tintSrgb, 0.16) * (lampSpec + nocturneSpec + foldSpec) * intensity;
 
-    let pipeGain = folder.optics.w * mix(1.0, 0.80 + 0.26 * nocturneGlow, nocturne);
-    let lRgb = clamp(tintedLm * dynWeight * pipeGain + specSheen, vec3f(0.0), vec3f(0.98));
+    // In the dark studio only the grazing strip pipes light into the rims; at
+    // daytime strength every edge glowed near white.
+    let pipeGain = folder.optics.w * mix(DAY_PIPE_GAIN, NIGHT_PIPE_GAIN + 0.16 * nocturneGlow, nocturne);
+    // Beer-Lambert through the welded spine: it is several plies of the same
+    // dyed sheet, so both what shows through it and the light piped along it
+    // take on more of the dye than the single-ply window (thickness 0.34),
+    // instead of the neutral ivory the lightmap carries there.
+    let spineMask = 1.0 - smoothstep(21.0, 27.0, localP.x);
+    let ply = clamp((thickness - 0.34) / 0.6, 0.0, 1.0) * spineMask;
+    // The sheet's body already carries the dye (Kubelka-Munk above), so the
+    // extra plies only deepen it; at full strength the spine glowed neon.
+    let dye = mix(vec3f(1.0), tintSrgb / max(maxComponent(tintSrgb), 0.05), 0.45);
+    let plyTransmit = pow(dye, vec3f(1.0 + 1.1 * ply));
+    rgb *= mix(vec3f(1.0), plyTransmit * (1.0 - 0.10 * ply), ply);
+    let pipedLm = tintedLm * mix(vec3f(1.0), plyTransmit, ply * 0.9);
+    let lRgb = clamp(pipedLm * dynWeight * pipeGain + specSheen, vec3f(0.0), vec3f(0.98));
     rgb = vec3f(1.0) - (vec3f(1.0) - rgb) * (vec3f(1.0) - lRgb);
 
     // 5. Subtle silkscreened technical grid on Mosaic (`pattern === "grid"`).
@@ -713,7 +884,7 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     if (mark.a > 0.001 || hasLogoBevel) {
       var markColor = mark.rgb / max(mark.a, 0.0001);
       if (mark.a <= 0.15 && hasLogoBevel) {
-        let markSoft = logoAt(p, 1.5);
+        let markSoft = logoAt(p, 0.5);
         markColor = select(vec3f(1.0), markSoft.rgb / max(markSoft.a, 0.0001), markSoft.a > 0.01);
       }
       let markTint = mix(vec3f(1.0), markColor, folder.logoFinish.w);
@@ -721,12 +892,14 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
       var logoBevel = vec3f(0.0);
       var debossOcclusion = 0.0;
       if (hasLogoBevel) {
-        let bevelOffset = clamp(footprint * 0.85, 0.75, 2.2);
+        // Stamping into 0.45 mm polypropylene leaves a wall a fraction of a
+        // CSS px wide: sample it at full resolution, never a blurred mip.
+        let bevelOffset = clamp(footprint * 0.7, 0.3, 0.75);
         let markGrad = vec2f(
-          markDepth(logoAt(p + vec2f(bevelOffset, 0.0), 1.0))
-            - markDepth(logoAt(p - vec2f(bevelOffset, 0.0), 1.0)),
-          markDepth(logoAt(p + vec2f(0.0, bevelOffset), 1.0))
-            - markDepth(logoAt(p - vec2f(0.0, bevelOffset), 1.0)),
+          markDepth(logoAt(p + vec2f(bevelOffset, 0.0), 0.0))
+            - markDepth(logoAt(p - vec2f(bevelOffset, 0.0), 0.0)),
+          markDepth(logoAt(p + vec2f(0.0, bevelOffset), 0.0))
+            - markDepth(logoAt(p - vec2f(0.0, bevelOffset), 0.0)),
         );
         let bevelMag = length(markGrad);
         let bevelBand = smoothstep(0.08, 0.55, bevelMag);
@@ -744,8 +917,8 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
           let here = markDepth(mark);
           let around = markDepth(logoAt(p, RECESS_OCCLUSION_LOD));
           let toward = lDir * RECESS_SHADOW_REACH * clamp(length(lActive.xy) / max(lActive.z, 0.25), 0.0, 1.0);
-          let wallNear = markDepth(logoAt(p + toward * 0.42, 0.5));
-          let wallFar = markDepth(logoAt(p + toward, 1.0));
+          let wallNear = markDepth(logoAt(p + toward * 0.42, 0.0));
+          let wallFar = markDepth(logoAt(p + toward, 0.0));
           let debossDepth = clamp(abs(folder.logoFinish.x) / 0.8, 0.45, 1.2);
           debossOcclusion = clamp(
             (max(here - around, 0.0) * 0.22
@@ -791,8 +964,10 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
             ) * rShadow.x;
           rgb = mix(rgb, clamp(goldLit + goldSpec, vec3f(0.0), vec3f(1.0)), mark.a * 0.94);
         } else if (folder.response.y > 0.5) {
-          // Mintlify glossy translucent glass leaf.
-          let leafLit = markColor
+          // Mintlify glossy translucent glass leaf. Glass over a dyed sleeve
+          // in the same family of greens disappears unless it carries the
+          // room's light, so it is lifted toward white like a clear lens.
+          let leafLit = mix(markColor, vec3f(0.94, 0.99, 0.97), 0.32)
             * mix(0.86 + 0.14 * lampFalloff * rShadow.x, 0.78 + 0.20 * nocturneGlow, nocturne)
             * (1.0 - rShadow.y * 0.4);
           let leafSpec = mix(markColor, vec3f(1.0), 0.65)
@@ -802,14 +977,23 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
             ) * rShadow.x;
           rgb = mix(rgb, clamp(leafLit + leafSpec, vec3f(0.0), vec3f(1.0)), mark.a);
         } else if (folder.logoFinish.y > 0.35) {
-          // Wealthsimple brushed silver foil W.
-          let silverBase = mix(vec3f(0.82, 0.84, 0.87), markColor, 0.72);
+          // Wealthsimple silver foil W, stamped flat on the sleeve. The artwork
+          // bakes lighting into radial gradients; a foil stamp is one flat
+          // foil, so keep only its two tones (stroke and inner overlap) and
+          // let the real lamp light it: mid-grey where it mirrors the room,
+          // a brushed glint where it mirrors the lamp, on the sheet's own
+          // normal (hinge tilt included).
+          let markLuma = dot(markColor, vec3f(0.2126, 0.7152, 0.0722));
+          // Bright foil mirrors the pale room and reads against the dyed
+          // sleeve; at mid-grey it vanished into the frost.
+          let foilTone = mix(0.84, 1.0, smoothstep(0.55, 0.8, markLuma));
+          let silverBase = vec3f(0.90, 0.915, 0.935) * foilTone;
           let silverLit = silverBase
-            * mix(0.82 + 0.18 * ndlLamp * lampFalloff, 0.72 + 0.24 * nocturneGlow, nocturne)
+            * mix(0.86 + 0.12 * ndlLamp * lampFalloff, 0.70 + 0.22 * nocturneGlow, nocturne)
             * (1.0 - rShadow.y * 0.38);
-          let silverSpec = vec3f(0.96, 0.98, 1.0)
+          let silverSpec = vec3f(0.96, 0.98, 1.0) * foilTone
             * (
-              (pow(nhLamp, 38.0) * 0.48 + pow(nhLamp, 120.0) * 0.35) * lampFalloff * (1.0 - nocturne)
+              (pow(nhLamp, 16.0) * 0.30 + pow(nhLamp, 90.0) * 0.45) * lampFalloff * (1.0 - nocturne)
               + (dot(rigLit.specular, vec3f(0.3333)) * 1.9 + sbMask * 0.38) * nocturne
             ) * rShadow.x;
           rgb = mix(rgb, clamp(silverLit + silverSpec, vec3f(0.0), vec3f(1.0)), mark.a * 0.92);
@@ -827,7 +1011,9 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
 
     // 7. Crisp sub-pixel anti-aliased ice-white hairline strokes (`82% #f4fbfa`)
     //    along the 3 spine stations (`x = 1.35 / 10.8 / 20.4`) and cut rims.
-    let hairColor = mix(tintSrgb, vec3f(0.957, 0.984, 0.980), 0.82);
+    // Weld lines on the spine glow through the same dyed plies.
+    let hairColor = mix(tintSrgb, vec3f(0.957, 0.984, 0.980), 0.82)
+      * mix(vec3f(1.0), plyTransmit, ply * 0.7);
     let ySpanInner = smoothstep(0.5, 2.0, localP.y) * (1.0 - smoothstep(338.0, 339.5, localP.y));
     let xSpanInner = smoothstep(1.5, 3.5, localP.x) * (1.0 - smoothstep(230.5, 232.5, localP.x));
     let ySpanRight = smoothstep(2.5, 4.8, localP.y) * (1.0 - smoothstep(335.2, 337.5, localP.y));
@@ -840,8 +1026,17 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
       * (0.82 + 0.24 * max(lActive.x, 0.0));
     let hTop = hairline(localP.y - 0.6, 0.425, aa) * xSpanInner * 0.52
       * (0.76 + 0.36 * max(-lActive.y, 0.0));
-    let hRight = hairline(localP.x - 234.3, 0.45, aa) * ySpanRight * 0.72
-      * (0.76 + 0.36 * max(lActive.x, 0.0));
+    // The free edge's cut face is ~0.5 mm of polypropylene: turned by theta it
+    // shows t·sin(theta), always under a pixel, so the rim keeps its width.
+    // It glints only where the lamp's half-vector meets the face's tilted
+    // normal, a spot that slides along the edge with the lamp, never a lit
+    // strip. Lifted off the desk, the rim also loses the bounce that lit it.
+    let edgeNormal = vec3f(cos(theta), 0.0, sin(theta));
+    let edgeHalf = normalize(lActive + vec3f(0.0, 0.0, 1.0));
+    let edgeGlint = pow(max(dot(edgeNormal, edgeHalf), 0.0), 24.0) * lampFalloff;
+    let hRight = hairline(localP.x - 234.3, 0.45, aa) * ySpanRight
+      * (0.72 - 0.24 * openK)
+      * (0.76 + 0.36 * max(lActive.x, 0.0) + 0.8 * edgeGlint);
     let hBottom = hairline(localP.y - 339.3, 0.475, aa) * xSpanInner * 0.86
       * (0.76 + 0.36 * max(lActive.y, 0.0));
 
@@ -850,7 +1045,7 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
       max(max(hTop, hRight), hBottom),
     );
     let hairAlpha = clamp(
-      rawHair * mix(1.0, 0.74 + 0.22 * nocturneGlow, nocturne) * (0.65 + 0.35 * rShadow.x),
+      rawHair * mix(1.0, 0.46 + 0.16 * nocturneGlow, nocturne) * (0.65 + 0.35 * rShadow.x),
       0.0,
       0.95,
     );

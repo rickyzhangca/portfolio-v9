@@ -252,6 +252,30 @@ describe("demand-driven lamp", () => {
     expect(lamp.getEffectiveLampHeight()).toBe(240);
   });
 
+  it("publishes the day-to-night glide as --night variables", () => {
+    const root = document.documentElement;
+    lamp.setLightingMode("lamp");
+    cleanups.push(lamp.subscribeLamp(() => undefined));
+    step();
+    expect(root.style.getPropertyValue("--night")).toBe("0");
+
+    lamp.setLightingMode("nocturne");
+    step();
+    const midway = Number(root.style.getPropertyValue("--night"));
+    expect(midway).toBeGreaterThan(0);
+    expect(midway).toBeLessThan(1);
+    // Ink crosses its surface late, around the middle of the glide.
+    expect(Number(root.style.getPropertyValue("--night-ink"))).toBeLessThan(
+      Number(root.style.getPropertyValue("--night-surface")) + 1e-6
+    );
+    settle();
+    expect(root.style.getPropertyValue("--night")).toBe("1");
+    expect(root.style.getPropertyValue("--night-ink")).toBe("1.000");
+
+    lamp.setLightingMode("off");
+    expect(root.style.getPropertyValue("--night")).toBe("");
+  });
+
   it("snaps directly into Nocturne when enabled before subscribers attach", () => {
     lamp.setLightingMode("nocturne");
     expect(lamp.getNocturneMix()).toBe(1);
@@ -308,5 +332,99 @@ describe("demand-driven lamp", () => {
       (nocturneRig.horizon.ay + nocturneRig.horizon.by) / 2,
       4
     );
+  });
+});
+
+const SAFARI_MAC =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
+const FIREFOX_MAC =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:145.0) Gecko/20100101 Firefox/145.0";
+const CHROME_MAC =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
+
+describe("isDeskLampSupported", () => {
+  let isDeskLampSupported: typeof import("./desk-lamp").isDeskLampSupported;
+
+  beforeEach(async () => {
+    ({ isDeskLampSupported } = await import("./desk-lamp"));
+  });
+
+  afterEach(() => {
+    window.history.replaceState(null, "", "/");
+    vi.unstubAllGlobals();
+  });
+
+  it("skips browsers without WebGPU", () => {
+    expect(isDeskLampSupported()).toBe(false);
+  });
+
+  it.each([
+    ["Chrome on a phone", ["Chromium", "Google Chrome"], "Android", true],
+    [
+      "Chrome on an Android tablet",
+      ["Chromium", "Google Chrome"],
+      "Android",
+      false,
+    ],
+    ["a browser with no Chromium brand", ["Google Chrome"], "macOS", false],
+  ])("skips %s", (_, brands, platform, mobile) => {
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      gpu: {},
+      userAgentData: {
+        brands: brands.map((brand) => ({ brand })),
+        mobile,
+        platform,
+      },
+    });
+    expect(isDeskLampSupported()).toBe(false);
+  });
+
+  it.each([
+    ["Firefox on a Mac", FIREFOX_MAC, 0],
+    ["Chrome without client hints", CHROME_MAC, 0],
+    ["an iPad asking for the desktop site", SAFARI_MAC, 5],
+  ])("skips %s", (_, userAgent, maxTouchPoints) => {
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      gpu: {},
+      maxTouchPoints,
+      userAgent,
+    });
+    expect(isDeskLampSupported()).toBe(false);
+  });
+
+  it("runs in Safari on a Mac", () => {
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      gpu: {},
+      maxTouchPoints: 0,
+      userAgent: SAFARI_MAC,
+    });
+    expect(isDeskLampSupported()).toBe(true);
+  });
+
+  it("runs without client hints when forced", () => {
+    vi.stubGlobal("navigator", { ...navigator, gpu: {} });
+    window.history.replaceState(null, "", "/?lamp=force");
+    expect(isDeskLampSupported()).toBe(true);
+  });
+
+  it.each([
+    ["Google Chrome", "macOS"],
+    ["Microsoft Edge", "Windows"],
+    ["Brave", "Linux"],
+    ["Not?A_Brand", "Chrome OS"],
+  ])("runs in desktop %s on %s", (brand, platform) => {
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      gpu: {},
+      userAgentData: {
+        brands: [{ brand: "Chromium" }, { brand }],
+        mobile: false,
+        platform,
+      },
+    });
+    expect(isDeskLampSupported()).toBe(true);
   });
 });

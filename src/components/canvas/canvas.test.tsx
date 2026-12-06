@@ -119,6 +119,7 @@ vi.mock("./canvas-item", () => ({
         data-expanded={isExpanded}
         data-focused={isFocused}
         data-obscured={Boolean(obscured)}
+        data-position={`${item.position.x},${item.position.y}`}
         data-testid={item.id}
         // biome-ignore lint/performance/noJsxPropsBind: test double rendered once per case
         ref={(el) => setRootRef(item.id, el)}
@@ -155,28 +156,7 @@ vi.mock("./canvas-item", () => ({
   },
 }));
 vi.mock("./canvas-controls", () => ({
-  CanvasControls: ({
-    onReset,
-    onResetPositions,
-    isResetDisabled,
-  }: {
-    onReset: () => void;
-    onResetPositions: () => void;
-    isResetDisabled: boolean;
-  }) => (
-    <button
-      data-no-collapse
-      disabled={isResetDisabled}
-      // biome-ignore lint/performance/noJsxPropsBind: test double rendered once per case
-      onClick={() => {
-        onReset();
-        onResetPositions();
-      }}
-      type="button"
-    >
-      Reset canvas
-    </button>
-  ),
+  CanvasControls: () => null,
 }));
 vi.mock("@/components/about/about-modal", () => ({
   AboutModal: ({
@@ -293,7 +273,7 @@ describe("Canvas interaction contracts", () => {
     });
   });
 
-  it.each(["wheel", "pointer", "resize", "reset", "close", "switch"])(
+  it.each(["wheel", "pointer", "resize", "close", "switch"])(
     "does not steal the viewport after %s while layout is pending",
     (intent) => {
       render(
@@ -312,9 +292,6 @@ describe("Canvas interaction contracts", () => {
           break;
         case "resize":
           fireEvent(window, new Event("resize"));
-          break;
-        case "reset":
-          fireEvent.click(screen.getByText("Reset canvas"));
           break;
         case "close":
           fireEvent.keyDown(document, { key: "Escape" });
@@ -359,10 +336,6 @@ describe("Canvas interaction contracts", () => {
       deltaY: 15,
     });
     expect(transform.current.positionX).toBe(-32 - window.innerWidth - 10);
-    settle();
-    expect(screen.getByText("Reset canvas").hasAttribute("disabled")).toBe(
-      false
-    );
   });
 
   it("locks canvas wheel gestures while leaving normal modal scrolling alone", async () => {
@@ -431,24 +404,6 @@ describe("Canvas interaction contracts", () => {
     fireEvent.click(screen.getByText("swag"));
     expect(vi.mocked(getSwagStackAutoPanTarget).mock.calls.at(-1)?.[4]).toEqual(
       nextConfig
-    );
-  });
-
-  it("commits imperative reset and momentum without a pointer stop event", () => {
-    render(<Canvas initialItems={[stack()]} />);
-    pan();
-    expect(screen.getByText("Reset canvas").hasAttribute("disabled")).toBe(
-      false
-    );
-    fireEvent.click(screen.getByText("Reset canvas"));
-    settle();
-    expect(screen.getByText("Reset canvas").hasAttribute("disabled")).toBe(
-      true
-    );
-    act(() => transform.setTransform(90, 70, 1));
-    settle();
-    expect(screen.getByText("Reset canvas").hasAttribute("disabled")).toBe(
-      false
     );
   });
 
@@ -549,24 +504,11 @@ describe("Canvas interaction contracts", () => {
     }
   );
 
-  it("clears pending auto-pan and return positions when resetting", () => {
-    render(<Canvas initialItems={[stack()]} />);
-    pan();
-    fireEvent.click(screen.getByText("stack"));
-    fireEvent.click(screen.getByText("Reset canvas"));
-    settle();
-    fireEvent.keyDown(window, { key: "Escape" });
-    settle();
-    expect(transform.current).toEqual({ positionX: 0, positionY: 0, scale: 1 });
-  });
-
   it("keeps a mounted scene on parent rerender and cancels scheduled work on unmount", () => {
     const { rerender, unmount } = render(<Canvas initialItems={[stack()]} />);
     fireEvent.click(screen.getByText("Move stack"));
     rerender(<Canvas initialItems={[stack()]} />);
-    expect(screen.getByText("Reset canvas").hasAttribute("disabled")).toBe(
-      false
-    );
+    expect(screen.getByTestId("stack").dataset.position).toBe("123,456");
     fireEvent.click(screen.getByText("stack"));
     unmount();
     settle();

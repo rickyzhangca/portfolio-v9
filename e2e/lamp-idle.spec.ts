@@ -60,15 +60,9 @@ test("the lamp sleeps, wakes for interaction and sleeps with a reader open", asy
   });
   await page.goto("/");
   await waitForCanvasEntrance(page);
-  const lamp = page.getByRole("button", {
-    exact: true,
-    name: "Realistic lighting",
-  });
-  test.skip(
-    (await lamp.count()) === 0 ||
-      (await lamp.getAttribute("aria-pressed")) !== "true",
-    "WebGPU adapter unavailable"
-  );
+  // Day and night appear in the toolbar only once the lamp is running.
+  const dayNight = page.getByRole("slider", { name: "Day to night" });
+  test.skip((await dayNight.count()) === 0, "WebGPU adapter unavailable");
   await expectSleeping(page);
   await page.mouse.move(1100, 100);
   expect((await sampleWork(page)).bounds).toBeGreaterThan(0);

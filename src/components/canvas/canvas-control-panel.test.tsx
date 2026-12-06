@@ -7,18 +7,30 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { createStore, Provider } from "jotai";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   deskLampAtom,
-  fanConfigAtom,
   lampConfigAtom,
   lightingModeAtom,
   repulsionConfigAtom,
 } from "@/context/atoms";
-import { DEFAULT_FAN_CONFIG } from "@/lib/fan";
+import {
+  GlassPopover,
+  GlassPopoverContent,
+} from "@/components/liquid-glass/glass-popover";
 import { DEFAULT_LAMP_CONFIG } from "@/lib/lamp-config";
 import { DEFAULT_REPULSION_CONFIG } from "@/lib/repulsion";
 import { CanvasControlPanel } from "./canvas-control-panel";
+
+/** The panel lives in the playground popover, which its close button needs. */
+const InPopover = ({ children }: { children: ReactNode }) => (
+  <GlassPopover open>
+    <GlassPopoverContent aria-label="Playground">
+      {children}
+    </GlassPopoverContent>
+  </GlassPopover>
+);
 
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
@@ -30,14 +42,16 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("updates real config atoms through named keyboard sliders and resets each tab independently", async () => {
+it("updates real config atoms through named keyboard sliders and resets them", async () => {
   const store = createStore();
   render(
     <Provider store={store}>
-      <CanvasControlPanel />
+      <InPopover>
+        <CanvasControlPanel />
+      </InPopover>
     </Provider>
   );
-  fireEvent.click(screen.getByRole("tab", { name: "Repulsion" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Repulsion" }));
   fireEvent.keyDown(await screen.findByRole("slider", { name: "Radius" }), {
     key: "ArrowRight",
   });
@@ -52,26 +66,7 @@ it("updates real config atoms through named keyboard sliders and resets each tab
   );
   fireEvent.click(screen.getByRole("button", { name: "Reset" }));
   expect(store.get(repulsionConfigAtom)).toEqual(DEFAULT_REPULSION_CONFIG);
-  fireEvent.click(screen.getByRole("tab", { name: "Fan" }));
-  for (const label of [
-    "Rotation step",
-    "Arc step",
-    "Horizontal gap",
-    "Vertical gap",
-  ]) {
-    // biome-ignore lint/performance/noAwaitInLoops: each slider is looked up after the previous change settles
-    fireEvent.keyDown(await screen.findByRole("slider", { name: label }), {
-      key: "ArrowRight",
-    });
-  }
-  expect(store.get(fanConfigAtom)).toEqual({
-    rotateStepDeg: DEFAULT_FAN_CONFIG.rotateStepDeg + 0.5,
-    arcStepPx: DEFAULT_FAN_CONFIG.arcStepPx + 1,
-    expandGapPx: DEFAULT_FAN_CONFIG.expandGapPx + 1,
-    expandRowGapPx: DEFAULT_FAN_CONFIG.expandRowGapPx + 1,
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Reset" }));
-  expect(store.get(fanConfigAtom)).toEqual(DEFAULT_FAN_CONFIG);
+  expect(screen.queryByRole("radio", { name: "Fan" })).toBeNull();
 });
 
 it("shows the Light tab first only under the desk lamp", async () => {
@@ -79,14 +74,16 @@ it("shows the Light tab first only under the desk lamp", async () => {
   store.set(deskLampAtom, true);
   render(
     <Provider store={store}>
-      <CanvasControlPanel />
+      <InPopover>
+        <CanvasControlPanel />
+      </InPopover>
     </Provider>
   );
-  const tabs = screen.getAllByRole("tab").map((tab) => tab.textContent);
-  expect(tabs).toEqual(["Light", "Repulsion", "Fan"]);
+  const tabs = screen.getAllByRole("radio").map((tab) => tab.textContent);
+  expect(tabs).toEqual(["Light", "Repulsion"]);
   expect(
-    screen.getByRole("tab", { name: "Light" }).getAttribute("aria-selected")
-  ).toBe("true");
+    screen.getByRole("radio", { checked: true, name: "Light" })
+  ).toBeDefined();
 
   for (const label of ["Height", "Pool size", "Room dim"]) {
     // biome-ignore lint/performance/noAwaitInLoops: each slider is looked up after the previous change settles
@@ -107,25 +104,36 @@ it("shows the Light tab first only under the desk lamp", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Reset" }));
   expect(store.get(lampConfigAtom)).toEqual(DEFAULT_LAMP_CONFIG);
 
+  // Both panels stay laid out in one cell, so the popover keeps its height;
+  // the hidden one is out of reach.
+  const repulsionPanel = screen
+    .getByText("Radius", { exact: false })
+    .closest("[inert]");
+  expect(repulsionPanel?.getAttribute("aria-hidden")).toBe("true");
+
   act(() => store.set(deskLampAtom, false));
-  expect(screen.queryByRole("tab", { name: "Light" })).toBeNull();
+  expect(screen.queryByRole("radio", { name: "Light" })).toBeNull();
   expect(
-    screen.getByRole("tab", { name: "Repulsion" }).getAttribute("aria-selected")
-  ).toBe("true");
+    screen.getByRole("radio", { checked: true, name: "Repulsion" })
+  ).toBeDefined();
 });
 
-it("switches to Nocturne controls inside the Light tab and updates Nocturne settings", async () => {
+it("follows the toolbar into Nocturne and updates Nocturne settings", async () => {
   const store = createStore();
   store.set(lightingModeAtom, "lamp");
   render(
     <Provider store={store}>
-      <CanvasControlPanel />
+      <InPopover>
+        <CanvasControlPanel />
+      </InPopover>
     </Provider>
   );
+  expect(screen.getByRole("slider", { name: "Height" })).toBeDefined();
+  // Day and night live in the toolbar; the Light tab follows the mode.
+  expect(screen.queryByRole("slider", { name: "Day to night" })).toBeNull();
 
-  fireEvent.click(screen.getByRole("button", { name: "Nocturne" }));
-  expect(store.get(lightingModeAtom)).toBe("nocturne");
-  expect(store.get(deskLampAtom)).toBe(true);
+  act(() => store.set(lightingModeAtom, "nocturne"));
+  expect(screen.queryByRole("slider", { name: "Height" })).toBeNull();
 
   for (const label of ["Light angle", "Grazing height", "Backlight glow"]) {
     // biome-ignore lint/performance/noAwaitInLoops: each slider is looked up after the previous change settles
