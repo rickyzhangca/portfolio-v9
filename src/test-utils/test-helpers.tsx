@@ -171,7 +171,7 @@ export const createMockSwagStack = (
       id: `${id}-cover`,
       kind: "swagcover",
       size: { width: 100, height: 100 },
-      content: { content: "My Swag Collection", color: "yellow" },
+      content: { content: "My Swag Collection" },
     } satisfies SwagCoverCardInstance),
   swags: [],
 });

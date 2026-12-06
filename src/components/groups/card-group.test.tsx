@@ -499,7 +499,7 @@ describe("Optical folder materials and caustics", () => {
     const folderCases = [
       {
         cardSize: "350,350",
-        caustic: "#2b3036",
+        caustic: "#303030",
         glass: false,
         label: "GitHub",
         name: "Toggle GitHub",

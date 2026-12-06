@@ -65,14 +65,14 @@ const frostedOptics = (
 
 const BOARDS = {
   github: {
-    accent: "#d0d7de",
+    accent: "#d6d6d6",
     background:
-      "linear-gradient(180deg, #30363d 0%, #24292f 55%, #1c2025 100%)",
-    base: "#24292f",
+      "linear-gradient(180deg, #353535 0%, #292929 55%, #202020 100%)",
+    base: "#292929",
     logoFinish: "deboss",
     logoFit: { scale: 0.92, x: 8 },
     material: "frosted-poly",
-    optics: frostedOptics("#2b3036", 42, 0.52),
+    optics: frostedOptics("#303030", 42, 0.52),
   },
   mintlify: {
     accent: "#9be8d8",
@@ -82,7 +82,7 @@ const BOARDS = {
     logoFinish: "glass",
     logoFit: { x: 8 },
     material: "glass",
-    optics: frostedOptics("#2a6460", 184, 0.5, 0.92),
+    optics: frostedOptics("#2a6460", 113, 0.5, 0.92),
   },
   mosaic: {
     accent: "#d4efe3",
@@ -92,7 +92,7 @@ const BOARDS = {
     logoFinish: "print",
     logoFit: { x: -7 },
     material: "frosted-poly",
-    optics: frostedOptics("#5eb693", 152),
+    optics: frostedOptics("#5eb693", 184),
     pattern: "grid",
   },
   rbc: {
@@ -103,7 +103,7 @@ const BOARDS = {
     logoFinish: "hot-foil",
     logoFit: { x: 8 },
     material: "frosted-poly",
-    optics: frostedOptics("#4a68a6", 76, 0.5, 1.02),
+    optics: frostedOptics("#4a68a6", 149, 0.5, 1.02),
   },
   wealthsimple: {
     accent: "#e2dcd2",
@@ -113,7 +113,7 @@ const BOARDS = {
     logoFinish: "foil",
     logoFit: { scale: 1.06, x: 6, y: -10 },
     material: "frosted-poly",
-    optics: frostedOptics("#877b68", 118),
+    optics: frostedOptics("#877b68", 78),
   },
 } satisfies Record<string, CoverBoard>;
 

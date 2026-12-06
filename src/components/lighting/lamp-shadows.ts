@@ -74,6 +74,8 @@ export const LAMP_LIFT = {
   dragged: 28,
   /** Papers tucked in a closed folder lie almost flat. */
   flatPaper: 4,
+  /** The swag bag: a pouch of stickers, a few px thick when packed. */
+  bag: 6,
   /** A folder's back panel lies on the desk under its papers. */
   folderBack: 2,
   /** Fun-project icons are thick keycaps standing on the desk. */

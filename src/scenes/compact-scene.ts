@@ -35,7 +35,7 @@ const TOP_MARGIN_PX = 32;
 const ROW_GAP_PX = 40;
 /** Small header cards sit closer together than the large folders below. */
 const SMALL_ROW_GAP_PX = 24;
-/** Extra room above items that something above reaches toward: collapsed swag fans out over the row above. */
+/** Extra room above items that something above reaches toward: swag pours out of the bag's mouth, over the row above. */
 const OVERHANG_ABOVE_PX: Readonly<Record<string, number>> = {
   // The street map lies tilted, so its corner reaches past its footprint.
   "fun-projects-stack": 36,

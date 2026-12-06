@@ -10,7 +10,7 @@ struct Globals {
   // xyz: lamp position in local px (z is height above the desk).
   light: vec4f,
   // x: lid top height above z = 0 in local px, y: 1 to draw lid's z = 0 desk shadow,
-  // zw: unused.
+  // z: canvas pixels per local px, w: unused.
   shadowParams: vec4f,
   // World-consistent StudioRig shifted into canvas-local px.
   rig: StudioRig,
@@ -31,14 +31,23 @@ struct Quad {
   _pad0: f32,
   _pad1: f32,
   _pad2: f32,
+  // Lid only: the Apple logo's box (mask texture included) in canvas-local px.
+  logoRect: vec4f,
+  // Lid only: the lid image's own box (no padding) in canvas-local px.
+  lidRect: vec4f,
 }
 
 @group(0) @binding(0) var<uniform> g: Globals;
 @group(0) @binding(1) var linearSampler: sampler;
 @group(1) @binding(0) var<uniform> q: Quad;
 @group(1) @binding(1) var image: texture_2d<f32>;
-// Pre-baked static lid normal slopes (rg), logo mask (b), and grain (a).
+// Pre-baked static lid micro-grain (a).
 @group(1) @binding(2) var bakedLid: texture_2d<f32>;
+// The Apple logo rasterised from its vector path, with a full mip chain.
+@group(1) @binding(3) var logoMask: texture_2d<f32>;
+// Top-down normals of the modelled lid (tools/blender/macbook-lid-normals.py):
+// rg = xy * 0.5 + 0.5 in image space (y down), b = z. Full mip chain.
+@group(1) @binding(4) var lidNormals: texture_2d<f32>;
 
 struct VertexOut {
   @builtin(position) position: vec4f,
@@ -77,11 +86,8 @@ const SHADOW_TINT = vec3f(0.11, 0.14, 0.23);
 const NOCTURNE_SHADOW_TINT = vec3f(0.008, 0.016, 0.031);
 const SHADOW_DEPTH = 1.16;
 const LUMA = vec3f(0.299, 0.587, 0.114);
-// Safe upper bound on |-edge * 0.45 - lumaGrad * 3.5| with exact zero at 127/255.
+// Steepest slope kept from the lid's rolled edge, where it turns vertical.
 const MAX_LID_SLOPE = 4.0;
-const LID_SLOPE_ZERO = 127.0 / 255.0;
-const LID_SLOPE_ENCODE = 127.0 / (255.0 * MAX_LID_SLOPE);
-const LID_SLOPE_DECODE = 255.0 * MAX_LID_SLOPE / 127.0;
 // Poisson disk for soft shadows.
 const DISK = array<vec2f, 12>(
   vec2f(-0.326, -0.406), vec2f(-0.840, -0.074), vec2f(-0.696, 0.457),
@@ -212,67 +218,47 @@ fn shadowAt(p: vec2f, lift: f32, strength: f32, isSticker: bool) -> f32 {
   return blurredAlpha(samplePos, radius) * opacity;
 }
 
-fn logoMaskSample(p: vec2f, lidLuma: f32) -> f32 {
-  let texel = tap(p);
-  let base = texel.rgb / max(texel.a, 0.0001);
-  let diff = dot(base, LUMA) - lidLuma;
-  return smoothstep(0.018, 0.044, diff);
+// Coverage of the vector Apple logo. The mip level follows the canvas's
+// own pixel size, so the edge is one smooth pixel wide at any zoom.
+fn logoCoverage(p: vec2f) -> f32 {
+  let rect = q.logoRect;
+  if (rect.z <= 0.0) {
+    return 0.0;
+  }
+  let uv = (p - rect.xy) / rect.zw;
+  if (any(uv < vec2f(0.0)) || any(uv > vec2f(1.0))) {
+    return 0.0;
+  }
+  let texelsPerLocalPx = f32(textureDimensions(logoMask).y) / rect.w;
+  let canvasPxPerLocalPx = max(g.shadowParams.z, 0.0001);
+  let lod = max(log2(texelsPerLocalPx / canvasPxPerLocalPx), 0.0);
+  return textureSampleLevel(logoMask, linearSampler, uv, lod).a;
 }
 
-// One-time bake of the lid's static outer-edge normal slope (rg), flush mirror
-// logo mask (b) and fine bead-blasted micro-grain (a).
+// Surface slope (dz/dx, dz/dy) of the modelled lid: flat on top, rolling
+// over within ~1 mm of the outline. The mip level follows the canvas's pixel
+// size, so the roll stays one crisp line at rest and resolves when focused.
+fn lidNormalSlope(p: vec2f) -> vec2f {
+  let rect = q.lidRect;
+  if (rect.z <= 0.0) {
+    return vec2f(0.0);
+  }
+  let uv = (p - rect.xy) / rect.zw;
+  let texelsPerLocalPx = f32(textureDimensions(lidNormals).x) / rect.z;
+  let canvasPxPerLocalPx = max(g.shadowParams.z, 0.0001);
+  let lod = max(log2(texelsPerLocalPx / canvasPxPerLocalPx), 0.0);
+  let texel = textureSampleLevel(lidNormals, linearSampler, uv, lod);
+  let n = vec3f(texel.rg * (255.0 / 127.5) - 1.0, texel.b);
+  return clamp(n.xy / max(n.z, 0.2), vec2f(-MAX_LID_SLOPE), vec2f(MAX_LID_SLOPE));
+}
+
+// One-time bake of the lid's fine bead-blasted micro-grain (a).
 @fragment
 fn fsBake(in: VertexOut) -> @location(0) vec4f {
   let p = in.local;
-  let texel = tap(p);
-  let base = vec4f(texel.rgb / max(texel.a, 0.0001), texel.a);
-
-  // Crisp real-MacBook outer micro-bevel (~2px), not a wide pillow rim.
-  let r = 2.0;
-  let edge = vec2f(
-    tap(p + vec2f(r, 0.0)).a - tap(p - vec2f(r, 0.0)).a,
-    tap(p + vec2f(0.0, r)).a - tap(p - vec2f(0.0, r)).a,
-  );
-  // Logo mask: the lid's studio shading gradient is purely vertical, so
-  // sampling the bare aluminium at the same y well outside the logo on both
-  // sides gives the exact local lid luminance with zero logo contamination.
-  let uv = toUv(p);
-  let logoZone = 1.0 - smoothstep(0.14, 0.21, length((uv - vec2f(0.5, 0.5)) * vec2f(1.0, 0.85)));
-  let cx = q.rect.x + q.rect.z * 0.5;
-  let spanA = q.rect.z * 0.14;
-  let spanB = q.rect.z * 0.18;
-  let lidRef = (
-    tap(vec2f(cx - spanA, p.y)).rgb +
-    tap(vec2f(cx + spanA, p.y)).rgb +
-    tap(vec2f(cx - spanB, p.y)).rgb +
-    tap(vec2f(cx + spanB, p.y)).rgb
-  ) * 0.25;
-  let lidLuma = dot(lidRef, LUMA);
-  // 5-tap sub-pixel contour smoothing removes WebP compression staircasing,
-  // then a tight smoothstep(0.32, 0.68) sharpens the silhouette back to a
-  // crisp ~1px anti-aliased inlay edge while keeping the interior 100% solid.
-  let aa = 0.40;
-  let smoothedLogo =
-    logoMaskSample(p, lidLuma) * 0.4 +
-    (
-      logoMaskSample(p + vec2f(aa, 0.0), lidLuma) +
-      logoMaskSample(p - vec2f(aa, 0.0), lidLuma) +
-      logoMaskSample(p + vec2f(0.0, aa), lidLuma) +
-      logoMaskSample(p - vec2f(0.0, aa), lidLuma)
-    ) * 0.15;
-  let logo = smoothstep(0.32, 0.68, smoothedLogo) * logoZone;
-
-  // Keep the inlaid Apple logo dead-flat (no luma-gradient embossing) so it
-  // reads as flush mirror metal rather than a raised or bumpy badge.
-  let normalSlope = -edge * 0.42 * (1.0 - logo);
-  let encodedSlope = clamp(
-    normalSlope * LID_SLOPE_ENCODE + LID_SLOPE_ZERO,
-    vec2f(0.0),
-    vec2f(1.0),
-  );
   // Ultra-fine isotropic bead-blasted aluminium micro-grain (stays silky even at 2x focus).
   let grain = valueNoise(p * 3.2) * 0.65 + valueNoise(p * 6.4) * 0.35;
-  return vec4f(encodedSlope, logo, grain);
+  return vec4f(0.0, 0.0, 0.0, grain);
 }
 
 fn lidColor(p: vec2f, base: vec4f) -> vec3f {
@@ -280,8 +266,8 @@ fn lidColor(p: vec2f, base: vec4f) -> vec3f {
   let nocturne = clamp(g.rig.stripA.w, 0.0, 1.0);
   let uv = toUv(p);
   let baked = textureSampleLevel(bakedLid, linearSampler, uv, 0.0);
-  let normalSlope = (baked.rg - vec2f(LID_SLOPE_ZERO)) * LID_SLOPE_DECODE;
-  let logo = baked.b;
+  let normalSlope = lidNormalSlope(p);
+  let logo = logoCoverage(p);
   let grain = baked.a - 0.5;
 
   let n = normalize(vec3f(normalSlope, 1.0));

@@ -27,6 +27,8 @@ export interface Size {
 
 export interface SwagItem {
   caption?: string;
+  /** No words on it: allowed in the swag bag's window (see `swag.ts`). */
+  isTextFree?: boolean;
   label: string;
   src: string;
 }

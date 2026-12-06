@@ -39,7 +39,7 @@ const evalCardUv = (
 describe("computeLightmapColorMatrix", () => {
   it("preserves neutral ivory spine values across all 6 folder tints", () => {
     const tints = [
-      "#2b3036",
+      "#303030",
       "#877b68",
       "#2a6460",
       "#4a68a6",

@@ -90,7 +90,7 @@ describe("createCompactScene", () => {
     if (!(swag && above)) {
       throw new Error("Swag must follow another card");
     }
-    // Collapsed swag rises 40px above its cover; keep that clear of the row above.
+    // Stickers pour out of the bag's mouth above it; keep that clear of the row above.
     expect(
       swag.position.y - (above.position.y + footprint(above).height)
     ).toBeGreaterThanOrEqual(40 + 40);

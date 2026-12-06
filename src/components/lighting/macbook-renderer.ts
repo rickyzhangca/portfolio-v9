@@ -1,4 +1,10 @@
 import {
+  APPLE_LOGO_PATH,
+  APPLE_LOGO_VIEWBOX,
+  getAppleLogoRect,
+} from "@/lib/macbook-logo";
+import lidNormalsUrl from "@/assets/macbook/lid-normals.webp";
+import {
   type LocalShadowProxy,
   packReceiverProxies,
   RECEIVER_PROXIES_FLOATS,
@@ -68,10 +74,14 @@ export interface MacbookRenderer {
 const GLOBALS_HEADER_FLOATS = 12;
 const GLOBALS_CASTERS_OFFSET = GLOBALS_HEADER_FLOATS + STUDIO_RIG_FLOATS;
 const GLOBALS_FLOATS = GLOBALS_CASTERS_OFFSET + RECEIVER_PROXIES_FLOATS;
-const QUAD_FLOATS = 12;
+const QUAD_FLOATS = 20;
 /** GPUTextureUsage.TEXTURE_BINDING | RENDER_ATTACHMENT */
 const BAKE_TEXTURE_USAGE = 0x14;
 const MAX_LID_BAKE_SIZE = 1536;
+/** Logo mask height in texels: sharp past 8 canvas px per local px. */
+const LOGO_MASK_HEIGHT = 1024;
+/** Clear texels around the logo so mip levels never clamp onto its edge. */
+const LOGO_MASK_PAD = 16;
 
 const loadBitmap = async (src: string) => {
   const response = await fetch(src);
@@ -101,6 +111,44 @@ const padBitmap = (bitmap: ImageBitmap, pad: number) => {
     colorSpaceConversion: "none",
     premultiplyAlpha: "premultiply",
   });
+};
+
+// The Apple logo rasterised once from its vector path. Its mip chain keeps
+// the edge anti-aliased when the lid is small; level 0 keeps it sharp when
+// focused.
+const createLogoMask = async (device: GPUDevice) => {
+  const scale =
+    (LOGO_MASK_HEIGHT - LOGO_MASK_PAD * 2) / APPLE_LOGO_VIEWBOX.height;
+  const width = Math.ceil(APPLE_LOGO_VIEWBOX.width * scale) + LOGO_MASK_PAD * 2;
+  const canvas = new OffscreenCanvas(width, LOGO_MASK_HEIGHT);
+  const context = canvas.getContext("2d");
+  if (!context) {
+    throw new Error("No 2D context for the logo mask");
+  }
+  context.translate(LOGO_MASK_PAD, LOGO_MASK_PAD);
+  context.scale(scale, scale);
+  context.fillStyle = "#fff";
+  context.fill(new Path2D(APPLE_LOGO_PATH));
+  const bitmap = await createImageBitmap(canvas, {
+    colorSpaceConversion: "none",
+    premultiplyAlpha: "premultiply",
+  });
+  return { texture: await createMipmappedTexture(device, bitmap) };
+};
+
+const NO_RECT = [0, 0, 0, 0] as const;
+
+/** The logo mask's box, its clear padding included, in canvas-local px. */
+const getLogoMaskRect = (lid: LitQuad) => {
+  const logo = getAppleLogoRect(lid);
+  const pad =
+    logo.height * (LOGO_MASK_PAD / (LOGO_MASK_HEIGHT - LOGO_MASK_PAD * 2));
+  return [
+    logo.x - pad,
+    logo.y - pad,
+    logo.width + pad * 2,
+    logo.height + pad * 2,
+  ] as const;
 };
 
 const createPaddedTexture = async (device: GPUDevice, src: string) => {
@@ -178,15 +226,23 @@ export const createMacbookRenderer = async (
     signal.throwIfAborted();
   }
 
-  const textures = await Promise.all(
-    images.map((image) => createPaddedTexture(gpu.device, image.src))
-  );
+  const [logoMask, lidNormals, ...textures] = await Promise.all([
+    createLogoMask(gpu.device),
+    loadBitmap(lidNormalsUrl).then((bitmap) =>
+      createMipmappedTexture(gpu.device, bitmap)
+    ),
+    ...images.map((image) => createPaddedTexture(gpu.device, image.src)),
+  ]);
   if (signal.aborted) {
+    logoMask.texture.destroy();
+    lidNormals.destroy();
     for (const { texture } of textures) {
       texture.destroy();
     }
     signal.throwIfAborted();
   }
+  const logoMaskView = logoMask.texture.createView();
+  const lidNormalsView = lidNormals.createView();
 
   const blankTexture = gpu.device.createTexture({
     format: "rgba8unorm",
@@ -219,6 +275,8 @@ export const createMacbookRenderer = async (
         { binding: 0, resource: { buffer } },
         { binding: 1, resource: texture.createView() },
         { binding: 2, resource: bakedView },
+        { binding: 3, resource: logoMaskView },
+        { binding: 4, resource: lidNormalsView },
       ],
       layout: pipeline.getBindGroupLayout(1),
     });
@@ -233,10 +291,7 @@ export const createMacbookRenderer = async (
       bakeBindGroup:
         images[index]?.kind === "lid"
           ? gpu.device.createBindGroup({
-              entries: [
-                { binding: 0, resource: { buffer } },
-                { binding: 1, resource: texture.createView() },
-              ],
+              entries: [{ binding: 0, resource: { buffer } }],
               layout: bakePipeline.getBindGroupLayout(1),
             })
           : null,
@@ -254,6 +309,8 @@ export const createMacbookRenderer = async (
   } catch (error) {
     globalsBuffer.destroy();
     blankTexture.destroy();
+    logoMask.texture.destroy();
+    lidNormals.destroy();
     for (const { texture } of textures) {
       texture.destroy();
     }
@@ -296,7 +353,7 @@ export const createMacbookRenderer = async (
       0,
       frame.receiverZ,
       frame.drawDeskShadow ? 1 : 0,
-      0,
+      frame.pixelWidth / Math.max(frame.width, 1),
       0,
     ]);
     packStudioRig(frame.rig, globals, GLOBALS_HEADER_FLOATS);
@@ -331,6 +388,10 @@ export const createMacbookRenderer = async (
         0,
         0,
         0,
+        ...(image.kind === "lid" ? getLogoMaskRect(quad) : NO_RECT),
+        ...(image.kind === "lid"
+          ? [quad.x, quad.y, quad.width, quad.height]
+          : NO_RECT),
       ]);
       gpu.device.queue.writeBuffer(target.buffer, 0, quadData);
     }
@@ -434,6 +495,8 @@ export const createMacbookRenderer = async (
       context.unconfigure();
       globalsBuffer.destroy();
       blankTexture.destroy();
+      logoMask.texture.destroy();
+      lidNormals.destroy();
       bakedLid?.texture.destroy();
       for (const { texture } of textures) {
         texture.destroy();

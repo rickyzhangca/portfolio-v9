@@ -871,7 +871,7 @@ const wrapLines = (
 
 /**
  * Renders one canonical square project print (`[0..1] × [0..1]`) with a crisp
- * 5px `#eef3f8` border around rich dark-contrasted `#070f13` artwork so the
+ * 5px `#f4f4f1` border around rich dark-contrasted `#070f13` artwork so the
  * frosted sleeve reveals dramatic `frostfolder` silhouette contrast against
  * the translucent back cover.
  */
@@ -881,7 +881,7 @@ const drawProjectCardLayer = (
   sizePx: number
 ) => {
   const border = Math.max(4, Math.round((5 / 350) * sizePx));
-  ctx.fillStyle = "#eef3f8";
+  ctx.fillStyle = "#f4f4f1";
   ctx.fillRect(0, 0, sizePx, sizePx);
 
   const innerW = sizePx - border * 2;

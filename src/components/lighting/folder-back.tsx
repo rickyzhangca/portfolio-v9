@@ -98,13 +98,13 @@ export const FolderBack = ({
         }}
       />
       <div
-        className="absolute brightness-[calc(1_-_0.18*var(--night))]"
+        className="absolute brightness-[calc(1_-_0.3*var(--night))]"
         data-folder-tab=""
         style={{
-          background: `linear-gradient(135deg, ${rgbMix(r, g, b, 201, 222, 222, 0.34, 0.9)}, ${rgbMix(r, g, b, 220, 235, 235, 0.5, 0.93)})`,
-          border: `1px solid ${rgbMix(r, g, b, 255, 255, 255, 0.75, 0.5)}`,
+          background: `linear-gradient(135deg, ${rgbMix(r, g, b, 216, 216, 216, 0.3, 0.55)}, ${rgbMix(r, g, b, 231, 231, 231, 0.4, 0.6)})`,
+          border: `1px solid ${rgbMix(r, g, b, 255, 255, 255, 0.4, 0.2)}`,
           borderRadius: `${2 * sx}px ${6 * sx}px ${6 * sx}px ${2 * sx}px`,
-          boxShadow: "0 1px 3px rgba(0,0,0,0.18)",
+          boxShadow: "0 1px 2px rgba(0,0,0,0.08)",
           height: 108 * sy,
           left: 223 * sx,
           top: tabY * sy,

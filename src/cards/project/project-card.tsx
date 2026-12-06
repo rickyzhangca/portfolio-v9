@@ -53,7 +53,7 @@ const ProjectCardComponent = ({
   const isLampOn = useAtomValue(deskLampAtom);
 
   return (
-    <div className="flex h-full flex-col gap-1.5 [--print-frame:color-mix(in_oklab,#eef3f8,#cfd8e3_var(--night-amount))]">
+    <div className="flex h-full flex-col gap-1.5 [--print-frame:color-mix(in_oklab,#f4f4f1,#2b2b2a_var(--night-amount))]">
       {/*
        * One print: the label is a tab of the print's own frame, part of the
        * same sheet, so the two cast one shadow and move as one. The shadows
@@ -74,7 +74,7 @@ const ProjectCardComponent = ({
         <div className="relative w-full rounded-[4px]">
           <div
             className={tw(
-              "no-pan rounded-[4px] border-[5px] border-(--print-frame) bg-[color-mix(in_oklab,#eef3f8,#12161f_var(--night-amount))]",
+              "no-pan rounded-[4px] border-[5px] border-(--print-frame) bg-[color-mix(in_oklab,#f4f4f1,#161616_var(--night-amount))]",
               isExpanded && !isLampOn && PRINT_SHADOW
             )}
           >
@@ -113,8 +113,11 @@ const ProjectCardComponent = ({
         {/* Rises over the frame's bottom edge, hiding the print's rounded corner there. */}
         <div
           className={tw(
-            "no-pan relative -mt-[5px] flex items-center gap-3 rounded-b-[4px] bg-(--print-frame) px-3.5 py-2 text-[13px] text-[#1f2633]",
-            isExpanded && !isLampOn && PRINT_SHADOW
+            "no-pan relative -mt-[5px] flex items-center gap-3 rounded-b-[4px] bg-(--print-frame) px-3.5 py-2 text-[13px] text-[color-mix(in_oklab,#1f2633,#e4e4e1_var(--night-ink-amount))]",
+            isExpanded && !isLampOn && PRINT_SHADOW,
+            // Over the print's lamp lighting canvas (z-10), which reaches past
+            // the print's bottom edge and drew its rim across the label.
+            isLampOn && "z-20"
           )}
         >
           <span className="font-medium">{content.title}</span>

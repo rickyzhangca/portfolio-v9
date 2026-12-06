@@ -166,7 +166,7 @@ export function PaperCardProjection({
         className={tw(
           "pointer-events-none absolute inset-0 bg-[color-mix(in_oklab,var(--day-paper),#161616_var(--night-amount))] transition-[filter,background-color] duration-300",
           covered
-            ? "[--day-paper:#eef3f8]"
+            ? "[--day-paper:#f4f4f1]"
             : "outline-1 outline-[rgb(255_255_255/calc(0.08*var(--night)))] -outline-offset-1 [--day-paper:#fff]",
           shadow === "soft"
             ? "drop-shadow-[0_6px_10px_rgba(0,0,0,0.06)]"

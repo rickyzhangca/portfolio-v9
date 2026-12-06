@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { motion, type TargetAndTransition } from "framer-motion";
 import { useAtomValue } from "jotai";
 import {
   lazy,
@@ -8,11 +8,13 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 import { RenderCard } from "@/cards/render-card";
+import { SwagBagContext } from "@/cards/swag-cover/swag-bag-context";
 import { LAMP_LIFT } from "@/components/lighting/lamp-shadows";
 import { LampSprite } from "@/components/lighting/lamp-sprite";
 import { fanConfigAtom } from "@/context/atoms";
@@ -27,6 +29,17 @@ import {
   TRANSITIONS,
 } from "@/lib/animation";
 import { getSwagPosition } from "@/lib/card-layout";
+import {
+  BAG_BACK_STRIP,
+  BAG_PEEK_OPEN,
+  BAG_SLIT_DEPTH,
+  BAG_WIDTH,
+  BAG_ZIP_SPLIT,
+  getBagMouthPose,
+  getBagPeekers,
+  getBagPeekTiming,
+} from "@/lib/swag-bag";
+import { getSwagFlight } from "@/lib/swag-flight";
 import type {
   SwagHoverRippleOptions,
   SwagPhysicsOffset,
@@ -37,29 +50,81 @@ import { tw } from "@/lib/utils";
 import type { CanvasSwagStackItem, Position, SwagItem } from "@/types/canvas";
 import { SwagImageButton } from "./swag-image";
 
-const COLLAPSED_VISIBLE_COUNT = 6;
 /**
- * Hidden stickers sit centered inside the 180x180 blue sticky note (90x90 at
- * scale 0.6 -> [45..135]), completely occluded by the opaque cover instead of
- * poking out of COLLAPSED_POSITIONS[5] (120, 100).
+ * Packed stickers lie in the bag, drawn by its own renderer. The DOM stickers
+ * wait inside it, at the pile's size, between the bag's two panels: the
+ * front panel (the bag's own canvas, cut along the zip's front track) stacks
+ * over them, and the back canvas (the strip above the zip) under them.
+ * Opening lifts each one up out of the parted zip, clear of the bag, where
+ * it steps in front of the bag and flies to its place; closing reverses that
+ * path.
  */
-const HIDDEN_STACK_ORIGIN = { rotate: 0, x: 45, y: 45 } as const;
+const BAG_INSIDE_SCALE = 0.5;
+/** A loose sticker swells a little as it is lifted out of the bag. */
+const BAG_LIFT_SCALE = 1.1;
+/** Inside the bag, a loose sticker's top sits this far below the open lip. */
+const BAG_INSIDE_TOP = BAG_ZIP_SPLIT + BAG_SLIT_DEPTH + 6;
+/** The front lip's middle while the zip is parted for a peek. */
+const BAG_PEEK_LIP = BAG_ZIP_SPLIT + BAG_SLIT_DEPTH * BAG_PEEK_OPEN;
+/**
+ * While a pointer hovers the closed bag, the top few stickers of the pile
+ * slide up the window and out of the zip, the topmost first: the bag's
+ * simulation moves them inside, and their DOM twins rise out of the slit
+ * as they get there (`getBagPeekTiming`), showing this much above the lip.
+ */
+const PEEK_RISE = [0.55, 0.44, 0.36] as const;
+/** Peeks wait this long after a toggle: the pointer is still on the bag. */
+const PEEK_COOLDOWN_MS = 700;
+/** Peeking stickers stay mounted while they slide back in. */
+const PEEK_RETAIN_MS = 450;
+const SWAG_PEEK_MOVE = {
+  type: "spring",
+  stiffness: 220,
+  damping: 24,
+  mass: 0.8,
+} as const;
+
+interface PeekPose {
+  angle: number;
+  delay: number;
+  height: number;
+  rise: number;
+  x: number;
+}
+
+/**
+ * Which stickers peek, by index, and how: the pile's topmost pictures (the
+ * pile holds the text-free stickers, in order, bottom first).
+ */
+const getPeekPoses = (swags: readonly SwagItem[]) => {
+  const pile = swags.flatMap((swag, index) => (swag.isTextFree ? [index] : []));
+  const poses = new Map<number, PeekPose>();
+  getBagPeekers(pile.length).forEach((image, slot) => {
+    const index = pile[image];
+    const timing = getBagPeekTiming(pile.length, slot);
+    if (index !== undefined && timing) {
+      poses.set(index, { ...timing, rise: PEEK_RISE[slot] ?? 0.4 });
+    }
+  });
+  return poses;
+};
+/**
+ * Out: up through the zip, over the top in one arc and down onto its place,
+ * never across the bag's face (`swag-flight.ts`). In: the same backwards.
+ */
+const SWAG_OUT_S = 0.95;
+const SWAG_IN_S = 0.8;
 /** Strict row-by-row and item-by-item stagger shared across every visible row. */
 const SWAG_BASE_DELAY_S = 0.02;
 const SWAG_OPEN_COL_STEP_S = 0.018;
 const SWAG_OPEN_ROW_STEP_S = 0.055;
-/** Delay fade-in past the exit bottleneck so lower rows clear upper rows before becoming opaque. */
-const SWAG_OPEN_FADE_BASE_S = 0.05;
-const SWAG_OPEN_FADE_ROW_STEP_S = 0.018;
 /** Reverse bottom-right to top-left stagger for visible rows on close. */
 const SWAG_CLOSE_COL_STEP_S = 0.01;
 const SWAG_CLOSE_ROW_STEP_S = 0.032;
 const SWAG_MAX_VISIBLE_ROW = 6;
-/** Fade hidden stickers only once they are tucked behind the opaque cover. */
-const SWAG_HIDDEN_FADE_DELAY_S = 0.26;
-export const SWAG_RETURN_MS = 620;
+export const SWAG_RETURN_MS = 1100;
 /** Time for every visible row's open stagger to land before switching to hover springs. */
-const SWAG_OPEN_SETTLE_MS = 1080;
+const SWAG_OPEN_SETTLE_MS = 1450;
 /** Maximum finger travel (px) for a touch gesture on a sticker to count as a tap. */
 const TOUCH_TAP_SLOP_PX = 10;
 /** Pre-mount below-fold shadow canvases slightly before they enter the viewport. */
@@ -77,12 +142,6 @@ const SWAG_OPEN_MOVE = {
   damping: 34,
   mass: 1,
 } as const;
-const SWAG_CLOSE_MOVE = {
-  type: "spring",
-  stiffness: 380,
-  damping: 38,
-  mass: 1,
-} as const;
 const SWAG_RIPPLE_MOVE = {
   type: "spring",
   stiffness: 320,
@@ -98,16 +157,6 @@ type ComputeHoverRipple = (
 
 const loadSwagPhysics = () =>
   import("@/lib/swag-physics").then((module) => module.computeHoverRipple);
-
-// Collapsed positions for swag items (stacked under cover)
-const COLLAPSED_POSITIONS = [
-  { x: 30, y: -40, rotate: 10 },
-  { x: 60, y: -40, rotate: 0 },
-  { x: 120, y: -20, rotate: -5 },
-  { x: 140, y: 20, rotate: 5 },
-  { x: 130, y: 60, rotate: -3 },
-  { x: 120, y: 100, rotate: 3 },
-];
 
 // Tooltip positioning only matters once someone hovers or taps a swag item, so
 // it stays out of the initial canvas bundle and is fetched once the first view
@@ -161,6 +210,43 @@ export const SwagGroup = ({
     );
     return () => clearTimeout(timer);
   }, [isExpanded]);
+
+  // A mouse over the closed bag parts its zip and a few stickers peek out.
+  // Not right after a toggle: the pointer that clicked is still there.
+  const [isPeeking, setIsPeeking] = useState(false);
+  if (isExpanded && isPeeking) {
+    setIsPeeking(false);
+  }
+  const lastToggleRef = useRef(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: stamps each toggle.
+  useEffect(() => {
+    lastToggleRef.current = performance.now();
+  }, [isExpanded]);
+  const handleBagPointerMove = useCallback(
+    (event: ReactPointerEvent) => {
+      if (
+        event.pointerType !== "mouse" ||
+        isExpanded ||
+        performance.now() - lastToggleRef.current < PEEK_COOLDOWN_MS
+      ) {
+        return;
+      }
+      setIsPeeking(true);
+    },
+    [isExpanded]
+  );
+  const handleBagPointerLeave = useCallback(() => {
+    setIsPeeking(false);
+  }, []);
+  const [retainPeek, setRetainPeek] = useState(false);
+  useEffect(() => {
+    if (isPeeking) {
+      setRetainPeek(true);
+      return;
+    }
+    const timer = setTimeout(() => setRetainPeek(false), PEEK_RETAIN_MS);
+    return () => clearTimeout(timer);
+  }, [isPeeking]);
   // Preload the shared tooltip chunk on idle (or immediately on expand) so
   // stickers stay plain buttons without suspending when first interacted with.
   const [labelsReady, setLabelsReady] = useState(false);
@@ -230,6 +316,12 @@ export const SwagGroup = ({
   );
 
   const coverWidth = cardWithSize.size.width ?? 240;
+  const [backCanvas, setBackCanvas] = useState<HTMLCanvasElement | null>(null);
+  const bagState = useMemo(
+    () => ({ backCanvas, isExpanded, isPeeking, swags: item.swags }),
+    [backCanvas, isExpanded, isPeeking, item.swags]
+  );
+  const peekPoses = useMemo(() => getPeekPoses(item.swags), [item.swags]);
   const swagCount = item.swags.length;
 
   // Desktop-only PBD relaxation + hover ripple load after page idle (or on
@@ -685,24 +777,162 @@ export const SwagGroup = ({
         expandedPositions[index] ??
         getSwagPosition(index, coverWidth, fanConfig, swagLayout);
 
-      // Collapsed position: first 6 peek out around the cover; the rest stack
-      // centered completely behind the opaque cover.
-      const collapsedPos =
-        index < COLLAPSED_VISIBLE_COUNT
-          ? COLLAPSED_POSITIONS[index]
-          : HIDDEN_STACK_ORIGIN;
+      // Packed: inside the bag under its mouth, at the pile's size. A
+      // peeking sticker waits right where its twin in the pile leaves.
+      const peekPose = peekPoses.get(index);
+      const mouth = getBagMouthPose(index);
+      const width = swagLayout.itemSize * BAG_INSIDE_SCALE;
+      const inside = {
+        rotate: peekPose ? peekPose.angle : mouth.angle * 0.4,
+        scale: BAG_INSIDE_SCALE,
+        x: (peekPose ? peekPose.x : mouth.x) - width / 2,
+        y: BAG_INSIDE_TOP,
+      };
+      const placed = {
+        rotate: expanded.rotate,
+        scale: swagLayout.expandedScale,
+        x: expanded.x,
+        y: expanded.y,
+      };
+      const flightOptions = {
+        imageHeight: swagLayout.imageHeight,
+        liftScale: BAG_INSIDE_SCALE * BAG_LIFT_SCALE,
+      };
+
+      let peek: {
+        delay: number;
+        rotate: number;
+        scale: number;
+        x: number;
+        y: number;
+      } | null = null;
+      if (peekPose) {
+        // As big as its twin in the pile, out of the slit above it.
+        const scale = peekPose.height / swagLayout.imageHeight;
+        peek = {
+          delay: peekPose.delay,
+          rotate: peekPose.angle * 0.6,
+          scale,
+          x: peekPose.x - (swagLayout.itemSize * scale) / 2,
+          y: BAG_PEEK_LIP - peekPose.height * peekPose.rise,
+        };
+      }
 
       return {
+        back: getSwagFlight(inside, placed, "in", flightOptions),
         expandedX: expanded.x,
         expandedY: expanded.y,
-        collapsedX: collapsedPos.x,
-        collapsedY: collapsedPos.y,
-        collapsedRotate: collapsedPos.rotate,
         fanRotate: expanded.rotate,
+        inside,
+        out: getSwagFlight(inside, placed, "out", flightOptions),
+        peek,
       };
     },
-    [coverWidth, expandedPositions, fanConfig, swagLayout]
+    [coverWidth, expandedPositions, fanConfig, peekPoses, swagLayout]
   );
+
+  /**
+   * When each sticker sets off, and when it clears the bag's top edge: it
+   * stacks under the bag's front panel while inside, over the bag once out.
+   * Rows well below the fold stay below the viewport instead of pouring
+   * through the visible rows out of the bag.
+   */
+  const getStickerTiming = useCallback(
+    (index: number) => {
+      const col = index % swagLayout.columns;
+      const row = Math.floor(index / swagLayout.columns);
+      const isFarBelowFold = row > SWAG_MAX_VISIBLE_ROW;
+      const openDelay =
+        SWAG_BASE_DELAY_S +
+        Math.min(row, SWAG_MAX_VISIBLE_ROW) * SWAG_OPEN_ROW_STEP_S +
+        col * SWAG_OPEN_COL_STEP_S;
+      const lastRow = Math.floor(
+        Math.max(swagCount - 1, 0) / swagLayout.columns
+      );
+      const maxCloseRow = Math.min(SWAG_MAX_VISIBLE_ROW, lastRow);
+      const reverseRow = Math.max(0, maxCloseRow - row);
+      const reverseCol = Math.max(0, swagLayout.columns - 1 - col);
+      const closeDelay = isFarBelowFold
+        ? 0
+        : reverseRow * SWAG_CLOSE_ROW_STEP_S +
+          reverseCol * SWAG_CLOSE_COL_STEP_S;
+      const { back, out } = isFarBelowFold
+        ? { back: null, out: null }
+        : getSwagOffset(index);
+      return {
+        closeDelay,
+        // Over the mouth, about to drop back in.
+        closeSwap: back
+          ? closeDelay + back.clearUntil * SWAG_IN_S
+          : Number.POSITIVE_INFINITY,
+        isFarBelowFold,
+        openDelay,
+        // Clear above the bag, on its way to its place.
+        openSwap: out ? openDelay + out.clearFrom * SWAG_OUT_S : 0,
+      };
+    },
+    [getSwagOffset, swagCount, swagLayout.columns]
+  );
+
+  // A sticker's stacking order changes partway along its path. Motion jumps
+  // z-index straight to its last keyframe, so it is set here instead, on the
+  // elements, at the moment each sticker clears the bag.
+  const stickerZRef = useRef({
+    isExpanded,
+    toggledAt: Number.NEGATIVE_INFINITY,
+  });
+  const getStickerZ = useCallback(
+    (index: number) => {
+      const { isExpanded: expanded, toggledAt } = stickerZRef.current;
+      const timing = getStickerTiming(index);
+      const elapsed = (performance.now() - toggledAt) / 1000;
+      const isOut = expanded
+        ? elapsed >= timing.openSwap
+        : elapsed < timing.closeSwap;
+      // Inside the bag a sticker stacks under it; out, over it.
+      return isOut ? swagCount * 2 + 1 - index : swagCount - index;
+    },
+    [getStickerTiming, swagCount]
+  );
+  const getStickerZLatest = useRef(getStickerZ);
+  getStickerZLatest.current = getStickerZ;
+  const applyStickerZ = useCallback((element: HTMLElement | null) => {
+    if (element?.dataset.swagIndex) {
+      element.style.zIndex = String(
+        getStickerZLatest.current(Number(element.dataset.swagIndex))
+      );
+    }
+  }, []);
+  useLayoutEffect(() => {
+    if (stickerZRef.current.isExpanded === isExpanded) {
+      return;
+    }
+    stickerZRef.current = { isExpanded, toggledAt: performance.now() };
+    const applyAll = () => {
+      for (const element of itemsContainerRef.current?.querySelectorAll<HTMLElement>(
+        "[data-swag-index]"
+      ) ?? []) {
+        applyStickerZ(element);
+      }
+    };
+    applyAll();
+    const swaps = new Set<number>();
+    for (let index = 0; index < swagCount; index += 1) {
+      const timing = getStickerTiming(index);
+      const swap = isExpanded ? timing.openSwap : timing.closeSwap;
+      if (Number.isFinite(swap) && swap > 0) {
+        swaps.add(swap);
+      }
+    }
+    const timers = [...swaps].map((swap) =>
+      setTimeout(applyAll, swap * 1000 + 1)
+    );
+    return () => {
+      for (const timer of timers) {
+        clearTimeout(timer);
+      }
+    };
+  }, [applyStickerZ, getStickerTiming, isExpanded, swagCount]);
 
   const togglePress = useTogglePress(onToggleExpanded);
   const { isDragging, isDragged, handleMouseDown, currentPosition } =
@@ -765,7 +995,18 @@ export const SwagGroup = ({
         ref={itemsContainerRef}
         transition={isDragging ? TRANSITIONS.none : SPRING_PRESETS.quick}
       >
-        {/* Cover card */}
+        {/* The bag's back above the zip, under the loose stickers */}
+        <canvas
+          aria-hidden
+          className="pointer-events-none absolute top-0 left-0"
+          ref={setBackCanvas}
+          style={{
+            height: (BAG_BACK_STRIP * coverWidth) / BAG_WIDTH,
+            width: coverWidth,
+            zIndex: 0,
+          }}
+        />
+        {/* The bag */}
         <motion.div
           animate={{
             opacity: 1,
@@ -779,107 +1020,58 @@ export const SwagGroup = ({
           initial={false}
           {...togglePress}
           role="button"
+          onPointerLeave={handleBagPointerLeave}
+          onPointerMove={handleBagPointerMove}
           style={{
             pointerEvents: "auto",
-            zIndex: item.swags.length,
+            zIndex: item.swags.length + 1,
           }}
           tabIndex={0}
         >
-          <RenderCard
-            card={cardWithSize}
-            isExpanded={isExpanded}
-            onMeasure={handleCardMeasure}
-          />
+          <SwagBagContext.Provider value={bagState}>
+            <RenderCard
+              card={cardWithSize}
+              isExpanded={isExpanded}
+              onMeasure={handleCardMeasure}
+            />
+          </SwagBagContext.Provider>
         </motion.div>
 
         {/* Swag items in grid: every visible row shares one unified tuck/fan motion from behind the cover */}
         {item.swags.map((swag, index) => {
-          const isHiddenWhenCollapsed = index >= COLLAPSED_VISIBLE_COUNT;
-          if (!(isExpanded || retainExpandedSwags) && isHiddenWhenCollapsed) {
+          const offset = getSwagOffset(index);
+          const isPeekSticker = offset.peek !== null;
+          if (
+            !(
+              isExpanded ||
+              retainExpandedSwags ||
+              (isPeekSticker && (isPeeking || retainPeek))
+            )
+          ) {
             return null;
           }
 
-          const offset = getSwagOffset(index);
-          const col = index % swagLayout.columns;
-          const row = Math.floor(index / swagLayout.columns);
-          // Rows well below the fold stay below the viewport instead of
-          // pouring through the visible rows under the sticky note.
-          const isFarBelowFold = row > SWAG_MAX_VISIBLE_ROW;
-          const openDelay =
-            SWAG_BASE_DELAY_S +
-            Math.min(row, SWAG_MAX_VISIBLE_ROW) * SWAG_OPEN_ROW_STEP_S +
-            col * SWAG_OPEN_COL_STEP_S;
-          const openOpacityDelay = isFarBelowFold
-            ? SWAG_BASE_DELAY_S + SWAG_MAX_VISIBLE_ROW * SWAG_OPEN_ROW_STEP_S
-            : openDelay +
-              SWAG_OPEN_FADE_BASE_S +
-              row * SWAG_OPEN_FADE_ROW_STEP_S;
-          const lastRow = Math.floor(
-            Math.max(item.swags.length - 1, 0) / swagLayout.columns
-          );
-          const maxCloseRow = Math.min(SWAG_MAX_VISIBLE_ROW, lastRow);
-          const reverseRow = Math.max(0, maxCloseRow - row);
-          const reverseCol = Math.max(0, swagLayout.columns - 1 - col);
-          const closeDelay = isFarBelowFold
-            ? 0
-            : reverseRow * SWAG_CLOSE_ROW_STEP_S +
-              reverseCol * SWAG_CLOSE_COL_STEP_S;
+          const { closeDelay, isFarBelowFold, openDelay } =
+            getStickerTiming(index);
+          const insideScale = BAG_INSIDE_SCALE;
+          const insidePose = {
+            opacity: 0,
+            rotate: offset.inside.rotate,
+            scale: insideScale,
+            x: offset.inside.x,
+            y: offset.inside.y,
+          };
 
-          const openInitial = (() => {
-            if (!(isExpanded && isHiddenWhenCollapsed)) {
-              return false as const;
-            }
-            if (isFarBelowFold) {
-              return {
-                opacity: 0,
-                rotate: offset.fanRotate,
-                scale: swagLayout.expandedScale * 0.92,
-                x: offset.expandedX,
-                y: offset.expandedY,
-              };
-            }
-            return {
-              opacity: 0,
-              rotate: offset.collapsedRotate,
-              scale: 0.6,
-              x: offset.collapsedX,
-              y: offset.collapsedY,
-            };
-          })();
-
-          const closePose = isFarBelowFold
-            ? {
-                rotate: offset.fanRotate,
-                scale: swagLayout.expandedScale * 0.9,
-                x: offset.expandedX,
-                y: offset.expandedY,
-              }
-            : {
-                rotate: offset.collapsedRotate,
-                scale: 0.6,
-                x: offset.collapsedX,
-                y: offset.collapsedY,
-              };
-
-          const closeTransition = isFarBelowFold
-            ? {
-                opacity: { duration: 0.14, ease: "easeOut" as const },
-                scale: { duration: 0.14, ease: "easeOut" as const },
-                x: { duration: 0.14, ease: "easeOut" as const },
-                y: { duration: 0.14, ease: "easeOut" as const },
-                rotate: { duration: 0.14, ease: "easeOut" as const },
-              }
-            : {
-                opacity: {
-                  duration: 0.08,
-                  ease: "easeOut" as const,
-                  delay: closeDelay + SWAG_HIDDEN_FADE_DELAY_S,
-                },
-                scale: { ...SWAG_CLOSE_MOVE, delay: closeDelay },
-                x: { ...SWAG_CLOSE_MOVE, delay: closeDelay },
-                y: { ...SWAG_CLOSE_MOVE, delay: closeDelay },
-                rotate: { ...SWAG_CLOSE_MOVE, delay: closeDelay },
-              };
+          const initial =
+            isExpanded && isFarBelowFold
+              ? {
+                  opacity: 0,
+                  rotate: offset.fanRotate,
+                  scale: swagLayout.expandedScale * 0.92,
+                  x: offset.expandedX,
+                  y: offset.expandedY,
+                }
+              : insidePose;
 
           const ripple = hoverRipples?.get(index);
           const expandedX = offset.expandedX + (ripple?.dx ?? 0);
@@ -887,27 +1079,104 @@ export const SwagGroup = ({
           const expandedRotate = offset.fanRotate + (ripple?.dRotate ?? 0);
           const enableHoverRipple = isExpanded && isOpenSettled && isDesktop;
 
-          const openTransition = isOpenSettled
-            ? {
-                opacity: TRANSITIONS.opacity,
-                scale: SWAG_RIPPLE_MOVE,
-                x: SWAG_RIPPLE_MOVE,
-                y: SWAG_RIPPLE_MOVE,
-                rotate: SWAG_RIPPLE_MOVE,
-              }
-            : {
-                opacity: isHiddenWhenCollapsed
-                  ? {
+          let animate: TargetAndTransition;
+          if (isExpanded && (isOpenSettled || isFarBelowFold)) {
+            animate = {
+              opacity: 1,
+              rotate: expandedRotate,
+              scale: swagLayout.expandedScale,
+              x: expandedX,
+              y: expandedY,
+              transition: isOpenSettled
+                ? {
+                    opacity: TRANSITIONS.opacity,
+                    scale: SWAG_RIPPLE_MOVE,
+                    x: SWAG_RIPPLE_MOVE,
+                    y: SWAG_RIPPLE_MOVE,
+                    rotate: SWAG_RIPPLE_MOVE,
+                  }
+                : {
+                    ...SWAG_OPEN_MOVE,
+                    delay: openDelay,
+                    opacity: {
                       duration: 0.2,
-                      ease: "easeOut" as const,
-                      delay: openOpacityDelay,
-                    }
-                  : TRANSITIONS.opacity,
-                scale: { ...SWAG_OPEN_MOVE, delay: openDelay },
-                x: { ...SWAG_OPEN_MOVE, delay: openDelay },
-                y: { ...SWAG_OPEN_MOVE, delay: openDelay },
-                rotate: { ...SWAG_OPEN_MOVE, delay: openDelay },
-              };
+                      ease: "easeOut",
+                      delay:
+                        SWAG_BASE_DELAY_S +
+                        SWAG_MAX_VISIBLE_ROW * SWAG_OPEN_ROW_STEP_S,
+                    },
+                  },
+            };
+          } else if (isExpanded) {
+            // Up through the zip and over the top in one arc to its place.
+            const { out } = offset;
+            animate = {
+              opacity: 1,
+              rotate: [null, ...out.rotate.slice(1)],
+              scale: [null, ...out.scale.slice(1)],
+              x: [null, ...out.x.slice(1)],
+              y: [null, ...out.y.slice(1)],
+              transition: {
+                delay: openDelay,
+                duration: SWAG_OUT_S,
+                ease: "linear",
+                times: out.times,
+                opacity: { delay: openDelay, duration: 0.01 },
+              },
+            };
+          } else if (isPeekSticker && isPeeking && offset.peek) {
+            animate = {
+              opacity: 1,
+              rotate: offset.peek.rotate,
+              scale: offset.peek.scale,
+              x: offset.peek.x,
+              y: offset.peek.y,
+              transition: {
+                ...SWAG_PEEK_MOVE,
+                delay: offset.peek.delay,
+                opacity: { delay: offset.peek.delay, duration: 0.01 },
+              },
+            };
+          } else if (retainExpandedSwags && isFarBelowFold) {
+            animate = {
+              opacity: 0,
+              rotate: offset.fanRotate,
+              scale: swagLayout.expandedScale * 0.9,
+              x: offset.expandedX,
+              y: offset.expandedY,
+              transition: { duration: 0.14, ease: "easeOut" },
+            };
+          } else if (retainExpandedSwags) {
+            // Back along its arc and down through the zip out of sight.
+            const { back } = offset;
+            animate = {
+              opacity: [1, 1, 0],
+              rotate: [null, ...back.rotate.slice(1)],
+              scale: [null, ...back.scale.slice(1)],
+              x: [null, ...back.x.slice(1)],
+              y: [null, ...back.y.slice(1)],
+              transition: {
+                delay: closeDelay,
+                duration: SWAG_IN_S,
+                ease: "linear",
+                times: back.times,
+                opacity: {
+                  delay: closeDelay,
+                  duration: SWAG_IN_S,
+                  times: [0, 0.97, 1],
+                },
+              },
+            };
+          } else {
+            // A peek slides back into the bag.
+            animate = {
+              ...insidePose,
+              transition: {
+                ...SWAG_PEEK_MOVE,
+                opacity: { delay: 0.3, duration: 0.01 },
+              },
+            };
+          }
 
           const shouldMountSprite =
             !isFarBelowFold ||
@@ -916,20 +1185,15 @@ export const SwagGroup = ({
 
           return (
             <motion.div
-              animate={{
-                opacity: isExpanded || !isHiddenWhenCollapsed ? 1 : 0,
-                scale: isExpanded ? swagLayout.expandedScale : closePose.scale,
-                x: isExpanded ? expandedX : closePose.x,
-                y: isExpanded ? expandedY : closePose.y,
-                rotate: isExpanded ? expandedRotate : closePose.rotate,
-              }}
+              animate={animate}
               className="absolute top-0 left-0 origin-top-left will-change-transform"
               data-lamp-custom-shadow=""
               data-lamp-shadow={LAMP_LIFT.swag}
               data-swag-below-fold={isFarBelowFold ? "" : undefined}
               data-swag-index={index}
-              initial={openInitial}
+              initial={initial}
               key={swag.src}
+              ref={applyStickerZ}
               onPointerEnter={
                 enableHoverRipple ? handleSwagPointerEnter : undefined
               }
@@ -938,11 +1202,9 @@ export const SwagGroup = ({
               }
               style={{
                 width: swagLayout.itemSize,
-                zIndex: item.swags.length - index - 1,
                 pointerEvents: isExpanded ? "auto" : "none",
               }}
               transformTemplate={KEEP_TRANSFORM_ON_MAIN_THREAD}
-              transition={isExpanded ? openTransition : closeTransition}
             >
               {shouldMountSprite ? <LampSprite outline="image" /> : null}
               <SwagImageButton

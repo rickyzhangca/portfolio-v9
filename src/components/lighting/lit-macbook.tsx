@@ -101,23 +101,19 @@ export const LitMacbook = ({
       }
     };
 
-    // Default MacBook lid aspect ratio (1318 x 908) before the bitmap finishes loading.
-    let lidAspect = 1318 / 908;
-
     const unregisterCaster = registerDeskCaster(container, () => {
       const width = container.offsetWidth;
       const height = container.offsetHeight;
       if (!(width && height)) {
         return null;
       }
-      // Match object-contain exactly so the desk shadow never overhangs the lid.
-      const lidWidth = Math.min(width, height * lidAspect);
-      const lidHeight = lidWidth / lidAspect;
+      // The lid fills the card (object-fill), whose size follows the real
+      // laptop's 30.41 x 21.5 cm lid, so the shadow box is the card itself.
       return {
         bottomZ: 0,
         depth: 1.15,
-        insetX: (width - lidWidth) / 2,
-        insetY: (height - lidHeight) / 2,
+        insetX: 0,
+        insetY: 0,
         // Keep the laptop's own silhouette shadow across rest, focus and shrink
         // so unfocusing never drops or pops across the DOF backdrop handoff.
         planeOwned: false,
@@ -132,10 +128,6 @@ export const LitMacbook = ({
       attach: async (signal) => {
         const { createMacbookRenderer } = await import("./macbook-renderer");
         const created = await createMacbookRenderer(canvas, images, signal);
-        const [firstSize] = created.sizes;
-        if (firstSize && firstSize.height > 0) {
-          lidAspect = firstSize.width / firstSize.height;
-        }
         created.lost.then((info) => {
           if (!signal.aborted) {
             console.warn("MacBook lighting lost its GPU device", info);
@@ -148,22 +140,15 @@ export const LitMacbook = ({
         renderer,
         { height, intensity, light, pixelScale, rig, shadows, width }
       ) => {
-        const [lidSize] = renderer.sizes;
-        if (!lidSize) {
-          return;
-        }
-        // The lid image is drawn with object-contain, like the DOM image.
-        const fit = Math.min(width / lidSize.width, height / lidSize.height);
-        const lidWidth = lidSize.width * fit;
-        const lidHeight = lidSize.height * fit;
+        // The lid image fills the card, like the DOM image (object-fill).
         const quads: LitQuad[] = [
           {
-            height: lidHeight,
+            height,
             lift: lidLift,
             pad: LID_PAD,
-            width: lidWidth,
-            x: CANVAS_MARGIN + (width - lidWidth) / 2,
-            y: CANVAS_MARGIN + (height - lidHeight) / 2,
+            width,
+            x: CANVAS_MARGIN,
+            y: CANVAS_MARGIN,
           },
           ...stickers.map((sticker, index) => ({
             height: sticker.height,

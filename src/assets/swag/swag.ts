@@ -1,4 +1,5 @@
 import { shuffle } from "fast-shuffle";
+import type { SwagItem } from "@/types/canvas";
 import swag1 from "./1.webp";
 import swag2 from "./2.webp";
 import swag3 from "./3.webp";
@@ -102,14 +103,25 @@ import swag100 from "./100.webp";
 import swag101 from "./101.webp";
 import swag102 from "./102.webp";
 
-const swags: { src: string; label: string; caption?: string }[] = [
+/**
+ * `isTextFree` whitelists stickers that may show through the bag's window:
+ * pictures with no words, or only small ones under a big mark, so the
+ * packed pile reads as a jumble of shapes rather than competing text.
+ * Absent means not allowed. Screened by a vision model and checked by eye;
+ * left out are tote bags (no sticker), and second copies of one design
+ * (two Notion cubes, two W marks, two of the purple character), since the
+ * window never repeats a sticker.
+ */
+const swags: SwagItem[] = [
   {
     src: swag1,
+    isTextFree: true,
     label: "Crafting Design's AI Moment",
     caption: "DesignX x Intuit",
   },
   {
     src: swag2,
+    isTextFree: true,
     label: "Crafting Design's AI Moment",
     caption: "DesignX x Intuit",
   },
@@ -140,36 +152,43 @@ const swags: { src: string; label: string; caption?: string }[] = [
   },
   {
     src: swag8,
+    isTextFree: true,
     label: "Framer Meetup - Toronto",
     caption: "Framer",
   },
   {
     src: swag9,
+    isTextFree: true,
     label: "Framer Meetup - Toronto",
     caption: "Framer",
   },
   {
     src: swag10,
+    isTextFree: true,
     label: "Framer Meetup - Toronto",
     caption: "Framer",
   },
   {
     src: swag11,
+    isTextFree: true,
     label: "Notion Toronto Community Meetup Aug 2024",
     caption: "Notion",
   },
   {
     src: swag12,
+    isTextFree: true,
     label: "Notion Toronto Community Meetup Aug 2024",
     caption: "Notion",
   },
   {
     src: swag13,
+    isTextFree: true,
     label: "Notion Toronto Community Meetup Aug 2024",
     caption: "Notion",
   },
   {
     src: swag14,
+    isTextFree: true,
     label: "Notion Toronto Community Meetup Aug 2024",
     caption: "Notion",
   },
@@ -185,6 +204,7 @@ const swags: { src: string; label: string; caption?: string }[] = [
   },
   {
     src: swag17,
+    isTextFree: true,
     label: "Notion Toronto Community Meetup Aug 2024",
     caption: "Notion",
   },
@@ -195,21 +215,25 @@ const swags: { src: string; label: string; caption?: string }[] = [
   },
   {
     src: swag19,
+    isTextFree: true,
     label: "Wealthsimple office",
     caption: "Wealthsimple",
   },
   {
     src: swag20,
+    isTextFree: true,
     label: "Wealthsimple office",
     caption: "Wealthsimple",
   },
   {
     src: swag21,
+    isTextFree: true,
     label: "Designing for Fintech",
     caption: "DesignX x Intuit",
   },
   {
     src: swag22,
+    isTextFree: true,
     label: "Wealthsimple office",
     caption: "Wealthsimple",
   },
@@ -220,6 +244,7 @@ const swags: { src: string; label: string; caption?: string }[] = [
   },
   {
     src: swag24,
+    isTextFree: true,
     label: "Wealthsimple office",
     caption: "Wealthsimple",
   },
@@ -245,6 +270,7 @@ const swags: { src: string; label: string; caption?: string }[] = [
   },
   {
     src: swag29,
+    isTextFree: true,
     label: "React Toronto <> Supabase LW14 @ TempoLabs",
     caption: "Supabase",
   },
@@ -265,11 +291,13 @@ const swags: { src: string; label: string; caption?: string }[] = [
   },
   {
     src: swag33,
+    isTextFree: true,
     label: "Mintlify office",
     caption: "Mintlify",
   },
   {
     src: swag34,
+    isTextFree: true,
     label: "RBC Amphacks 2019",
     caption: "RBC Amplify",
   },
@@ -295,16 +323,19 @@ const swags: { src: string; label: string; caption?: string }[] = [
   },
   {
     src: swag39,
+    isTextFree: true,
     label: "Mintlify office",
     caption: "Mintlify",
   },
   {
     src: swag40,
+    isTextFree: true,
     label: "Google Mountain View campus",
     caption: "Google",
   },
   {
     src: swag41,
+    isTextFree: true,
     label: "Founder Mode Live: AI Startups & Scaling Lessons",
     caption: "Sentry",
   },
@@ -315,6 +346,7 @@ const swags: { src: string; label: string; caption?: string }[] = [
   },
   {
     src: swag43,
+    isTextFree: true,
     label: "Founder Mode Live: AI Startups & Scaling Lessons",
     caption: "Sentry",
   },
@@ -430,6 +462,7 @@ const swags: { src: string; label: string; caption?: string }[] = [
   },
   {
     src: swag66,
+    isTextFree: true,
     label: "Hack the North 2019",
     caption: "Hack the North",
   },
@@ -440,11 +473,13 @@ const swags: { src: string; label: string; caption?: string }[] = [
   },
   {
     src: swag68,
+    isTextFree: true,
     label: "Hack the North 2019",
     caption: "Hack the North",
   },
   {
     src: swag69,
+    isTextFree: true,
     label: "Spark - UW/UX & UXL Design Conference",
     caption: "UW/UX x UXL",
   },
@@ -470,6 +505,7 @@ const swags: { src: string; label: string; caption?: string }[] = [
   },
   {
     src: swag74,
+    isTextFree: true,
     label: "Mosaic office",
     caption: "Mosaic",
   },
@@ -530,6 +566,7 @@ const swags: { src: string; label: string; caption?: string }[] = [
   },
   {
     src: swag86,
+    isTextFree: true,
     label: "Hack the North 2019",
     caption: "Hack the North",
   },
@@ -545,6 +582,7 @@ const swags: { src: string; label: string; caption?: string }[] = [
   },
   {
     src: swag89,
+    isTextFree: true,
     label: "Founder Mode Live: AI Startups & Scaling Lessons",
     caption: "Rootly",
   },
@@ -575,6 +613,7 @@ const swags: { src: string; label: string; caption?: string }[] = [
   },
   {
     src: swag95,
+    isTextFree: true,
     label: "Figma Make-a-Thon",
     caption: "Figma @ Waterloo",
   },

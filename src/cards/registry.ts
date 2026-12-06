@@ -184,8 +184,8 @@ export interface ProfilePicCardContent {
 }
 
 export interface SwagCoverCardContent {
-  color?: "yellow" | "pink" | "blue" | "green" | "orange";
-  content: string; // "My Swag Collection"
+  /** Printed on the bag, e.g. "My swag collection". */
+  content: string;
 }
 
 export interface MacbookSticker {

@@ -14,6 +14,12 @@ import {
 import type { MacbookCardContent } from "@/cards/registry";
 import { deskLampAtom } from "@/context/atoms";
 import { fitSpan } from "@/lib/fit-span";
+import {
+  APPLE_LOGO_CENTER,
+  APPLE_LOGO_HEIGHT_RATIO,
+  APPLE_LOGO_PATH,
+  APPLE_LOGO_VIEWBOX,
+} from "@/lib/macbook-logo";
 import { tw } from "@/lib/utils";
 import macbookImage from "@/assets/macbook/macbook.webp";
 
@@ -43,6 +49,13 @@ const TOOLTIP_EDGE_MARGIN = 16;
 /** Subtle foreground parallax (px) while focused so the lifted lid reads in 3D. */
 const FOCUS_PARALLAX_PX = 7;
 const FOCUS_PARALLAX_RATE = 10;
+
+const APPLE_LOGO_STYLE = {
+  aspectRatio: `${APPLE_LOGO_VIEWBOX.width} / ${APPLE_LOGO_VIEWBOX.height}`,
+  height: `${APPLE_LOGO_HEIGHT_RATIO * 100}%`,
+  left: `${APPLE_LOGO_CENTER.x * 100}%`,
+  top: `${APPLE_LOGO_CENTER.y * 100}%`,
+} as const;
 
 const MacbookCardComponent = ({
   content,
@@ -302,7 +315,7 @@ const MacbookCardComponent = ({
       <img
         alt="MacBook"
         className={tw(
-          "pointer-events-none h-full w-full object-contain transition-[filter] duration-300",
+          "pointer-events-none h-full w-full object-fill transition-[filter] duration-300",
           isFocused &&
             !isLampOn &&
             "drop-shadow-[0_28px_42px_rgba(0,0,0,0.22)]",
@@ -310,6 +323,25 @@ const MacbookCardComponent = ({
         )}
         src={macbookImage}
       />
+
+      {/* Apple logo, a vector so it stays sharp when focused */}
+      <svg
+        aria-hidden="true"
+        className={tw(
+          "pointer-events-none absolute -translate-x-1/2 -translate-y-1/2",
+          isDomHidden && "opacity-0"
+        )}
+        style={APPLE_LOGO_STYLE}
+        viewBox={`0 0 ${APPLE_LOGO_VIEWBOX.width} ${APPLE_LOGO_VIEWBOX.height}`}
+      >
+        <defs>
+          <linearGradient id="macbook-logo-fill" x1="0" x2="1" y1="1" y2="0">
+            <stop offset="0" stopColor="#efece5" />
+            <stop offset="1" stopColor="#d8d3c8" />
+          </linearGradient>
+        </defs>
+        <path d={APPLE_LOGO_PATH} fill="url(#macbook-logo-fill)" />
+      </svg>
 
       {/* Stickers layer */}
       {content.stickers.map((sticker) => (

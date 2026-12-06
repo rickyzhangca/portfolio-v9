@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { deskLampAtom } from "@/context/atoms";
 import { createMockSwagStack } from "@/test-utils/test-helpers";
-import { SwagGroup } from "./swag-group";
+import { SWAG_RETURN_MS, SwagGroup } from "./swag-group";
 
 const item = {
   ...createMockSwagStack("swag", 10, 20),
@@ -19,6 +19,8 @@ const item = {
     src: `/swag-${i}.webp`,
     label: `Swag ${i}`,
     caption: `Caption ${i}`,
+    // Every other one lies in the window's pile.
+    isTextFree: i % 2 === 0,
   })),
 };
 const props = () => ({
@@ -45,12 +47,13 @@ const Providers = ({ children }: { children: React.ReactNode }) => (
 );
 
 describe("SwagGroup", () => {
-  it("limits collapsed previews to six and exposes all items on expansion", () => {
+  it("keeps packed stickers in the bag and exposes all items on expansion", () => {
     const actions = props();
     const { rerender } = render(<SwagGroup {...actions} isExpanded={false} />, {
       wrapper: Providers,
     });
-    expect(screen.getAllByRole("img")).toHaveLength(6);
+    // The bag draws the packed pile itself; no sticker buttons are mounted.
+    expect(screen.queryAllByRole("img")).toHaveLength(0);
     const cover = screen.getByRole("button", {
       name: "Toggle swag collection",
     });
@@ -71,9 +74,33 @@ describe("SwagGroup", () => {
     // Items remain mounted briefly to glide back in, then unmount after SWAG_RETURN_MS.
     expect(screen.getAllByRole("img")).toHaveLength(12);
     act(() => {
-      vi.advanceTimersByTime(650);
+      vi.advanceTimersByTime(SWAG_RETURN_MS + 50);
     });
-    expect(screen.getAllByRole("img")).toHaveLength(6);
+    expect(screen.queryAllByRole("img")).toHaveLength(0);
+  });
+
+  it("slides the top of the pile out of the parted zip while a mouse hovers the bag", () => {
+    render(<SwagGroup {...props()} isExpanded={false} />, {
+      wrapper: Providers,
+    });
+    const cover = screen.getByRole("button", {
+      name: "Toggle swag collection",
+    });
+    expect(screen.queryAllByRole("img")).toHaveLength(0);
+    // Not while the pointer that toggled is still there.
+    act(() => {
+      vi.advanceTimersByTime(800);
+    });
+    fireEvent.pointerMove(cover, { pointerType: "mouse" });
+    // The pile's topmost three: the last text-free stickers.
+    expect(
+      screen.getAllByRole("img").map((image) => image.getAttribute("src"))
+    ).toEqual(["/swag-6.webp", "/swag-8.webp", "/swag-10.webp"]);
+    fireEvent.pointerLeave(cover, { pointerType: "mouse" });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(screen.queryAllByRole("img")).toHaveLength(0);
   });
 
   it("renders swag before the tooltip module loads, then upgrades it", async () => {
@@ -91,20 +118,19 @@ describe("SwagGroup", () => {
     expect(screen.getAllByRole("img")).toHaveLength(12);
   });
 
-  it("upgrades collapsed swag to labels only after the page goes idle", async () => {
+  it("preloads labels once the page goes idle, so stickers pour out labelled", async () => {
     vi.useRealTimers();
-    render(<SwagGroup {...props()} isExpanded={false} />, {
+    const actions = props();
+    const { rerender } = render(<SwagGroup {...actions} isExpanded={false} />, {
       wrapper: Providers,
     });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1100));
+    });
+    rerender(<SwagGroup {...actions} isExpanded={true} />);
     expect(
       document.querySelectorAll('[data-slot="tooltip-trigger"]')
-    ).toHaveLength(0);
-    await waitFor(() =>
-      expect(
-        document.querySelectorAll('[data-slot="tooltip-trigger"]')
-      ).toHaveLength(6)
-    );
-    expect(screen.getAllByRole("img")).toHaveLength(6);
+    ).toHaveLength(12);
   });
 
   it("handles cover click, cancellation and dragging independently", () => {
