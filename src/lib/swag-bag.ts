@@ -126,12 +126,7 @@ const ZIP_CLOSE_HOLD_S = 1.05;
 const REST_FILM_DELTA = 0.002;
 const REST_SPEED = 0.8;
 
-export type BagStickerPhase =
-  | "entering"
-  | "in"
-  | "leaving"
-  | "out"
-  | "peeking";
+export type BagStickerPhase = "entering" | "in" | "leaving" | "out" | "peeking";
 
 /**
  * Hovering the closed bag teases the top few stickers of the pile out of
@@ -275,11 +270,7 @@ export const getBagPeekers = (count: number) => {
 
 /** Where a peeking sticker crosses the zip, kept clear of the seals. */
 const peekCrossingX = (x: number, halfWidth: number) =>
-  clamp(
-    x,
-    BAG_POCKET.left + halfWidth + 6,
-    BAG_POCKET.right - halfWidth - 6
-  );
+  clamp(x, BAG_POCKET.left + halfWidth + 6, BAG_POCKET.right - halfWidth - 6);
 
 /**
  * When the `slot`th peeking sticker of a pile of `count` reaches the zip
@@ -295,7 +286,8 @@ export const getBagPeekTiming = (count: number, slot: number) => {
   const rise = Math.max(0, pile.y - pile.height / 2 - BAG_POCKET.top);
   return {
     angle: pile.angle,
-    delay: slot * BAG_PEEK_STAGGER_S + Math.sqrt((2 * rise) / PEEK_ACCELERATION),
+    delay:
+      slot * BAG_PEEK_STAGGER_S + Math.sqrt((2 * rise) / PEEK_ACCELERATION),
     height: pile.height,
     x: peekCrossingX(pile.x, pile.height * 0.6),
   };
@@ -678,12 +670,11 @@ export const createBagSimulation = (
     }
     const before = sticker.x + sticker.y + sticker.angle * 40;
     if (sticker.phase === "leaving" || sticker.phase === "peeking") {
-      const isPeeking = sticker.phase === "peeking";
-      sticker.vy -=
-        (isPeeking ? PEEK_ACCELERATION : LEAVE_ACCELERATION) * dt;
+      const isPeek = sticker.phase === "peeking";
+      sticker.vy -= (isPeek ? PEEK_ACCELERATION : LEAVE_ACCELERATION) * dt;
       // Out through the zip: peeking ones straight up, where their twins
       // rise; poured ones toward the middle.
-      const toward = isPeeking
+      const toward = isPeek
         ? peekCrossingX(sticker.home.x, sticker.halfHeight * 1.2)
         : BAG_WIDTH / 2;
       sticker.vx += (toward - sticker.x) * 6 * dt;

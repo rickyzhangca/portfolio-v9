@@ -89,8 +89,12 @@ const vec3 FOIL_F0 = vec3(0.80, 0.815, 0.835);
 /** The metallised inside of the back panel, seen through the window. */
 const vec3 BACK_ALBEDO = vec3(0.50, 0.51, 0.53);
 const float FILM_F0 = 0.04;
-/** The key's specular share: a desk lamp's hotspot, not a white-out. */
-const float KEY_SPECULAR = 0.12;
+/**
+ * The key's specular share: a desk lamp's sheen on satin, not a white-out.
+ * What is left is compressed (soften) so a lamp right overhead glows
+ * rather than glares.
+ */
+const float KEY_SPECULAR = 0.075;
 /** Rotated-grid supersampling offsets, in pixels. */
 const vec2 RGSS[4] = vec2[4](
   vec2(0.125, 0.375), vec2(0.375, -0.125),
@@ -105,8 +109,18 @@ const float KNURL_PITCH = 0.8;
 const float KNURL_TILT = 0.12;
 /** How strongly the baked folds show. */
 const float FOLD_GAIN = 1.6;
-/** How far down the film follows a parting front track (px). */
-const float LIP_REACH = 14.0;
+/**
+ * The front panel is a stiff laminate: a parting zip tips its whole upper
+ * part down and toward the viewer, bending from about this far below the
+ * zip (px), and lifts its lip this much per px of drop.
+ */
+const float LIP_REACH = 150.0;
+const float LIP_LIFT = 2.4;
+/**
+ * The room's window: a softbox fixed high to the upper left. It stays put
+ * whatever the lamp does; the lamp itself is the key.
+ */
+const vec3 SOFTBOX = vec3(-0.29, -0.38, 0.878);
 
 // ---------------------------------------------------------------- shapes
 
@@ -210,7 +224,10 @@ float splitY(float x) {
 
 /** How much of the front track's drop the film at material y follows. */
 float follow(float y) {
-  return exp(-max(y - zipMid(), 0.0) / LIP_REACH);
+  // A cantilever's deflection: all of it at the lip, none (and flat) where
+  // the panel bends from.
+  float s = 1.0 - clamp((y - zipMid()) / LIP_REACH, 0.0, 1.0);
+  return s * s * (3.0 - s) * 0.5;
 }
 
 /**
@@ -345,7 +362,7 @@ float macroHeight(vec2 p) {
 
   if (isFront && drop > 0.0) {
     // The parted front lifts toward the viewer, most at its lip.
-    h += drop * 0.4 * follow(m.y) * across;
+    h += drop * LIP_LIFT * follow(m.y) * across;
   }
 
   // A pressing fingertip: the simulation dents the film; this rounds it.
@@ -395,31 +412,36 @@ float smith(float nDotV, float nDotL, float alpha) {
   return (nDotV / (nDotV * (1.0 - k) + k)) * (nDotL / (nDotL * (1.0 - k) + k));
 }
 
-vec2 keyDirection() {
-  vec2 d = uKeyPos.xy - uSize * 0.5;
+/**
+ * Toward the key light from the bag, in 3D. Its azimuth alone flipped
+ * round whenever the light passed over the bag's middle; the 3D direction
+ * swings smoothly through overhead.
+ */
+vec3 keyDirection() {
+  vec3 d = uKeyPos - vec3(uSize * 0.5, 0.0);
   float len = length(d);
-  return len > 1e-3 ? d / len : vec2(-0.6, -0.8);
+  return len > 1e-3 ? d / len : vec3(0.0, 0.0, 1.0);
 }
 
+/**
+ * The room the foil reflects: dark walls brighter on the key's side, a
+ * dim ceiling, the window's softbox fixed overhead to the upper left and a
+ * cool strip low on the far side. The key light is shaded on its own.
+ */
 vec3 environment(vec3 r, float roughness) {
-  vec2 key = keyDirection();
+  vec3 key = keyDirection();
   float w = 0.03 + roughness * 0.5;
-  vec2 azimuth = r.xy / max(length(r.xy), 1e-4);
-  float toward = dot(azimuth, key);
-  vec2 offset = r.xy - key * 0.28;
-  vec2 across = vec2(-key.y, key.x);
-  vec2 box = vec2(abs(dot(offset, key)), abs(dot(offset, across)));
-  float softbox = (1.0 - smoothstep(0.09 - w * 0.3, 0.13 + w, box.x)) *
-    (1.0 - smoothstep(0.3 - w * 0.3, 0.4 + w, box.y));
+  float toward = dot(r, key);
+  float window = smoothstep(0.955 - w * 0.25, 0.99, dot(r, SOFTBOX));
   float ceiling = smoothstep(0.35 - w, 0.92, r.z);
   // The walls are never black: a tilted ridge still finds some of the room.
   vec3 room = vec3(0.07, 0.074, 0.08) + vec3(0.11) * sq(0.5 + 0.5 * toward);
-  vec3 overhead = mix(vec3(0.2, 0.202, 0.21), vec3(0.44, 0.44, 0.45),
-    clamp(0.5 + dot(r.xy, key) * 1.6, 0.0, 1.0));
+  vec3 overhead = mix(vec3(0.2, 0.202, 0.21), vec3(0.42, 0.42, 0.43),
+    clamp(0.5 + toward * 0.8, 0.0, 1.0));
   vec3 color = mix(room, overhead, ceiling);
-  color += vec3(1.0, 0.99, 0.97) * softbox * 1.1;
-  float strip = smoothstep(0.4, 0.75 + w, -toward) * smoothstep(0.1, 0.45, 1.0 - r.z);
-  color += vec3(0.46, 0.52, 0.62) * strip * 0.6;
+  color += vec3(1.0, 0.99, 0.97) * window * 0.75;
+  float strip = smoothstep(0.3, 0.7 + w, -toward) * smoothstep(0.1, 0.45, 1.0 - r.z);
+  color += vec3(0.46, 0.52, 0.62) * strip * 0.5;
   return color * uEnv * uEnvTint;
 }
 
@@ -448,6 +470,11 @@ vec3 keySpecular(vec3 n, vec3 l, float alpha, vec3 f0) {
   float spec = ggx(max(dot(n, h), 0.0), alpha) * smith(nDotV, nDotL, alpha) /
     (4.0 * nDotV * nDotL + 1e-4);
   return PI * spec * fresnel * nDotL * uKeyColor;
+}
+
+/** A highlight's top end, rolled off: bright, never blinding. */
+vec3 soften(vec3 c) {
+  return c / (1.0 + c * 0.6);
 }
 
 vec3 toLinear(vec3 c) {
@@ -490,9 +517,11 @@ vec3 underFilm(vec2 p, vec2 filmP, float film, vec3 l, vec3 ambient) {
     gnoise(q + vec2(11.3, 4.1 + e)) - f0) / e * 0.22;
   vec3 bn = normalize(vec3(fold, 1.0));
   vec3 br = reflect(-VIEW, bn);
-  vec3 back = BACK_ALBEDO * 0.25 * (key + inside) +
-    FOIL_F0 * roughEnvironment(br, 0.55) * (0.35 + 0.65 * lit) * roomIn +
-    keySpecular(bn, l, 0.35, FOIL_F0) * KEY_SPECULAR * lit;
+  // Inside the bag it is a dull mirror in the front's shade: an empty bag
+  // under the lamp glowed white.
+  vec3 back = BACK_ALBEDO * 0.2 * (key + inside) +
+    FOIL_F0 * roughEnvironment(br, 0.62) * (0.25 + 0.4 * lit) * roomIn +
+    soften(keySpecular(bn, l, 0.45, FOIL_F0) * KEY_SPECULAR * 0.6) * lit;
   if (texel.a < 1e-3) {
     return back;
   }
@@ -563,8 +592,8 @@ void main() {
   // crisp without crawling; what it cannot resolve becomes roughness.
   float knurl = knurlMask(m);
   float resolved = embossResolved(knurl);
-  float roughness = mix(0.5, 0.36, resolved);
-  float alpha = mix(0.48, 0.36, resolved);
+  float roughness = mix(0.56, 0.46, resolved);
+  float alpha = mix(0.58, 0.48, resolved);
   vec3 foil = vec3(0.0);
   vec3 mn = n;
   for (int i = 0; i < 4; i++) {
@@ -575,7 +604,7 @@ void main() {
     float sDotV = max(sn.z, 1e-3);
     vec3 fresnelF = FOIL_F0 + (1.0 - FOIL_F0) * pow(1.0 - sDotV, 5.0);
     foil += fresnelF * environment(sr, roughness) +
-      keySpecular(sn, l, alpha, FOIL_F0) * KEY_SPECULAR;
+      soften(keySpecular(sn, l, alpha, FOIL_F0) * KEY_SPECULAR);
     if (i == 0) {
       mn = sn;
     }
@@ -602,7 +631,7 @@ void main() {
     float fresnel = FILM_F0 + (1.0 - FILM_F0) * pow(1.0 - nDotV, 5.0);
     vec3 clear = underFilm(p, m, film, l, ambient) * (1.0 - fresnel) +
       fresnel * environment(r, 0.05) +
-      keySpecular(n, l, 0.07, vec3(FILM_F0)) * 0.22 +
+      soften(keySpecular(n, l, 0.045, vec3(FILM_F0)) * 0.04) +
       0.012 * (ambient + uKeyColor * 0.25);
     color = mix(foil, clear, inWindow);
   }

@@ -343,6 +343,10 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     // mode, evaluates StudioRig Linear-HDR + 45° softbox reflection + understated
     // optical cut-edge glint on the horizon-facing photo border.
     let n = normalize(vec3f(-curl.yz, 1.0));
+    // At night the curl's tilt is left out of the studio light: a lifted
+    // corner turned toward the softbox and horizon and glowed as a broad
+    // patch on dark stock. Its lift still reads through its desk shadow.
+    let nightN = vec3f(0.0, 0.0, 1.0);
     var lampGloss = vec3f(0.0);
     if (nocturne < 0.999) {
       let halfway = normalize(l + v);
@@ -355,14 +359,14 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
       let studioPhoto = evalNocturneIrradiance(
         p,
         paper.texture.w + curl.x,
-        n,
+        nightN,
         v,
         paper.rig,
         0.16,
         vec3f(0.045),
         rShadow.x,
       );
-      let sbPhoto = evalStudioSoftboxDir(n, v, paper.rig.softbox.xyz, 0.16);
+      let sbPhoto = evalStudioSoftboxDir(nightN, v, paper.rig.softbox.xyz, 0.16);
       let photoHdr = (
         studioPhoto.specular * 0.85
         + vec3f(0.90, 0.95, 1.0) * sbPhoto * 0.08 * (0.35 + 0.65 * rShadow.x)
@@ -390,6 +394,8 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   let fibreCover = relief.z * MAX_FIBRE_COVER;
   let slope = curl.yz + texture * paper.relief;
   let n = normalize(vec3f(-slope, 1.0));
+  // Nocturne lights the fibres but not the curl's tilt (see the print branch).
+  let nightN = normalize(vec3f(-texture * paper.relief, 1.0));
 
   let flatLight = normalize(lamp - vec3f(p, 0.0));
   // The change in light against flat paper, not their ratio: dividing by
@@ -414,7 +420,7 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     let studioN = evalNocturneIrradiance(
       p,
       paper.texture.w + curl.x,
-      n,
+      nightN,
       v,
       paper.rig,
       0.56,
@@ -440,11 +446,9 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     let fibreHighlight = reliefDiff * 0.36
       + reliefSpec * 0.32
       + studioN.directDiffuse * (0.02 + 0.025 * fibreCover * paper.texture.y);
-    let curlMask = smoothstep(0.25, 4.5, curl.x);
-    let curlHighlight = (studioN.directDiffuse * 0.08 + studioN.specular * 0.38) * curlMask;
-    let softboxMask = evalStudioSoftboxDir(n, v, paper.rig.softbox.xyz, 0.58);
+    let softboxMask = evalStudioSoftboxDir(nightN, v, paper.rig.softbox.xyz, 0.58);
     let paperSheen = vec3f(0.90, 0.94, 1.0) * softboxMask * 0.014 * (0.35 + 0.65 * rShadow.x);
-    let paperHdr = fibreHighlight + curlHighlight + paperSheen + cutRimHdr * 0.45;
+    let paperHdr = fibreHighlight + paperSheen + cutRimHdr * 0.45;
     let darkPaperBase = vec3f(0.042, 0.046, 0.056);
     nocturneLight = max(
       rigToneMapLinearToSrgb(darkPaperBase + paperHdr) - rigToneMapLinearToSrgb(darkPaperBase),

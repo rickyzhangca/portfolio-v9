@@ -808,12 +808,12 @@ export const SwagGroup = ({
       } | null = null;
       if (peekPose) {
         // As big as its twin in the pile, out of the slit above it.
-        const scale = peekPose.height / swagLayout.imageHeight;
+        const peekScale = peekPose.height / swagLayout.imageHeight;
         peek = {
           delay: peekPose.delay,
           rotate: peekPose.angle * 0.6,
-          scale,
-          x: peekPose.x - (swagLayout.itemSize * scale) / 2,
+          scale: peekScale,
+          x: peekPose.x - (swagLayout.itemSize * peekScale) / 2,
           y: BAG_PEEK_LIP - peekPose.height * peekPose.rise,
         };
       }
