@@ -96,6 +96,14 @@ interface LitSurfaceOptions<Surface extends { destroy: () => void }> {
    * the last frame); a change in them redraws like a lamp move does.
    */
   step?: (elapsed: number) => readonly number[];
+  /**
+   * Draws the first frame even while the element lies off screen, at full
+   * lamp intensity, then culls it as usual. Without it an off-screen surface
+   * is never drawn, so it scrolls in showing its CSS look and swaps to the
+   * lit one in view. It also counts as ready (`onReady`) once that frame is on
+   * the canvas, rather than only after it first shows.
+   */
+  warmOffscreen?: boolean;
 }
 
 const FADE_IN_MS = 700;
@@ -428,8 +436,10 @@ const measure = (
   overhang: number,
   motionScale: number,
   maxPixelScale: number,
-  receiverTopZ: number | undefined
+  receiverTopZ: number | undefined,
+  allowOffscreen: boolean
 ): {
+  isOffscreen: boolean;
   origin: { x: number; y: number };
   rigSignature: string;
   screenScale: number;
@@ -439,14 +449,13 @@ const measure = (
   const width = element.offsetWidth;
   const height = element.offsetHeight;
   const rect = screenBounds(element, getFrameTransformCache());
-  // Surfaces off screen keep their last frame.
-  if (
-    !(width && height) ||
+  const isOffscreen =
     rect.right < 0 ||
     rect.bottom < 0 ||
     rect.left > window.innerWidth ||
-    rect.top > window.innerHeight
-  ) {
+    rect.top > window.innerHeight;
+  // Surfaces off screen keep their last frame.
+  if (!(width && height) || (isOffscreen && !allowOffscreen)) {
     return null;
   }
   const linear = screenLinear(element, getFrameTransformCache());
@@ -512,15 +521,19 @@ const measure = (
         );
   const origin = { x: rect.left, y: rect.top };
   return {
+    isOffscreen,
     origin,
     rigSignature: screenRigSignature(screenRig),
     screenScale,
     shadowKey: shadowQuery.key,
     view: {
       height,
-      intensity: easeOutCubic(
-        Math.min(1, (performance.now() - fadeStart) / FADE_IN_MS)
-      ),
+      // No one sees an off-screen surface warm up, so it draws fully lit.
+      intensity: isOffscreen
+        ? 1
+        : easeOutCubic(
+            Math.min(1, (performance.now() - fadeStart) / FADE_IN_MS)
+          ),
       light: {
         x: width / 2 + (linear.d * awayX - linear.c * awayY) / det,
         y: height / 2 + (-linear.b * awayX + linear.a * awayY) / det,
@@ -563,6 +576,7 @@ export const runLitSurface = <Surface extends { destroy: () => void }>({
   prominence,
   receiverHeight,
   step,
+  warmOffscreen = false,
 }: LitSurfaceOptions<Surface>) => {
   const abort = new AbortController();
   let surface: Surface | null = null;
@@ -585,7 +599,7 @@ export const runLitSurface = <Surface extends { destroy: () => void }>({
       return;
     }
     surface = attached;
-    const fadeStart = performance.now();
+    let fadeStart = performance.now();
     let drawn: SurfaceView | null = null;
     let drawnOrigin: { x: number; y: number } | null = null;
     let drawnAt = Number.NEGATIVE_INFINITY;
@@ -616,13 +630,21 @@ export const runLitSurface = <Surface extends { destroy: () => void }>({
         overhang,
         shown > 0 ? motionScale : 1,
         maxPixelScale,
-        shown > 0 ? receiverZ : undefined
+        shown > 0 ? receiverZ : undefined,
+        warmOffscreen && !announced
       );
       if (!measured) {
         pending.delete(owner);
         return;
       }
-      const { origin, rigSignature, screenScale, shadowKey, view } = measured;
+      const {
+        isOffscreen,
+        origin,
+        rigSignature,
+        screenScale,
+        shadowKey,
+        view,
+      } = measured;
       const motionKey = own.map((value) => value.toFixed(4)).join();
       if (
         motionKey !== previousOwn ||
@@ -712,6 +734,10 @@ export const runLitSurface = <Surface extends { destroy: () => void }>({
           drawnRigSignature = rigSignature;
           drawnOwn = ownKey;
           drawnShadows = shadowKey;
+          if (isOffscreen) {
+            // Drawn fully lit already, so showing later must not fade it down.
+            fadeStart = Number.NEGATIVE_INFINITY;
+          }
           if (!announced) {
             announced = true;
             onReady();

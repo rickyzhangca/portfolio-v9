@@ -29,21 +29,25 @@ const CoverCardComponent = ({ content }: CoverCardProps) => {
   const suppressCssSurface =
     Boolean(content.board.optics) && isLitSurfaceActive;
   return (
-    <div
-      className="relative h-full w-full overflow-hidden"
-      style={{
-        background: suppressCssSurface
-          ? "transparent"
-          : content.board.background,
-      }}
-    >
-      {content.board.pattern === "grid" && !suppressCssSurface ? (
-        <div
-          aria-hidden="true"
-          className="absolute inset-0"
-          style={GRID_STYLE}
-        />
-      ) : null}
+    <div className="relative h-full w-full overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="absolute inset-0"
+        data-folder-css-surface=""
+        style={{
+          background: suppressCssSurface
+            ? "transparent"
+            : content.board.background,
+          filter:
+            content.board.optics && !suppressCssSurface
+              ? "brightness(calc(1 - 0.4 * var(--night, 0))) saturate(calc(1 - 0.5 * var(--night, 0)))"
+              : undefined,
+        }}
+      >
+        {content.board.pattern === "grid" && !suppressCssSurface ? (
+          <div className="absolute inset-0" style={GRID_STYLE} />
+        ) : null}
+      </div>
       <img
         alt={content.company}
         className={tw("absolute", suppressCssSurface && "opacity-0")}

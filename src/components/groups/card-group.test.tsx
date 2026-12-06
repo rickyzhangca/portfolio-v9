@@ -599,15 +599,19 @@ describe("Optical folder materials and caustics", () => {
         <CoverCard content={stack.cover.content} />
       </FolderSurfaceReadyContext.Provider>
     );
-    expect(
-      (coverContainer.firstElementChild as HTMLElement | null)?.style.background
-    ).not.toBe("transparent");
+    const coverSurface = coverContainer.querySelector<HTMLElement>(
+      "[data-folder-css-surface]"
+    );
+    expect(coverSurface?.style.background).toBe(
+      stack.cover.content.board.background
+    );
+    expect(coverSurface?.style.filter).toBe("");
     expect(coverContainer.querySelector("img")?.className).not.toContain(
       "opacity-0"
     );
   });
 
-  it("suppresses transmissive CSS surfaces once WebGPU is ready and keeps warm amber fallback without WebGPU", () => {
+  it("suppresses transmissive CSS surfaces once WebGPU is ready and dims fallback boards at night", () => {
     const writingCover = realWritingStack.cover;
     if (writingCover.kind !== "folder-cover") {
       throw new Error("Expected folder-cover");
@@ -623,7 +627,10 @@ describe("Optical folder materials and caustics", () => {
     expect(labelBox?.className).toContain(
       "#fbf7ee,#ece4d4_var(--night-amount)"
     );
-    expect(container.firstElementChild?.className).toContain("bg-transparent");
+    const surface = container.querySelector<HTMLElement>(
+      "[data-folder-css-surface]"
+    );
+    expect(surface?.style.background).toBe("transparent");
     expect(container.querySelector("img")?.className).toContain("opacity-0");
     cleanup();
 
@@ -632,8 +639,12 @@ describe("Optical folder materials and caustics", () => {
         <FolderCoverCard content={writingCover.content} />
       </FolderSurfaceReadyContext.Provider>
     );
-    expect(fallbackContainer.firstElementChild?.className).toContain(
-      "bg-[#cc8638]"
+    const fallbackSurface = fallbackContainer.querySelector<HTMLElement>(
+      "[data-folder-css-surface]"
+    );
+    expect(fallbackSurface?.style.background).toBe("#cc8638");
+    expect(fallbackSurface?.style.filter).toBe(
+      "brightness(calc(1 - 0.4 * var(--night, 0))) saturate(calc(1 - 0.5 * var(--night, 0)))"
     );
     cleanup();
 
@@ -646,13 +657,28 @@ describe("Optical folder materials and caustics", () => {
         <CoverCard content={mintlifyCover.content} />
       </FolderSurfaceReadyContext.Provider>
     );
-    expect(
-      (coverContainer.firstElementChild as HTMLElement | null)?.style.background
-    ).toBe("transparent");
+    const mintlifySurface = coverContainer.querySelector<HTMLElement>(
+      "[data-folder-css-surface]"
+    );
+    expect(mintlifySurface?.style.background).toBe("transparent");
     expect(coverContainer.querySelector("img")?.className).toContain(
       "opacity-0"
     );
     expect(screen.getByText("Mintlify").closest(".z-20")).not.toBeNull();
+    cleanup();
+
+    const { container: fallbackCoverContainer } = render(
+      <FolderSurfaceReadyContext.Provider value={false}>
+        <CoverCard content={mintlifyCover.content} />
+      </FolderSurfaceReadyContext.Provider>
+    );
+    expect(
+      fallbackCoverContainer.querySelector<HTMLElement>(
+        "[data-folder-css-surface]"
+      )?.style.filter
+    ).toBe(
+      "brightness(calc(1 - 0.4 * var(--night, 0))) saturate(calc(1 - 0.5 * var(--night, 0)))"
+    );
   });
 
   it("mounts FolderLighting overhanging the cover by its edge margin while keeping live DOM cards visible", () => {

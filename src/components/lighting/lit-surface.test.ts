@@ -84,6 +84,7 @@ const startSurface = ({
   prominence,
   step,
   top = 0,
+  warmOffscreen,
 }: {
   canvases?: number;
   element?: HTMLElement;
@@ -93,8 +94,10 @@ const startSurface = ({
   prominence?: () => number;
   step?: () => readonly number[];
   top?: number;
+  warmOffscreen?: boolean;
 } = {}) => {
   const draw = vi.fn();
+  const onReady = vi.fn();
   const stop = litSurface.runLitSurface({
     attach: () => Promise.resolve({ destroy: vi.fn() }),
     canvases,
@@ -103,11 +106,12 @@ const startSurface = ({
     label: "Test surface",
     maxPixelScale,
     motionScale,
-    onReady: vi.fn(),
+    onReady,
     prominence,
     step,
+    warmOffscreen,
   });
-  return { draw, stop };
+  return { draw, onReady, stop };
 };
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -342,6 +346,40 @@ describe("runLitSurface", () => {
     // Redrawn, all four fit.
     await frame({ x: 70, y: 50 }, 3 * PAUSE_MS);
     expect(count()).toBe(8);
+  });
+
+  it("draws a surface lying off screen once, fully lit, only when it asks to be warmed", async () => {
+    const culled = startSurface({ top: 5000 });
+    const warmed = startSurface({ top: 5000, warmOffscreen: true });
+    await settle();
+
+    // Early in the fade-in, where a surface in view would still be dim.
+    await frame({ x: 50, y: 50 }, 100);
+    await frame({ x: 90, y: 50 }, 100 + PAUSE_MS);
+    await frame({ x: 130, y: 50 }, 100 + 2 * PAUSE_MS);
+
+    expect(culled.draw).not.toHaveBeenCalled();
+    expect(culled.onReady).not.toHaveBeenCalled();
+    expect(warmed.draw).toHaveBeenCalledTimes(1);
+    expect(warmed.draw.mock.calls[0]?.[1].intensity).toBe(1);
+    expect(warmed.onReady).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a warmed surface fully lit when it scrolls in during the fade", async () => {
+    const element = createElement(0, 5000);
+    const warmed = startSurface({ element, warmOffscreen: true });
+    await settle();
+    await frame({ x: 50, y: 50 }, 100);
+    expect(warmed.draw).toHaveBeenCalledTimes(1);
+
+    element.getBoundingClientRect = () =>
+      DOMRect.fromRect({ height: 100, width: 100, x: 0, y: 0 });
+    await frame({ x: 50, y: 50 }, 200);
+
+    expect(warmed.draw.mock.calls.length).toBeGreaterThan(1);
+    for (const [, view] of warmed.draw.mock.calls) {
+      expect(view.intensity).toBe(1);
+    }
   });
 
   it("draws the stalest surface even when it alone exceeds the budget", async () => {

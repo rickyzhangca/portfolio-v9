@@ -17,24 +17,32 @@ export function FolderCoverCard({
   const isLitSurfaceActive = useContext(FolderSurfaceReadyContext);
   const suppressCssSurface = Boolean(content.optics) && isLitSurfaceActive;
   return (
-    <div
-      className={tw(
-        "relative h-full p-4",
-        suppressCssSurface ? "bg-transparent" : "bg-[#cc8638]"
-      )}
-    >
-      {content.image ? (
-        <img
-          alt=""
-          className={tw(
-            "absolute inset-0 h-full w-full object-cover",
-            suppressCssSurface && "opacity-0"
-          )}
-          height={1020}
-          width={720}
-          {...getResponsiveImageSources(content.image)}
-        />
-      ) : null}
+    <div className="relative h-full p-4">
+      <div
+        aria-hidden="true"
+        className="absolute inset-0"
+        data-folder-css-surface=""
+        style={{
+          background: suppressCssSurface ? "transparent" : "#cc8638",
+          filter:
+            content.optics && !suppressCssSurface
+              ? "brightness(calc(1 - 0.4 * var(--night, 0))) saturate(calc(1 - 0.5 * var(--night, 0)))"
+              : undefined,
+        }}
+      >
+        {content.image ? (
+          <img
+            alt=""
+            className={tw(
+              "absolute inset-0 h-full w-full object-cover",
+              suppressCssSurface && "opacity-0"
+            )}
+            height={1020}
+            width={720}
+            {...getResponsiveImageSources(content.image)}
+          />
+        ) : null}
+      </div>
       {/* A physical cream masking-tape / archival cotton label stuck askew on
           the folder, cleared past the 28px spine. Stays real cream paper under
           dim studio light rather than inverting to dark-mode teal. */}

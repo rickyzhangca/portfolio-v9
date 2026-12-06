@@ -182,3 +182,66 @@ test("Thoughts keeps the same night paper when tucked, opened and tucked again",
   await expect(page.locator("html")).toHaveCSS("--night-surface", "0");
   expect(await paperColors()).toEqual(day);
 });
+
+test("a folder below the fold is already lit when it scrolls into view", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 650 });
+  await page.addInitScript(() =>
+    localStorage.setItem("color-scheme", '"dark"')
+  );
+  await page.goto("/");
+  await waitForCanvasEntrance(page);
+  test.skip(
+    !(await page.evaluate(
+      async () => !!(await navigator.gpu?.requestAdapter())
+    )),
+    "WebGPU adapter unavailable"
+  );
+
+  const cover = page.locator(
+    '[data-card-stack-id="writing-stack"] [data-folder-open]'
+  );
+  const glass = cover.locator("canvas[data-folder-lighting]");
+  await expect(page.locator("html")).toHaveCSS("--night-surface", "1");
+  expect(
+    await cover.evaluate((el) => el.getBoundingClientRect().top)
+  ).toBeGreaterThan(await page.evaluate(() => window.innerHeight));
+
+  // The glass is drawn and the CSS look dropped before anything scrolls in.
+  await expect(glass).toHaveCSS("opacity", "1");
+  await expect(cover.locator("[data-folder-css-surface]")).toHaveCSS(
+    "background-color",
+    "rgba(0, 0, 0, 0)"
+  );
+
+  // From the first frame the folder shows, the glass must already be opaque.
+  await cover.evaluate((el) => {
+    const frames: { glass: string; top: number }[] = [];
+    (window as unknown as { __folderFrames: typeof frames }).__folderFrames =
+      frames;
+    const canvas = el.querySelector("canvas[data-folder-lighting]");
+    const sample = () => {
+      const { top } = el.getBoundingClientRect();
+      if (canvas && top < window.innerHeight) {
+        frames.push({ glass: getComputedStyle(canvas).opacity, top });
+      }
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+  await page.mouse.move(20, 20);
+  await page.mouse.wheel(0, 660);
+  await expect
+    .poll(() => cover.evaluate((el) => el.getBoundingClientRect().top))
+    .toBeLessThan(await page.evaluate(() => window.innerHeight));
+  await page.waitForTimeout(500);
+
+  const shown = await page.evaluate(
+    () =>
+      (window as unknown as { __folderFrames: { glass: string }[] })
+        .__folderFrames
+  );
+  expect(shown.length).toBeGreaterThan(0);
+  expect(shown.filter((frame) => frame.glass !== "1")).toEqual([]);
+});

@@ -5,12 +5,12 @@ import { deskLampAtom } from "@/context/atoms";
 import { FOLDER_CANVAS_MARGIN, FOLDER_SHAPE_SIZE } from "@/lib/folder-shape";
 import { isLampSceneHidden, wakeLamp } from "./desk-lamp";
 import { getLiveCasterHeight } from "./desk-proxies";
+import { holdFolderReadiness } from "./folder-readiness";
 import type {
   FolderCardPreview,
   FolderLogoInput,
   FolderSurface,
 } from "./folder-renderer";
-import { holdFolderReadiness } from "./folder-readiness";
 import { LAMP_LIFT, LAMP_SHADOW_ATTRIBUTE } from "./lamp-shadows";
 import { runLitSurface } from "./lit-surface";
 
@@ -221,6 +221,7 @@ const LitFolder = ({
         }
         return [bulge, poseRevision];
       },
+      warmOffscreen: true,
     });
 
     return () => {
