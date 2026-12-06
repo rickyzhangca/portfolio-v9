@@ -251,6 +251,23 @@ html,
   .language-morph-unsettled {
     opacity: 0.38;
   }
+  /* One meaning chunk of a drafted translation: lit while read, pale while
+     drafted, full ink once polished. Boxes only while moving (transforms). */
+  .translation-chunk {
+    border-radius: 0.2em;
+    transition:
+      opacity 260ms ease-out,
+      background-color 200ms ease-out;
+  }
+  .translation-chunk[data-phase="read"] {
+    background-color: color-mix(in srgb, currentColor 9%, transparent);
+  }
+  .translation-chunk:is([data-phase="literal"], [data-phase="reorder"]) {
+    opacity: 0.45;
+  }
+  .translation-chunk[data-moving] {
+    display: inline-block;
+  }
   .reader-meta {
     @apply font-semibold text-foreground1/65 text-sm/[18px] tabular-nums;
   }

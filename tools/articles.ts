@@ -42,7 +42,7 @@ const DESCRIPTION_LIMIT: Record<ArticleLocale, number> = { cn: 80, en: 155 };
 const SENTENCE_END = /[.!?](?=\s)|[。！？]/gu;
 const HAN_CHARACTER = /\p{Script=Han}/u;
 const TRAILING_PUNCTUATION = /[\s,.;:!?，。；：！？、]+$/u;
-const processor = createProcessor({ remarkPlugins: [remarkGfm] });
+export const processor = createProcessor({ remarkPlugins: [remarkGfm] });
 
 interface ValidatedTranslation extends ArticleTranslation {
   headings: { id: string; title: string; depth: number }[];
@@ -60,7 +60,7 @@ function record(value: unknown, file: string): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
-function text(node: RootContent): string {
+export function text(node: RootContent): string {
   if (
     "value" in node &&
     typeof node.value === "string" &&

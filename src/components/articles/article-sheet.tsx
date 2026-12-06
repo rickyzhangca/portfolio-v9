@@ -15,7 +15,7 @@ export function ArticleSheet({ article, locale }: ArticleSheetProps) {
     return null;
   }
   return (
-    <LanguageMorph locale={locale}>
+    <LanguageMorph locale={locale} slug={article.slug}>
       <ArticlePaper article={article} locale={locale}>
         <Suspense
           fallback={

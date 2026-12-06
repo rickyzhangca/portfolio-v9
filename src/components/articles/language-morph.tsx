@@ -4,7 +4,13 @@ import {
   type ScramblePlan,
   scrambleRuns,
 } from "@/lib/text-scramble";
+import { findDraft } from "@/lib/translation-drafts";
 import type { ArticleLocale } from "@/types/article";
+import { getDrafts, preloadDrafts } from "./article-drafts";
+import {
+  TranslationAnimator,
+  type TranslationPhase,
+} from "./translation-animator";
 
 /** Leaf text blocks, paired by index between translations. */
 const BLOCK_SELECTOR =
@@ -18,23 +24,36 @@ const GLYPH_RATE_MS = 45;
 /** Time constant of the height glide, in ms. */
 const HEIGHT_EASE_MS = 110;
 const MAX_ANIMATED_BLOCKS = 32;
+/** Shift-click plays the switch this many times slower. */
+const SLOW_MOTION = 4;
 const RELEASE_EVENTS = ["wheel", "touchstart", "keydown"] as const;
 const UNSETTLED_CLASS = "language-morph-unsettled";
 
-interface Point {
+/** Fired on `window` as a drafted switch moves through its steps. */
+export const LANGUAGE_MORPH_EVENT = "language-morph";
+export interface LanguageMorphEventDetail {
+  locale: ArticleLocale;
+  /** The step under way, or null once the switch has landed. */
+  phase: TranslationPhase | null;
+  slow: boolean;
+}
+
+interface Origin {
+  slow: boolean;
   x: number;
   y: number;
 }
 
-let pendingOrigin: Point | null = null;
+let pendingOrigin: Origin | null = null;
 
 /** Where the next switch was asked from; the ripple spreads from there. */
-export function setLanguageMorphOrigin(point: Point) {
-  pendingOrigin = point;
+export function setLanguageMorphOrigin(origin: Origin) {
+  pendingOrigin = origin;
 }
 
-function takeOrigin(): Point {
+function takeOrigin(): Origin {
   const origin = pendingOrigin ?? {
+    slow: false,
     x: window.innerWidth,
     y: window.innerHeight,
   };
@@ -45,11 +64,14 @@ function takeOrigin(): Point {
 interface LanguageMorphProps {
   children: ReactNode;
   locale: ArticleLocale;
+  slug: string;
 }
 
 interface BlockSnapshot {
   height: number;
   index: number;
+  /** Mid-switch, the text was a scramble frame: it has no draft. */
+  interrupted: boolean;
   rect: { left: number; top: number; width: number };
   text: string;
 }
@@ -58,18 +80,23 @@ interface MorphSnapshot {
   /** First block on screen and its viewport top, to hold it in place. */
   anchor: { index: number; top: number } | null;
   count: number;
-  origin: Point;
+  from: ArticleLocale;
+  origin: Origin;
   visible: BlockSnapshot[];
 }
 
 interface RunningBlock {
+  /** Ripple delay before a drafted block starts reading, in ms. */
+  delay: number;
   element: HTMLElement;
   /** Current, eased height in px; the block's own height glides after it. */
   height: number;
   landed: boolean;
-  plan: ScramblePlan;
   restore: ChildNode[];
-  /** The scrambled text sighted readers see; hidden from assistive tech. */
+  /** Character-level scramble, for blocks without a translation draft. */
+  scramble: ScramblePlan | null;
+  translator: TranslationAnimator | null;
+  /** The text sighted readers see; hidden from assistive tech. */
   visual: HTMLSpanElement;
 }
 
@@ -113,7 +140,7 @@ function pointAt(
   rect: BlockSnapshot["rect"],
   lines: number,
   lineHeight: number
-): Point {
+) {
   const along = Math.min(share, 0.9999) * lines;
   const line = Math.floor(along);
   return {
@@ -123,13 +150,15 @@ function pointAt(
 }
 
 /**
- * Scrambles the blocks on screen from one translation into the other when the
- * locale changes, in a ripple that spreads from the language button across
- * every line. Translations share their block structure, so block `i` of one
- * language is block `i` of the other; when they do not, the switch is
- * instant. Off-screen blocks swap at once, with the first visible block held
- * in place so nothing jumps. Heights glide, and a switch midway scrambles
- * back from the frame on screen.
+ * Translates the blocks on screen from one language into the other when the
+ * locale changes, in a ripple that spreads from the language button. Blocks
+ * with a translation draft play out like a translator at work (read, draft
+ * literally, reorder, polish; see `translation-animator.ts`); the rest
+ * scramble character by character. Translations share their block structure,
+ * so block `i` of one language is block `i` of the other; when they do not,
+ * the switch is instant. Off-screen blocks swap at once, with the first
+ * visible block held in place so nothing jumps. Heights glide, and a switch
+ * midway scrambles back from the frame on screen.
  */
 // biome-ignore lint/style/useReactFunctionComponents: only getSnapshotBeforeUpdate can read the outgoing translation before React replaces it
 export class LanguageMorph extends Component<LanguageMorphProps> {
@@ -137,11 +166,19 @@ export class LanguageMorph extends Component<LanguageMorphProps> {
   private running: RunningBlock[] = [];
   private frame = 0;
   private startedAt = 0;
+  private scale = 1;
   private lastGlyphs = Number.NEGATIVE_INFINITY;
   private lastFrame = 0;
   private scroller: HTMLElement | null = null;
   private anchor: { element: HTMLElement; top: number } | null = null;
   private busy: HTMLElement | null = null;
+  /** The drafted block that starts first narrates the steps. */
+  private narrator: RunningBlock | null = null;
+  private phase: TranslationPhase | null = null;
+
+  componentDidMount() {
+    preloadDrafts(this.props.slug);
+  }
 
   getSnapshotBeforeUpdate(previous: LanguageMorphProps): MorphSnapshot | null {
     if (previous.locale === this.props.locale || prefersReducedMotion()) {
@@ -167,24 +204,35 @@ export class LanguageMorph extends Component<LanguageMorphProps> {
         anchor = { index, top: rect.top };
       }
       if (visible.length < MAX_ANIMATED_BLOCKS) {
+        const frame = shown.get(block);
         visible.push({
           height: rect.height,
           index,
+          interrupted: frame !== undefined,
           rect: { left: rect.left, top: rect.top, width: rect.width },
-          text: shown.get(block) ?? block.textContent ?? "",
+          text: frame ?? block.textContent ?? "",
         });
       }
     });
     // React updates the title in place: it must find its own text nodes.
     this.finish();
-    return { anchor, count: blocks.length, origin, visible };
+    return {
+      anchor,
+      count: blocks.length,
+      from: previous.locale,
+      origin,
+      visible,
+    };
   }
 
   componentDidUpdate(
-    _previous: LanguageMorphProps,
+    previous: LanguageMorphProps,
     _state: unknown,
     snapshot: MorphSnapshot | null
   ) {
+    if (previous.slug !== this.props.slug) {
+      preloadDrafts(this.props.slug);
+    }
     const root = this.root.current;
     if (!(snapshot && root)) {
       return;
@@ -193,6 +241,10 @@ export class LanguageMorph extends Component<LanguageMorphProps> {
     if (blocks.length !== snapshot.count) {
       return;
     }
+    const { from, origin } = snapshot;
+    const to = this.props.locale;
+    this.scale = origin.slow ? SLOW_MOTION : 1;
+    const drafts = getDrafts(this.props.slug);
     const timings = snapshot.visible.flatMap((entry) => {
       const element = blocks[entry.index];
       if (!element) {
@@ -205,10 +257,7 @@ export class LanguageMorph extends Component<LanguageMorphProps> {
       const lines = Math.max(1, Math.round(entry.height / lineHeight));
       const distanceAt = (share: number) => {
         const point = pointAt(share, entry.rect, lines, lineHeight);
-        return Math.hypot(
-          point.x - snapshot.origin.x,
-          point.y - snapshot.origin.y
-        );
+        return Math.hypot(point.x - origin.x, point.y - origin.y);
       };
       return [{ distanceAt, element, entry }];
     });
@@ -219,19 +268,15 @@ export class LanguageMorph extends Component<LanguageMorphProps> {
         nearest = Math.min(nearest, distanceAt(share));
       }
     }
+    const delayAt = (distance: number) =>
+      Math.max(0, distance - nearest) / RIPPLE_SPEED;
     this.running = timings.map(({ distanceAt, element, entry }) => {
-      const plan = planScramble(entry.text, element.textContent ?? "", {
-        delayAt: (share) =>
-          Math.max(0, distanceAt(share) - nearest) / RIPPLE_SPEED,
-        jitter: SCRAMBLE_JITTER_MS,
-        random: Math.random,
-        scramble: SCRAMBLE_MS,
-      });
+      const target = element.textContent ?? "";
       const restore = Array.from(element.childNodes);
       // Readers of the page hear the real translation at once.
       const spoken = document.createElement("span");
       spoken.className = "sr-only";
-      spoken.textContent = element.textContent;
+      spoken.textContent = target;
       const visual = document.createElement("span");
       visual.setAttribute("aria-hidden", "true");
       visual.textContent = entry.text;
@@ -239,15 +284,35 @@ export class LanguageMorph extends Component<LanguageMorphProps> {
       // Start at the old height, so the block keeps its place.
       element.style.height = `${entry.height}px`;
       element.style.clipPath = "inset(0 -100vw)";
+      const draft =
+        drafts && !entry.interrupted
+          ? findDraft(drafts, from, entry.text, target)
+          : undefined;
       return {
+        // A drafted block starts where the ripple first reaches it.
+        delay: delayAt(distanceAt(0)),
         element,
         height: entry.height,
         landed: false,
-        plan,
         restore,
+        scramble: draft
+          ? null
+          : planScramble(entry.text, target, {
+              delayAt: (share) => delayAt(distanceAt(share)),
+              jitter: SCRAMBLE_JITTER_MS,
+              random: Math.random,
+              scramble: SCRAMBLE_MS,
+            }),
+        translator: draft
+          ? new TranslationAnimator(visual, draft, from, to, this.scale)
+          : null,
         visual,
       };
     });
+    this.narrator =
+      this.running
+        .filter((block) => block.translator)
+        .sort((a, b) => a.delay - b.delay)[0] ?? null;
     const anchor = snapshot.anchor && blocks[snapshot.anchor.index];
     const scroller =
       (anchor && getScrollParent(anchor)) ?? document.scrollingElement;
@@ -297,34 +362,69 @@ export class LanguageMorph extends Component<LanguageMorphProps> {
     this.anchor = null;
   };
 
+  private announce(phase: TranslationPhase | null) {
+    if (phase === this.phase) {
+      return;
+    }
+    this.phase = phase;
+    window.dispatchEvent(
+      new CustomEvent<LanguageMorphEventDetail>(LANGUAGE_MORPH_EVENT, {
+        detail: { locale: this.props.locale, phase, slow: this.scale > 1 },
+      })
+    );
+  }
+
+  private land(block: RunningBlock) {
+    block.landed = true;
+    block.element.replaceChildren(...block.restore);
+  }
+
   private readonly tick = (time: number) => {
-    const elapsed = time - this.startedAt;
-    const step = time - this.lastFrame;
+    const elapsed = (time - this.startedAt) / this.scale;
+    const step = (time - this.lastFrame) / this.scale;
     this.lastFrame = time;
-    // Writes first: new glyphs (at their own pace) and landed blocks.
-    if (time - this.lastGlyphs >= GLYPH_RATE_MS) {
-      this.lastGlyphs = time;
-      for (const block of this.running) {
-        if (block.landed) {
-          continue;
-        }
-        if (elapsed >= block.plan.duration) {
-          block.landed = true;
-          block.element.replaceChildren(...block.restore);
-          continue;
-        }
-        block.visual.replaceChildren(
-          ...scrambleRuns(block.plan, elapsed).map((run) => {
-            if (run.settled) {
-              return run.text;
-            }
-            const unsettled = document.createElement("span");
-            unsettled.className = UNSETTLED_CLASS;
-            unsettled.textContent = run.text;
-            return unsettled;
-          })
-        );
+    // Writes first: drafted blocks every frame, scramble glyphs at their own
+    // pace, and blocks that have landed.
+    const glyphTick = elapsed - this.lastGlyphs >= GLYPH_RATE_MS;
+    if (glyphTick) {
+      this.lastGlyphs = elapsed;
+    }
+    for (const block of this.running) {
+      if (block.landed) {
+        continue;
       }
+      if (block.translator) {
+        const local = elapsed - block.delay;
+        if (local >= 0 && !block.translator.tick(local)) {
+          this.land(block);
+        }
+        continue;
+      }
+      if (!(block.scramble && glyphTick)) {
+        continue;
+      }
+      if (elapsed >= block.scramble.duration) {
+        this.land(block);
+        continue;
+      }
+      block.visual.replaceChildren(
+        ...scrambleRuns(block.scramble, elapsed).map((run) => {
+          if (run.settled) {
+            return run.text;
+          }
+          const unsettled = document.createElement("span");
+          unsettled.className = UNSETTLED_CLASS;
+          unsettled.textContent = run.text;
+          return unsettled;
+        })
+      );
+    }
+    const { narrator } = this;
+    if (narrator?.translator) {
+      const local = elapsed - narrator.delay;
+      this.announce(
+        narrator.landed || local < 0 ? null : narrator.translator.phaseAt(local)
+      );
     }
     // Then one read of every natural height, then the eased heights.
     for (const block of this.running) {
@@ -370,6 +470,8 @@ export class LanguageMorph extends Component<LanguageMorphProps> {
     }
     this.holdAnchor();
     this.running = [];
+    this.narrator = null;
+    this.announce(null);
     for (const type of RELEASE_EVENTS) {
       window.removeEventListener(type, this.releaseAnchor);
     }

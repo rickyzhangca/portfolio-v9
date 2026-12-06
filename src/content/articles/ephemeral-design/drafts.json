@@ -1,0 +1,3522 @@
+{
+  "blocks": [
+    {
+      "chunks": [
+        {
+          "cn": "瞬时设计",
+          "en": "Ephemeral Design",
+          "enOrder": 0,
+          "enLiteral": "instantaneous design",
+          "cnLiteral": "Ephemeral Design 瞬时 设计",
+          "enAlternates": ["Transient Design", "Disposable Design"],
+          "cnAlternates": ["临时设计", "短暂设计"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "2024 年以来，",
+          "en": "Since 2024,",
+          "enOrder": 0,
+          "enLiteral": "2024 year since,",
+          "cnLiteral": "自 2024 年，",
+          "enAlternates": ["From 2024 on,", "Ever since 2024,"],
+          "cnAlternates": ["自2024年起，", "从2024年至今，"]
+        },
+        {
+          "cn": "我就再没见过",
+          "en": "I haven't seen",
+          "enOrder": 1,
+          "enLiteral": "I then again not seen",
+          "cnLiteral": "我 还没 见过",
+          "enAlternates": ["I have not come across", "I have never seen"],
+          "cnAlternates": ["我从没见过", "我还没碰到过"]
+        },
+        {
+          "cn": "一份",
+          "en": "a single",
+          "enOrder": 2,
+          "enLiteral": "one copy",
+          "cnLiteral": "一个 单独",
+          "enAlternates": ["one single", "just one"],
+          "cnAlternates": ["一个", "一整份"]
+        },
+        {
+          "cn": "持续更新、完整复刻产品 UI 的",
+          "en": "that stayed up to date as a full replica of a product's UI.",
+          "enOrder": 4,
+          "enLiteral": "continuously updated, fully replicate product UI of",
+          "cnLiteral": "持续 保持 更新， 作为 完整 复刻 一个 产品 的 UI。",
+          "enAlternates": [
+            "kept current as a complete copy of a product's UI.",
+            "that was kept in step as a full replica of a product's UI."
+          ],
+          "cnAlternates": [
+            "能持续更新、完整复刻产品界面的",
+            "始终与产品 UI 保持同步的"
+          ]
+        },
+        {
+          "cn": "Figma 文件。",
+          "en": "Figma file",
+          "enOrder": 3,
+          "enLiteral": "Figma file.",
+          "cnLiteral": "Figma 文件",
+          "enAlternates": ["Figma design file", "Figma document"],
+          "cnAlternates": ["Figma 设计文件", "Figma 文档"]
+        },
+        {
+          "cn": "唯一还在被认真维护的，",
+          "en": "The only thing still carefully maintained",
+          "enOrder": 5,
+          "enLiteral": "only still being carefully maintained,",
+          "cnLiteral": "这个 唯一的 东西 仍然 被 仔细 维护",
+          "enAlternates": [
+            "The one thing still actively kept up",
+            "The only part still being carefully looked after"
+          ],
+          "cnAlternates": ["唯一仍被认真维护的东西，", "唯一仍在被认真打理的，"]
+        },
+        {
+          "cn": "只有 design system。",
+          "en": "is the design system.",
+          "enOrder": 6,
+          "enLiteral": "only design system.",
+          "cnLiteral": "是 设计 系统。",
+          "enAlternates": [
+            "is just the design system.",
+            "remains the design system."
+          ],
+          "cnAlternates": ["就是 design system。", "仅是 design system。"]
+        },
+        {
+          "cn": "其他设计文件，",
+          "en": "Every other design file",
+          "enOrder": 7,
+          "enLiteral": "other design files,",
+          "cnLiteral": "每 其他 设计 文件，",
+          "enAlternates": [
+            "All the other design files",
+            "Every remaining design file"
+          ],
+          "cnAlternates": ["其余的设计文件，", "别的设计稿，"]
+        },
+        {
+          "cn": "大家都是需要的时候现开一个，",
+          "en": "gets opened when someone needs it",
+          "enOrder": 8,
+          "enLiteral": "everyone is when needed open one,",
+          "cnLiteral": "得到 打开 当 有人 需要 它 时",
+          "enAlternates": [
+            "is opened whenever someone needs it",
+            "is brought up when a person needs it"
+          ],
+          "cnAlternates": [
+            "都是需要时才临时打开一个，",
+            "大家需要时才现开一个，"
+          ]
+        },
+        {
+          "cn": "用完就放在一边。",
+          "en": "and set aside when they're done.",
+          "enOrder": 9,
+          "enLiteral": "use up then put aside.",
+          "cnLiteral": "并且 放置 一边 当 他们 完成。",
+          "enAlternates": [
+            "and shelved once finished.",
+            "and put away when done."
+          ],
+          "cnAlternates": ["用完就搁置一旁。", "用完即弃置一边。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "一开始",
+          "en": "At first",
+          "enOrder": 0,
+          "enLiteral": "at beginning",
+          "cnLiteral": "在 开始",
+          "enAlternates": ["Initially", "At the start"],
+          "cnAlternates": ["起初", "最初"]
+        },
+        {
+          "cn": "我以为",
+          "en": "I thought",
+          "enOrder": 1,
+          "enLiteral": "I thought",
+          "cnLiteral": "我 认为",
+          "enAlternates": ["I assumed", "I believed"],
+          "cnAlternates": ["我当时以为", "我原以为"]
+        },
+        {
+          "cn": "这只是团队偷懒。",
+          "en": "teams were just being lazy.",
+          "enOrder": 2,
+          "enLiteral": "this is just team lazy.",
+          "cnLiteral": "团队 只是 在 偷懒。",
+          "enAlternates": [
+            "teams were simply slacking off.",
+            "the teams were only lazy."
+          ],
+          "cnAlternates": ["这只是团队在偷懒。", "不过是团队偷懒罢了。"]
+        },
+        {
+          "cn": "后来发现",
+          "en": "Then I noticed",
+          "enOrder": 3,
+          "enLiteral": "later noticed",
+          "cnLiteral": "然后 我 注意到",
+          "enAlternates": ["Later I realized", "Afterwards I saw"],
+          "cnAlternates": ["后来注意到", "之后才发觉"]
+        },
+        {
+          "cn": "几乎每个团队都这样，",
+          "en": "almost every team works this way,",
+          "enOrder": 4,
+          "enLiteral": "almost every team all this way,",
+          "cnLiteral": "几乎 每 一个 团队 都 这样 工作，",
+          "enAlternates": [
+            "nearly every team operates like this,",
+            "practically all teams work this way,"
+          ],
+          "cnAlternates": [
+            "几乎所有团队都是这么做，",
+            "差不多每个团队都这么干，"
+          ]
+        },
+        {
+          "cn": "而且这样做的团队并没有变差，",
+          "en": "and the ones that do haven't gotten worse.",
+          "enOrder": 5,
+          "enLiteral": "and this way-doing teams not have gotten worse,",
+          "cnLiteral": "而且 那些 这样 做的 团队 并没有 变差。",
+          "enAlternates": [
+            "and those that do have not declined.",
+            "and the teams doing it have not gotten worse either."
+          ],
+          "cnAlternates": [
+            "而且这么做的团队也没有变糟，",
+            "并且这么做的团队并未变差，"
+          ]
+        },
+        {
+          "cn": "很多反而走得更快。",
+          "en": "Many of them move faster.",
+          "enOrder": 6,
+          "enLiteral": "many instead walk more quickly.",
+          "cnLiteral": "许多 他们 移动 更快。",
+          "enAlternates": [
+            "A lot of them actually move quicker.",
+            "Plenty of them are faster."
+          ],
+          "cnAlternates": ["很多反而推进得更快。", "不少团队反倒更快。"]
+        },
+        {
+          "cn": "我开始觉得，",
+          "en": "I started to think",
+          "enOrder": 7,
+          "enLiteral": "I begin feel,",
+          "cnLiteral": "我 开始 认为",
+          "enAlternates": ["I began to suspect", "I came to believe"],
+          "cnAlternates": ["我渐渐觉得，", "我逐渐意识到，"]
+        },
+        {
+          "cn": "设计流程是在自己找一个更合适的形态。",
+          "en": "the design process was finding a better shape on its own.",
+          "enOrder": 8,
+          "enLiteral": "design process is at self-seek one more suitable form.",
+          "cnLiteral": "设计 流程 was 在 自己 找 一个 更 好 的 形状。",
+          "enAlternates": [
+            "the design process was settling into a better form by itself.",
+            "the design process was naturally evolving toward a better shape."
+          ],
+          "cnAlternates": [
+            "设计流程正在自行寻找更合适的形态。",
+            "设计流程自己在摸索更合适的形式。"
+          ]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "我把这种做法叫作",
+          "en": "I call this",
+          "enOrder": 0,
+          "enLiteral": "I this kind of practice call as",
+          "cnLiteral": "我 称 这",
+          "enAlternates": ["I refer to this as", "I name this"],
+          "cnAlternates": ["我把这叫做", "我将这种做法称为"]
+        },
+        {
+          "cn": "瞬时设计（Ephemeral Design）：",
+          "en": "Ephemeral Design.",
+          "enOrder": 1,
+          "enLiteral": "instant design (Ephemeral Design):",
+          "cnLiteral": "Ephemeral Design 瞬时 设计",
+          "enAlternates": ["Transient Design.", "Disposable Design."],
+          "cnAlternates": [
+            "临时设计（Ephemeral Design）：",
+            "短暂设计（Ephemeral Design）："
+          ]
+        },
+        {
+          "cn": "设计文件回到草稿和沟通工具的位置，",
+          "en": "Design files go back to being drafts and communication tools,",
+          "enOrder": 2,
+          "enLiteral": "design files return to draft and communication tools' position,",
+          "cnLiteral": "设计 文件 回到 草稿 和 沟通 工具 的 位置，",
+          "enAlternates": [
+            "Design files return to being drafts and communication tools,",
+            "Design files revert to serving as drafts and communication tools,"
+          ],
+          "cnAlternates": [
+            "设计文件重新成为草稿与沟通工具，",
+            "设计稿回归草稿和沟通媒介的角色，"
+          ]
+        },
+        {
+          "cn": "design system 是唯一需要长期维护的资产，",
+          "en": "the design system is the only asset worth maintaining long term,",
+          "enOrder": 3,
+          "enLiteral": "design system is only need long-term maintained asset,",
+          "cnLiteral": "the design system 是 唯一 值得 长期 维护 的 资产，",
+          "enAlternates": [
+            "the design system is the one asset that is worth long-term upkeep,",
+            "the design system is the only long-lived asset that needs upkeep,"
+          ],
+          "cnAlternates": [
+            "design system 才是唯一值得长期维护的资产，",
+            "只有 design system 需要长期维护，"
+          ]
+        },
+        {
+          "cn": "设计师和工程师围绕代码协作。",
+          "en": "and designers and engineers work together around the code.",
+          "enOrder": 4,
+          "enLiteral": "designers and engineers around code collaborate.",
+          "cnLiteral": "and 设计师 和 工程师 work together 围绕 代码。",
+          "enAlternates": [
+            "and designers and engineers collaborate around the code.",
+            "with designers and engineers working together on the code."
+          ],
+          "cnAlternates": [
+            "设计师与工程师基于代码协同工作。",
+            "设计师和工程师都围绕代码合作。"
+          ]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "两份真相",
+          "en": "Two sources of truth",
+          "enOrder": 0,
+          "enLiteral": "two truths",
+          "cnLiteral": "两 个 真相 来源",
+          "enAlternates": ["Two truth sources", "Dual sources of truth"],
+          "cnAlternates": ["双重真相", "两个事实来源"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "很长一段时间里，",
+          "en": "For a long time,",
+          "enOrder": 0,
+          "enLiteral": "very long one period of time,",
+          "cnLiteral": "很长 一段 时间，",
+          "enAlternates": ["For a long while,", "For quite some time,"],
+          "cnAlternates": ["很长时间以来，", "有很长一段时间，"]
+        },
+        {
+          "cn": "团队把",
+          "en": "teams treated it",
+          "enOrder": 1,
+          "enLiteral": "teams take it",
+          "cnLiteral": "团队 把 它 视为",
+          "enAlternates": ["teams regarded it", "teams saw it"],
+          "cnAlternates": ["团队将其", "团队视作"]
+        },
+        {
+          "cn": "同时维护两份高保真的产品",
+          "en": "to maintain two high-fidelity versions of the product:",
+          "enOrder": 3,
+          "enLiteral": "simultaneously maintain two high-fidelity of product",
+          "cnLiteral": "维护 两 个 高 保真 版本 的 产品：",
+          "enAlternates": [
+            "to keep up two high-fidelity copies of the product:",
+            "to maintain two hi-fi versions of the product:"
+          ],
+          "cnAlternates": ["同时保留两份高保真产品", "同步维护两套高保真的产品"]
+        },
+        {
+          "cn": "当作最佳实践：",
+          "en": "as best practice",
+          "enOrder": 2,
+          "enLiteral": "as best practice:",
+          "cnLiteral": "作为 最佳 实践",
+          "enAlternates": ["as a best practice", "as the recommended approach"],
+          "cnAlternates": ["视为最佳做法：", "算作最佳实践："]
+        },
+        {
+          "cn": "一份在 Figma，",
+          "en": "one in Figma and",
+          "enOrder": 4,
+          "enLiteral": "one copy in Figma,",
+          "cnLiteral": "one 个 在 Figma",
+          "enAlternates": [
+            "one copy in Figma, and",
+            "one version in Figma and"
+          ],
+          "cnAlternates": ["一个在 Figma 里，", "一份放在 Figma 中，"]
+        },
+        {
+          "cn": "一份在代码。",
+          "en": "one in code.",
+          "enOrder": 5,
+          "enLiteral": "one copy in code.",
+          "cnLiteral": "一个 在 代码。",
+          "enAlternates": ["one version in the code.", "one in the codebase."],
+          "cnAlternates": ["一个在代码里。", "一份放在代码中。"]
+        },
+        {
+          "cn": "Figma 里的是意图，",
+          "en": "Figma held the intent,",
+          "enOrder": 6,
+          "enLiteral": "Figma inside is intent,",
+          "cnLiteral": "Figma 持有 意图，",
+          "enAlternates": [
+            "Figma kept the intent,",
+            "Figma stored the intent,"
+          ],
+          "cnAlternates": ["Figma 承载的是意图，", "Figma 里放的是设计意图，"]
+        },
+        {
+          "cn": "产品应该长什么样；",
+          "en": "what the product should look like.",
+          "enOrder": 7,
+          "enLiteral": "product should what look like;",
+          "cnLiteral": "产品 应该 看起来 什么样子。",
+          "enAlternates": [
+            "how the product ought to look.",
+            "what the product is supposed to look like."
+          ],
+          "cnAlternates": ["产品本该是什么样子；", "产品理应呈现的样子；"]
+        },
+        {
+          "cn": "代码里的是实现，",
+          "en": "Code held the implementation,",
+          "enOrder": 8,
+          "enLiteral": "code inside is implementation,",
+          "cnLiteral": "代码 持有 实现，",
+          "enAlternates": [
+            "Code kept the implementation,",
+            "Code stored the implementation,"
+          ],
+          "cnAlternates": ["代码里放的是实现，", "代码承载的是实现，"]
+        },
+        {
+          "cn": "产品实际长什么样、怎么运行。",
+          "en": "what the product actually looks like and how it works.",
+          "enOrder": 9,
+          "enLiteral": "product actually what look like, how run.",
+          "cnLiteral": "产品 实际 看起来 什么样子 和 怎么 运行。",
+          "enAlternates": [
+            "how the product really appears and runs.",
+            "what the product actually looks like and how it behaves."
+          ],
+          "cnAlternates": [
+            "产品实际呈现的样子和运行方式。",
+            "产品真正的外观与运行方式。"
+          ]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "在写代码很贵的年代，",
+          "en": "when code was expensive.",
+          "enOrder": 1,
+          "enLiteral": "in writing code very expensive era,",
+          "cnLiteral": "当 代码 很贵 的 时候。",
+          "enAlternates": [
+            "back when code cost a lot.",
+            "in the days when code was costly."
+          ],
+          "cnAlternates": ["代码昂贵的年代，", "在代码很昂贵的时代，"]
+        },
+        {
+          "cn": "这样做是合理的。",
+          "en": "That made sense",
+          "enOrder": 0,
+          "enLiteral": "this way-doing is reasonable.",
+          "cnLiteral": "那 很 有道理。",
+          "enAlternates": ["That was reasonable.", "That seemed sensible."],
+          "cnAlternates": ["这么做是说得通的。", "这种做法很合理。"]
+        },
+        {
+          "cn": "改代码又慢又贵，",
+          "en": "Changing code was slow and costly,",
+          "enOrder": 2,
+          "enLiteral": "change code again slow again expensive,",
+          "cnLiteral": "改动 代码 又 慢 又 贵，",
+          "enAlternates": [
+            "Modifying code was slow and expensive,",
+            "Editing code was sluggish and costly,"
+          ],
+          "cnAlternates": ["修改代码既慢又贵，", "改代码又慢又费钱，"]
+        },
+        {
+          "cn": "所以先在便宜的设计稿里把一切模拟清楚，",
+          "en": "so you simulated everything in cheap design files",
+          "enOrder": 3,
+          "enLiteral": "so first at cheap design drafts everything simulate clearly,",
+          "cnLiteral": "所以 你 在 便宜 的 设计 文件 里 模拟 了 一切。",
+          "enAlternates": [
+            "so you worked everything out in inexpensive design files",
+            "so everything got simulated first in cheap design drafts"
+          ],
+          "cnAlternates": [
+            "所以先在低成本的设计稿中把一切推演清楚，",
+            "因此先用廉价的设计稿把一切模拟清楚，"
+          ]
+        },
+        {
+          "cn": "再动手写。",
+          "en": "before writing any.",
+          "enOrder": 4,
+          "enLiteral": "then start writing.",
+          "cnLiteral": "在 写 任何 东西 之前。",
+          "enAlternates": [
+            "before writing a single line.",
+            "before any code got written."
+          ],
+          "cnAlternates": ["然后才动笔去写。", "之后再动手实现。"]
+        },
+        {
+          "cn": "可模拟越做越细，",
+          "en": "But the simulations kept getting more detailed.",
+          "enOrder": 5,
+          "enLiteral": "but simulation the more it makes the more detailed,",
+          "cnLiteral": "但 模拟 不断 变得 更 详细。",
+          "enAlternates": [
+            "Yet the simulations kept growing finer.",
+            "However, the simulations grew ever more detailed."
+          ],
+          "cnAlternates": ["但模拟越做越精细，", "可是模拟一步步越来越细。"]
+        },
+        {
+          "cn": "设计师开始把",
+          "en": "Designers started drawing",
+          "enOrder": 6,
+          "enLiteral": "designers began to put",
+          "cnLiteral": "设计师 开始 画",
+          "enAlternates": [
+            "Designers began drawing",
+            "Designers took to sketching"
+          ],
+          "cnAlternates": ["设计师开始去画", "设计者开始描绘"]
+        },
+        {
+          "cn": "每个状态、每种响应、每条逻辑分支",
+          "en": "every state, every response and every logic branch",
+          "enOrder": 7,
+          "enLiteral": "each state, each response, each logic branch",
+          "cnLiteral": "每个 状态， 每个 响应， 每个 逻辑 分支",
+          "enAlternates": [
+            "each state, each response, each logic path",
+            "all states, responses and logic branches"
+          ],
+          "cnAlternates": [
+            "每一个状态、每一种回应、每一条逻辑分支",
+            "所有状态、所有响应与逻辑分支"
+          ]
+        },
+        {
+          "cn": "都画到像素级，",
+          "en": "at pixel level,",
+          "enOrder": 8,
+          "enLiteral": "all draw to pixel level,",
+          "cnLiteral": "在 像素 级别，",
+          "enAlternates": ["down to the pixel,", "to the pixel level,"],
+          "cnAlternates": ["全都画到像素级别，", "都精确到像素，"]
+        },
+        {
+          "cn": "这就等于在代码之外又造了一个平行宇宙。",
+          "en": "which amounts to building a parallel universe next to the code.",
+          "enOrder": 9,
+          "enLiteral": "this just equals at code outside again build one parallel universe.",
+          "cnLiteral": "这 相当于 在 代码 旁边 建造 一个 平行 宇宙。",
+          "enAlternates": [
+            "which is like building a parallel universe beside the code.",
+            "which effectively creates a second universe alongside the code."
+          ],
+          "cnAlternates": [
+            "这等于在代码之外又搭起了一个平行世界。",
+            "这无异于在代码旁另造一个平行宇宙。"
+          ]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "设计文件",
+          "en": "a design file",
+          "enOrder": 1,
+          "enLiteral": "design file",
+          "cnLiteral": "一个 设计 文件",
+          "enAlternates": ["the design file", "a mockup"],
+          "cnAlternates": ["设计稿"]
+        },
+        {
+          "cn": "再怎么高保真，",
+          "en": "However high its fidelity,",
+          "enOrder": 0,
+          "enLiteral": "again how high-fidelity,",
+          "cnLiteral": "无论 多 高 的 保真度，",
+          "enAlternates": [
+            "No matter how high-fidelity,",
+            "However faithful it is,"
+          ],
+          "cnAlternates": ["不管多高保真，", "保真度再高，"]
+        },
+        {
+          "cn": "也只是一个模拟器。",
+          "en": "is still a simulator.",
+          "enOrder": 2,
+          "enLiteral": "also only is one simulator.",
+          "cnLiteral": "是 仍然 一个 模拟器。",
+          "enAlternates": ["is only a simulation.", "remains a simulator."],
+          "cnAlternates": ["终究只是模拟器。", "仍然只是个模拟器。"]
+        },
+        {
+          "cn": "它没有真实的网络延迟，",
+          "en": "It has no real network latency,",
+          "enOrder": 3,
+          "enLiteral": "it has no real network latency,",
+          "cnLiteral": "它 没有 真实的 网络延迟，",
+          "enAlternates": [
+            "It lacks real network latency,",
+            "Real network latency is absent,"
+          ],
+          "cnAlternates": ["既没有真实的网络延迟，", "真实网络延迟它都没有，"]
+        },
+        {
+          "cn": "没有复杂的真实数据，",
+          "en": "no messy real data,",
+          "enOrder": 4,
+          "enLiteral": "no complex real data,",
+          "cnLiteral": "没有 杂乱的 真实 数据，",
+          "enAlternates": [
+            "without messy real data,",
+            "nor any messy real data,"
+          ],
+          "cnAlternates": ["没有杂乱的真实数据，", "缺少凌乱的真实数据，"]
+        },
+        {
+          "cn": "没有浏览器的渲染，",
+          "en": "no browser rendering",
+          "enOrder": 5,
+          "enLiteral": "no browser's rendering,",
+          "cnLiteral": "没有 浏览器 的 渲染，",
+          "enAlternates": [
+            "without browser rendering",
+            "with no browser rendering"
+          ],
+          "cnAlternates": ["缺少浏览器渲染，"]
+        },
+        {
+          "cn": "也没有读屏软件的反馈。",
+          "en": "and no screen reader feedback.",
+          "enOrder": 6,
+          "enLiteral": "also no screen-reader software's feedback.",
+          "cnLiteral": "也 没有 读屏 软件 的 反馈。",
+          "enAlternates": [
+            "and without screen reader feedback.",
+            "nor any screen reader feedback."
+          ],
+          "cnAlternates": ["也缺少读屏软件的反馈。"]
+        },
+        {
+          "cn": "用户真正接触的是代码，",
+          "en": "Users interact with the code,",
+          "enOrder": 7,
+          "enLiteral": "users really touch is code,",
+          "cnLiteral": "用户 真正 接触 的 是 代码，",
+          "enAlternates": [
+            "People actually work with the code,",
+            "Users really touch the code,"
+          ],
+          "cnAlternates": ["用户实际接触的是代码，"]
+        },
+        {
+          "cn": "只有代码包含了系统的全部细节。",
+          "en": "and only the code contains every detail of the system.",
+          "enOrder": 8,
+          "enLiteral": "only code contains system's all details.",
+          "cnLiteral": "并且 只有 代码 包含 每一个 细节 的 系统。",
+          "enAlternates": [
+            "and only code holds every system detail.",
+            "and only the code carries every detail of the system."
+          ],
+          "cnAlternates": ["唯有代码涵盖系统的每一处细节。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "维护这个平行宇宙",
+          "en": "Keeping that parallel universe running",
+          "enOrder": 0,
+          "enLiteral": "maintain this parallel universe",
+          "cnLiteral": "保持 那个 平行宇宙 运转",
+          "enAlternates": [
+            "Maintaining that parallel universe",
+            "Running that parallel universe"
+          ],
+          "cnAlternates": ["保持这个平行宇宙运转"]
+        },
+        {
+          "cn": "的代价很高。",
+          "en": "is expensive.",
+          "enOrder": 1,
+          "enLiteral": "of cost is high.",
+          "cnLiteral": "是 昂贵 的。",
+          "enAlternates": ["comes at a high price.", "costs a lot."],
+          "cnAlternates": ["代价高昂。", "成本很高。"]
+        },
+        {
+          "cn": "最常见的，是",
+          "en": "The most common cost is",
+          "enOrder": 2,
+          "enLiteral": "most common one, is",
+          "cnLiteral": "最 常见 的，是",
+          "enAlternates": [
+            "The most frequent cost is",
+            "The commonest cost is"
+          ],
+          "cnAlternates": ["最普遍的是"]
+        },
+        {
+          "cn": "功能上线后",
+          "en": "after a feature ships",
+          "enOrder": 4,
+          "enLiteral": "feature go-live after",
+          "cnLiteral": "功能 上线 之后",
+          "enAlternates": [
+            "once a feature goes live",
+            "after a feature launches"
+          ],
+          "cnAlternates": ["功能发布之后"]
+        },
+        {
+          "cn": "设计师回头",
+          "en": "designers going back",
+          "enOrder": 3,
+          "enLiteral": "designers look back",
+          "cnLiteral": "设计师 再 回头",
+          "enAlternates": ["designers returning", "designers circling back"],
+          "cnAlternates": ["设计师再回去"]
+        },
+        {
+          "cn": "更新 Figma，",
+          "en": "to update Figma",
+          "enOrder": 5,
+          "enLiteral": "update Figma,",
+          "cnLiteral": "去 更新 Figma，",
+          "enAlternates": ["to refresh Figma", "to revise Figma"],
+          "cnAlternates": ["去改 Figma，"]
+        },
+        {
+          "cn": "让它和实现对上。",
+          "en": "so it matches the implementation.",
+          "enOrder": 6,
+          "enLiteral": "let it and implementation match.",
+          "cnLiteral": "让 它 和 实现 对上。",
+          "enAlternates": [
+            "so it lines up with the build.",
+            "to keep it in step with the code."
+          ],
+          "cnAlternates": ["使其与实现保持一致。", "让它跟实现对齐。"]
+        },
+        {
+          "cn": "这件事不产生任何用户价值，",
+          "en": "That work creates no value for users.",
+          "enOrder": 7,
+          "enLiteral": "this matter not produce any user value,",
+          "cnLiteral": "这 项 工作 不 产生 任何 用户 价值，",
+          "enAlternates": [
+            "That effort adds nothing for users.",
+            "That task delivers no user value."
+          ],
+          "cnAlternates": ["这项工作对用户毫无价值，"]
+        },
+        {
+          "cn": "唯一的作用，",
+          "en": "Its only purpose",
+          "enOrder": 8,
+          "enLiteral": "only one's function,",
+          "cnLiteral": "它 唯一 的 作用，",
+          "enAlternates": ["Its sole purpose", "Its single aim"],
+          "cnAlternates": ["它唯一的目的，"]
+        },
+        {
+          "cn": "是让设计文件看起来还像真相。",
+          "en": "is to make the design file still look like the truth.",
+          "enOrder": 9,
+          "enLiteral": "is to let design file look still like truth.",
+          "cnLiteral": "是 让 设计文件 看起来 仍然 像 真相。",
+          "enAlternates": [
+            "is to keep the design file looking like the truth.",
+            "is to keep the design file passing for the truth."
+          ],
+          "cnAlternates": ["不过是为了让设计文件仍像真相。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "高保真的设计稿",
+          "en": "High-fidelity mockups",
+          "enOrder": 0,
+          "enLiteral": "high-fidelity design drafts",
+          "cnLiteral": "高保真 设计稿",
+          "enAlternates": ["Polished mockups", "High-fi designs"],
+          "cnAlternates": ["高保真设计图"]
+        },
+        {
+          "cn": "还会藏住",
+          "en": "also hide",
+          "enOrder": 1,
+          "enLiteral": "still will hide",
+          "cnLiteral": "也 会 隐藏",
+          "enAlternates": ["also conceal", "can also mask"],
+          "cnAlternates": ["也会掩盖"]
+        },
+        {
+          "cn": "实现的复杂度。",
+          "en": "implementation complexity.",
+          "enOrder": 2,
+          "enLiteral": "implementation's complexity.",
+          "cnLiteral": "实现 的 复杂度。",
+          "enAlternates": [
+            "the complexity of the build.",
+            "build-side complexity."
+          ],
+          "cnAlternates": ["落地的复杂性。"]
+        },
+        {
+          "cn": "一个在 Figma 里看起来很简单的输入框，",
+          "en": "An input that looks simple in Figma",
+          "enOrder": 3,
+          "enLiteral": "one in Figma looks very simple input box,",
+          "cnLiteral": "一个 在 Figma 里 看起来 简单 的 输入框，",
+          "enAlternates": [
+            "An input field that seems simple in Figma",
+            "A text box that looks easy in Figma"
+          ],
+          "cnAlternates": ["Figma 里一个看着很简单的输入框，"]
+        },
+        {
+          "cn": "在代码里可能牵扯到",
+          "en": "may involve",
+          "enOrder": 4,
+          "enLiteral": "in code may involve",
+          "cnLiteral": "可能 涉及",
+          "enAlternates": ["could involve", "might bring in"],
+          "cnAlternates": ["可能涉及"]
+        },
+        {
+          "cn": "后端校验、",
+          "en": "backend validation,",
+          "enOrder": 5,
+          "enLiteral": "backend validation,",
+          "cnLiteral": "后端 校验、",
+          "enAlternates": ["server-side validation,", "back-end checks,"],
+          "cnAlternates": ["服务端校验、"]
+        },
+        {
+          "cn": "错误状态和",
+          "en": "error states and",
+          "enOrder": 6,
+          "enLiteral": "error states and",
+          "cnLiteral": "错误 状态 和",
+          "enAlternates": ["error handling states and", "failure states and"],
+          "cnAlternates": ["报错状态与"]
+        },
+        {
+          "cn": "旧系统的兼容。",
+          "en": "compatibility with legacy systems.",
+          "enOrder": 7,
+          "enLiteral": "old system's compatibility.",
+          "cnLiteral": "与 旧 系统 的 兼容性。",
+          "enAlternates": [
+            "support for legacy systems.",
+            "fitting into older systems."
+          ],
+          "cnAlternates": ["与老系统的兼容性。"]
+        },
+        {
+          "cn": "一份完美的静态稿交出去，",
+          "en": "A polished static mockup",
+          "enOrder": 8,
+          "enLiteral": "one perfect static draft hand over,",
+          "cnLiteral": "一份 精致 的 静态稿 交付，",
+          "enAlternates": [
+            "A flawless static design",
+            "A finished static mockup"
+          ],
+          "cnAlternates": ["一份精致的静态设计稿交付，"]
+        },
+        {
+          "cn": "会给人一种决定都已经做完了的感觉，",
+          "en": "suggests that every decision has already been made,",
+          "enOrder": 9,
+          "enLiteral": "will give people a feeling that decisions all already finished,",
+          "cnLiteral": "会 让 人 觉得 决定 都 已经 做完 了，",
+          "enAlternates": [
+            "implies every decision is already settled,",
+            "gives the impression all choices are final,"
+          ],
+          "cnAlternates": ["让人觉得决定早已尘埃落定，"]
+        },
+        {
+          "cn": "工程师早期不好意思提技术上的异议，",
+          "en": "so engineers hold back technical objections early,",
+          "enOrder": 10,
+          "enLiteral": "engineers early not like raise technical objections,",
+          "cnLiteral": "所以 工程师 早期 不好意思 提出 技术 异议，",
+          "enAlternates": [
+            "so engineers keep technical doubts to themselves early,",
+            "so engineers hesitate to voice technical objections early,"
+          ],
+          "cnAlternates": ["工程师前期碍于情面，不便提出技术异议，"]
+        },
+        {
+          "cn": "等到中后期不得不提，",
+          "en": "then have to raise them later,",
+          "enOrder": 11,
+          "enLiteral": "wait until middle-late stage have to raise,",
+          "cnLiteral": "等到 中后期 又 不得不 提出，",
+          "enAlternates": [
+            "then must bring them up later,",
+            "and only raise them later on,"
+          ],
+          "cnAlternates": ["等到中后期又不得不提出，"]
+        },
+        {
+          "cn": "流程就乱了。",
+          "en": "and the process gets messy.",
+          "enOrder": 12,
+          "enLiteral": "process then messy.",
+          "cnLiteral": "流程 就 乱 了。",
+          "enAlternates": [
+            "and the workflow turns chaotic.",
+            "and everything gets messy."
+          ],
+          "cnAlternates": ["进度就乱套了。"]
+        },
+        {
+          "cn": "双方的时间耗在",
+          "en": "Both sides spend their time",
+          "enOrder": 13,
+          "enLiteral": "both sides' time is spent on",
+          "cnLiteral": "双方 的 时间 耗在",
+          "enAlternates": [
+            "Both parties waste their time",
+            "Each side burns its time"
+          ],
+          "cnAlternates": ["双方把时间都花在"]
+        },
+        {
+          "cn": "解释",
+          "en": "explaining",
+          "enOrder": 14,
+          "enLiteral": "explaining",
+          "cnLiteral": "解释",
+          "enAlternates": ["clarifying", "walking through"],
+          "cnAlternates": ["说明"]
+        },
+        {
+          "cn": "“这个阴影在 Android 上做不出来”",
+          "en": "\"this shadow can't be rendered on Android\"",
+          "enOrder": 16,
+          "enLiteral": "this shadow on Android cannot be made",
+          "cnLiteral": "“这个 阴影 无法 在 Android 上 渲染”",
+          "enAlternates": [
+            "\"this shadow can't be drawn on Android\"",
+            "\"this shadow won't render on Android\""
+          ],
+          "cnAlternates": ["“Android 上画不出这个阴影”"]
+        },
+        {
+          "cn": "“这个数据在列表刚加载时还拿不到”",
+          "en": "or \"this data isn't available when the list first loads.\"",
+          "enOrder": 17,
+          "enLiteral": "this data at list just loaded still cannot get",
+          "cnLiteral": "或 “这个 数据 在 列表 刚 加载 时 还 拿不到”",
+          "enAlternates": [
+            "or \"this data isn't there when the list first loads.\"",
+            "or \"this data is missing as the list first loads.\""
+          ],
+          "cnAlternates": ["“列表刚载入时这数据还没有”"]
+        },
+        {
+          "cn": "这类细节上。",
+          "en": "details like",
+          "enOrder": 15,
+          "enLiteral": "these kinds of details on.",
+          "cnLiteral": "像 这类 细节 上。",
+          "enAlternates": ["such details as", "issues like"],
+          "cnAlternates": ["这类琐碎问题上。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "漂移也躲不掉。",
+          "en": "Drift is unavoidable too.",
+          "enOrder": 0,
+          "enLiteral": "drift also cannot avoid.",
+          "cnLiteral": "漂移 也 躲不掉。",
+          "enAlternates": [
+            "Drift can't be avoided either.",
+            "Drift is inevitable as well."
+          ],
+          "cnAlternates": ["偏移同样无法避免。"]
+        },
+        {
+          "cn": "日常的小修小补、",
+          "en": "Small fixes,",
+          "enOrder": 1,
+          "enLiteral": "daily small fixes and patches,",
+          "cnLiteral": "日常 的 小修小补，",
+          "enAlternates": ["Minor repairs,", "Everyday tweaks,"],
+          "cnAlternates": ["日常小修小补，"]
+        },
+        {
+          "cn": "文案调整、",
+          "en": "copy tweaks and",
+          "enOrder": 2,
+          "enLiteral": "copy adjustments,",
+          "cnLiteral": "文案 微调 和",
+          "enAlternates": ["wording changes and", "copy edits and"],
+          "cnAlternates": ["文字微调，"]
+        },
+        {
+          "cn": "边界情况的临时处理，",
+          "en": "edge-case workarounds",
+          "enOrder": 3,
+          "enLiteral": "edge-case's temporary handling,",
+          "cnLiteral": "边界 情况 的 临时 处理，",
+          "enAlternates": [
+            "temporary fixes for edge cases",
+            "quick patches for edge cases"
+          ],
+          "cnAlternates": ["边缘情况的临时补救，"]
+        },
+        {
+          "cn": "每天都直接进 PR，",
+          "en": "go straight into PRs every day",
+          "enOrder": 4,
+          "enLiteral": "every day all directly enter PR,",
+          "cnLiteral": "每天 直接 进 PR，",
+          "enAlternates": [
+            "land directly in PRs daily",
+            "ship straight through PRs each day"
+          ],
+          "cnAlternates": ["每天直接提交到 PR，"]
+        },
+        {
+          "cn": "根本不会回过头改 Figma。",
+          "en": "without touching Figma.",
+          "enOrder": 5,
+          "enLiteral": "simply not will go back to change Figma.",
+          "cnLiteral": "根本 不会 回过头 改 Figma。",
+          "enAlternates": [
+            "without going back to edit Figma.",
+            "and never revisit Figma."
+          ],
+          "cnAlternates": ["从不回头去改 Figma。"]
+        },
+        {
+          "cn": "就连同一个代码库里的",
+          "en": "Even within the same codebase,",
+          "enOrder": 6,
+          "enLiteral": "even same one codebase's",
+          "cnLiteral": "就连 同一 个 代码库 里 的",
+          "enAlternates": [
+            "Even inside one codebase,",
+            "Even in the same repo,"
+          ],
+          "cnAlternates": ["甚至在同一代码库中，"]
+        },
+        {
+          "cn": "业务代码，",
+          "en": "product UI",
+          "enOrder": 7,
+          "enLiteral": "business code,",
+          "cnLiteral": "产品 界面，",
+          "enAlternates": ["product interfaces", "app UI"],
+          "cnAlternates": ["产品界面，"]
+        },
+        {
+          "cn": "都会慢慢偏离",
+          "en": "constantly drifts away from",
+          "enOrder": 8,
+          "enLiteral": "all will slowly deviate from",
+          "cnLiteral": "都 会 慢慢 偏离",
+          "enAlternates": ["gradually wanders from", "steadily strays from"],
+          "cnAlternates": ["都会逐渐偏离"]
+        },
+        {
+          "cn": "自己的 design system，",
+          "en": "its own design system.",
+          "enOrder": 9,
+          "enLiteral": "its own design system,",
+          "cnLiteral": "自己 的 design system。",
+          "enAlternates": [
+            "its own design language.",
+            "the design system it belongs to."
+          ],
+          "cnAlternates": ["自身的设计系统。"]
+        },
+        {
+          "cn": "一份独立在 Figma 里的复刻，",
+          "en": "A separate replica in Figma",
+          "enOrder": 10,
+          "enLiteral": "one separate in Figma's replica,",
+          "cnLiteral": "一份 独立 在 Figma 里 的 复刻，",
+          "enAlternates": [
+            "A standalone copy in Figma",
+            "A parallel copy inside Figma"
+          ],
+          "cnAlternates": ["单独在 Figma 中复制的一份，"]
+        },
+        {
+          "cn": "更不可能一直跟得上。",
+          "en": "has no chance of keeping up.",
+          "enOrder": 11,
+          "enLiteral": "even less possible to keep up continuously.",
+          "cnLiteral": "更 不可能 一直 跟得上。",
+          "enAlternates": [
+            "can hardly keep pace.",
+            "has little hope of keeping up."
+          ],
+          "cnAlternates": ["更难持续跟上。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "到最后，设计和工程之间",
+          "en": "Design and engineering",
+          "enOrder": 0,
+          "enLiteral": "in the end, design and engineering between",
+          "cnLiteral": "到 最后， 设计 与 工程 之间",
+          "enAlternates": ["Design and dev teams", "Designers and engineers"],
+          "cnAlternates": ["设计与工程两方"]
+        },
+        {
+          "cn": "常常像在打",
+          "en": "often end up in",
+          "enOrder": 1,
+          "enLiteral": "often like is fighting",
+          "cnLiteral": "往往 陷入",
+          "enAlternates": ["often wind up in", "frequently land in"],
+          "cnAlternates": ["往往陷入"]
+        },
+        {
+          "cn": "一场冷战。",
+          "en": "something like a cold war.",
+          "enOrder": 2,
+          "enLiteral": "a cold war.",
+          "cnLiteral": "一场 冷战。",
+          "enAlternates": [
+            "a sort of cold war.",
+            "a standoff, almost a cold war."
+          ],
+          "cnAlternates": ["类似冷战的僵局。"]
+        },
+        {
+          "cn": "设计师",
+          "en": "Designers",
+          "enOrder": 3,
+          "enLiteral": "designers",
+          "cnLiteral": "设计师",
+          "enAlternates": ["Design teams", "UI designers"],
+          "cnAlternates": ["设计者"]
+        },
+        {
+          "cn": "在 Figma 里",
+          "en": "in Figma",
+          "enOrder": 6,
+          "enLiteral": "in Figma",
+          "cnLiteral": "在 Figma 里",
+          "enAlternates": ["inside Figma", "within Figma"],
+          "cnAlternates": ["于 Figma 之中"]
+        },
+        {
+          "cn": "加上 Dev Mode 标注、",
+          "en": "add Dev Mode annotations,",
+          "enOrder": 4,
+          "enLiteral": "add Dev Mode annotations,",
+          "cnLiteral": "加上 Dev Mode 标注、",
+          "enAlternates": [
+            "add Dev Mode notes,",
+            "layer on Dev Mode annotations,"
+          ],
+          "cnAlternates": ["添加 Dev Mode 注释，"]
+        },
+        {
+          "cn": "variables 和 tokens，",
+          "en": "variables and tokens",
+          "enOrder": 5,
+          "enLiteral": "variables and tokens,",
+          "cnLiteral": "variables 和 tokens，",
+          "enAlternates": [
+            "variables and design tokens",
+            "variables along with tokens"
+          ],
+          "cnAlternates": ["变量与设计令牌，"]
+        },
+        {
+          "cn": "想更多地控制实现；",
+          "en": "to get more control over the implementation.",
+          "enOrder": 7,
+          "enLiteral": "want more control over implementation;",
+          "cnLiteral": "想 更 多 地 掌控 实现；",
+          "enAlternates": [
+            "to exert more control over the build.",
+            "to tighten their grip on the implementation."
+          ],
+          "cnAlternates": ["希望更多地掌控实现；"]
+        },
+        {
+          "cn": "工程师赶着上线，",
+          "en": "Engineers, under pressure to ship,",
+          "enOrder": 8,
+          "enLiteral": "engineers rushing to launch,",
+          "cnLiteral": "工程师 赶着 上线，",
+          "enAlternates": [
+            "Engineers, rushing to launch,",
+            "Engineers, pressed to release,"
+          ],
+          "cnAlternates": ["工程师为赶上线，"]
+        },
+        {
+          "cn": "干脆忽略这些复杂度，",
+          "en": "ignore that complexity and",
+          "enOrder": 9,
+          "enLiteral": "simply ignore these complexities,",
+          "cnLiteral": "干脆 忽略 这些 复杂度，",
+          "enAlternates": [
+            "skip that complexity and",
+            "sidestep that complexity and"
+          ],
+          "cnAlternates": ["索性不管这些复杂性，"]
+        },
+        {
+          "cn": "在代码里做一个",
+          "en": "build something",
+          "enOrder": 10,
+          "enLiteral": "in code make one",
+          "cnLiteral": "在 代码 里 做 一个",
+          "enAlternates": ["create something", "put together something"],
+          "cnAlternates": ["在代码里实现一个"]
+        },
+        {
+          "cn": "看起来差不多的版本。",
+          "en": "that looks close enough in code.",
+          "enOrder": 11,
+          "enLiteral": "looks almost similar version.",
+          "cnLiteral": "看起来 差不多 的 版本。",
+          "enAlternates": [
+            "that looks similar enough once coded.",
+            "that passes for close enough."
+          ],
+          "cnAlternates": ["看上去八九不离十的版本。"]
+        },
+        {
+          "cn": "出了 bug，",
+          "en": "When a bug shows up,",
+          "enOrder": 12,
+          "enLiteral": "came out bug,",
+          "cnLiteral": "一旦 出现 bug，",
+          "enAlternates": ["If a bug appears,", "Once a bug surfaces,"],
+          "cnAlternates": ["一旦出现 bug，"]
+        },
+        {
+          "cn": "大家先争",
+          "en": "people first argue",
+          "enOrder": 13,
+          "enLiteral": "everyone first argues",
+          "cnLiteral": "大家 先 争论",
+          "enAlternates": ["folks first debate", "everyone first disputes"],
+          "cnAlternates": ["大家首先争论"]
+        },
+        {
+          "cn": "是设计稿错了还是代码错了，",
+          "en": "about whether the design file or the code is wrong,",
+          "enOrder": 14,
+          "enLiteral": "is design file wrong or code wrong,",
+          "cnLiteral": "是 设计稿 出错 了 还是 代码 出错 了，",
+          "enAlternates": [
+            "over whether the mockup or the code is at fault,",
+            "on whether the design or the code is wrong,"
+          ],
+          "cnAlternates": ["究竟是设计稿出错，还是代码出错，"]
+        },
+        {
+          "cn": "用户体验坏了这件事反而排在后面。",
+          "en": "and the broken user experience comes second.",
+          "enOrder": 15,
+          "enLiteral": "user experience broken this matter instead ranks behind.",
+          "cnLiteral": "而 用户体验 受损 这件事 反而 排在 后面。",
+          "enAlternates": [
+            "and the damaged user experience ranks second.",
+            "while the broken user experience takes a back seat."
+          ],
+          "cnAlternates": ["而用户体验受损的问题反倒被放到了后面。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "Figma",
+          "en": "Figma",
+          "enOrder": 0,
+          "enLiteral": "Figma",
+          "cnLiteral": "Figma 工具",
+          "enAlternates": ["Figma itself", "The Figma tool"],
+          "cnAlternates": ["Figma 工具"]
+        },
+        {
+          "cn": "变重了",
+          "en": "got heavy",
+          "enOrder": 1,
+          "enLiteral": "became heavy",
+          "cnLiteral": "变 重 了",
+          "enAlternates": ["grew heavy", "has become bloated"],
+          "cnAlternates": ["变得臃肿了", "越来越重了"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "Figma 这几年加的",
+          "en": "Figma has added in recent years",
+          "enOrder": 1,
+          "enLiteral": "Figma these years added",
+          "cnLiteral": "Figma 近几年 新增 的",
+          "enAlternates": [
+            "Figma has rolled out lately",
+            "Figma has introduced over the past few years"
+          ],
+          "cnAlternates": ["Figma 近几年新增的"]
+        },
+        {
+          "cn": "variables、modes 和各种原型逻辑，",
+          "en": "The variables, modes and prototyping logic",
+          "enOrder": 0,
+          "enLiteral": "variables, modes and various prototyping logic,",
+          "cnLiteral": "变量、模式 和 各类 原型 逻辑，",
+          "enAlternates": [
+            "Variables, modes and prototyping logic",
+            "The variables, modes, and prototype logic"
+          ],
+          "cnAlternates": ["变量、模式和各类原型逻辑，"]
+        },
+        {
+          "cn": "初衷是",
+          "en": "were meant",
+          "enOrder": 2,
+          "enLiteral": "original intention is",
+          "cnLiteral": "本意 是",
+          "enAlternates": ["were intended", "were designed"],
+          "cnAlternates": ["本意是"]
+        },
+        {
+          "cn": "缩小设计和代码之间的距离。",
+          "en": "to close the gap between design and code.",
+          "enOrder": 3,
+          "enLiteral": "shrink design and code between distance.",
+          "cnLiteral": "为了 拉近 设计 和 代码 之间 的 距离。",
+          "enAlternates": [
+            "to narrow the divide between design and code.",
+            "to bridge design and code."
+          ],
+          "cnAlternates": ["为了拉近设计与代码的距离。"]
+        },
+        {
+          "cn": "可在很多团队里，",
+          "en": "On many teams,",
+          "enOrder": 4,
+          "enLiteral": "can in many teams,",
+          "cnLiteral": "但 在 很多 团队 里，",
+          "enAlternates": ["In many teams,", "For many teams,"],
+          "cnAlternates": ["但在很多团队里，"]
+        },
+        {
+          "cn": "结果是",
+          "en": "the result was",
+          "enOrder": 5,
+          "enLiteral": "result is",
+          "cnLiteral": "结果 是",
+          "enAlternates": ["the outcome was", "what happened was"],
+          "cnAlternates": ["最终是"]
+        },
+        {
+          "cn": "design system 被过度工程化了。",
+          "en": "an over-engineered design system.",
+          "enOrder": 6,
+          "enLiteral": "design system is over-engineered.",
+          "cnLiteral": "一个 过度 工程化 的 design system。",
+          "enAlternates": [
+            "a design system that was overbuilt.",
+            "a design system bloated by over-engineering."
+          ],
+          "cnAlternates": ["design system 被做得过度复杂。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "设计师被要求像软件架构师一样思考，",
+          "en": "Designers are now expected to think like software architects,",
+          "enOrder": 0,
+          "enLiteral": "designers are asked like software architects to think,",
+          "cnLiteral": "设计师 现在 被 期待 思考 像 软件 架构师 一样，",
+          "enAlternates": [
+            "Designers are now asked to think like software architects,",
+            "Designers must now think the way software architects do,"
+          ],
+          "cnAlternates": [
+            "设计师如今要像软件架构师那样思考，",
+            "设计师被要求要有软件架构师式的思维，"
+          ]
+        },
+        {
+          "cn": "在脑子里维护依赖树，",
+          "en": "keeping dependency trees in their heads and",
+          "enOrder": 1,
+          "enLiteral": "in brain maintain dependency tree,",
+          "cnLiteral": "保持 依赖树 在 他们的 头脑 里 和",
+          "enAlternates": [
+            "holding dependency trees in their heads and",
+            "keeping the dependency tree in mind, and"
+          ],
+          "cnAlternates": ["在脑中记着依赖树，", "在心里维护依赖关系，"]
+        },
+        {
+          "cn": "管理不同场景下的变量映射。",
+          "en": "managing variable mappings across scenarios.",
+          "enOrder": 2,
+          "enLiteral": "manage different scenarios' variable mappings.",
+          "cnLiteral": "管理 变量 映射 跨越 场景。",
+          "enAlternates": [
+            "handling variable mappings across scenarios.",
+            "managing how variables map across scenarios."
+          ],
+          "cnAlternates": [
+            "在各种场景中管理变量映射。",
+            "管理各场景下的变量对应关系。"
+          ]
+        },
+        {
+          "cn": "注意力从用户体验转到了系统维护上，",
+          "en": "Their attention moves from the user experience to system maintenance,",
+          "enOrder": 3,
+          "enLiteral": "attention from user experience turns to system maintenance on,",
+          "cnLiteral": "他们的 注意力 移动 从 用户体验 到 系统维护，",
+          "enAlternates": [
+            "Their focus shifts from the user experience to system maintenance,",
+            "Their attention drifts from user experience toward system upkeep,"
+          ],
+          "cnAlternates": [
+            "注意力由用户体验转向了系统维护，",
+            "注意力从用户体验移到系统维护上，"
+          ]
+        },
+        {
+          "cn": "很多时间花在",
+          "en": "and a lot of their time goes into",
+          "enOrder": 4,
+          "enLiteral": "many time spent on",
+          "cnLiteral": "和 很多 他们的 时间 去 到",
+          "enAlternates": [
+            "and much of their time goes to",
+            "and a large share of their hours go into"
+          ],
+          "cnAlternates": ["大量时间都耗在", "很多时间都用在"]
+        },
+        {
+          "cn": "修断掉的变量绑定和冲突的组件属性上，",
+          "en": "fixing broken variable bindings and conflicting component properties.",
+          "enOrder": 5,
+          "enLiteral": "fix broken variable bindings and conflicting component properties on,",
+          "cnLiteral": "修复 破损的 变量绑定 和 冲突的 组件属性。",
+          "enAlternates": [
+            "repairing broken variable bindings and clashing component properties.",
+            "fixing variable bindings that break and component properties that conflict."
+          ],
+          "cnAlternates": [
+            "修复断开的变量绑定和冲突的组件属性上，",
+            "去修那些断掉的变量绑定，以及互相冲突的组件属性，"
+          ]
+        },
+        {
+          "cn": "活得像个 Figma 管理员。",
+          "en": "They end up working like Figma admins.",
+          "enOrder": 6,
+          "enLiteral": "live like a Figma administrator.",
+          "cnLiteral": "他们 最终 工作 像 Figma 管理员。",
+          "enAlternates": [
+            "In the end they work like Figma admins.",
+            "They wind up functioning as Figma admins."
+          ],
+          "cnAlternates": [
+            "最后活得像个 Figma 管理员。",
+            "结果变成了 Figma 管理员。"
+          ]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "这些逻辑还很脆弱。",
+          "en": "This logic is also fragile.",
+          "enOrder": 0,
+          "enLiteral": "these logic still very fragile.",
+          "cnLiteral": "这 逻辑 也 脆弱。",
+          "enAlternates": [
+            "This logic is still fragile.",
+            "This reasoning is also brittle."
+          ],
+          "cnAlternates": ["这套逻辑依然很脆弱。", "这些逻辑也很脆。"]
+        },
+        {
+          "cn": "在代码里重构，",
+          "en": "When you refactor code,",
+          "enOrder": 1,
+          "enLiteral": "in code refactor,",
+          "cnLiteral": "当 你 重构 代码，",
+          "enAlternates": ["If you refactor code,", "When refactoring code,"],
+          "cnAlternates": ["重构代码时，", "在代码中做重构，"]
+        },
+        {
+          "cn": "有 IDE、lint 和测试兜底。",
+          "en": "the IDE, linting and tests have your back.",
+          "enOrder": 2,
+          "enLiteral": "have IDE, lint and test as backstop.",
+          "cnLiteral": "IDE、lint 和 测试 都 支持 你。",
+          "enAlternates": [
+            "the IDE, linting and tests cover you.",
+            "your IDE, linter and tests catch the rest."
+          ],
+          "cnAlternates": [
+            "IDE、lint 和测试都会兜着你。",
+            "有 IDE、lint 和测试在后面托底。"
+          ]
+        },
+        {
+          "cn": "在 Figma 里改一个底层变量的名字，",
+          "en": "In Figma, renaming a low-level variable",
+          "enOrder": 3,
+          "enLiteral": "in Figma change one low-level variable's name,",
+          "cnLiteral": "在 Figma 里， 重命名 一个 底层 变量",
+          "enAlternates": [
+            "In Figma, changing the name of a low-level variable",
+            "Inside Figma, renaming one low-level variable"
+          ],
+          "cnAlternates": [
+            "在 Figma 里给一个底层变量改名，",
+            "在 Figma 中重命名某个底层变量，"
+          ]
+        },
+        {
+          "cn": "可能悄悄弄坏几百个组件的连接，影响所有团队，",
+          "en": "can silently break hundreds of component connections across every team,",
+          "enOrder": 4,
+          "enLiteral": "might quietly break hundreds of components' connections, affecting all teams,",
+          "cnLiteral": "可以 悄悄地 破坏 数百 个 组件 连接， 跨 每个 团队，",
+          "enAlternates": [
+            "could quietly break hundreds of component links across every team,",
+            "may silently sever hundreds of component connections for every team,"
+          ],
+          "cnAlternates": [
+            "可能会悄无声息地弄坏几百个组件的连接，波及所有团队，",
+            "可能会悄悄破坏几百处组件连接，牵连每个团队，"
+          ]
+        },
+        {
+          "cn": "没有任何报错，",
+          "en": "with no error at all,",
+          "enOrder": 5,
+          "enLiteral": "no any error,",
+          "cnLiteral": "没有 任何 错误，",
+          "enAlternates": [
+            "without any error at all,",
+            "and nothing throws an error,"
+          ],
+          "cnAlternates": ["完全没有报错，", "却毫无报错，"]
+        },
+        {
+          "cn": "直到有人打开文件才发现，",
+          "en": "until someone opens a file and finds the damage.",
+          "enOrder": 6,
+          "enLiteral": "until someone open file only then discover,",
+          "cnLiteral": "直到 有人 打开 文件 并 发现 损坏。",
+          "enAlternates": [
+            "until someone opens the file and finds the damage.",
+            "and nobody notices until someone opens a file and sees the damage."
+          ],
+          "cnAlternates": [
+            "直到有人打开文件，才发现问题，",
+            "直到有人打开文件时才察觉，"
+          ]
+        },
+        {
+          "cn": "回滚也比有版本控制的代码麻烦得多。",
+          "en": "Rolling back is much harder than in version-controlled code.",
+          "enOrder": 7,
+          "enLiteral": "rolling back also than with version-controlled code troublesome much more.",
+          "cnLiteral": "回滚 比 带 版本控制 的 代码 难 得多。",
+          "enAlternates": [
+            "Reverting is far harder than with version-controlled code.",
+            "Undoing changes is much more painful than in version-controlled code."
+          ],
+          "cnAlternates": [
+            "回滚要比有版本控制的代码难得多。",
+            "撤销改动也比有版本控制的代码麻烦许多。"
+          ]
+        },
+        {
+          "cn": "于是设计师越来越小心，",
+          "en": "So designers get more and more careful,",
+          "enOrder": 8,
+          "enLiteral": "so designers more and more careful,",
+          "cnLiteral": "所以 设计师 变得 越来越 小心，",
+          "enAlternates": [
+            "As a result, designers grow ever more careful,",
+            "Designers therefore become increasingly cautious,"
+          ],
+          "cnAlternates": [
+            "因此设计师越来越谨慎，",
+            "于是设计师变得越来越谨慎，"
+          ]
+        },
+        {
+          "cn": "有时为了不弄坏系统，",
+          "en": "just to avoid breaking the system.",
+          "enOrder": 10,
+          "enLiteral": "sometimes for not break system,",
+          "cnLiteral": "只是 为了 避免 破坏 系统。",
+          "enAlternates": [
+            "only to avoid breaking the system.",
+            "purely to keep from breaking the system."
+          ],
+          "cnAlternates": ["只为了不弄坏系统，", "只是为了不破坏系统，"]
+        },
+        {
+          "cn": "连有意义的探索都不敢做。",
+          "en": "and sometimes skip meaningful exploration",
+          "enOrder": 9,
+          "enLiteral": "even meaningful exploration also dare not do.",
+          "cnLiteral": "并且 有时 跳过 有意义的 探索",
+          "enAlternates": [
+            "and occasionally pass up meaningful exploration",
+            "and at times skip worthwhile exploration"
+          ],
+          "cnAlternates": [
+            "连有价值的探索也不敢尝试。",
+            "甚至有意义的探索都不敢去做。"
+          ]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "如果这些配置能直接变成代码，",
+          "en": "If all this configuration turned straight into code,",
+          "enOrder": 0,
+          "enLiteral": "if these configurations can directly become code,",
+          "cnLiteral": "如果 所有 这些 配置 直接 变成 代码，",
+          "enAlternates": [
+            "If all this configuration could turn directly into code,",
+            "Were this configuration to become code outright,"
+          ],
+          "cnAlternates": [
+            "如果这些配置能直接转成代码，",
+            "要是这些配置直接变成代码，"
+          ]
+        },
+        {
+          "cn": "或者明显提高整个团队的效率，",
+          "en": "or clearly made the whole team faster,",
+          "enOrder": 1,
+          "enLiteral": "or obviously raise whole team's efficiency,",
+          "cnLiteral": "或者 明显 让 整个 团队 更快，",
+          "enAlternates": [
+            "or markedly boosted the whole team's efficiency,",
+            "or noticeably sped up the entire team,"
+          ],
+          "cnAlternates": [
+            "或者明显提升整个团队的效率，",
+            "或是显著提高全队效率，"
+          ]
+        },
+        {
+          "cn": "投入也许值得。",
+          "en": "it might be worth it.",
+          "enOrder": 2,
+          "enLiteral": "investment maybe worthwhile.",
+          "cnLiteral": "它 也许 值得。",
+          "enAlternates": [
+            "the investment may well pay off.",
+            "then the effort could be justified."
+          ],
+          "cnAlternates": ["这笔投入或许划算。", "那这份投入也许是值得的。"]
+        },
+        {
+          "cn": "可很少有团队真正搭起了",
+          "en": "But very few teams have built a pipeline",
+          "enOrder": 3,
+          "enLiteral": "but very few teams really built up",
+          "cnLiteral": "但是 很少 团队 已经 搭建 了 一条 流水线",
+          "enAlternates": [
+            "Yet very few teams have set up a pipeline",
+            "However, few teams have actually built a pipeline"
+          ],
+          "cnAlternates": ["但真正搭起来的团队很少", "可是很少有团队真的建立了"]
+        },
+        {
+          "cn": "从 Figma variables 同步到代码的流水线。",
+          "en": "that syncs Figma variables into code.",
+          "enOrder": 4,
+          "enLiteral": "from Figma variables sync to code's pipeline.",
+          "cnLiteral": "把 Figma variables 同步 进 代码。",
+          "enAlternates": [
+            "that pushes Figma variables into code.",
+            "which syncs Figma variables to the codebase."
+          ],
+          "cnAlternates": [
+            "把 Figma variables 同步进代码的流水线。",
+            "将 Figma variables 同步到代码的流程。"
+          ]
+        },
+        {
+          "cn": "设计师在 Figma 里配好的交互、hover 状态、响应式断点，",
+          "en": "The interactions, hover states and responsive breakpoints designers set up in Figma",
+          "enOrder": 5,
+          "enLiteral": "designers in Figma set-up's interactions, hover states, responsive breakpoints,",
+          "cnLiteral": "交互、hover 状态 和 响应式 断点 设计师 在 Figma 里 设置 的",
+          "enAlternates": [
+            "The interactions, hover states, and responsive breakpoints that designers configure in Figma",
+            "Interactions, hover states and responsive breakpoints designers wire up in Figma"
+          ],
+          "cnAlternates": [
+            "设计师在 Figma 中设置好的交互、hover 状态和响应式断点，",
+            "设计师在 Figma 里预先配好的交互、悬停状态与响应式断点，"
+          ]
+        },
+        {
+          "cn": "交接时大多被直接忽略，",
+          "en": "are mostly ignored at handoff.",
+          "enOrder": 6,
+          "enLiteral": "at handoff mostly directly ignored,",
+          "cnLiteral": "大多 在 交接时 被 忽略。",
+          "enAlternates": [
+            "are for the most part dropped at handoff.",
+            "get mostly overlooked at handoff."
+          ],
+          "cnAlternates": ["在交接时大多被直接无视，", "交接时多半直接被忽略，"]
+        },
+        {
+          "cn": "工程师看一眼最终视觉，",
+          "en": "Engineers look at the final visuals",
+          "enOrder": 7,
+          "enLiteral": "engineers glance at final visuals,",
+          "cnLiteral": "工程师 看 一眼 最终 的 视觉",
+          "enAlternates": [
+            "Developers glance at the finished visuals",
+            "Engineers just take a look at the final visuals"
+          ],
+          "cnAlternates": [
+            "工程师只看一眼最终的视觉稿，",
+            "开发者看一眼成品视觉，"
+          ]
+        },
+        {
+          "cn": "再用自己的方式重写一遍。",
+          "en": "and rebuild them their own way.",
+          "enOrder": 8,
+          "enLiteral": "then with own way rewrite once.",
+          "cnLiteral": "然后 用 他们 自己 的 方式 重建 它们。",
+          "enAlternates": [
+            "and then rebuild them in their own way.",
+            "and rewrite them from scratch their own way."
+          ],
+          "cnAlternates": [
+            "然后用自己的方法再重做一遍。",
+            "再按自己的思路重新实现一遍。"
+          ]
+        },
+        {
+          "cn": "设计师花好几个小时做出来的“智能”组件，",
+          "en": "A \"smart\" component a designer spent hours building",
+          "enOrder": 9,
+          "enLiteral": "designer spent several hours made's \"smart\" component,",
+          "cnLiteral": "一个 “smart” 组件 设计师 花 几小时 构建 的",
+          "enAlternates": [
+            "A \"smart\" component that a designer spent hours building",
+            "The \"smart\" component a designer took hours to build"
+          ],
+          "cnAlternates": [
+            "设计师花了好几个小时做出来的“智能”组件，",
+            "设计师熬了好几小时才做好的“智能”组件，"
+          ]
+        },
+        {
+          "cn": "内部逻辑在交接那一刻就死了，",
+          "en": "loses all its internal logic at handoff.",
+          "enOrder": 10,
+          "enLiteral": "internal logic at handoff moment then dead,",
+          "cnLiteral": "在 交接 时 失去 所有 内部 逻辑。",
+          "enAlternates": [
+            "loses all of its internal logic the moment it is handed off.",
+            "has all its inner logic die at handoff."
+          ],
+          "cnAlternates": [
+            "内部逻辑在交接的那一刻就失效了，",
+            "一到交接就丧失了全部内部逻辑，"
+          ]
+        },
+        {
+          "cn": "成了僵尸逻辑：",
+          "en": "It becomes zombie logic:",
+          "enOrder": 11,
+          "enLiteral": "became zombie logic:",
+          "cnLiteral": "它 变成 僵尸 逻辑：",
+          "enAlternates": [
+            "It turns into zombie logic:",
+            "What remains is zombie logic:"
+          ],
+          "cnAlternates": ["最终沦为僵尸逻辑：", "就成了僵尸逻辑："]
+        },
+        {
+          "cn": "辛辛苦苦搭出来，从来没被用过。",
+          "en": "carefully built and never used.",
+          "enOrder": 12,
+          "enLiteral": "hard-work built, never once used.",
+          "cnLiteral": "小心 搭建 并且 从未 使用。",
+          "enAlternates": [
+            "built with great care and never used.",
+            "painstakingly assembled yet never once used."
+          ],
+          "cnAlternates": [
+            "辛辛苦苦搭起来，却从没派上用场。",
+            "费尽心思搭出来，却从未被使用。"
+          ]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "代码变便宜了",
+          "en": "Code got cheap",
+          "enOrder": 0,
+          "enLiteral": "code became cheap",
+          "cnLiteral": "代码 变得 便宜",
+          "enAlternates": ["Code became cheap", "Code has gotten cheap"],
+          "cnAlternates": ["代码变得便宜了", "代码便宜了"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "过去的逻辑是代码贵、像素便宜，",
+          "en": "The old logic was that code is expensive and pixels are cheap,",
+          "enOrder": 0,
+          "enLiteral": "past logic is code expensive, pixels cheap,",
+          "cnLiteral": "旧 逻辑 是 代码 昂贵 而 像素 便宜，",
+          "enAlternates": [
+            "The past logic held that code is costly and pixels are cheap,",
+            "Traditionally, code was expensive and pixels were cheap,"
+          ],
+          "cnAlternates": [
+            "以前的逻辑是代码贵、像素便宜，",
+            "过去的思路是代码昂贵、像素廉价，"
+          ]
+        },
+        {
+          "cn": "所以先用设计稿把想法验证透，",
+          "en": "so you validate ideas thoroughly in mockups",
+          "enOrder": 1,
+          "enLiteral": "so first use design draft make idea validated thoroughly,",
+          "cnLiteral": "所以 你 在 设计稿 里 彻底 验证 想法",
+          "enAlternates": [
+            "so you test ideas thoroughly in mockups",
+            "so you vet ideas fully in mockups"
+          ],
+          "cnAlternates": [
+            "所以得先用设计稿把想法充分验证，",
+            "因此先在设计稿里把想法验证透彻，"
+          ]
+        },
+        {
+          "cn": "再写昂贵的代码。",
+          "en": "before writing expensive code.",
+          "enOrder": 2,
+          "enLiteral": "then write expensive code.",
+          "cnLiteral": "在 写 昂贵 的 代码 之前。",
+          "enAlternates": [
+            "before you write costly code.",
+            "ahead of writing expensive code."
+          ],
+          "cnAlternates": ["然后才去写昂贵的代码。", "之后再动手写昂贵的代码。"]
+        },
+        {
+          "cn": "组件化已经让代码便宜了不少，",
+          "en": "Componentization had already made code cheaper,",
+          "enOrder": 3,
+          "enLiteral": "componentization already made code cheap quite a bit,",
+          "cnLiteral": "组件化 已经 让 代码 更 便宜，",
+          "enAlternates": [
+            "Componentization had already made code much cheaper,",
+            "Componentizing had already lowered the cost of code,"
+          ],
+          "cnAlternates": [
+            "组件化早已让代码便宜了不少，",
+            "组件化已经把代码成本压低了不少，"
+          ]
+        },
+        {
+          "cn": "AI 又往前推了一大步：",
+          "en": "and AI pushed it much further.",
+          "enOrder": 4,
+          "enLiteral": "AI again forward pushed one big step:",
+          "cnLiteral": "而 AI 把 它 推得 更 远。",
+          "enAlternates": [
+            "and AI took it a big step further.",
+            "and AI carried it even further."
+          ],
+          "cnAlternates": [
+            "而 AI 又向前迈了一大步：",
+            "AI 则把这件事又推进了一大截："
+          ]
+        },
+        {
+          "cn": "几分钟就能从一段描述或一张草图生成够用的原型代码，",
+          "en": "A description or a rough sketch can become usable prototype code in minutes,",
+          "enOrder": 5,
+          "enLiteral": "in few minutes can from a description or a sketch generate usable prototype code,",
+          "cnLiteral": "一段 描述 或 粗略 草图 可以 在 几分钟 内 变成 可用 的 原型 代码，",
+          "enAlternates": [
+            "Within minutes, a description or rough sketch can become usable prototype code,",
+            "In a few minutes, a written description or a sketch can turn into working prototype code,"
+          ],
+          "cnAlternates": [
+            "几分钟内，一段描述或一张草图就能变成够用的原型代码，",
+            "只需几分钟，一段文字或一张草图便能生成可用的原型代码，"
+          ]
+        },
+        {
+          "cn": "用现成的 design system 组件拼出常见页面，",
+          "en": "and assembling a common screen from existing design system components",
+          "enOrder": 6,
+          "enLiteral": "use ready-made design system components assemble common pages,",
+          "cnLiteral": "以及 用 现成 的 设计系统 组件 拼装 常见 页面",
+          "enAlternates": [
+            "and putting together a standard screen from existing design-system components",
+            "and building a typical page out of ready design system components"
+          ],
+          "cnAlternates": [
+            "用现成的设计系统组件拼出常见页面，",
+            "借助现成的 design system 组件拼装常见页面，"
+          ]
+        },
+        {
+          "cn": "也几乎是一瞬间的事。",
+          "en": "takes almost no time.",
+          "enOrder": 7,
+          "enLiteral": "also almost is one instant thing.",
+          "cnLiteral": "几乎 不 花 时间。",
+          "enAlternates": [
+            "is nearly instantaneous.",
+            "barely takes a moment."
+          ],
+          "cnAlternates": ["几乎眨眼之间就能完成。", "几乎转瞬即成。"]
+        },
+        {
+          "cn": "以前要几天的原型，",
+          "en": "A prototype that used to take days",
+          "enOrder": 8,
+          "enLiteral": "before need few days' prototype,",
+          "cnLiteral": "过去 要 花 几天 的 原型",
+          "enAlternates": [
+            "A prototype that once took days",
+            "Prototypes that used to take days"
+          ],
+          "cnAlternates": ["过去需要几天的原型，", "以前要花几天的原型，"]
+        },
+        {
+          "cn": "现在几个小时就能做出来，",
+          "en": "now takes hours,",
+          "enOrder": 9,
+          "enLiteral": "now few hours can make it out,",
+          "cnLiteral": "现在 只 要 几小时，",
+          "enAlternates": [
+            "now takes only a few hours,",
+            "today it takes just hours,"
+          ],
+          "cnAlternates": ["现在几个小时就能搞定，", "如今几小时便能做出来，"]
+        },
+        {
+          "cn": "有时比在 Figma 里搭一个带 auto layout 和 variables 的高保真稿还快。",
+          "en": "sometimes less time than building a high-fidelity mockup in Figma with auto layout and variables.",
+          "enOrder": 10,
+          "enLiteral": "sometimes than in Figma build one with auto layout and variables' high-fidelity mockup still faster.",
+          "cnLiteral": "有时 比 花 的 时间 还 少 在 Figma 里 用 auto layout 和 variables 搭 高保真 稿。",
+          "enAlternates": [
+            "sometimes less time than laying out a high-fidelity mockup in Figma with auto layout and variables.",
+            "at times less effort than assembling a polished Figma mockup with auto layout and variables."
+          ],
+          "cnAlternates": [
+            "有时甚至比在 Figma 里用 auto layout 和 variables 搭出高保真稿还快。",
+            "有时还比在 Figma 中搭一份带 auto layout 与 variables 的高保真稿更省时。"
+          ]
+        },
+        {
+          "cn": "到了这一步，",
+          "en": "At that point,",
+          "enOrder": 11,
+          "enLiteral": "arrived this step,",
+          "cnLiteral": "到 了 这 一步，",
+          "enAlternates": ["At this stage,", "By this point,"],
+          "cnAlternates": ["到了这个地步，", "走到这一步，"]
+        },
+        {
+          "cn": "在 Figma 里做高保真模拟就很难算得过账了。",
+          "en": "high-fidelity simulation in Figma is hard to justify.",
+          "enOrder": 12,
+          "enLiteral": "in Figma do high-fidelity simulation then very hard to count as worthwhile.",
+          "cnLiteral": "在 Figma 里 做 高保真 模拟 很 难 站 得 住 脚。",
+          "enAlternates": [
+            "making high-fidelity simulations in Figma is hard to justify.",
+            "high-fidelity simulation inside Figma is difficult to defend."
+          ],
+          "cnAlternates": [
+            "在 Figma 里做高保真模拟，已经很难划算了。",
+            "继续在 Figma 里做高保真模拟，很难说得过去了。"
+          ]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "设计师不用成为程序员也能用上这一点。",
+          "en": "Designers don't need to become programmers to benefit.",
+          "enOrder": 0,
+          "enLiteral": "designers not need become programmers also can use this point.",
+          "cnLiteral": "设计师 不 需要 成为 程序员 也 能 受益。",
+          "enAlternates": [
+            "Designers needn't become programmers to gain from this.",
+            "Designers can benefit without becoming programmers."
+          ],
+          "cnAlternates": [
+            "设计师无需变成程序员，也能享受这一点。",
+            "设计师不必当程序员，也能受益于此。"
+          ]
+        },
+        {
+          "cn": "用 Cursor 这类工具描述想要的改动，",
+          "en": "With tools like Cursor, they describe the change they want,",
+          "enOrder": 1,
+          "enLiteral": "use Cursor this kind of tool describe want's change,",
+          "cnLiteral": "借助 Cursor 这类 工具， 他们 描述 想要的 改动，",
+          "enAlternates": [
+            "Using tools such as Cursor, they describe the change they want,",
+            "Using a tool like Cursor, they spell out the change they want,"
+          ],
+          "cnAlternates": [
+            "借助 Cursor 之类的工具，描述他们想要的改动，",
+            "借 Cursor 这类工具说明想要的改动，"
+          ]
+        },
+        {
+          "cn": "AI 写代码，",
+          "en": "AI writes the code,",
+          "enOrder": 2,
+          "enLiteral": "AI writes code,",
+          "cnLiteral": "AI 写 代码，",
+          "enAlternates": [
+            "AI then writes the code,",
+            "the AI produces the code,"
+          ],
+          "cnAlternates": ["AI 负责写代码，", "由 AI 来写代码，"]
+        },
+        {
+          "cn": "设计师提一个 PR。",
+          "en": "and they open a PR.",
+          "enOrder": 3,
+          "enLiteral": "designers submit one PR.",
+          "cnLiteral": "然后 他们 提 一个 PR。",
+          "enAlternates": [
+            "and then they submit a pull request.",
+            "and they open a pull request."
+          ],
+          "cnAlternates": ["然后设计师提交一个 PR。", "设计师再开一个 PR。"]
+        },
+        {
+          "cn": "调间距、改动画、修视觉 bug，",
+          "en": "Adjusting spacing, tweaking an animation or fixing a visual bug",
+          "enOrder": 4,
+          "enLiteral": "adjust spacing, change animation, fix visual bug,",
+          "cnLiteral": "调整 间距、 调整 动画 或 修复 视觉 bug",
+          "enAlternates": [
+            "Tweaking spacing, adjusting an animation or repairing a visual bug",
+            "Fine-tuning spacing, animations or visual bugs"
+          ],
+          "cnAlternates": [
+            "调整间距、修改动画、修复视觉 bug，",
+            "改间距、调动效、修视觉问题，"
+          ]
+        },
+        {
+          "cn": "不用再开 ticket 等排期。",
+          "en": "no longer means filing a ticket and waiting.",
+          "enOrder": 5,
+          "enLiteral": "not need again open ticket wait schedule.",
+          "cnLiteral": "不 再 意味着 提交 工单 和 等待。",
+          "enAlternates": [
+            "no longer requires opening a ticket and waiting in line.",
+            "doesn't mean raising a ticket and waiting for a slot."
+          ],
+          "cnAlternates": [
+            "不必再开 ticket 排队等待。",
+            "不用再提 ticket、等着排期。"
+          ]
+        },
+        {
+          "cn": "很多优秀团队的设计师已经在这样工作了。",
+          "en": "Designers on many great teams already work this way.",
+          "enOrder": 6,
+          "enLiteral": "many excellent teams' designers already in this way work.",
+          "cnLiteral": "很多 优秀 团队 的 设计师 已经 这样 工作。",
+          "enAlternates": [
+            "Many strong teams already have designers working this way.",
+            "Designers at many excellent teams are already working like this."
+          ],
+          "cnAlternates": [
+            "许多优秀团队的设计师早已这样工作。",
+            "很多出色的团队里，设计师已经这样干活了。"
+          ]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "交接（handoff）也在慢慢消失，",
+          "en": "Handoff is fading too,",
+          "enOrder": 0,
+          "enLiteral": "handoff (handoff) also slowly disappearing,",
+          "cnLiteral": "交接 也 在 消失，",
+          "enAlternates": [
+            "Handoffs are fading too,",
+            "The handoff is also slowly disappearing,"
+          ],
+          "cnAlternates": [
+            "交接也在慢慢消失，",
+            "交接（handoff）也正在逐渐消失，"
+          ]
+        },
+        {
+          "cn": "尤其是在节奏快的小团队里。",
+          "en": "especially on small, fast-moving teams.",
+          "enOrder": 1,
+          "enLiteral": "especially in pace fast's small teams inside.",
+          "cnLiteral": "尤其 在 小 型 快 节奏 团队 里。",
+          "enAlternates": [
+            "particularly on small, quick-moving teams.",
+            "especially in small teams that move fast."
+          ],
+          "cnAlternates": ["尤其是节奏快的小团队。", "尤其在快节奏的小团队中。"]
+        },
+        {
+          "cn": "工程师在设计阶段就加入，",
+          "en": "Engineers join during the design phase",
+          "enOrder": 2,
+          "enLiteral": "engineers in design phase then join,",
+          "cnLiteral": "工程师 加入 在 设计 阶段",
+          "enAlternates": [
+            "Engineers come in during the design phase",
+            "Developers jump in during the design stage"
+          ],
+          "cnAlternates": [
+            "工程师在设计阶段便加入，",
+            "工程师从设计阶段就参与进来，"
+          ]
+        },
+        {
+          "cn": "用 AI 很快搭出能跑的原型；",
+          "en": "and use AI to build working prototypes quickly.",
+          "enOrder": 3,
+          "enLiteral": "use AI very quickly build can-run prototypes;",
+          "cnLiteral": "并且 用 AI 快速 搭建 能 用 的 原型。",
+          "enAlternates": [
+            "and use AI to quickly put together working prototypes.",
+            "and rapidly build functional prototypes with AI."
+          ],
+          "cnAlternates": [
+            "借助 AI 很快搭出可运行的原型；",
+            "并用 AI 快速搭出能跑的原型；"
+          ]
+        },
+        {
+          "cn": "设计师也不用等开发结束才做 QA，",
+          "en": "Designers don't wait until development is done to do QA.",
+          "enOrder": 4,
+          "enLiteral": "designers also not need wait development finish then do QA,",
+          "cnLiteral": "设计师 不 等待 直到 开发 完成 才 做 QA。",
+          "enAlternates": [
+            "Designers needn't wait for development to finish before doing QA.",
+            "Designers don't have to hold off on QA until development ends."
+          ],
+          "cnAlternates": [
+            "设计师也无需等开发完成才开始 QA，",
+            "设计师也不必等开发收尾后才做 QA，"
+          ]
+        },
+        {
+          "cn": "直接在开发环境里",
+          "en": "They work in the development environment",
+          "enOrder": 5,
+          "enLiteral": "directly in development environment inside",
+          "cnLiteral": "他们 工作 在 开发 环境 里",
+          "enAlternates": [
+            "They work right inside the development environment",
+            "They operate in the dev environment"
+          ],
+          "cnAlternates": ["直接在开发环境中", "就在开发环境里"]
+        },
+        {
+          "cn": "接手很多原本属于工程师的微调。",
+          "en": "and take over a lot of the fine-tuning that used to belong to engineers.",
+          "enOrder": 6,
+          "enLiteral": "take over many originally belonging-to engineers' fine-tuning.",
+          "cnLiteral": "并且 接手 很多 过去 属于 工程师 的 微调。",
+          "enAlternates": [
+            "and pick up much of the fine-tuning engineers used to handle.",
+            "and take on a lot of fine-tuning once left to engineers."
+          ],
+          "cnAlternates": [
+            "接过许多原本由工程师负责的微调。",
+            "接手不少过去归工程师管的微调工作。"
+          ]
+        },
+        {
+          "cn": "设计和开发从上下游变成了同时进行，",
+          "en": "Design and development stop being upstream and downstream and happen at the same time,",
+          "enOrder": 7,
+          "enLiteral": "design and development from upstream downstream became simultaneous happening,",
+          "cnLiteral": "设计 和 开发 不 再 是 上游 和 下游，而是 同时 发生，",
+          "enAlternates": [
+            "Design and development no longer sit upstream and downstream; they happen at once,",
+            "Design and development stop being sequential and run concurrently,"
+          ],
+          "cnAlternates": [
+            "设计和开发不再是上下游，而是同时进行，",
+            "设计与开发由上下游变成了同步推进，"
+          ]
+        },
+        {
+          "cn": "“设计落不了地”和“开发跑在设计前面”这两种尴尬",
+          "en": "and you hear \"the design can't be built\" or \"engineering got ahead of design\"",
+          "enOrder": 8,
+          "enLiteral": "design can't land and development running ahead of design these two awkward situations",
+          "cnLiteral": "并且 你 听到 “设计 落不了 地” 或 “开发 跑 在 设计 前面”",
+          "enAlternates": [
+            "and the lines \"the design can't be built\" or \"engineering got ahead of design\" come up",
+            "and phrases like \"the design can't be built\" or \"engineering got ahead of design\" are heard"
+          ],
+          "cnAlternates": [
+            "“设计落不了地”和“开发跑在设计前面”这两种情况",
+            "“设计落不了地”和“开发跑在设计前面”这类尴尬"
+          ]
+        },
+        {
+          "cn": "都少了很多。",
+          "en": "much less often.",
+          "enOrder": 9,
+          "enLiteral": "both much less.",
+          "cnLiteral": "少 得 多。",
+          "enAlternates": ["far less frequently.", "a lot less often."],
+          "cnAlternates": ["少多了。", "明显少了许多。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "瞬时",
+          "en": "Ephemeral",
+          "enOrder": 0,
+          "enLiteral": "instant, transient",
+          "cnLiteral": "瞬时",
+          "enAlternates": ["Transient", "Short-lived"],
+          "cnAlternates": ["短暂"]
+        },
+        {
+          "cn": "设计",
+          "en": "Design",
+          "enOrder": 1,
+          "enLiteral": "design",
+          "cnLiteral": "设计",
+          "enAlternates": ["Design work", "Designing"],
+          "cnAlternates": ["设计工作", "设计方法"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "把这些放在一起，",
+          "en": "Put all of this together",
+          "enOrder": 0,
+          "enLiteral": "put these together,",
+          "cnLiteral": "放 所有 这些 在一起",
+          "enAlternates": [
+            "Combine all of this",
+            "Taking all of this together"
+          ],
+          "cnAlternates": ["把这一切合到一起", "将这些汇集在一起"]
+        },
+        {
+          "cn": "就是我开头看到的那种做法。",
+          "en": "and you get what I described at the start.",
+          "enOrder": 1,
+          "enLiteral": "is I at-start see that kind of method.",
+          "cnLiteral": "而且 你 得到 我 在 开头 所 描述 的 那种 做法。",
+          "enAlternates": [
+            "and this is the approach I described at the beginning.",
+            "which is what I laid out at the outset."
+          ],
+          "cnAlternates": [
+            "正是我一开始描述的做法",
+            "也就是我开头提到的那种做法"
+          ]
+        },
+        {
+          "cn": "设计师",
+          "en": "Designers",
+          "enOrder": 2,
+          "enLiteral": "design-ers",
+          "cnLiteral": "设计师",
+          "enAlternates": ["The designers", "Design staff"],
+          "cnAlternates": ["设计人员", "做设计的人"]
+        },
+        {
+          "cn": "只维护很少的设计文件",
+          "en": "maintain very few design files",
+          "enOrder": 3,
+          "enLiteral": "only maintain very-few design files",
+          "cnLiteral": "维护 很少 的 设计 文件",
+          "enAlternates": [
+            "keep only a handful of design files",
+            "look after very few design files"
+          ],
+          "cnAlternates": ["只保留很少的设计文件", "只保留寥寥几个设计文件"]
+        },
+        {
+          "cn": "和一套精简但准确的 design system，",
+          "en": "and a lean but accurate design system.",
+          "enOrder": 4,
+          "enLiteral": "and one-set lean but accurate design system,",
+          "cnLiteral": "和 一个 精简 但 准确 的 design system",
+          "enAlternates": [
+            "and a streamlined yet precise design system.",
+            "along with a concise but accurate design system."
+          ],
+          "cnAlternates": [
+            "以及一套精简又准确的设计系统",
+            "还有一套简练而准确的 design system"
+          ]
+        },
+        {
+          "cn": "具体的功能设计都在草稿文件里快速迭代，",
+          "en": "Feature design happens in draft files",
+          "enOrder": 5,
+          "enLiteral": "concrete feature design all in draft files quickly iterate,",
+          "cnLiteral": "功能 设计 在 草稿 文件 里 发生",
+          "enAlternates": [
+            "Feature work happens in draft files",
+            "Feature design gets done in drafts"
+          ],
+          "cnAlternates": [
+            "功能设计都在草稿里快速迭代",
+            "具体功能的设计都在草稿文件中快速迭代"
+          ]
+        },
+        {
+          "cn": "用完就放下。",
+          "en": "that get set aside once they've done their job.",
+          "enOrder": 6,
+          "enLiteral": "use up then put down.",
+          "cnLiteral": "那些 被 搁到一边 的 在 它们 完成 任务 之后。",
+          "enAlternates": [
+            "which get shelved once they've served their purpose",
+            "that are put aside after they've done their job"
+          ],
+          "cnAlternates": ["用完即搁置", "完成使命后就搁到一边"]
+        },
+        {
+          "cn": "“瞬时”的意思是",
+          "en": "Ephemeral means",
+          "enOrder": 7,
+          "enLiteral": "'Ephemeral' meaning is",
+          "cnLiteral": "“瞬时” 意味着",
+          "enAlternates": [
+            "Ephemeral signifies",
+            "The meaning of ephemeral is"
+          ],
+          "cnAlternates": ["“瞬时”指的是", "“瞬时”的含义是"]
+        },
+        {
+          "cn": "把设计文件当成过程工具，",
+          "en": "design files are process tools,",
+          "enOrder": 8,
+          "enLiteral": "treat design files as process tools,",
+          "cnLiteral": "设计文件 是 过程 工具，",
+          "enAlternates": [
+            "design files serve as process tools,",
+            "design files function as process tools,"
+          ],
+          "cnAlternates": [
+            "把设计文件视为过程工具，",
+            "将设计文件看作流程工具，"
+          ]
+        },
+        {
+          "cn": "而不是长期资产。",
+          "en": "not long-term assets.",
+          "enOrder": 9,
+          "enLiteral": "rather than long-term assets.",
+          "cnLiteral": "不是 长期 资产。",
+          "enAlternates": [
+            "rather than lasting assets.",
+            "not long-lived assets."
+          ],
+          "cnAlternates": ["而非长期资产", "并非长期资产"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "它有",
+          "en": "There are",
+          "enOrder": 0,
+          "enLiteral": "it has",
+          "cnLiteral": "存在",
+          "enAlternates": ["There exist", "Here are"],
+          "cnAlternates": ["共有", "一共有"]
+        },
+        {
+          "cn": "三条原则。",
+          "en": "three principles.",
+          "enOrder": 1,
+          "enLiteral": "three principles.",
+          "cnLiteral": "三 条 原则。",
+          "enAlternates": ["three guiding principles.", "three tenets."],
+          "cnAlternates": ["三项原则", "三个基本原则"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "第一，",
+          "en": "First,",
+          "enOrder": 0,
+          "enLiteral": "first,",
+          "cnLiteral": "第一，",
+          "enAlternates": ["Firstly,", "To begin with,"],
+          "cnAlternates": ["首先", "其一"]
+        },
+        {
+          "cn": "Figma 是白板。",
+          "en": "Figma is a whiteboard.",
+          "enOrder": 1,
+          "enLiteral": "Figma is whiteboard.",
+          "cnLiteral": "Figma 是 白板。",
+          "enAlternates": [
+            "Figma works as a whiteboard.",
+            "Think of Figma as a whiteboard."
+          ],
+          "cnAlternates": ["Figma 就是一块白板", "Figma 相当于一块白板"]
+        },
+        {
+          "cn": "在 Figma 里，",
+          "en": "In Figma,",
+          "enOrder": 2,
+          "enLiteral": "at Figma inside,",
+          "cnLiteral": "在 Figma 里，",
+          "enAlternates": ["Within Figma,", "Inside Figma,"],
+          "cnAlternates": ["在 Figma 中", "在 Figma 里面"]
+        },
+        {
+          "cn": "重点是发散",
+          "en": "the focus is on exploring widely",
+          "enOrder": 3,
+          "enLiteral": "focus is diverging",
+          "cnLiteral": "重点 是 广泛 探索",
+          "enAlternates": [
+            "the priority is wide-ranging exploration",
+            "the emphasis is on exploring broadly"
+          ],
+          "cnAlternates": ["重心在于发散", "关键是广泛发散"]
+        },
+        {
+          "cn": "和理清逻辑，",
+          "en": "and working through the logic,",
+          "enOrder": 4,
+          "enLiteral": "and clarify logic,",
+          "cnLiteral": "和 梳理 逻辑，",
+          "enAlternates": [
+            "and sorting out the logic,",
+            "and untangling the logic,"
+          ],
+          "cnAlternates": ["以及理顺逻辑", "并梳理清楚逻辑"]
+        },
+        {
+          "cn": "用粗糙的稿子快速试多个方向。",
+          "en": "using rough drafts to try several directions fast.",
+          "enOrder": 5,
+          "enLiteral": "use rough drafts quickly try several directions.",
+          "cnLiteral": "用 粗糙 的 草稿 尝试 几 个 方向 快速",
+          "enAlternates": [
+            "with quick, rough drafts to test several directions",
+            "by roughly sketching to probe a few directions quickly"
+          ],
+          "cnAlternates": [
+            "靠粗略的草稿快速尝试多个方向",
+            "用草稿快速试探几种方向"
+          ]
+        },
+        {
+          "cn": "这里的粗糙指的是",
+          "en": "Rough here means",
+          "enOrder": 6,
+          "enLiteral": "here's rough refers to",
+          "cnLiteral": "粗糙 这里 意味着",
+          "enAlternates": ["By rough here I mean", "Here, rough refers to"],
+          "cnAlternates": ["这里所说的粗糙是指", "此处的粗糙指"]
+        },
+        {
+          "cn": "跳过繁琐的结构搭建和维护，",
+          "en": "skipping the tedious work of building and maintaining structure.",
+          "enOrder": 7,
+          "enLiteral": "skip tedious structure building and maintenance,",
+          "cnLiteral": "跳过 搭建 和 维护 结构 的 繁琐 工作",
+          "enAlternates": [
+            "leaving out the tedious job of building and upkeep of structure.",
+            "bypassing the laborious work of constructing and maintaining structure."
+          ],
+          "cnAlternates": [
+            "省去繁杂的结构搭建与维护",
+            "不去做繁琐的结构搭建和维护"
+          ]
+        },
+        {
+          "cn": "视觉上",
+          "en": "Visually,",
+          "enOrder": 8,
+          "enLiteral": "visually",
+          "cnLiteral": "视觉 上，",
+          "enAlternates": ["Visually speaking,", "In appearance,"],
+          "cnAlternates": ["从外观看", "外观上"]
+        },
+        {
+          "cn": "它们常常依然很精致。",
+          "en": "these drafts are often still polished.",
+          "enOrder": 9,
+          "enLiteral": "they often still very refined.",
+          "cnLiteral": "它们 常常 依然 很 精致。",
+          "enAlternates": [
+            "these sketches still often look finished",
+            "the drafts still tend to look refined"
+          ],
+          "cnAlternates": ["它们往往仍然很精致", "这些草稿通常依旧很精致"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "第二，",
+          "en": "Second,",
+          "enOrder": 0,
+          "enLiteral": "second,",
+          "cnLiteral": "第二，",
+          "enAlternates": ["Secondly,", "Next,"],
+          "cnAlternates": ["其二", "第二点"]
+        },
+        {
+          "cn": "上线后就归档。",
+          "en": "archive after launch.",
+          "enOrder": 1,
+          "enLiteral": "after launch then archive.",
+          "cnLiteral": "归档 在 上线 之后。",
+          "enAlternates": [
+            "archive once it's launched.",
+            "file it away after launch."
+          ],
+          "cnAlternates": ["上线之后即归档", "发布后就归档"]
+        },
+        {
+          "cn": "功能进入开发后，",
+          "en": "Once a feature moves into development,",
+          "enOrder": 2,
+          "enLiteral": "feature enters development after,",
+          "cnLiteral": "Once 功能 moves into 开发，",
+          "enAlternates": [
+            "After a feature enters development,",
+            "When a feature starts development,"
+          ],
+          "cnAlternates": ["功能一进入开发", "功能进入开发阶段后"]
+        },
+        {
+          "cn": "就不再回头同步设计稿，",
+          "en": "stop updating its design file to match every change,",
+          "enOrder": 3,
+          "enLiteral": "then no more look back sync design draft,",
+          "cnLiteral": "不再 更新 它的 设计稿 以 匹配 每 次 改动，",
+          "enAlternates": [
+            "no longer keep its design file in step with each change,",
+            "stop revising its mockup to mirror every change,"
+          ],
+          "cnAlternates": ["就不再回头更新设计稿", "便不再同步修改设计稿"]
+        },
+        {
+          "cn": "上线后直接归档当作历史记录。",
+          "en": "and archive it as a historical record once it ships.",
+          "enOrder": 4,
+          "enLiteral": "after launch directly archive as history record.",
+          "cnLiteral": "并 在 它 上线 后 归档 为 历史 记录。",
+          "enAlternates": [
+            "and file it away as history once it's out the door.",
+            "and archive it as a record of history after release."
+          ],
+          "cnAlternates": [
+            "上线后就直接归入历史存档",
+            "上线后便直接归档留作记录"
+          ]
+        },
+        {
+          "cn": "以后要改这个功能，",
+          "en": "When the feature needs to change later,",
+          "enOrder": 5,
+          "enLiteral": "later want change this feature,",
+          "cnLiteral": "When 功能 needs 改动 later,",
+          "enAlternates": [
+            "Whenever this feature has to change later,",
+            "If the feature needs changes down the road,"
+          ],
+          "cnAlternates": ["日后要改这个功能时", "之后若要修改这个功能"]
+        },
+        {
+          "cn": "参考线上的产品，",
+          "en": "start from the live product,",
+          "enOrder": 6,
+          "enLiteral": "refer to online product,",
+          "cnLiteral": "从 线上 的 产品 开始，",
+          "enAlternates": [
+            "begin with the shipping product,",
+            "work from the product as it runs live,"
+          ],
+          "cnAlternates": ["以线上产品为参照", "以现行产品为准"]
+        },
+        {
+          "cn": "也就是代码，",
+          "en": "which is the code,",
+          "enOrder": 7,
+          "enLiteral": "that is code,",
+          "cnLiteral": "即 代码，",
+          "enAlternates": ["meaning the code,", "in other words the code,"],
+          "cnAlternates": ["即代码本身", "也就是源代码"]
+        },
+        {
+          "cn": "而不是几个月前的旧稿。",
+          "en": "instead of a mockup from months ago.",
+          "enOrder": 8,
+          "enLiteral": "rather than several months ago old drafts.",
+          "cnLiteral": "instead of 几 个 月 前 的 稿子。",
+          "enAlternates": [
+            "rather than an outdated mockup from months back.",
+            "not a design draft from a few months earlier."
+          ],
+          "cnAlternates": [
+            "而不是几个月前的旧设计稿",
+            "不是几个月前的陈旧设计稿"
+          ]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "第三，",
+          "en": "Third,",
+          "enOrder": 0,
+          "enLiteral": "third,",
+          "cnLiteral": "第三，",
+          "enAlternates": ["Thirdly,", "Last,"],
+          "cnAlternates": ["其三", "第三点"]
+        },
+        {
+          "cn": "只长期维护一套轻量的 design system。",
+          "en": "maintain only a lean design system.",
+          "enOrder": 1,
+          "enLiteral": "only long-term maintain one lightweight design system.",
+          "cnLiteral": "只 维护 一个 精简 的 design system。",
+          "enAlternates": [
+            "keep up only one lightweight design system.",
+            "upkeep just a single lean design system."
+          ],
+          "cnAlternates": [
+            "只长期维护一套轻量的设计系统",
+            "长期只维护一套精简的 design system"
+          ]
+        },
+        {
+          "cn": "系统真正的源头在代码里；",
+          "en": "The real source of truth for the system lives in code.",
+          "enOrder": 2,
+          "enLiteral": "system truly's source is in code;",
+          "cnLiteral": "the real source of truth for the system 在 代码 里。",
+          "enAlternates": [
+            "The system's true source of truth is in code.",
+            "The actual source of truth for the system sits in code."
+          ],
+          "cnAlternates": [
+            "系统的真正源头其实在代码中",
+            "这套系统真正的依据存在于代码里"
+          ]
+        },
+        {
+          "cn": "Figma 里",
+          "en": "In Figma,",
+          "enOrder": 3,
+          "enLiteral": "in Figma",
+          "cnLiteral": "在 Figma 里，",
+          "enAlternates": ["Inside Figma,", "Within Figma,"],
+          "cnAlternates": ["在 Figma 中", "Figma 这边"]
+        },
+        {
+          "cn": "只需要维护一套精简、和代码紧密对齐的组件库，",
+          "en": "you only need a lean component library aligned with code",
+          "enOrder": 4,
+          "enLiteral": "only need maintain one lean, with code closely aligned component library,",
+          "cnLiteral": "你 只 需要 一 个 精简 的 与 代码 紧密 对齐 的 组件库",
+          "enAlternates": [
+            "all you need is a slim component library closely matched to the code",
+            "you just have to maintain a streamlined component library tightly synced with code"
+          ],
+          "cnAlternates": [
+            "只要维护一套与代码紧密对齐的精简组件库",
+            "只需维护一个精简、与代码紧密对应的组件库"
+          ]
+        },
+        {
+          "cn": "让设计师能很快把想法拼出来。",
+          "en": "so designers can assemble ideas quickly.",
+          "enOrder": 5,
+          "enLiteral": "let designers can quickly put ideas together out.",
+          "cnLiteral": "so 设计师 can 快速 assemble 想法。",
+          "enAlternates": [
+            "letting designers piece ideas together fast.",
+            "so designers can put ideas together quickly."
+          ],
+          "cnAlternates": [
+            "让设计师快速拼凑出想法",
+            "好让设计师迅速把想法组合起来"
+          ]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "这套做法",
+          "en": "This approach",
+          "enOrder": 0,
+          "enLiteral": "this set of methods",
+          "cnLiteral": "This approach 做法",
+          "enAlternates": ["This method", "This way of working"],
+          "cnAlternates": ["这种做法", "这一套方法"]
+        },
+        {
+          "cn": "并不适合所有团队。",
+          "en": "doesn't suit every team.",
+          "enOrder": 1,
+          "enLiteral": "not suitable for all teams.",
+          "cnLiteral": "doesn't 适合 every 团队。",
+          "enAlternates": [
+            "isn't right for every team.",
+            "doesn't fit every team."
+          ],
+          "cnAlternates": ["并非适合每个团队", "不适用于所有团队"]
+        },
+        {
+          "cn": "它目前最适合",
+          "en": "Right now it works best for",
+          "enOrder": 2,
+          "enLiteral": "it currently most suits",
+          "cnLiteral": "现在 它 最 适合 于",
+          "enAlternates": [
+            "At the moment it suits best",
+            "For now it fits most naturally"
+          ],
+          "cnAlternates": ["目前它最适合", "眼下最适宜的是"]
+        },
+        {
+          "cn": "重产品逻辑、节奏快、成员水平高的",
+          "en": "that are strong on product logic, move fast and have a high bar for talent.",
+          "enOrder": 4,
+          "enLiteral": "heavy product logic, fast pace, members' level high's",
+          "cnLiteral": "在 产品 逻辑 上 强， 节奏 快， 人才 标准 高 的",
+          "enAlternates": [
+            "who excel at product logic, keep a fast pace and hold a high talent bar",
+            "that are solid on product thinking, quick-moving and high-caliber"
+          ],
+          "cnAlternates": [
+            "产品逻辑过硬、节奏快、人才水平高的",
+            "重视产品逻辑、步调快、成员能力强的"
+          ]
+        },
+        {
+          "cn": "团队。",
+          "en": "teams",
+          "enOrder": 3,
+          "enLiteral": "teams.",
+          "cnLiteral": "团队",
+          "enAlternates": ["squads", "groups"],
+          "cnAlternates": ["队伍", "团体"]
+        },
+        {
+          "cn": "在视觉表现本身就是产品的地方，",
+          "en": "Where visual expression is the product itself,",
+          "enOrder": 5,
+          "enLiteral": "at visual expression itself is product's place,",
+          "cnLiteral": "在 视觉表现 是 产品 本身 的 地方，",
+          "enAlternates": [
+            "In places where visual expression is itself the product,",
+            "Wherever the visuals are the product itself,"
+          ],
+          "cnAlternates": [
+            "视觉表现即产品本身的场合",
+            "在视觉本身即产品的场景中"
+          ]
+        },
+        {
+          "cn": "比如官网、营销页和品牌体验，",
+          "en": "like marketing sites, landing pages and brand experiences,",
+          "enOrder": 6,
+          "enLiteral": "like official websites, marketing pages and brand experiences,",
+          "cnLiteral": "像 营销 网站、 落地页 和 品牌 体验，",
+          "enAlternates": [
+            "such as marketing sites, landing pages and brand experiences,",
+            "for example marketing sites, landing pages and brand experiences,"
+          ],
+          "cnAlternates": [
+            "例如官网、营销页面与品牌体验",
+            "诸如官网、营销页和品牌体验"
+          ]
+        },
+        {
+          "cn": "完全放下传统设计稿",
+          "en": "fully letting go of traditional design files",
+          "enOrder": 7,
+          "enLiteral": "completely put down traditional design drafts",
+          "cnLiteral": "彻底 放弃 传统 设计 文件",
+          "enAlternates": [
+            "completely dropping traditional design files",
+            "entirely abandoning conventional design files"
+          ],
+          "cnAlternates": ["彻底放弃传统设计稿", "完全舍弃传统设计文件"]
+        },
+        {
+          "cn": "还需要更多尝试。",
+          "en": "needs more experimentation.",
+          "enOrder": 8,
+          "enLiteral": "still needs more attempts.",
+          "cnLiteral": "needs 更多 尝试",
+          "enAlternates": [
+            "still calls for more experimentation.",
+            "requires further experimentation."
+          ],
+          "cnAlternates": ["仍需更多探索", "还得多加尝试"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "怎么开始",
+          "en": "Getting started",
+          "enOrder": 0,
+          "enLiteral": "how start",
+          "cnLiteral": "获得 开始",
+          "enAlternates": ["How to begin", "Starting out"],
+          "cnAlternates": ["如何开始", "入门"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "转得比较顺的团队，",
+          "en": "The teams that made this transition smoothly",
+          "enOrder": 0,
+          "enLiteral": "transition fairly smooth's teams,",
+          "cnLiteral": "那些 团队 完成 这 转型 顺利",
+          "enAlternates": [
+            "Teams that handled the shift well",
+            "The teams that managed this change smoothly,"
+          ],
+          "cnAlternates": ["转得比较顺利的团队，", "过渡得比较平稳的团队，"]
+        },
+        {
+          "cn": "大多做了",
+          "en": "mostly did",
+          "enOrder": 1,
+          "enLiteral": "mostly did",
+          "cnLiteral": "大多 做 了",
+          "enAlternates": ["mostly took", "largely did"],
+          "cnAlternates": ["大多数做了", "多半做了"]
+        },
+        {
+          "cn": "这几件事。",
+          "en": "a few things.",
+          "enOrder": 2,
+          "enLiteral": "this few things.",
+          "cnLiteral": "一些 几 件 事。",
+          "enAlternates": ["several things.", "a handful of things."],
+          "cnAlternates": ["几件事情。", "这几样事。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "先重新定义草稿。",
+          "en": "First, they redefined what a draft is.",
+          "enOrder": 0,
+          "enLiteral": "first redefine draft.",
+          "cnLiteral": "首先， 他们 重新定义 什么 是 草稿。",
+          "enAlternates": [
+            "To begin, they redefined what a draft means.",
+            "Step one: they redefined what counts as a draft."
+          ],
+          "cnAlternates": [
+            "首先重新界定什么是草稿。",
+            "先把草稿的含义重新定下来。"
+          ]
+        },
+        {
+          "cn": "明确告诉 stakeholder，",
+          "en": "They made it clear to stakeholders that",
+          "enOrder": 1,
+          "enLiteral": "clearly tell stakeholder,",
+          "cnLiteral": "他们 使 它 对 利益相关方 清楚 那个",
+          "enAlternates": [
+            "They spelled out for stakeholders that",
+            "They were explicit with stakeholders that"
+          ],
+          "cnAlternates": ["向利益相关方明确说明，", "清楚地告诉干系人，"]
+        },
+        {
+          "cn": "Figma 文件是草稿和概念验证，",
+          "en": "Figma files are drafts and concept validation,",
+          "enOrder": 2,
+          "enLiteral": "Figma file is draft and concept validation,",
+          "cnLiteral": "Figma 文件 是 草稿 和 概念 验证，",
+          "enAlternates": [
+            "Figma files count as drafts and proof-of-concept work,",
+            "Figma files are sketches and concept checks,"
+          ],
+          "cnAlternates": [
+            "Figma 文件属于草稿与概念验证，",
+            "Figma 文件只是草案和概念验证，"
+          ]
+        },
+        {
+          "cn": "不是最终合同。",
+          "en": "not final contracts.",
+          "enOrder": 3,
+          "enLiteral": "not final contract.",
+          "cnLiteral": "不是 最终 合同。",
+          "enAlternates": [
+            "not binding final agreements.",
+            "not the final commitments."
+          ],
+          "cnAlternates": ["并非最终的合同。", "不算最终的约定。"]
+        },
+        {
+          "cn": "每个 sprint 结束，",
+          "en": "At the end of each sprint,",
+          "enOrder": 4,
+          "enLiteral": "each sprint end,",
+          "cnLiteral": "每个 冲刺 结束 时，",
+          "enAlternates": [
+            "When each sprint wraps up,",
+            "Once every sprint closes,"
+          ],
+          "cnAlternates": ["每个冲刺周期末，", "每次迭代收尾时，"]
+        },
+        {
+          "cn": "把相关设计文件标成归档，",
+          "en": "they marked the related design files as archived",
+          "enOrder": 5,
+          "enLiteral": "BA related design files mark as archive,",
+          "cnLiteral": "他们 把 相关 设计 文件 标记 为 归档",
+          "enAlternates": [
+            "they flagged the relevant design files as archived",
+            "they labeled the related design files archived"
+          ],
+          "cnAlternates": [
+            "把相关的设计文件标为存档，",
+            "将相关设计稿归入归档状态，"
+          ]
+        },
+        {
+          "cn": "不再维护。",
+          "en": "and stopped maintaining them.",
+          "enOrder": 6,
+          "enLiteral": "no longer maintain.",
+          "cnLiteral": "并且 停止 维护 它们。",
+          "enAlternates": [
+            "and no longer kept them up to date.",
+            "and let them go unmaintained."
+          ],
+          "cnAlternates": ["就不再更新了。", "不再继续维护下去。"]
+        },
+        {
+          "cn": "团队慢慢转向看最终上线的效果，",
+          "en": "They moved the team toward judging the shipped result instead of the spec,",
+          "enOrder": 7,
+          "enLiteral": "team slowly turn toward look final launch's effect,",
+          "cnLiteral": "他们 把 团队 转向 以 上线 的 结果 而非 规格 来 评判，",
+          "enAlternates": [
+            "The team gradually shifted to judging what actually shipped rather than the spec,",
+            "Over time the team started judging the live result, not the spec,"
+          ],
+          "cnAlternates": [
+            "团队逐渐转为以上线成果为准，",
+            "团队慢慢改成看最终上线的效果，"
+          ]
+        },
+        {
+          "cn": "决策上也自然给有 taste、也懂技术的设计师更多话语权。",
+          "en": "and gave more weight in decisions to designers with taste and technical skills.",
+          "enOrder": 8,
+          "enLiteral": "decision also naturally give have taste, also understand technology's designer more say.",
+          "cnLiteral": "并且 在 决策 上 给 有 品味 又 懂 技术 的 设计师 更 多 话语权。",
+          "enAlternates": [
+            "and let designers with taste and technical skills have a bigger say in decisions.",
+            "and made room in decisions for designers who have taste and technical skill."
+          ],
+          "cnAlternates": [
+            "决策时也自然让有品味、懂技术的设计师更有发言权。",
+            "在决策中也自然更看重有审美又懂技术的设计师。"
+          ]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "再给 design system 瘦身。",
+          "en": "Next, they put the design system on a diet.",
+          "enOrder": 0,
+          "enLiteral": "again give design system slim down.",
+          "cnLiteral": "接下来， 他们 让 design system 减肥。",
+          "enAlternates": [
+            "Then they trimmed the design system down.",
+            "Following that, they slimmed the design system."
+          ],
+          "cnAlternates": [
+            "接着给设计系统减减肥。",
+            "然后让 design system 精简一下。"
+          ]
+        },
+        {
+          "cn": "代码里没有的组件和逻辑，",
+          "en": "If a component or piece of logic doesn't exist in code,",
+          "enOrder": 1,
+          "enLiteral": "code in not have's component and logic,",
+          "cnLiteral": "如果 一个 组件 或 逻辑 片段 在 代码 里 不 存在，",
+          "enAlternates": [
+            "If code has no such component or logic,",
+            "When a component or logic is missing from the code,"
+          ],
+          "cnAlternates": [
+            "凡是代码里没有的组件和逻辑，",
+            "代码中不存在的组件和逻辑，"
+          ]
+        },
+        {
+          "cn": "Figma 里也不该有；",
+          "en": "it shouldn't exist in Figma,",
+          "enOrder": 2,
+          "enLiteral": "Figma inside also should not have;",
+          "cnLiteral": "它 在 Figma 里 也 不 应该 存在；",
+          "enAlternates": [
+            "it shouldn't show up in Figma either;",
+            "it shouldn't live in Figma either,"
+          ],
+          "cnAlternates": ["Figma 里同样不该出现；", "在 Figma 里也不应存在；"]
+        },
+        {
+          "cn": "Figma 里的组件、tokens 和 variants",
+          "en": "and the components, tokens and variants in Figma",
+          "enOrder": 3,
+          "enLiteral": "Figma inside's components, tokens and variants",
+          "cnLiteral": "并且 在 Figma 中 的 组件、tokens 和 variants",
+          "enAlternates": [
+            "and the Figma components, tokens and variants",
+            "and Figma's components, tokens and variants"
+          ],
+          "cnAlternates": [
+            "而 Figma 里的组件、tokens 与 variants",
+            "Figma 中的组件、tokens 和 variants"
+          ]
+        },
+        {
+          "cn": "要和代码保持一致。",
+          "en": "stay consistent with code.",
+          "enOrder": 4,
+          "enLiteral": "want and code keep consistent.",
+          "cnLiteral": "保持 与 代码 一致。",
+          "enAlternates": [
+            "must match the code.",
+            "should stay in line with code."
+          ],
+          "cnAlternates": ["必须与代码保持同步。", "要跟代码保持一致。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "然后让设计师自在地进入代码环境。",
+          "en": "Then they made designers comfortable in the code environment.",
+          "enOrder": 0,
+          "enLiteral": "then let designer comfortably enter code environment.",
+          "cnLiteral": "然后 他们 使 设计师 在 代码 环境 中 舒适。",
+          "enAlternates": [
+            "Next, designers were made at ease in the codebase.",
+            "After that, they helped designers feel at home in code."
+          ],
+          "cnAlternates": [
+            "接着让设计师在代码环境里放松自如。",
+            "之后让设计师在代码环境中感到自在。"
+          ]
+        },
+        {
+          "cn": "鼓励大家用 Cursor 这类 AI 编程工具，",
+          "en": "They encouraged AI coding tools like Cursor,",
+          "enOrder": 1,
+          "enLiteral": "encourage everyone use Cursor this kind AI coding tools,",
+          "cnLiteral": "他们 鼓励 像 Cursor 这样的 AI 编程 工具，",
+          "enAlternates": [
+            "They promoted AI coding tools such as Cursor,",
+            "They urged people to use AI coding tools like Cursor,"
+          ],
+          "cnAlternates": [
+            "鼓励大家使用 Cursor 之类的 AI 编程工具，",
+            "倡导用 Cursor 这一类 AI 编码工具，"
+          ]
+        },
+        {
+          "cn": "写代码既不算越界，",
+          "en": "and treated touching code as neither overstepping",
+          "enOrder": 2,
+          "enLiteral": "write code both not count overstepping,",
+          "cnLiteral": "并且 把 写 代码 看作 既 不 越界，",
+          "enAlternates": [
+            "and saw writing code as not overreaching",
+            "and regarded working in code as no overstep"
+          ],
+          "cnAlternates": ["既不把写代码视为越界，", "写代码既不算逾矩，"]
+        },
+        {
+          "cn": "也不成负担，",
+          "en": "nor an extra burden,",
+          "enOrder": 3,
+          "enLiteral": "also not become burden,",
+          "cnLiteral": "也 不 是 额外 的 负担，",
+          "enAlternates": ["nor a chore,", "nor a weight on anyone,"],
+          "cnAlternates": ["也不算额外的包袱，", "也谈不上负担，"]
+        },
+        {
+          "cn": "只是手头多一件顺手的工具。",
+          "en": "just another tool in the toolbox.",
+          "enOrder": 4,
+          "enLiteral": "just hand more one handy tool.",
+          "cnLiteral": "只是 工具箱 里 又 一 件 工具。",
+          "enAlternates": [
+            "simply one more handy tool to have.",
+            "only one more convenient tool on hand."
+          ],
+          "cnAlternates": [
+            "只是多了一件趁手的工具。",
+            "不过是手边多了件好用的工具。"
+          ]
+        },
+        {
+          "cn": "同时改善开发者体验，",
+          "en": "They also improved the developer experience",
+          "enOrder": 5,
+          "enLiteral": "same time improve developer experience,",
+          "cnLiteral": "他们 也 改善 了 开发者 体验，",
+          "enAlternates": [
+            "They also made the developer experience better",
+            "At the same time they improved developer experience"
+          ],
+          "cnAlternates": ["与此同时优化开发者体验，", "同时也改进了开发体验，"]
+        },
+        {
+          "cn": "让每个人都能轻松拉代码、",
+          "en": "so anyone could easily pull the code,",
+          "enOrder": 6,
+          "enLiteral": "let everyone can easily pull code,",
+          "cnLiteral": "以便 任何人 都 能 轻松 拉取 代码，",
+          "enAlternates": [
+            "so that anyone could check out the code with ease,",
+            "making it simple for anyone to pull the code,"
+          ],
+          "cnAlternates": [
+            "让每个人都能轻松拉取代码、",
+            "让任何人都能轻松拉下代码、"
+          ]
+        },
+        {
+          "cn": "跑 Storybook、",
+          "en": "run Storybook,",
+          "enOrder": 7,
+          "enLiteral": "run Storybook,",
+          "cnLiteral": "运行 Storybook、",
+          "enAlternates": ["launch Storybook,", "start Storybook,"],
+          "cnAlternates": ["运行 Storybook、", "启动 Storybook、"]
+        },
+        {
+          "cn": "提 PR、",
+          "en": "open a PR",
+          "enOrder": 8,
+          "enLiteral": "submit PR,",
+          "cnLiteral": "开 一个 PR、",
+          "enAlternates": ["submit a PR", "file a PR"],
+          "cnAlternates": ["提交 PR、", "发起 PR、"]
+        },
+        {
+          "cn": "开 staging 环境测试。",
+          "en": "and spin up a staging environment for testing.",
+          "enOrder": 9,
+          "enLiteral": "open staging environment test.",
+          "cnLiteral": "并且 开 一个 staging 环境 用于 测试。",
+          "enAlternates": [
+            "and launch a staging environment to test.",
+            "and stand up a staging environment for testing."
+          ],
+          "cnAlternates": [
+            "并开一个 staging 环境做测试。",
+            "开启 staging 环境来测试。"
+          ]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "最后，把代码预览当成新的共同语言。",
+          "en": "Finally, they made code previews the new shared language.",
+          "enOrder": 0,
+          "enLiteral": "finally, BA code preview treat as new common language.",
+          "cnLiteral": "最后， 他们 把 代码 预览 做成 新 的 共同 语言。",
+          "enAlternates": [
+            "Last, they treated code previews as the new common language.",
+            "In the end, code previews became the new shared language they used."
+          ],
+          "cnAlternates": [
+            "最后，把代码预览视为新的通用语言。",
+            "最后，让代码预览成为新的共同语言。"
+          ]
+        },
+        {
+          "cn": "用真实代码的预览链接",
+          "en": "They used preview links from real code",
+          "enOrder": 1,
+          "enLiteral": "use real code's preview links",
+          "cnLiteral": "他们 使用 来自 真实 代码 的 预览 链接",
+          "enAlternates": [
+            "They relied on preview links built from live code",
+            "They shared preview links made from real code"
+          ],
+          "cnAlternates": [
+            "采用真实代码生成的预览链接",
+            "借助真实代码的预览地址"
+          ]
+        },
+        {
+          "cn": "代替或配合 Figma 原型来沟通，",
+          "en": "instead of, or alongside, Figma prototypes,",
+          "enOrder": 2,
+          "enLiteral": "replace or cooperate Figma prototypes to communicate,",
+          "cnLiteral": "代替 或 配合 Figma 原型，",
+          "enAlternates": [
+            "in place of or together with Figma prototypes,",
+            "rather than or next to Figma prototypes,"
+          ],
+          "cnAlternates": [
+            "替代或搭配 Figma 原型沟通，",
+            "取代或配合 Figma 原型来交流，"
+          ]
+        },
+        {
+          "cn": "让大家习惯基于真实的体验做判断。",
+          "en": "so everyone got used to making decisions based on the real experience.",
+          "enOrder": 3,
+          "enLiteral": "let everyone get used to based on real experience make judgment.",
+          "cnLiteral": "所以 大家 习惯 基于 真实 体验 做 决策。",
+          "enAlternates": [
+            "so people learned to judge from the actual experience.",
+            "so that everyone became accustomed to deciding from real use."
+          ],
+          "cnAlternates": [
+            "让大家习惯依据真实体验来判断。",
+            "让所有人习惯根据真实使用体验下判断。"
+          ]
+        },
+        {
+          "cn": "像空状态、报错这些在线上不太容易触发的情况，",
+          "en": "For states that are hard to reach in a live app, like empty or error states,",
+          "enOrder": 4,
+          "enLiteral": "like empty state, error these in online not easy trigger's situations,",
+          "cnLiteral": "对于 线上 应用 中 难以 触发 的 状态，比如 空 状态 或 报错 状态，",
+          "enAlternates": [
+            "For states that rarely trigger in production, like empty or error states,",
+            "For hard-to-trigger live states, such as empty or error states,"
+          ],
+          "cnAlternates": [
+            "像空状态、报错这类线上很难触发的情况，",
+            "比如空白态、报错态这些线上不易出现的状况，"
+          ]
+        },
+        {
+          "cn": "就用 Storybook 或者开发环境里的开关",
+          "en": "they use Storybook or simple debug toggles",
+          "enOrder": 5,
+          "enLiteral": "then use Storybook or development environment's toggles",
+          "cnLiteral": "他们 使用 Storybook 或 简单 的 调试 开关",
+          "enAlternates": [
+            "they rely on Storybook or simple debug switches",
+            "they lean on Storybook or the debug toggles in dev"
+          ],
+          "cnAlternates": [
+            "就借助 Storybook 或开发环境中的开关",
+            "便用 Storybook 或开发环境里的调试开关"
+          ]
+        },
+        {
+          "cn": "集中看一遍。",
+          "en": "to check them in one place.",
+          "enOrder": 6,
+          "enLiteral": "centrally look once.",
+          "cnLiteral": "在 一处 检查 它们。",
+          "enAlternates": [
+            "to review them all in one spot.",
+            "to go through them together in one view."
+          ],
+          "cnAlternates": ["统一过一遍。", "集中检查一遍。"]
+        }
+      ]
+    },
+    {
+      "chunks": [
+        {
+          "cn": "设计一直是关于规划和解决问题的。",
+          "en": "Design has always been about planning and solving problems.",
+          "enOrder": 0,
+          "enLiteral": "design always is about planning and solving problems's.",
+          "cnLiteral": "设计 一直 关乎 规划 和 解决 问题。",
+          "enAlternates": [
+            "Design has always been about planning and problem-solving.",
+            "At its core, design has always been about planning and solving problems."
+          ],
+          "cnAlternates": [
+            "设计向来关乎规划与解决问题。",
+            "设计一直都是在规划和解决问题。"
+          ]
+        },
+        {
+          "cn": "维护全套高保真稿，",
+          "en": "Maintaining full sets of high-fidelity mockups",
+          "enOrder": 1,
+          "enLiteral": "maintain full set high-fidelity drafts,",
+          "cnLiteral": "维护 全套 高保真 设计稿",
+          "enAlternates": [
+            "Keeping up complete sets of high-fidelity mockups",
+            "Keeping a full suite of high-fidelity mockups current"
+          ],
+          "cnAlternates": ["维护一整套高保真设计稿，", "维持全套高保真界面稿，"]
+        },
+        {
+          "cn": "曾经是降低工程风险的必要手段；",
+          "en": "used to be a necessary way to reduce engineering risk.",
+          "enOrder": 2,
+          "enLiteral": "once was reduce engineering risk's necessary means;",
+          "cnLiteral": "曾经 是 降低 工程 风险 的 必要 方式；",
+          "enAlternates": [
+            "was once a required way to cut engineering risk.",
+            "once served as a necessary means of lowering engineering risk."
+          ],
+          "cnAlternates": [
+            "曾是降低工程风险的必需办法；",
+            "以前是减少工程风险的必要方式；"
+          ]
+        },
+        {
+          "cn": "当代码变得又快又便宜，",
+          "en": "Now that code is fast and cheap,",
+          "enOrder": 3,
+          "enLiteral": "when code becomes both fast and cheap,",
+          "cnLiteral": "既然 代码 又 快 又 便宜，",
+          "enAlternates": [
+            "With code now fast and cheap,",
+            "Since code has become quick and inexpensive,"
+          ],
+          "cnAlternates": ["随着代码又快又便宜，", "既然代码又快又省，"]
+        },
+        {
+          "cn": "Figma 里的复杂度又越来越高，",
+          "en": "and Figma keeps getting more complex,",
+          "enOrder": 4,
+          "enLiteral": "Figma inside complexity again more and more high,",
+          "cnLiteral": "并且 Figma 越来越 复杂，",
+          "enAlternates": [
+            "while Figma files grow ever more complicated,",
+            "and Figma gets more complex all the time,"
+          ],
+          "cnAlternates": [
+            "而 Figma 里的复杂度不断攀升，",
+            "Figma 的复杂程度也越来越高，"
+          ]
+        },
+        {
+          "cn": "这套流程的边际价值已经接近零，",
+          "en": "the marginal value of that process is close to zero,",
+          "enOrder": 5,
+          "enLiteral": "this set process's marginal value already close to zero,",
+          "cnLiteral": "那个 流程 的 边际 价值 接近 零，",
+          "enAlternates": [
+            "that process now adds almost nothing at the margin,",
+            "the extra value of that workflow has nearly vanished,"
+          ],
+          "cnAlternates": [
+            "这套流程的边际收益已经趋近于零，",
+            "这一整套流程的额外价值几乎为零，"
+          ]
+        },
+        {
+          "cn": "很多时候甚至是负的。",
+          "en": "and often negative.",
+          "enOrder": 6,
+          "enLiteral": "many times even is negative.",
+          "cnLiteral": "而且 常常 是 负面 的。",
+          "enAlternates": [
+            "and frequently even negative.",
+            "and in many cases it even does harm."
+          ],
+          "cnAlternates": ["很多时候甚至是负面的。", "有时候甚至起反作用。"]
+        },
+        {
+          "cn": "放下“设计稿是真相”这个想法之后，",
+          "en": "Once designers let go of the idea that the design file is the truth,",
+          "enOrder": 7,
+          "enLiteral": "let go 'design draft is truth' this idea after,",
+          "cnLiteral": "一旦 设计师 放下 “设计稿 是 真相” 这个 想法，",
+          "enAlternates": [
+            "After designers drop the notion that the design file is the truth,",
+            "When designers stop believing the design file is the truth,"
+          ],
+          "cnAlternates": [
+            "设计师一旦不再把“设计稿就是真相”当成前提，",
+            "当设计师放下“设计稿即真相”的执念之后，"
+          ]
+        },
+        {
+          "cn": "设计师就能把时间还给真正重要的事：",
+          "en": "they can give their time back to what matters:",
+          "enOrder": 8,
+          "enLiteral": "designers then can put time back to truly important things:",
+          "cnLiteral": "他们 能 把 时间 还给 重要 的 事情：",
+          "enAlternates": [
+            "they are free to spend their time on what really matters:",
+            "they can devote their time to what matters most:"
+          ],
+          "cnAlternates": [
+            "设计师便能把精力交还给真正重要的事：",
+            "他们就能把时间留给真正要紧的事情："
+          ]
+        },
+        {
+          "cn": "理解用户，",
+          "en": "understanding users,",
+          "enOrder": 9,
+          "enLiteral": "understand users,",
+          "cnLiteral": "理解 用户，",
+          "enAlternates": ["learning about users,", "getting to know users,"],
+          "cnAlternates": ["弄清用户需求，", "深入了解用户，"]
+        },
+        {
+          "cn": "决定做什么、不做什么。",
+          "en": "and deciding what to build and what to cut.",
+          "enOrder": 10,
+          "enLiteral": "decide do what, not do what.",
+          "cnLiteral": "并且 决定 做 什么 和 砍 什么。",
+          "enAlternates": [
+            "and choosing what to build and what to leave out.",
+            "and deciding what gets built and what gets dropped."
+          ],
+          "cnAlternates": [
+            "决定要做哪些、舍弃哪些。",
+            "判断该做什么，不该做什么。"
+          ]
+        }
+      ]
+    }
+  ]
+}
