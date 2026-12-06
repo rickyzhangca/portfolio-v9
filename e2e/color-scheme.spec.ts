@@ -1,0 +1,150 @@
+import { expect, type Locator, type Page } from "@playwright/test";
+import { test, waitForCanvasEntrance } from "./fixtures";
+
+test.use({
+  channel: "chromium",
+  colorScheme: "light",
+  deviceScaleFactor: 2,
+  enableLamp: true,
+  launchOptions: { args: ["--enable-unsafe-webgpu"] },
+});
+
+test.skip(
+  ({ browserName, isMobile }) => browserName !== "chromium" || isMobile,
+  "desktop WebGPU control"
+);
+
+const openSchemeControl = async (page: Page) => {
+  await page.goto("/");
+  await waitForCanvasEntrance(page);
+  test.skip(
+    !(await page.evaluate(
+      async () => !!(await navigator.gpu?.requestAdapter())
+    )),
+    "WebGPU adapter unavailable"
+  );
+  return page.getByRole("radiogroup", { name: "Color scheme" });
+};
+
+// Sample the painted lens, not the DOM icon underneath it. On the last
+// opaque frame the glyph must already contrast with the pill it lands on.
+const landingContrast = (radio: Locator) =>
+  radio.evaluate(async (item) => {
+    const track = item.closest("[role=radiogroup]");
+    const icon = item.querySelector("svg");
+    if (!(track && icon)) {
+      throw new Error("Missing scheme track or icon");
+    }
+    const box = icon.getBoundingClientRect();
+    const sign = document.documentElement.classList.contains("dark") ? 1 : -1;
+    let last: number | undefined;
+    await new Promise<void>((resolve, reject) => {
+      const deadline = performance.now() + 5000;
+      const sample = () => {
+        const canvas = track.querySelector("canvas");
+        const ctx = canvas?.getContext("2d");
+        if (
+          canvas &&
+          ctx &&
+          track.hasAttribute("data-glass-moving") &&
+          !track.hasAttribute("data-glass-traveling")
+        ) {
+          const rect = canvas.getBoundingClientRect();
+          const scale = canvas.width / rect.width;
+          const x = Math.round((box.left - rect.left) * scale);
+          const y = Math.round((box.top - rect.top) * scale);
+          const w = Math.round(box.width * scale);
+          const h = Math.round(box.height * scale);
+          const pill = ctx.getImageData(x - 2 * scale, y + h / 2, 1, 1).data;
+          if (pill[3] === 255) {
+            const pixels = ctx.getImageData(x, y, w, h).data;
+            let contrast = 0;
+            for (let i = 0; i < pixels.length; i += 4) {
+              contrast = Math.max(contrast, sign * (pixels[i] - pill[0]));
+            }
+            last = contrast;
+          }
+        } else if (
+          last !== undefined &&
+          !track.hasAttribute("data-glass-moving")
+        ) {
+          resolve();
+          return;
+        }
+        if (performance.now() > deadline) {
+          reject(new Error("No painted lens landing and handoff"));
+          return;
+        }
+        requestAnimationFrame(sample);
+      };
+      sample();
+    });
+    return last;
+  });
+
+test("the glass lands with the new scheme's icon before handing it back to the page", async ({
+  page,
+}) => {
+  const track = await openSchemeControl(page);
+  const light = track.getByRole("radio", { name: "Light" });
+  const dark = track.getByRole("radio", { name: "Dark" });
+  await light.press("Space");
+  await expect(light).toBeChecked();
+  await dark.click();
+  await expect(page.locator("html")).toContainClass("dark");
+  expect(await landingContrast(dark)).toBeGreaterThan(140);
+  await light.click();
+  await expect(page.locator("html")).not.toContainClass("dark");
+  expect(await landingContrast(light)).toBeGreaterThan(140);
+});
+test("a diagonal scheme drag follows the pointer between stops and commits only on release", async ({
+  page,
+}) => {
+  const track = await openSchemeControl(page);
+  const auto = track.getByRole("radio", { name: "Auto" });
+  const dark = track.getByRole("radio", { name: "Dark" });
+  await expect(auto).toBeChecked();
+  const { x, y } = await auto.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  });
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  // A sideways wobble used to leave the kit's lens stuck at its starting
+  // row. Pause between stops, cross Dark, reverse, then release near Dark.
+  const moveTo = async (dy: number) => {
+    await page.mouse.move(x + 7, y + dy);
+    const glass = page.locator(
+      "[data-scheme-surface] [aria-hidden] > [data-glass-host]:visible"
+    );
+    await expect
+      .poll(() =>
+        glass.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          return box.top + box.height / 2;
+        })
+      )
+      .toBeCloseTo(y + dy, 1);
+    await expect(auto).toBeChecked();
+    await expect(page.locator("html")).not.toContainClass("dark");
+    expect(
+      await page.evaluate(() => localStorage.getItem("color-scheme"))
+    ).toBeNull();
+  };
+  await moveTo(8);
+  await moveTo(14);
+  await moveTo(68);
+  await moveTo(29);
+  await moveTo(65);
+  await page.mouse.up();
+  await expect(dark).toBeChecked();
+  await expect(dark).toBeFocused();
+  await expect(dark.locator("[data-glass-highlight]")).toBeVisible();
+  await expect(page.locator("html")).toContainClass("dark");
+  expect(await page.evaluate(() => localStorage.getItem("color-scheme"))).toBe(
+    '"dark"'
+  );
+
+  await page.keyboard.press("ArrowUp");
+  await expect(track.getByRole("radio", { name: "Light" })).toBeChecked();
+});

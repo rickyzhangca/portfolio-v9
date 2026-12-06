@@ -162,7 +162,7 @@ describe("CanvasControls", () => {
     expect(store.get(lightingModeAtom)).toBe("nocturne");
   });
 
-  it("carries the lens up and down the upright tabs, choosing on release", () => {
+  it("scrubs between options without selecting them, then chooses from the release position", () => {
     mockSystemScheme(false);
     const store = renderLit("lamp");
     const radios = screen.getAllByRole("radio");
@@ -176,20 +176,19 @@ describe("CanvasControls", () => {
       fireEvent.pointerDown(screen.getByRole("radio", { name: "Auto" }), {
         button: 0,
         clientY: 16,
+        isPrimary: true,
         pointerId: 1,
       });
 
     press();
     fireEvent.pointerMove(window, { clientY: 80, pointerId: 1 });
-    // The lens shows where the press is; nothing is chosen yet.
     expect(
-      screen.getByRole("radio", { checked: true, name: "Dark" })
+      screen.getByRole("radio", { checked: true, name: "Auto" })
     ).toBeDefined();
     expect(store.get(colorSchemeAtom)).toBe("auto");
     expect(store.get(lightingModeAtom)).toBe("lamp");
 
-    fireEvent.pointerMove(window, { clientY: 44, pointerId: 1 });
-    fireEvent.pointerUp(window, { pointerId: 1 });
+    fireEvent.pointerUp(window, { clientY: 48, pointerId: 1 });
     expect(store.get(colorSchemeAtom)).toBe("light");
     fireEvent.pointerMove(window, { clientY: 80, pointerId: 1 });
     expect(store.get(colorSchemeAtom)).toBe("light");

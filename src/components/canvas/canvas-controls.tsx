@@ -4,6 +4,10 @@ import {
   SlidersHorizontalIcon,
   SunIcon,
 } from "@phosphor-icons/react";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "@ui-sdk/react/segmented-control";
 import { useAtom, useAtomValue } from "jotai";
 import {
   type ComponentType,
@@ -16,13 +20,17 @@ import {
 } from "react";
 import { GlassButton } from "@/components/liquid-glass/glass-button";
 import { GlassCard } from "@/components/liquid-glass/glass-card";
-import type { GlassOptics } from "@/components/liquid-glass/glass-layer";
+import {
+  followGlass,
+  GlassLayer,
+  type GlassOptics,
+} from "@/components/liquid-glass/glass-layer";
+import { GlassLens } from "@/components/liquid-glass/glass-lens";
 import {
   GlassPopover,
   GlassPopoverContent,
   GlassPopoverTrigger,
 } from "@/components/liquid-glass/glass-popover";
-import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
 import { colorSchemeAtom, lightingModeAtom } from "@/context/atoms";
 import { resolveLightingMode } from "@/hooks/use-color-scheme";
 import type { ColorScheme } from "@/lib/color-scheme";
@@ -46,7 +54,17 @@ const ICON_BUTTON =
  * without it, and at 8% the control looked lighter than the button below.
  */
 const SCHEME_TABS =
-  "flex-col [&_[role=radio]]:!w-8 [&_[role=radio]]:!px-0 pointer-coarse:[&_[role=radio]]:!h-9 pointer-coarse:[&_[role=radio]]:!w-9 [&_[aria-label=Light]_svg]:!size-[17px] [&_[aria-label=Auto]]:!text-[15px] dark:!bg-white/[0.03]";
+  "relative isolate inline-flex touch-none! flex-col items-center gap-1 rounded-full bg-black/[0.05] p-1 dark:bg-white/[0.03]";
+// The glass snapshots computed icon colours. A CSS colour transition here
+// would bake its first (old theme) frame into the whole landing animation.
+const SCHEME_OPTION =
+  "relative inline-flex size-8 cursor-pointer select-none items-center justify-center rounded-full text-[15px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[#3291ff] pointer-coarse:size-9";
+const RESTING_PILL =
+  "pointer-events-none absolute inset-0 rounded-full bg-white dark:bg-neutral-700 [[data-glass-moving]_&]:opacity-0";
+const DRAG_GLASS: GlassOptics = {
+  magnify: 0.12,
+  refraction: 0.8,
+};
 /**
  * A still glass card behind the tabs, as the kit's card draws it: it frosts
  * what is behind and does not swell or light under the pointer, since the
@@ -69,7 +87,8 @@ const SCHEME_CARD_OPTICS: GlassOptics = {
  * old scheme when the selection changed, so the pressed lens showed the
  * scheme just left. This near-invisible wash flips with `dark` at once.
  */
-const SCHEME_SURFACE = "rounded-full bg-white/[0.01] dark:bg-black/[0.01]";
+const SCHEME_SURFACE =
+  "relative inline-flex rounded-full bg-white/[0.01] dark:bg-black/[0.01]";
 /**
  * The column of controls. Its near-invisible wash is, as for the tabs, what
  * the glass reads as the page behind it: it turns with `dark` at once, where
@@ -103,34 +122,15 @@ const SCHEME_OPTIONS = [
   { "aria-label": "Auto", label: "A", value: "auto" },
   {
     "aria-label": "Light",
-    icon: <SunIcon weight="bold" />,
-    label: null,
+    label: <SunIcon size={17} weight="bold" />,
     value: "light",
   },
   {
     "aria-label": "Dark",
-    icon: <MoonIcon weight="bold" />,
-    label: null,
+    label: <MoonIcon size={16} weight="bold" />,
     value: "dark",
   },
 ] as const;
-
-/** The option under a height on screen: the one whose band holds it, else the nearest. */
-const optionAt = (tabs: HTMLElement, clientY: number): ColorScheme | null => {
-  const items = [...tabs.querySelectorAll<HTMLElement>("[role=radio]")];
-  let best: ColorScheme | null = null;
-  let distance = Number.POSITIVE_INFINITY;
-  for (const [index, item] of items.entries()) {
-    const rect = item.getBoundingClientRect();
-    const offset = Math.abs(clientY - (rect.top + rect.height / 2));
-    const option = SCHEME_OPTIONS[index];
-    if (option && offset < distance) {
-      distance = offset;
-      best = option.value;
-    }
-  }
-  return best;
-};
 
 /**
  * Auto, light or dark as upright tabs. Light is the lit desk and dark is
@@ -143,11 +143,10 @@ const ColorSchemeControl = () => {
   const [lightingMode, setLightingMode] = useAtom(lightingModeAtom);
   const isNight = lightingMode === "nocturne";
   const surfaceRef = useRef<HTMLDivElement | null>(null);
-  const refocusRef = useRef<boolean>(false);
   const stopDragRef = useRef<(() => void) | null>(null);
-  // Where a drag has carried the lens; chosen only when the press lets go.
-  const [draft, setDraft] = useState<ColorScheme | null>(null);
-  const shown = draft ?? scheme;
+  const dragLensRef = useRef<HTMLDivElement>(null);
+  const [scrubbing, setScrubbing] = useState(false);
+  const [isPointerChoice, setPointerChoice] = useState(false);
 
   // The lens reads its colours, and the selected label's, only while it is
   // at rest, and travels in the label colour it read before it set off. A
@@ -157,20 +156,19 @@ const ColorSchemeControl = () => {
   // start afresh on the option just left, reading night's (or day's)
   // colours, and the lens sets off from there a moment later.
   const [tabsNight, setTabsNight] = useState(isNight);
-  const [lastShown, setLastShown] = useState(shown);
+  const [lastShown, setLastShown] = useState(scheme);
   const [heldValue, setHeldValue] = useState<ColorScheme | null>(null);
   const isTurning = isNight !== tabsNight;
   if (isTurning) {
     setTabsNight(isNight);
-    setHeldValue(lastShown);
+    setHeldValue(isPointerChoice ? lastShown : null);
   }
-  if (shown !== lastShown) {
-    setLastShown(shown);
+  if (scheme !== lastShown) {
+    setLastShown(scheme);
   }
-  const displayed = (isTurning ? lastShown : heldValue) ?? shown;
+  const displayed = (scrubbing ? null : heldValue) ?? scheme;
 
   // The option a pressed selection is leaving, until the lens takes over.
-  const [isPointerChoice, setPointerChoice] = useState(false);
   const [lastDisplayed, setLastDisplayed] = useState(displayed);
   const [launchFrom, setLaunchFrom] = useState<ColorScheme | null>(null);
   if (displayed !== lastDisplayed) {
@@ -228,84 +226,121 @@ const ColorSchemeControl = () => {
     };
   }, [heldValue]);
 
-  // Starting afresh drops the focused option; a key or press that chose the
-  // scheme keeps focus on its choice.
-  useLayoutEffect(() => {
-    if (!refocusRef.current) {
-      return;
-    }
-    refocusRef.current = false;
-    const index = SCHEME_OPTIONS.findIndex((option) => option.value === scheme);
-    surfaceRef.current
-      ?.querySelectorAll<HTMLElement>("[role=radio]")
-      [index]?.focus({ preventScroll: true });
-  }, [scheme]);
-
   useEffect(() => () => stopDragRef.current?.(), []);
 
   const handleChange = useCallback(
-    (next: ColorScheme) => {
-      refocusRef.current =
-        surfaceRef.current?.contains(document.activeElement) ?? false;
+    (next: ColorScheme | null) => {
+      if (next === null) {
+        return;
+      }
       setScheme(next);
       setLightingMode(resolveLightingMode(next));
     },
     [setLightingMode, setScheme]
   );
 
-  const handleKeyDownCapture = useCallback(() => setPointerChoice(false), []);
+  const handleKeyDownCapture = useCallback(() => {
+    stopDragRef.current?.();
+    setPointerChoice(false);
+  }, []);
 
-  // The kit's lens drags only sideways. Upright, a press that slides up or
-  // down carries the lens to each option it reaches, and letting go there
-  // chooses it. A cancelled press leaves the choice as it was.
+  // The kit owns taps. Once a press moves vertically, retire its horizontal
+  // lens and carry one glass surface without changing the radio selection.
   const handlePointerDown = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
-      setPointerChoice(true);
-      const group = event.currentTarget;
-      const isOnOption =
+      const radio =
         event.target instanceof Element &&
-        event.target.closest("[role=radio]") !== null;
-      if (event.button !== 0 || !isOnOption) {
+        event.target.closest<HTMLElement>("[role=radio]");
+      const lens = dragLensRef.current;
+      if (!(radio && lens) || event.button !== 0 || !event.isPrimary) {
         return;
       }
       stopDragRef.current?.();
+      setPointerChoice(true);
+      const track = event.currentTarget;
+      const stops = [
+        ...track.querySelectorAll<HTMLElement>("[role=radio]"),
+      ].map((item, index) => {
+        const rect = item.getBoundingClientRect();
+        return {
+          item,
+          value: SCHEME_OPTIONS[index].value,
+          y: rect.top + rect.height / 2,
+        };
+      });
+      const origin = stops.find((option) => option.item === radio);
+      const end = stops.at(-1);
+      if (!(origin && end)) {
+        return;
+      }
       const { clientY: startY, pointerId } = event;
-      let carried: ColorScheme | null = null;
+      const first = stops[0].y;
+      const position = (clientY: number) =>
+        Math.min(end.y, Math.max(first, origin.y + clientY - startY));
+      const transform = (y: number) => `translateY(${y - first}px)`;
       let isDragging = false;
+      let settle: Animation | undefined;
       const handleMove = (move: PointerEvent) => {
-        if (move.pointerId !== pointerId) {
-          return;
-        }
-        // A click that wobbles a pixel is still a click: carried at once, the
-        // lens set off in the old scheme and the page turning on release
-        // started the tabs afresh at the destination, so it jumped there.
         if (
-          !isDragging &&
-          Math.abs(move.clientY - startY) < DRAG_THRESHOLD_PX
+          move.pointerId !== pointerId ||
+          (!isDragging && Math.abs(move.clientY - startY) < DRAG_THRESHOLD_PX)
         ) {
           return;
         }
-        isDragging = true;
-        const next = optionAt(group, move.clientY);
-        if (next && next !== carried) {
-          carried = next;
-          setDraft(next);
+        if (!isDragging) {
+          isDragging = true;
+          // The click following a drag must not activate the pressed radio.
+          track.setPointerCapture(pointerId);
+          setPointerChoice(false);
+          setScrubbing(true);
         }
+        lens.style.transform = transform(position(move.clientY));
+        lens.dispatchEvent(new Event("glass-measure"));
       };
-      const stop = () => {
+      const removeListeners = () => {
         window.removeEventListener("pointermove", handleMove);
         window.removeEventListener("pointerup", handleUp);
         window.removeEventListener("pointercancel", handleCancel);
+        track.removeEventListener("lostpointercapture", handleLostCapture);
+        window.removeEventListener("blur", stop);
+      };
+      const stop = () => {
+        removeListeners();
+        if (track.hasPointerCapture(pointerId)) {
+          track.releasePointerCapture(pointerId);
+        }
+        settle?.cancel();
         stopDragRef.current = null;
-        setDraft(null);
+        setScrubbing(false);
       };
       const handleUp = (up: PointerEvent) => {
         if (up.pointerId !== pointerId) {
           return;
         }
-        stop();
-        if (carried) {
-          handleChange(carried);
+        if (!isDragging) {
+          stop();
+          return;
+        }
+        removeListeners();
+        const y = position(up.clientY);
+        const dest = stops.reduce((a, b) =>
+          Math.abs(a.y - y) <= Math.abs(b.y - y) ? a : b
+        );
+        handleChange(dest.value);
+        dest.item.focus({ preventScroll: true });
+        lens.style.transform = transform(dest.y);
+        if (
+          y === dest.y ||
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ) {
+          stop();
+        } else {
+          settle = lens.animate(
+            [{ transform: transform(y) }, { transform: transform(dest.y) }],
+            { duration: 140, easing: "ease-out" }
+          );
+          followGlass(lens);
+          settle.onfinish = stop;
         }
       };
       const handleCancel = (cancel: PointerEvent) => {
@@ -313,37 +348,89 @@ const ColorSchemeControl = () => {
           stop();
         }
       };
+      const handleLostCapture = (lost: PointerEvent) => {
+        if (lost.target === track) {
+          handleCancel(lost);
+        }
+      };
       window.addEventListener("pointermove", handleMove);
       window.addEventListener("pointerup", handleUp);
       window.addEventListener("pointercancel", handleCancel);
+      track.addEventListener("lostpointercapture", handleLostCapture);
+      window.addEventListener("blur", stop);
       stopDragRef.current = stop;
     },
     [handleChange]
   );
 
   return (
-    <GlassCard
-      className={SCHEME_CARD}
-      onPointerDown={handlePointerDown}
-      optics={SCHEME_CARD_OPTICS}
-    >
+    <GlassCard className={SCHEME_CARD} optics={SCHEME_CARD_OPTICS}>
       <div
         className={SCHEME_SURFACE}
-        // Arrow keys move the lens at once; only a press launches it.
+        data-scheme-surface=""
         onKeyDownCapture={handleKeyDownCapture}
+        onPointerDown={handlePointerDown}
         ref={surfaceRef}
       >
-        <GlassTabs
+        <SegmentedControl<ColorScheme>
           aria-label="Color scheme"
           className={tw(
             SCHEME_TABS,
-            launchFrom !== null && [LAUNCH_HIDE, LAUNCH_FROM[launchFrom]]
+            !scrubbing &&
+              launchFrom !== null && [LAUNCH_HIDE, LAUNCH_FROM[launchFrom]]
           )}
-          key={tabsNight ? "night" : "day"}
+          data-glass-host=""
           onValueChange={handleChange}
-          options={SCHEME_OPTIONS}
-          value={displayed}
-        />
+          orientation="vertical"
+          value={scheme}
+        >
+          {scrubbing ? null : (
+            <GlassLens key={tabsNight ? "night" : "day"} value={displayed} />
+          )}
+          {SCHEME_OPTIONS.map((option) => (
+            <SegmentedControlItem
+              aria-label={option["aria-label"]}
+              className={tw(
+                SCHEME_OPTION,
+                displayed === option.value && !scrubbing
+                  ? "text-neutral-900 dark:text-white [[data-glass-traveling]_&]:text-neutral-500 dark:[[data-glass-traveling]_&]:text-neutral-400"
+                  : "text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"
+              )}
+              key={option.value}
+              value={option.value}
+            >
+              {displayed === option.value && !scrubbing && (
+                <span
+                  aria-hidden
+                  className={RESTING_PILL}
+                  data-glass-highlight=""
+                />
+              )}
+              <span className="relative z-20 flex">{option.label}</span>
+            </SegmentedControlItem>
+          ))}
+        </SegmentedControl>
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-1 top-1 z-30 aspect-square"
+          hidden={!scrubbing}
+        >
+          <div
+            className="absolute -inset-x-[6%] -inset-y-[17.5%] rounded-full border border-white/50 bg-white/25 shadow-sm dark:bg-neutral-700/40"
+            data-glass-host=""
+            ref={dragLensRef}
+          >
+            {scrubbing ? (
+              <GlassLayer
+                backdrop="[data-scheme-surface]"
+                optics={DRAG_GLASS}
+                slack={{ y: 100 }}
+                swell={false}
+                tint={0.12}
+              />
+            ) : null}
+          </div>
+        </div>
       </div>
     </GlassCard>
   );
