@@ -118,7 +118,7 @@ export const AboutSheet = ({
 }: AboutSheetProps) => (
   <article
     className={tw(
-      "reader-paper h-full w-full bg-white dark:bg-transparent",
+      "reader-paper h-full w-full",
       !interactive && "pointer-events-none select-none",
       className
     )}

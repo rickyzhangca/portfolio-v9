@@ -42,6 +42,16 @@ describe("document projections", () => {
     expect(preview.height + preview.y * 2).toBeCloseTo(size.height);
   });
 
+  it("bleeds past the card's bounds with a negative inset", () => {
+    expect(getPaperPreviewLayout({ height: 360, width: 240 }, -12)).toEqual({
+      height: 384,
+      scale: 384 / 360,
+      width: 256,
+      x: -8,
+      y: -12,
+    });
+  });
+
   it("keeps the original bounds when no inset is requested", () => {
     expect(getPaperPreviewLayout({ height: 360, width: 240 }, 0)).toEqual({
       height: 360,
@@ -55,7 +65,6 @@ describe("document projections", () => {
   it.each([
     { height: 360, inset: 16, width: 0 },
     { height: -360, inset: 16, width: 240 },
-    { height: 360, inset: -1, width: 240 },
     { height: 360, inset: 120, width: 240 },
     { height: 360, inset: Number.NaN, width: 240 },
     { height: Number.POSITIVE_INFINITY, inset: 16, width: 240 },

@@ -17,7 +17,7 @@ import {
 } from "react";
 import {
   ARTICLE_CARD_PREVIEW_INSET,
-  ARTICLE_CARD_PREVIEW_LIFT,
+  ARTICLE_CARD_PREVIEW_TOP,
   ARTICLE_CARD_SIZE,
 } from "@/cards/article/article-card";
 import { getCoverLogoRect } from "@/cards/cover/cover-layout";
@@ -1126,7 +1126,7 @@ export const CardStack = ({
                             ? getDocumentLayoutId(stack.id, card.id)
                             : undefined
                         }
-                        previewLift={ARTICLE_CARD_PREVIEW_LIFT}
+                        previewTop={ARTICLE_CARD_PREVIEW_TOP}
                         shadow={isExpanded ? "lifted" : "soft"}
                         size={ARTICLE_CARD_SIZE}
                       >

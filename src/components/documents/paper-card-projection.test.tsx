@@ -170,9 +170,9 @@ describe("paper card projection", () => {
     expect(preview?.style.opacity).toBe("");
   });
 
-  it("raises the shared content box with a lifted preview", () => {
+  it("moves the shared content box to a given preview top", () => {
     render(
-      <PaperCardProjection {...props} previewLift={12}>
+      <PaperCardProjection {...props} previewTop={0}>
         <p>Preview body</p>
       </PaperCardProjection>
     );
@@ -182,16 +182,41 @@ describe("paper card projection", () => {
     const scale = 208 / 240;
     expect(content?.style).toMatchObject({
       height: "312px",
-      top: `${24 - 12 * scale}px`,
+      top: "0px",
       width: "208px",
     });
-    // The visible preview still ends where the unlifted one did.
+    // The visible preview still ends at the card's inset.
     expect(
       Number.parseFloat(
         content?.querySelector<HTMLElement>("[data-paper-preview]")?.style
           .height ?? ""
       )
-    ).toBeCloseTo((312 + 12 * scale) / scale);
+    ).toBeCloseTo(336 / scale);
+  });
+
+  it("bleeds the page past the card's sides with a negative inset, clipped to the card's height", () => {
+    render(
+      <PaperCardProjection {...props} inset={-12}>
+        <p>Preview body</p>
+      </PaperCardProjection>
+    );
+    const content = screen
+      .getByText("Preview body")
+      .closest<HTMLElement>("[data-paper-content]");
+    // Uniformly scaled by 384 / 360: wider than the card, centred on it.
+    expect(content?.style).toMatchObject({
+      height: "384px",
+      left: "-8px",
+      top: "-12px",
+      width: "256px",
+    });
+    const preview = content?.querySelector<HTMLElement>("[data-paper-preview]");
+    // The preview stops 10px above the card's bottom, fading out.
+    expect(Number.parseFloat(preview?.style.height ?? "")).toBeCloseTo(
+      (360 - 10 + 12) / (256 / 240)
+    );
+    expect(preview?.style.overflow).toBe("hidden");
+    expect(preview?.style.maskImage).toContain("transparent");
   });
 
   it("pins a document label to the top left and starts the paper beneath it", () => {
@@ -203,7 +228,7 @@ describe("paper card projection", () => {
     const label = screen.getByText("Resume");
     // Class order is the linter's business; the set is what matters.
     expect([...label.classList].sort()).toEqual(
-      "mx-3 mt-2.5 mb-1 w-fit rounded-[2px] bg-background2 px-2.5 py-1 text-[11px] font-semibold tracking-[0.08em] uppercase text-foreground1/60"
+      "mx-2 mt-2 mb-1 w-fit rounded-[2px] bg-background2 px-2.5 py-1 text-[11px] font-semibold tracking-[0.08em] uppercase text-foreground1/60"
         .split(" ")
         .sort()
     );
@@ -213,11 +238,12 @@ describe("paper card projection", () => {
     expect(surface?.getAttribute("data-layout-id")).toBe(props.layoutId);
     const content = frame?.querySelector<HTMLElement>("[data-paper-content]");
     // The box keeps the paper's proportions, so Motion scales it as it does
-    // the reader's; the visible preview stops above the card's inset.
+    // the reader's. Its blank top margin tucks 12px under the 37px label, and
+    // the visible preview stops above the card's inset.
     expect(content?.style).toMatchObject({
       height: "312px",
       left: "16px",
-      top: "39px",
+      top: "25px",
       width: "208px",
     });
     expect(
@@ -225,7 +251,7 @@ describe("paper card projection", () => {
         content?.querySelector<HTMLElement>("[data-paper-preview]")?.style
           .height ?? ""
       )
-    ).toBeCloseTo(297 / (208 / 240));
+    ).toBeCloseTo(311 / (208 / 240));
   });
 
   it("returns the label at once, held at its own size while the paper scales", () => {

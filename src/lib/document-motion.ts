@@ -20,7 +20,6 @@ export function getPaperPreviewLayout(size: PaperSize, inset: number) {
       Number.isFinite(inset) &&
       size.width > 0 &&
       size.height > 0 &&
-      inset >= 0 &&
       inset * 2 < Math.min(size.width, size.height)
     )
   ) {

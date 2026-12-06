@@ -19,8 +19,18 @@ import { tw } from "@/lib/utils";
  */
 const LABEL_FADE_IN = "opacity 0.16s ease-out";
 
-/** mt-2.5 (10) + py-1 (8) + text-[11px] (16.5) + mb-1 (4) ≈ 39. The paper starts directly under this block. */
-const DOCUMENT_LABEL_BLOCK = 39;
+/** mt-2 (8) + py-1 (8) + text-[11px] (16.5) + mb-1 (4) ≈ 37. */
+const DOCUMENT_LABEL_BLOCK = 37;
+/**
+ * The paper's top margin (blank, and the preview frame is clear) tucks this
+ * far under the label, so the text starts closer beneath it.
+ */
+const DOCUMENT_LABEL_OVERLAP = 12;
+
+/** How far up from the card's bottom edge its preview fades out, in card px. */
+const PREVIEW_FADE = 48;
+/** The least room left under the preview's fade, in card px. */
+const PREVIEW_BOTTOM = 10;
 
 /** Crisp cotton-bond sheet corner radius (px), shared by DOM and lit paper shader. */
 const PAPER_CORNER_RADIUS = 3;
@@ -32,6 +42,11 @@ interface PaperCardProjectionProps {
    * frame instead of redrawing while the folder is closed.
    */
   covered?: boolean;
+  /**
+   * Space between the card's edges and the reader page drawn on it. Negative
+   * bleeds the page past the card's sides: only its blank margins overhang,
+   * so the text column fills more of the card.
+   */
   inset: number;
   label?: string;
   /**
@@ -42,10 +57,11 @@ interface PaperCardProjectionProps {
   layoutId?: string;
   open?: boolean;
   /**
-   * Raises the preview inside the card, in the preview's own pixels. The
-   * shared content box rises with it, so the reader text lands on the preview.
+   * Where the page's top edge sits on the card, in card px; by default under
+   * the label, or as far in as the sides. The shared content box moves with
+   * it, so the reader text lands on the preview.
    */
-  previewLift?: number;
+  previewTop?: number;
   /** Quieter shadow while a card is tucked in a closed folder. */
   shadow?: "lifted" | "soft";
   size: PaperSize;
@@ -61,7 +77,7 @@ export function PaperCardProjection({
   layoutDependency,
   layoutId,
   open = false,
-  previewLift = 0,
+  previewTop,
   shadow = "lifted",
   size,
   stock = "fibre",
@@ -101,15 +117,15 @@ export function PaperCardProjection({
   useEffect(() => stopCorrectingLabel, [stopCorrectingLabel]);
   const preview = getPaperPreviewLayout(size, inset);
   // The shared content box keeps the paper's proportions so Motion scales it
-  // uniformly, as it does the reader's, and carries any lift: the reader text
-  // crossfades with the preview, and a box stretched under the label or a
-  // preview shifted inside it doubled every line mid-flight. The label pushes
-  // the box's bottom to the card's edge; the visible preview stops short.
+  // uniformly, as it does the reader's, and carries any offset: the reader
+  // text crossfades with the preview, and a box stretched under the label or a
+  // preview shifted inside it doubled every line mid-flight. The box may run
+  // past the card's edge; the visible preview stops at the card's inset.
   const contentTop =
-    (label ? DOCUMENT_LABEL_BLOCK : preview.y) - previewLift * preview.scale;
+    previewTop ??
+    (label ? DOCUMENT_LABEL_BLOCK - DOCUMENT_LABEL_OVERLAP : preview.y);
   const visibleHeight =
-    (label ? size.height - DOCUMENT_LABEL_BLOCK - preview.y : preview.height) +
-    previewLift * preview.scale;
+    size.height - Math.max(preview.y, PREVIEW_BOTTOM) - contentTop;
   const previewHeight = visibleHeight / preview.scale;
   const isOpening =
     open ||
@@ -183,7 +199,7 @@ export function PaperCardProjection({
               transition: reducedMotion || isOpening ? "none" : LABEL_FADE_IN,
             }}
           >
-            <p className="bg-background2 text-foreground1/60 mx-3 mt-2.5 mb-1 w-fit rounded-[2px] px-2.5 py-1 text-[11px] font-semibold tracking-[0.08em] uppercase">
+            <p className="bg-background2 text-foreground1/60 mx-2 mt-2 mb-1 w-fit rounded-[2px] px-2.5 py-1 text-[11px] font-semibold tracking-[0.08em] uppercase">
               {label}
             </p>
           </div>
@@ -216,6 +232,10 @@ export function PaperCardProjection({
           data-paper-preview
           style={{
             height: previewHeight,
+            // The card draws a page taller than what shows: the preview ends
+            // here, fading out, wherever the card's own content stops.
+            maskImage: `linear-gradient(to bottom, black calc(100% - ${PREVIEW_FADE / preview.scale}px), transparent)`,
+            overflow: "hidden",
             transform: `scale(${preview.scale})`,
             transformOrigin: "top left",
             width: size.width,

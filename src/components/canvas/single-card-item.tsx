@@ -9,8 +9,13 @@ import {
   useMemo,
   useState,
 } from "react";
-import { ARTICLE_CARD_PREVIEW_INSET } from "@/cards/article/article-card";
+import {
+  ARTICLE_CARD_PREVIEW_INSET,
+  ARTICLE_CARD_PREVIEW_TOP,
+} from "@/cards/article/article-card";
+import { ABOUT_CARD_PREVIEW_TOP } from "@/cards/about/about-data";
 import { getInteractionPolicy } from "@/cards/registry";
+import { RESUME_CARD_PREVIEW_INSET } from "@/cards/resume/resume-data";
 import { RenderCard } from "@/cards/render-card";
 import { PaperCardProjection } from "@/components/documents/paper-card-projection";
 import { LAMP_LIFT } from "@/components/lighting/lamp-shadows";
@@ -24,15 +29,6 @@ import {
 import { getDocumentLayoutId } from "@/lib/document-motion";
 import { tw } from "@/lib/utils";
 import type { CanvasSingleItem, Position } from "@/types/canvas";
-
-const documentLabel = (kind: CanvasSingleItem["card"]["kind"]) => {
-  if (kind === "resume") {
-    return "Resume";
-  }
-  if (kind === "about") {
-    return "About";
-  }
-};
 
 interface SingleCardItemProps {
   documentOpen?: boolean;
@@ -286,10 +282,18 @@ export const SingleCardItem = ({
         >
           {projectsPaper ? (
             <PaperCardProjection
-              inset={ARTICLE_CARD_PREVIEW_INSET}
-              label={documentLabel(item.card.kind)}
+              inset={
+                item.card.kind === "resume"
+                  ? RESUME_CARD_PREVIEW_INSET
+                  : ARTICLE_CARD_PREVIEW_INSET
+              }
               layoutId={getDocumentLayoutId(item.id, item.card.id)}
               open={documentOpen}
+              previewTop={
+                item.card.kind === "about"
+                  ? ABOUT_CARD_PREVIEW_TOP
+                  : ARTICLE_CARD_PREVIEW_TOP
+              }
               size={{ height: baseHeight, width: baseWidth }}
               stock="smooth"
             >

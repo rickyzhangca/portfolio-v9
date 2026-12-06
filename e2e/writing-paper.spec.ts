@@ -294,16 +294,17 @@ test("inset previews preserve reader typography, scroll reachability and return 
       width: surface.offsetWidth,
     };
   });
+  // The reader's page bleeds 8px past the card's sides (only its blank
+  // margins overhang) and starts at the card's top edge; the shared box keeps
+  // the paper's proportions, so the reader text lands on the preview's.
   expect(preview).toMatchObject({
-    contentHeight: 312,
-    contentLeft: 16,
-    contentWidth: 208,
+    contentHeight: 384,
+    contentLeft: -8,
+    contentTop: 0,
+    contentWidth: 256,
     height: 360,
     width: 240,
   });
-  // The card lifts its preview 12px; the shared box rises with it, scaled by
-  // the inset preview, so the reader text lands on the preview's.
-  expect(preview.contentTop).toBeCloseTo(24 - (12 * 208) / 240);
 
   await first.press("Enter");
   await expect(page).toHaveURL(EPHEMERAL_PATH);
@@ -365,8 +366,8 @@ test("inset previews preserve reader typography, scroll reachability and return 
   await expect(folder).toHaveAttribute("aria-expanded", "true");
   await expect(first).toBeFocused();
   const content = first.locator("[data-paper-content]");
-  await expect(content).toHaveCSS("width", "208px");
-  await expect(content).toHaveCSS("height", "312px");
+  await expect(content).toHaveCSS("width", "256px");
+  await expect(content).toHaveCSS("height", "384px");
 });
 
 test("closing and immediately opening a sibling keeps both projections and the folder usable", async ({

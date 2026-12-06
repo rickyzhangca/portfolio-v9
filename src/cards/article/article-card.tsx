@@ -9,16 +9,18 @@ import { getArticle, getArticleLocale } from "@/lib/articles/catalogue";
 import { useLayoutEffect, useRef, useState } from "react";
 
 export const ARTICLE_CARD_SIZE = { height: 360, width: 240 } as const;
-export const ARTICLE_CARD_PREVIEW_INSET = 16;
 /**
- * Shows more of the essay on the closed card. The projection applies it to
- * the shared content box, so the reader text rises with the preview.
+ * Closed papers (writing, resume, About) draw the reader's page a little
+ * wider than the card: the page's blank side margins run past its edges, so
+ * the text column fills more of it.
  */
-export const ARTICLE_CARD_PREVIEW_LIFT = 12;
+export const ARTICLE_CARD_PREVIEW_INSET = -12;
+/**
+ * The page's top edge on a closed article card. Its own top margin is the
+ * gap above the text, as in the reader.
+ */
+export const ARTICLE_CARD_PREVIEW_TOP = 0;
 const CLOSED_PREVIEW_FADE = 40;
-/** The lifted preview is that much taller, so its fade still ends at the card's. */
-const CLOSED_PREVIEW_HEIGHT =
-  ARTICLE_CARD_SIZE.height + ARTICLE_CARD_PREVIEW_LIFT;
 
 interface ArticlePreviewSize {
   fadeEnd: number;
@@ -29,20 +31,23 @@ export function ArticleCard({ content }: { content: ArticleCardContent }) {
   const article = getArticle(content.slug);
   const paperWidth = useReaderPaperWidth();
   const { articleLocales } = useCanvasSession();
+  const clipRef = useRef<HTMLDivElement>(null);
   const paperRef = useRef<HTMLDivElement>(null);
   const [previewSize, setPreviewSize] = useState<ArticlePreviewSize>({
-    fadeEnd: CLOSED_PREVIEW_HEIGHT,
+    fadeEnd: ARTICLE_CARD_SIZE.height,
     scale: ARTICLE_CARD_SIZE.width / 840,
   });
   useLayoutEffect(() => {
     const paper = paperRef.current;
-    if (!(paper && article)) {
+    const clip = clipRef.current;
+    if (!(paper && clip && article)) {
       return;
     }
     const updateSize = (width: number, height: number) => {
       if (width > 0) {
         const scale = ARTICLE_CARD_SIZE.width / width;
-        const fadeEnd = Math.min(CLOSED_PREVIEW_HEIGHT, height * scale);
+        // The fade ends where the card shows the preview to.
+        const fadeEnd = Math.min(clip.clientHeight, height * scale);
         setPreviewSize((current) =>
           current.scale === scale && current.fadeEnd === fadeEnd
             ? current
@@ -62,7 +67,14 @@ export function ArticleCard({ content }: { content: ArticleCardContent }) {
       }
     });
     observer.observe(paper);
-    return () => observer.disconnect();
+    const clipObserver = new ResizeObserver(() => {
+      updateSize(paper.offsetWidth, paper.offsetHeight);
+    });
+    clipObserver.observe(clip);
+    return () => {
+      observer.disconnect();
+      clipObserver.disconnect();
+    };
   }, [article]);
   const locale = getArticleLocale(article, articleLocales?.get(content.slug));
   const preview = article?.translations[locale]
@@ -79,6 +91,7 @@ export function ArticleCard({ content }: { content: ArticleCardContent }) {
     <PaperPreviewFrame>
       <div
         className="h-full overflow-hidden"
+        ref={clipRef}
         style={{
           maskImage: `linear-gradient(to bottom, black ${Math.max(0, previewSize.fadeEnd - CLOSED_PREVIEW_FADE)}px, transparent ${previewSize.fadeEnd}px)`,
         }}

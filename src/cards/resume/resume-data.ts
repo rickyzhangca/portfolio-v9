@@ -99,3 +99,9 @@ export const resumeData: ResumeData = {
 };
 
 export const RESUME_CARD_SIZE = { height: 360, width: 240 };
+/**
+ * The resume runs edge to edge in its page (no centred column), so its card
+ * bleeds less than the other papers (`ARTICLE_CARD_PREVIEW_INSET`) to keep
+ * ~15px around the text.
+ */
+export const RESUME_CARD_PREVIEW_INSET = -4;

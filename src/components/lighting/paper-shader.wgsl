@@ -304,9 +304,13 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   let falloff = 1.0 / (1.0 + pow(lampDistance / max(falloffSpan, 1.0), 2.0));
   let sd = roundedBox(p);
   let coverage = clamp(0.5 - sd, 0.0, 1.0);
+  // Neighbours shade the sheet at its flat height, not its curl's: a card
+  // lying on this one rests 3.5px above it (queryReceiverProxies), so a
+  // corner curling 8-14px rose through it and the card's shadow vanished
+  // across the curl (About lying on the resume).
   let rShadow = evalReceiverShadowNocturne(
     p,
-    paper.texture.w + curl.x,
+    paper.texture.w,
     lamp,
     paper.casters,
     nocturne,
