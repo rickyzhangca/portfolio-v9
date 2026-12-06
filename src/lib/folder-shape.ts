@@ -28,3 +28,22 @@ export const FOLDER_MASK_IMAGE = `url("data:image/svg+xml,%3Csvg viewBox='0 0 ${
  * edge.
  */
 export const FOLDER_CANVAS_MARGIN = 2;
+
+/**
+ * Where a cover's free edge lands on screen, in px from its spine, when it
+ * turns `angleDeg` about the spine (CSS `rotateY`, negative lifts the free
+ * edge toward the viewer) under `perspective(perspectivePx)` with the
+ * transform origin on the spine. Lifting foreshortens the cover (`cos`) and
+ * brings the edge nearer, which magnifies it a little.
+ */
+export const getCoverFreeEdgeX = (
+  width: number,
+  angleDeg: number,
+  perspectivePx: number
+) => {
+  const angle = (angleDeg * Math.PI) / 180;
+  const towardViewer = -width * Math.sin(angle);
+  return (
+    (width * Math.cos(angle) * perspectivePx) / (perspectivePx - towardViewer)
+  );
+};

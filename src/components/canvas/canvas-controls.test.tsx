@@ -11,6 +11,11 @@ import { colorSchemeAtom, lightingModeAtom } from "@/context/atoms";
 import { COLOR_SCHEME_STORAGE_KEY } from "@/lib/color-scheme";
 import type { LightingMode } from "@/lib/lamp-config";
 
+const devHost = vi.hoisted(() => ({ isLocal: false }));
+vi.mock("@/lib/dev-host", () => ({
+  isLocalDevHost: () => devHost.isLocal,
+}));
+
 vi.mock("./canvas-control-panel", () => ({
   CanvasControlPanel: () => <div>Repulsion</div>,
 }));
@@ -43,7 +48,15 @@ const mockSystemScheme = (isDark: boolean) =>
 afterEach(() => {
   localStorage.clear();
   vi.restoreAllMocks();
+  devHost.isLocal = false;
+  Reflect.deleteProperty(navigator, "gpu");
 });
+
+/** A local dev host whose browser exposes WebGPU. */
+const asLocalWebGpu = () => {
+  devHost.isLocal = true;
+  Object.defineProperty(navigator, "gpu", { configurable: true, value: {} });
+};
 
 describe("CanvasControls", () => {
   it("renders the playground at the foot of the controls, with no reset", () => {
@@ -189,5 +202,43 @@ describe("CanvasControls", () => {
     expect(
       screen.getByRole("radio", { checked: true, name: "Light" })
     ).toBeDefined();
+  });
+
+  describe("lamp debug toggle", () => {
+    const toggleName = "Lamp mode (localhost only)";
+
+    it("is absent on deployed hosts", () => {
+      Object.defineProperty(navigator, "gpu", {
+        configurable: true,
+        value: {},
+      });
+      renderLit("lamp");
+      expect(screen.queryByRole("button", { name: toggleName })).toBeNull();
+    });
+
+    it("is absent without WebGPU, even locally", () => {
+      devHost.isLocal = true;
+      renderLit("off");
+      expect(screen.queryByRole("button", { name: toggleName })).toBeNull();
+    });
+
+    it("switches the lamp off and back on in the chosen scheme", () => {
+      asLocalWebGpu();
+      localStorage.setItem(COLOR_SCHEME_STORAGE_KEY, JSON.stringify("dark"));
+      const store = renderLit("nocturne");
+      const toggle = screen.getByRole("button", { name: toggleName });
+      expect(toggle.getAttribute("aria-pressed")).toBe("true");
+
+      fireEvent.click(toggle);
+      expect(store.get(lightingModeAtom)).toBe("off");
+      expect(toggle.getAttribute("aria-pressed")).toBe("false");
+      // Without the lamp there is no dark desk, so the scheme tabs go.
+      expect(
+        screen.queryByRole("radiogroup", { name: "Color scheme" })
+      ).toBeNull();
+
+      fireEvent.click(toggle);
+      expect(store.get(lightingModeAtom)).toBe("nocturne");
+    });
   });
 });

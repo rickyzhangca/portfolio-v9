@@ -1,4 +1,9 @@
-import { motion, type Transition } from "framer-motion";
+import {
+  motion,
+  type Transition,
+  useMotionValue,
+  useTransform,
+} from "framer-motion";
 import { useAtomValue } from "jotai";
 import {
   type KeyboardEvent,
@@ -56,7 +61,11 @@ import {
   WRITING_COLLAPSED_GAP_PX,
 } from "@/lib/card-layout";
 import { getDocumentLayoutId } from "@/lib/document-motion";
-import { FOLDER_CORNER_RADIUS, FOLDER_MASK_IMAGE } from "@/lib/folder-shape";
+import {
+  FOLDER_CORNER_RADIUS,
+  FOLDER_MASK_IMAGE,
+  getCoverFreeEdgeX,
+} from "@/lib/folder-shape";
 import { tw } from "@/lib/utils";
 import type { CanvasStackItem, Position } from "@/types/canvas";
 import { StackArticleLink } from "./stack-article-link";
@@ -532,6 +541,16 @@ export const CardStack = ({
   } else if (isExpanded) {
     coverOpenTransition = COVER_SETTLE_SPRING;
   }
+  // The cover's live turn, which Motion animates through `animate`. The
+  // edge shadow reads it to stay under the free edge as it lifts.
+  const coverAngle = useMotionValue(coverOpenDeg);
+  const flatCoverWidth = coverWithSize?.size.width ?? 240;
+  const coverEdgeShift = useTransform(
+    coverAngle,
+    (angle) =>
+      getCoverFreeEdgeX(flatCoverWidth, angle, COVER_PEEK_PERSPECTIVE_PX) -
+      flatCoverWidth
+  );
 
   const handlePreviousPage = useCallback(
     () => onPageChange?.(stackPage.page - 1),
@@ -718,12 +737,16 @@ export const CardStack = ({
               </motion.div>
             </motion.div>
           ) : null}
-          {coverWithSize && !isExpanded ? (
+          {coverWithSize ? (
             // The lifted free edge overhangs the papers it lets out, and they
-            // lie in its shadow: between the cover and the papers.
+            // lie in its shadow: between the cover and the papers. The shadow
+            // follows that edge as the cover turns; pinned to the flat edge,
+            // a fling left a lit strip of paper between the two. It stays
+            // mounted and fades as the folder opens: unmounting dropped the
+            // band in one frame as the papers set off.
             <motion.div
               animate={{
-                opacity: isPeeking ? 1 : 0,
+                opacity: isPeeking && !isExpanded ? 1 : 0,
                 x: coverRepulsionOffset.x,
                 y: coverRepulsionOffset.y,
               }}
@@ -732,24 +755,32 @@ export const CardStack = ({
               data-folder-edge-shadow=""
               initial={false}
               style={{
-                background: COVER_EDGE_SHADOW,
                 height: coverWithSize.size.height ?? 340,
                 left:
                   (coverWithSize.size.width ?? 240) - COVER_EDGE_SHADOW_INSET,
-                maskImage: COVER_EDGE_SHADOW_MASK,
                 top: 0,
-                WebkitMaskImage: COVER_EDGE_SHADOW_MASK,
                 width: COVER_EDGE_SHADOW_WIDTH,
                 zIndex: projectsWithSizes.length + 1,
               }}
               transition={{
-                opacity: isPeeking
-                  ? { delay: PAPER_SLIDE_DELAY_S, duration: 0.32 }
-                  : { duration: 0.2 },
+                opacity:
+                  isPeeking && !isExpanded
+                    ? { delay: PAPER_SLIDE_DELAY_S, duration: 0.32 }
+                    : { duration: 0.2 },
                 x: SPRING_PRESETS.smooth,
                 y: SPRING_PRESETS.smooth,
               }}
-            />
+            >
+              <motion.div
+                className="absolute inset-0"
+                style={{
+                  background: COVER_EDGE_SHADOW,
+                  maskImage: COVER_EDGE_SHADOW_MASK,
+                  WebkitMaskImage: COVER_EDGE_SHADOW_MASK,
+                  x: coverEdgeShift,
+                }}
+              />
+            </motion.div>
           ) : null}
           {coverWithSize && (
             <CardRepulsionFrame
@@ -821,6 +852,7 @@ export const CardStack = ({
                     // the frost, lift and light would jump as it settled.
                     transformTemplate={KEEP_TRANSFORM_ON_MAIN_THREAD}
                     style={{
+                      rotateY: coverAngle,
                       transformOrigin: "0 50%",
                       transformPerspective: COVER_PEEK_PERSPECTIVE_PX,
                     }}

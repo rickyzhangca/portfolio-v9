@@ -53,6 +53,8 @@ type TimeMachineComponent = Awaited<
   ReturnType<typeof loadTimeMachine>
 >["TimeMachine"];
 
+const CSS_LAYER_ORDER = "@layer theme, base, components, utilities;";
+
 export function Layout({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   return (
@@ -62,6 +64,15 @@ export function Layout({ children }: { children: ReactNode }) {
         <meta content="width=device-width, initial-scale=1" name="viewport" />
         <link href="/fav.svg" rel="icon" type="image/svg+xml" />
         <link href="/apple-touch-icon.png" rel="apple-touch-icon" />
+        {/* Cascade layers rank in the order they are first named. Liquid
+            Glass's stylesheet names `components` and React hoists it above
+            index.css, which put Tailwind's base reset over every component
+            class (`.article-prose` lost its margins and headings). Hoisted
+            first, this keeps Tailwind's order. */}
+        {/* biome-ignore lint/suspicious/noUnknownAttribute: React 19 hoists and orders `<style precedence>` */}
+        <style href="css-layer-order" precedence="css-layer-order">
+          {CSS_LAYER_ORDER}
+        </style>
         <Meta />
         <Links />
       </head>

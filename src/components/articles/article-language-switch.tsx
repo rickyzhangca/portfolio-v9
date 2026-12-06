@@ -1,4 +1,13 @@
 import { Link, useLocation } from "react-router";
+import {
+  READER_BUTTON_GROUP_CLASS,
+  READER_BUTTON_GROUP_ITEM_CLASS,
+  READER_GLASS_MATERIAL,
+} from "@/components/documents/reader-toolbar";
+import {
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+} from "@/components/liquid-glass/glass-button-group";
 import { getArticlePath } from "@/lib/articles/catalogue";
 import { tw } from "@/lib/utils";
 import type { ArticleLocale, ArticleMetadata } from "@/types/article";
@@ -8,38 +17,47 @@ interface ArticleLanguageSwitchProps {
   locale: ArticleLocale;
 }
 
-/** Language links for the reader toolbar. */
+/**
+ * Language links for the reader toolbar: one glass button group, the page's
+ * own language marked current and drawn at full strength.
+ */
 export function ArticleLanguageSwitch({
   article,
   locale,
 }: ArticleLanguageSwitchProps) {
   const location = useLocation();
   return (
-    <nav
+    <GlassButtonGroup
       aria-label="Article language"
-      className="flex border-l border-white/20"
+      className={READER_BUTTON_GROUP_CLASS}
+      material={READER_GLASS_MATERIAL}
+      size="lg"
     >
       {(["en", "cn"] as const)
         .filter((language) => article.translations[language])
         .map((language) => (
-          <Link
-            aria-current={locale === language ? "page" : undefined}
+          <GlassButtonGroupItem
+            asChild
             className={tw(
-              "py-4 pl-4 transition focus-visible:outline-2 focus-visible:outline-offset-[-4px]",
-              language === "cn" ? "pr-5" : "pr-4",
+              READER_BUTTON_GROUP_ITEM_CLASS,
+              "transition-[opacity,background-color]",
               locale === language
-                ? "bg-white/15"
-                : "text-white/60 hover:bg-white/10 hover:text-white"
+                ? "bg-current/10"
+                : "opacity-55 hover:opacity-100"
             )}
             key={language}
-            lang={language === "cn" ? "zh-CN" : "en"}
-            replace
-            state={location.state}
-            to={getArticlePath(article.slug, language)}
           >
-            {language === "en" ? "EN" : "中文"}
-          </Link>
+            <Link
+              aria-current={locale === language ? "page" : undefined}
+              lang={language === "cn" ? "zh-CN" : "en"}
+              replace
+              state={location.state}
+              to={getArticlePath(article.slug, language)}
+            >
+              {language === "en" ? "EN" : "中文"}
+            </Link>
+          </GlassButtonGroupItem>
         ))}
-    </nav>
+    </GlassButtonGroup>
   );
 }

@@ -81,6 +81,8 @@ const MAX_PENUMBRA = 40.0;
 // How much a cap's shadow pales as it lifts: by half at this height.
 const SHADOW_FADE_LIFT = 20.0;
 const SHADOW_STEPS = 6;
+// How far before the canvas edge a cap's shadow starts fading out, in px.
+const SHADOW_EDGE_FADE = 40.0;
 // Lit as the keyboard is: summed in linear light, tone mapped, and encoded
 // back to sRGB.
 const ROOM_LIGHT = 0.95;
@@ -339,7 +341,13 @@ fn visibility(p: vec3f, own: i32) -> f32 {
     if (sdRoundRect(p.xy, rect, radius) > maxReach) {
       continue;
     }
-    let past = visiblePast(p, lamp, rect, radius, capBottom(i), top);
+    // Before the canvas ends, the shadow fades out along the cap's own
+    // outline: a lifted cap's shadow in Nocturne (3.8 times its height)
+    // outruns the margin, and the canvas edge cut it into a hard-edged
+    // block where it fell across a neighbouring card.
+    let edge = sdRoundRect(p.xy, footprint(i), cornerRadius(i));
+    let keep = 1.0 - smoothstep(scene.light.w - SHADOW_EDGE_FADE, scene.light.w - 2.0, edge);
+    let past = mix(1.0, visiblePast(p, lamp, rect, radius, capBottom(i), top), keep);
     let lift = max(capBottom(i) - p.z, 0.0);
     visible = min(visible, mix(past, 1.0, lift / (lift + SHADOW_FADE_LIFT) * 0.5));
   }

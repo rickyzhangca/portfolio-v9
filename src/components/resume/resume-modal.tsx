@@ -3,6 +3,11 @@ import { useCallback } from "react";
 import type { ResumeData } from "@/cards/registry";
 import { RESUME_CARD_SIZE } from "@/cards/resume/resume-data";
 import { ReaderShell } from "@/components/documents/reader-shell";
+import {
+  READER_ACTION_BUTTON_CLASS,
+  READER_GLASS_MATERIAL,
+} from "@/components/documents/reader-toolbar";
+import { GlassButton } from "@/components/liquid-glass/glass-button";
 import { AnalyticsEvents, track } from "@/lib/analytics";
 import { SPRING_PRESETS } from "@/lib/animation";
 import { getDocumentContentLayoutId } from "@/lib/document-motion";
@@ -34,14 +39,16 @@ export function ResumeModal({
   return (
     <ReaderShell
       actions={
-        <a
-          className="flex items-center gap-2 border-l border-white/20 py-4 pr-6 pl-5 whitespace-nowrap hover:bg-white/10 focus-visible:outline-2"
-          download="RickyZhang_Resume.pdf"
-          href="/RickyZhang_Resume.pdf"
+        <GlassButton
+          asChild
+          className={READER_ACTION_BUTTON_CLASS}
+          material={READER_GLASS_MATERIAL}
         >
-          <FileIcon size={20} weight="bold" />
-          Download PDF
-        </a>
+          <a download="RickyZhang_Resume.pdf" href="/RickyZhang_Resume.pdf">
+            <FileIcon weight="bold" />
+            Download PDF
+          </a>
+        </GlassButton>
       }
       backdropExitDelay={0.2}
       backdropTransition={SPRING_PRESETS.smooth}

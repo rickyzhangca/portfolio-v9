@@ -19,12 +19,13 @@ import {
   useRef,
   useState,
 } from "react";
+import { GlassButton } from "@/components/liquid-glass/glass-button";
 import { SPRING_PRESETS } from "@/lib/animation";
 import { tw } from "@/lib/utils";
 import {
-  READER_TOOLBAR_BUTTON_CLASS,
+  READER_BACK_BUTTON_CLASS,
+  READER_GLASS_MATERIAL,
   READER_TOOLBAR_CLASS,
-  READER_TOOLBAR_SHADOW,
 } from "./reader-toolbar";
 
 /**
@@ -361,39 +362,29 @@ function ReaderDialog({
             </ScrollArea.Root>
           </div>
           <motion.div
-            animate={{
-              boxShadow: READER_TOOLBAR_SHADOW,
-              x: "-50%",
-              y: 0,
-            }}
+            animate={{ x: "-50%", y: 0 }}
             className={READER_TOOLBAR_CLASS}
             exit={{
-              boxShadow: "0 0 0 rgba(0,0,0,0)",
               transition: { duration: reducedMotion ? 0 : 0.24 },
               x: "-50%",
               y: "200%",
             }}
-            initial={{
-              boxShadow: "0 0 0 rgba(0,0,0,0)",
-              x: "-50%",
-              y: reducedMotion ? 0 : "200%",
-            }}
+            initial={{ x: "-50%", y: reducedMotion ? 0 : "200%" }}
             transition={
               reducedMotion
                 ? { duration: 0 }
-                : {
-                    boxShadow: { duration: 0.24 },
-                    y: { ...SPRING_PRESETS.smooth, delay: 0.16 },
-                  }
+                : { y: { ...SPRING_PRESETS.smooth, delay: 0.16 } }
             }
           >
-            <Dialog.Close
-              aria-label="Close reader"
-              className={READER_TOOLBAR_BUTTON_CLASS}
-              type="button"
+            <GlassButton
+              asChild
+              className={READER_BACK_BUTTON_CLASS}
+              material={READER_GLASS_MATERIAL}
             >
-              <ArrowLeftIcon size={20} weight="bold" />
-            </Dialog.Close>
+              <Dialog.Close aria-label="Close reader" type="button">
+                <ArrowLeftIcon weight="bold" />
+              </Dialog.Close>
+            </GlassButton>
             {actions}
           </motion.div>
         </Dialog.Popup>

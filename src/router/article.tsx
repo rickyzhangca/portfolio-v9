@@ -11,9 +11,11 @@ import { loadArticle } from "@/components/articles/article-content";
 import { ArticleLanguageSwitch } from "@/components/articles/article-language-switch";
 import { ArticleSheet } from "@/components/articles/article-sheet";
 import {
-  READER_TOOLBAR_BUTTON_CLASS,
+  READER_BACK_BUTTON_CLASS,
+  READER_GLASS_MATERIAL,
   ReaderToolbar,
 } from "@/components/documents/reader-toolbar";
+import { GlassButton } from "@/components/liquid-glass/glass-button";
 import { useCanvasSession } from "@/context/canvas-session";
 import {
   getArticle,
@@ -172,13 +174,18 @@ export default function ArticleRoute({
         <ArticleSheet article={article} locale={locale} />
       </main>
       <ReaderToolbar>
-        <Link
-          aria-label={locale === "cn" ? "返回主页" : "Back to portfolio"}
-          className={READER_TOOLBAR_BUTTON_CLASS}
-          to="/"
+        <GlassButton
+          asChild
+          className={READER_BACK_BUTTON_CLASS}
+          material={READER_GLASS_MATERIAL}
         >
-          <ArrowLeftIcon size={20} weight="bold" />
-        </Link>
+          <Link
+            aria-label={locale === "cn" ? "返回主页" : "Back to portfolio"}
+            to="/"
+          >
+            <ArrowLeftIcon weight="bold" />
+          </Link>
+        </GlassButton>
         <ArticleLanguageSwitch article={article} locale={locale} />
       </ReaderToolbar>
     </>

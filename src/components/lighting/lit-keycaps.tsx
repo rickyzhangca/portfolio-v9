@@ -34,7 +34,9 @@ interface LitKeycapsProps {
 
 /**
  * Room around the caps for their shadows, in local px: a lifted cap's
- * shadow runs up to 1.6 times its height and blurs past that.
+ * shadow runs up to 1.6 times its height and blurs past that (3.8 times in
+ * Nocturne, which outruns it: the shader fades each cap's shadow out along
+ * its outline before the edge, `SHADOW_EDGE_FADE` in keycaps-shader.wgsl).
  */
 const SHADOW_MARGIN = 96;
 /**

@@ -101,8 +101,15 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /*
+   * At least a screen tall. `min-height: 100%` resolved to nothing on
+   * body, since html has no height of its own, and on the canvas and in a
+   * reader everything is fixed, so body was 0px tall. Liquid Glass's picture
+   * of the page skips an empty box with everything inside it: clear glass
+   * bent a blank page.
+   */
   body {
-    @apply bg-background1 text-foreground1;
+    @apply min-h-dvh bg-background1 text-foreground1;
   }
   button {
     @apply select-none;
@@ -152,9 +159,13 @@ html,
 body,
 #root {
   width: 100%;
-  min-height: 100%;
   padding: 0;
   margin: 0;
+}
+/* Body is at least a screen tall instead (see `@layer base`). */
+html,
+#root {
+  min-height: 100%;
 }
 
 /*

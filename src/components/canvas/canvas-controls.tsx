@@ -1,4 +1,5 @@
 import {
+  LampIcon,
   MoonIcon,
   SlidersHorizontalIcon,
   SunIcon,
@@ -13,6 +14,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { GlassButton } from "@/components/liquid-glass/glass-button";
 import { GlassCard } from "@/components/liquid-glass/glass-card";
 import type { GlassOptics } from "@/components/liquid-glass/glass-layer";
 import {
@@ -24,6 +26,7 @@ import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
 import { colorSchemeAtom, lightingModeAtom } from "@/context/atoms";
 import { resolveLightingMode } from "@/hooks/use-color-scheme";
 import type { ColorScheme } from "@/lib/color-scheme";
+import { isLocalDevHost } from "@/lib/dev-host";
 import { tw } from "@/lib/utils";
 import { setGlassNight } from "./playground-glass";
 
@@ -346,12 +349,45 @@ const ColorSchemeControl = () => {
   );
 };
 
+/**
+ * Debugging aid, on local hosts only: switches the lamp on (in the chosen
+ * scheme) or off, so the plain DOM rendering that browsers without the lamp
+ * get can be checked beside the lit one. Shown only where WebGPU exists;
+ * Firefox can still use `?lamp=force` with WebGPU enabled.
+ */
+const LampDebugToggle = () => {
+  const [lightingMode, setLightingMode] = useAtom(lightingModeAtom);
+  const scheme = useAtomValue(colorSchemeAtom);
+  const isLit = lightingMode !== "off";
+  const handleClick = useCallback(() => {
+    setLightingMode(isLit ? "off" : resolveLightingMode(scheme));
+  }, [isLit, scheme, setLightingMode]);
+
+  return (
+    <GlassButton
+      aria-label="Lamp mode (localhost only)"
+      aria-pressed={isLit}
+      className={ICON_BUTTON}
+      onClick={handleClick}
+      title="Lamp mode (localhost only)"
+    >
+      <LampIcon size={16} weight={isLit ? "fill" : "bold"} />
+    </GlassButton>
+  );
+};
+
+const canDebugLamp = () =>
+  typeof window !== "undefined" &&
+  isLocalDevHost(window.location.hostname) &&
+  "gpu" in navigator;
+
 export const CanvasControls = () => {
   const lightingMode = useAtomValue(lightingModeAtom);
   const isLit = lightingMode !== "off";
   const isNight = lightingMode === "nocturne";
   useLayoutEffect(() => setGlassNight(isNight), [isNight]);
   const toolbarRef = useRef<HTMLDivElement | null>(null);
+  const [showLampToggle] = useState(canDebugLamp);
 
   // The glass reads light or dark from what it sits on only when it is laid
   // out, resized, changed itself or hovered, never when the page turns. After
@@ -400,6 +436,7 @@ export const CanvasControls = () => {
       ref={toolbarRef}
       role="toolbar"
     >
+      {showLampToggle ? <LampDebugToggle /> : null}
       {isLit ? <ColorSchemeControl /> : null}
       {/* The playground sits at the foot of the column and opens upward. */}
       <GlassPopover from="top" onOpenChange={preloadPanel} tempo="quick">
