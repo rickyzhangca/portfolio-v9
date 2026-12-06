@@ -148,3 +148,37 @@ test("a diagonal scheme drag follows the pointer between stops and commits only 
   await page.keyboard.press("ArrowUp");
   await expect(track.getByRole("radio", { name: "Light" })).toBeChecked();
 });
+
+test("Thoughts keeps the same night paper when tucked, opened and tucked again", async ({
+  page,
+}) => {
+  const scheme = await openSchemeControl(page);
+  const folder = page.locator('[data-card-stack-id="writing-stack"]');
+  const cover = folder.getByRole("button", { name: "Toggle Thoughts folder" });
+  const paperColors = () =>
+    folder.locator("[data-paper-surface]").evaluateAll(async (papers) => {
+      await Promise.all(
+        papers
+          .flatMap((el) => el.getAnimations())
+          .map((animation) => animation.finished)
+      );
+      return [
+        ...new Set(papers.map((el) => getComputedStyle(el).backgroundColor)),
+      ];
+    });
+  const day = await paperColors();
+  await scheme.getByRole("radio", { name: "Dark" }).click();
+  await expect(page.locator("html")).toHaveCSS("--night-surface", "1");
+  const night = await paperColors();
+  expect(night).toHaveLength(1);
+  expect(night).not.toEqual(day);
+  await cover.press("Enter");
+  await expect(cover).toHaveAttribute("aria-expanded", "true");
+  expect(await paperColors()).toEqual(night);
+  await page.keyboard.press("Escape");
+  await expect(cover).toHaveAttribute("aria-expanded", "false");
+  expect(await paperColors()).toEqual(night);
+  await scheme.getByRole("radio", { name: "Light" }).click();
+  await expect(page.locator("html")).toHaveCSS("--night-surface", "0");
+  expect(await paperColors()).toEqual(day);
+});
