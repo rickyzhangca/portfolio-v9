@@ -10,7 +10,7 @@ interface LitMacbookProps {
   isFocused?: boolean;
   lidSrc: string;
   onFail: () => void;
-  onReady: () => void;
+  onReady?: () => void;
   stickers: MacbookSticker[];
 }
 
@@ -200,7 +200,7 @@ export const LitMacbook = ({
       element: container,
       label: "MacBook lighting",
       onFail: fail,
-      onReady: () => callbacksRef.current.onReady(),
+      onReady: () => callbacksRef.current.onReady?.(),
       receiverHeight: () => lidLift,
       overhang: CANVAS_MARGIN,
       step: (elapsed) => {
@@ -222,6 +222,8 @@ export const LitMacbook = ({
         }
         return [lidLift, ...stickerLifts];
       },
+      // Lit before it scrolls into view, rather than dimming once on screen.
+      warmOffscreen: true,
     });
 
     return () => {
@@ -233,8 +235,11 @@ export const LitMacbook = ({
   }, [lidSrc, stickers]);
 
   return (
+    // The glass tooltip cannot read a WebGPU canvas back (it is cleared once
+    // presented), so it pictures the DOM laptop this canvas covers instead.
     <canvas
       className="pointer-events-none absolute"
+      data-glass-skip=""
       ref={canvasRef}
       style={{
         height: `calc(100% + ${CANVAS_MARGIN * 2}px)`,

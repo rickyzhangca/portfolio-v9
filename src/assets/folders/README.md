@@ -91,6 +91,8 @@ Watertight 3D precision rigid architectural luxury folio cover matching exact V3
 - **`A`**: Genuine Cycles ray-traced `Ambient Occlusion` (`64` samples; drops to **`~0.52–0.53`** inside the `x = 14..17.5` French-joint hinge channel, exact `1.000` across the flat board face).
 
 ### 5. `streetmap-crease-maps.webp` (`240 × 544`, lossless `-exact` RGBA)
+No longer read by the app: the street map's cover is lit as one flat panel (see `docs/streetmap.md`). Kept with `tools/render-map-prt.py` for reference.
+
 Real 3D folded paper street map (`120 × 272` CSS px at `2x`) lying nearly flat on a desk so both sides of the central vertical fold remain naturally lit under grazing horizon light without splitting into a harsh 50/50 black cliff:
 - **Open paper panels** relax gently toward the desk away from creases: `nx = -0.018` at left panel center (`x = 30`) and `nx = +0.018` at right panel center (`x = 90`), with gentle horizontal accordion slopes (`ny ≈ +0.015, -0.016, +0.015`).
 - **Localized paper-fold memory curls** within `~2.2` local px of `x = 60.0`, `y = 90.7`, and `y = 181.3` curl into crisp `1.2px` folded paper ridges (`nx ≈ ±0.266` at `x = 58.5..61.5`, `ny ≈ ±0.276` at `y = 90.7`), with localized origami diamond buckles at `(60.0, 90.7)` and `(60.0, 181.3)`.

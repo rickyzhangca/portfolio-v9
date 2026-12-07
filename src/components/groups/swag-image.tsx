@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes } from "react";
 import { tw } from "@/lib/utils";
 import type { SwagItem } from "@/types/canvas";
 
-export const SWAG_TRIGGER_CLASS = "cursor-help border-0 bg-transparent p-0";
+export const SWAG_TRIGGER_CLASS = "cursor-default border-0 bg-transparent p-0";
 
 export const SwagImage = ({ swag }: { swag: SwagItem }) => (
   <img

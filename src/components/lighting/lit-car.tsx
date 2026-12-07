@@ -148,6 +148,8 @@ export const LitCar = ({
             )
           : []),
       ],
+      // Lit before it drives into view, rather than dimming once on screen.
+      warmOffscreen: true,
     });
     return () => {
       unregisterCaster();

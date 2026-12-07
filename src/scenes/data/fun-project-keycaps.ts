@@ -9,7 +9,6 @@ import mirrorGlyph from "@/assets/fun-projects/glyphs/mirror.webp?no-inline";
 import octiconsGlyph from "@/assets/fun-projects/glyphs/octicons.webp?no-inline";
 import paopaoGlyph from "@/assets/fun-projects/glyphs/paopao.webp?no-inline";
 import slidesGlyph from "@/assets/fun-projects/glyphs/slides.webp?no-inline";
-import spellbookGlyph from "@/assets/fun-projects/glyphs/spellbook.webp?no-inline";
 import svgoGlyph from "@/assets/fun-projects/glyphs/svgo.webp?no-inline";
 import type { FunProjectKeycap } from "@/cards/registry";
 
@@ -20,7 +19,6 @@ export const funProjectKeycaps: Readonly<Record<string, FunProjectKeycap>> = {
   FPSR: { body: WHITE_PLASTIC, glyph: fpsrGlyph },
   SVGOUI: { body: ["#2b2b2b", "#2b2b2b"], glyph: svgoGlyph },
   Fprints: { body: WHITE_PLASTIC, glyph: fprintsGlyph },
-  Spellbook: { body: ["#21144a", "#633b98"], glyph: spellbookGlyph, grain: 1 },
   "fig-kiwi-toolbox": { body: WHITE_PLASTIC, glyph: kiwiGlyph },
   "Mirror Actual Size": { body: WHITE_PLASTIC, glyph: mirrorGlyph },
   Slides: { body: WHITE_PLASTIC, glyph: slidesGlyph },

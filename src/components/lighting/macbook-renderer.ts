@@ -260,8 +260,11 @@ export const createMacbookRenderer = async (
     ],
     layout: pipeline.getBindGroupLayout(0),
   });
+  // The bake reads nothing from group 0 (its grain is procedural), so the
+  // auto layout's group 0 is empty: binding the sampler there was invalid
+  // and voided the whole frame's shared command buffer on every bake.
   const bakeGlobalsBindGroup = gpu.device.createBindGroup({
-    entries: [{ binding: 1, resource: sampler }],
+    entries: [],
     layout: bakePipeline.getBindGroupLayout(0),
   });
 
@@ -366,6 +369,7 @@ export const createMacbookRenderer = async (
     );
     gpu.device.queue.writeBuffer(globalsBuffer, 0, globals);
 
+    const restingLid = lidIndex === -1 ? undefined : frame.quads[lidIndex];
     for (const [index, quad] of frame.quads.entries()) {
       const image = images[index];
       const texture = textures[index];
@@ -389,8 +393,9 @@ export const createMacbookRenderer = async (
         0,
         0,
         ...(image.kind === "lid" ? getLogoMaskRect(quad) : NO_RECT),
-        ...(image.kind === "lid"
-          ? [quad.x, quad.y, quad.width, quad.height]
+        // Stickers get the lid's box too: at night they share its side light.
+        ...(restingLid
+          ? [restingLid.x, restingLid.y, restingLid.width, restingLid.height]
           : NO_RECT),
       ]);
       gpu.device.queue.writeBuffer(target.buffer, 0, quadData);

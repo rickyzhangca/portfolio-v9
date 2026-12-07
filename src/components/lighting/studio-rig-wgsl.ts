@@ -433,6 +433,41 @@ fn evalNocturneIrradiance(
   return result;
 }
 
+// The horizon tube's average colour, its three diffuse taps weighted alike.
+const RIG_STRIP_MID = vec3f(0.94, 0.92, 0.89);
+
+// Unit 2D direction from p toward the horizon tube, weighted like its diffuse taps.
+fn rigStripDir2D(p: vec2f, rig: StudioRig) -> vec2f {
+  let sA = rig.stripA.xy;
+  let sB = rig.stripB.xy;
+  let d0 = mix(sA, sB, 0.11270167) - p;
+  let d1 = mix(sA, sB, 0.5) - p;
+  let d2 = mix(sA, sB, 0.88729833) - p;
+  let d = d0 / max(length(d0), 0.0001) * 0.27777778
+    + d1 / max(length(d1), 0.0001) * 0.44444444
+    + d2 / max(length(d2), 0.0001) * 0.27777778;
+  return d / max(length(d), 0.0001);
+}
+
+// How far the horizon light has crossed a box's top to reach p: the distance
+// from p back to the box's edge, looking toward the tube, in local px. Zero
+// on the edges facing the tube, growing toward the far ones. Folder covers
+// glow along their lit edges and darken inward; the other desk objects take
+// the same fall-off from this, so the whole desk reads as lit from one side.
+fn rigEdgeLitDistance(p: vec2f, boxMin: vec2f, boxMax: vec2f, dir: vec2f) -> f32 {
+  let tx = select(
+    (boxMax.x - p.x) / max(dir.x, 0.0001),
+    (p.x - boxMin.x) / max(-dir.x, 0.0001),
+    dir.x < 0.0,
+  );
+  let ty = select(
+    (boxMax.y - p.y) / max(dir.y, 0.0001),
+    (p.y - boxMin.y) / max(-dir.y, 0.0001),
+    dir.y < 0.0,
+  );
+  return max(min(tx, ty), 0.0);
+}
+
 fn rigCutRimTap(
   edgeN: vec2f,
   p: vec2f,

@@ -311,6 +311,29 @@ fn carPrtStripTap(
   return tint * (weight * (prtNorm * nl * grazeBoost + topGrad) * atten);
 }
 
+// How far the horizon light has crossed the car's silhouette to reach p, in
+// local px: the first step toward the tube that leaves the car. The lit side
+// of the body glows and the far side falls away, as on the folder covers.
+const CAR_EDGE_STEP = 6.0;
+const CAR_EDGE_STEPS = 12;
+const CAR_EDGE_REACH = 34.0;
+
+fn carEdgeLitDistance(p: vec2f, dir: vec2f) -> f32 {
+  for (var i = 1; i <= CAR_EDGE_STEPS; i++) {
+    let s = f32(i) * CAR_EDGE_STEP;
+    let uv = toUv(p + dir * s);
+    if (textureSampleLevel(maps, linearSampler, uv, 0, 1.5).a * inside(uv) < 0.5) {
+      return s - CAR_EDGE_STEP * 0.5;
+    }
+  }
+  return f32(CAR_EDGE_STEPS) * CAR_EDGE_STEP;
+}
+
+fn coverageAt(p: vec2f) -> f32 {
+  let uv = toUv(p);
+  return textureSampleLevel(maps, linearSampler, uv, 0, 0.0).a * inside(uv);
+}
+
 @fragment
 fn fs(in: VertexOut) -> @location(0) vec4f {
   let p = in.local;
@@ -416,7 +439,8 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     let skyFactor = 0.55 + 0.45 * clamp(n.z, -1.0, 1.0);
     let sbDir = normalize(g.rig.softbox.xyz);
     let softboxFill = 0.72 + 0.28 * max(dot(n, sbDir), 0.0);
-    let ambient = RIG_NOCTURNE_AMBIENT
+    // A dim room: the tube's raking light, not the fill, shapes the car.
+    let ambient = RIG_NOCTURNE_AMBIENT * 0.34
       * (aoNorm * skyFactor * softboxFill * (1.0 - rShadow.y * 0.78));
 
     // Karis representative-point anisotropic brushed-steel specular on [stripA, stripB].
@@ -476,14 +500,30 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     let halfSb = normalize(sbDir + VIEW);
     let anisoEnv = 0.54 + 0.46 * brushedSheen(n, t, b, halfSb);
     let steelEnv = f0Lin * vec3f(0.92, 0.95, 1.0)
-      * (0.18 * steel * aoNorm * anisoEnv * (0.45 + 0.55 * skyFactor) * (1.0 - rShadow.y * 0.78));
+      * (0.045 * steel * aoNorm * anisoEnv * (0.45 + 0.55 * skyFactor) * (1.0 - rShadow.y * 0.78));
     let diffWeight = mix(1.0, 0.44, steel) * (1.0 - glass * 0.72);
     let glowHdr = rigSrgbToLinear(clamp(glow, vec3f(0.0), vec3f(1.0))) * 1.6
       + max(glow - vec3f(1.0), vec3f(0.0)) * 1.4;
-    let hdr = baseLin * diffWeight * (ambient + prtStripDiffuse)
+    let stripDir = rigStripDir2D(p, g.rig);
+    let edgeLit = exp(-carEdgeLitDistance(p, stripDir) / CAR_EDGE_REACH) * rShadow.x;
+    let sideLight = baseLin * diffWeight * RIG_STRIP_MID * (edgeLit * 0.22 + edgeLit * edgeLit * 0.20) * aoNorm
+      + f0Lin * RIG_STRIP_MID * (edgeLit * edgeLit * edgeLit * 0.10 * steel);
+
+    // A hairline where the silhouette faces the tube.
+    let er = 1.25;
+    let edge = vec2f(
+      coverageAt(p + vec2f(er, 0.0)) - coverageAt(p - vec2f(er, 0.0)),
+      coverageAt(p + vec2f(0.0, er)) - coverageAt(p - vec2f(0.0, er)),
+    );
+    let edgeMask = smoothstep(0.08, 0.5, length(edge));
+    let cutRim = evalDirectionalCutRim(-edge, p, g.surfaceHeight, g.rig, rShadow.x) * edgeMask;
+
+    let hdr = baseLin * diffWeight * (ambient + prtStripDiffuse * 1.35)
+      + sideLight
       + steelEnv
       + stripSpec
-      + softboxReflect
+      + softboxReflect * 0.35
+      + cutRim * 2.4
       + glowHdr;
     nocturneLit = rigToneMapLinearToSrgb(hdr);
   }

@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from "framer-motion";
 import { useAtom } from "jotai";
 import type { MouseEvent, PointerEvent } from "react";
 import {
@@ -7,13 +6,12 @@ import {
   Suspense,
   useCallback,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
 } from "react";
+import macbookImage from "@/assets/macbook/macbook.webp";
 import type { MacbookCardContent } from "@/cards/registry";
 import { deskLampAtom } from "@/context/atoms";
-import { fitSpan } from "@/lib/fit-span";
 import {
   APPLE_LOGO_CENTER,
   APPLE_LOGO_HEIGHT_RATIO,
@@ -21,7 +19,14 @@ import {
   APPLE_LOGO_VIEWBOX,
 } from "@/lib/macbook-logo";
 import { tw } from "@/lib/utils";
-import macbookImage from "@/assets/macbook/macbook.webp";
+import type { Position } from "@/types/canvas";
+
+// The Liquid Glass sticker note Swag uses; its chunk loads once focused.
+const loadStickerLabel = () =>
+  import("@/components/groups/swag-label").then((module) => ({
+    default: module.SwagLabel,
+  }));
+const StickerLabel = lazy(loadStickerLabel);
 
 // Loaded only when WebGPU lighting is active, outside the first view's JS.
 const LitMacbook = lazy(() =>
@@ -36,19 +41,28 @@ interface MacbookCardProps {
 }
 
 interface StickerTooltipState {
+  anchor: HTMLImageElement;
   description: string;
+  /** Viewport pointer when a mouse opened it; null for touch (anchored). */
+  pointer: Position | null;
   stickerSrc: string;
-  x: number;
-  y: number;
-  side: "left" | "right";
 }
 
-const TOOLTIP_WIDTH_THRESHOLD = 200;
-/** Gap the note keeps from the screen edge on narrow screens. */
-const TOOLTIP_EDGE_MARGIN = 16;
 /** Subtle foreground parallax (px) while focused so the lifted lid reads in 3D. */
 const FOCUS_PARALLAX_PX = 7;
 const FOCUS_PARALLAX_RATE = 10;
+
+/**
+ * Night veils over the DOM laptop, which only the glass tooltip pictures. The
+ * lit lid is unevenly lit (darkest near the top left, ~30% of the DOM lid) and
+ * the lit stickers ~67%: the veil under the stickers takes the lid to its
+ * darkest (0.67 × 0.45), so the dark glass always reads darker than the desk
+ * it bends, and the one over them dims the stickers too.
+ */
+const NIGHT_LID_VEIL_STYLE = { opacity: "calc(var(--night) * 0.55)" } as const;
+const NIGHT_VEIL_STYLE = { opacity: "calc(var(--night) * 0.33)" } as const;
+const NIGHT_VEIL_CLASS =
+  "pointer-events-none absolute inset-0 rounded-[16px] bg-black";
 
 const APPLE_LOGO_STYLE = {
   aspectRatio: `${APPLE_LOGO_VIEWBOX.width} / ${APPLE_LOGO_VIEWBOX.height}`,
@@ -67,48 +81,14 @@ const MacbookCardComponent = ({
   const stickerRefCallbacksRef = useRef(
     new Map<string, (element: HTMLImageElement | null) => void>()
   );
-  const tooltipRef = useRef<HTMLDivElement | null>(null);
   const [tooltip, setTooltip] = useState<StickerTooltipState | null>(null);
-  const [edgeShift, setEdgeShift] = useState(0);
   const [isLampOn, setLampOn] = useAtom(deskLampAtom);
-  const [isLitReady, setLitReady] = useState(false);
-  // The DOM images give way once WebGPU has drawn its first frame.
-  const isDomHidden = isLampOn && isLitReady;
   const handleLitFail = useCallback(() => setLampOn(false), [setLampOn]);
-  const handleLitReady = useCallback(() => setLitReady(true), []);
-
-  useEffect(() => {
-    if (!isLampOn) {
-      setLitReady(false);
-    }
-  }, [isLampOn]);
-
-  const resolveTooltipPosition = useCallback((event: PointerEvent<Element>) => {
-    const rect = containerRef.current?.getBoundingClientRect();
-    if (!rect) {
-      return null;
-    }
-
-    const spaceOnRight = window.innerWidth - event.clientX;
-    const side: "left" | "right" =
-      spaceOnRight < TOOLTIP_WIDTH_THRESHOLD ? "left" : "right";
-
-    const offset = 12;
-    const x =
-      side === "right"
-        ? event.clientX - rect.left + offset
-        : event.clientX - rect.left - offset;
-
-    return {
-      x,
-      y: event.clientY - rect.top + offset,
-      side,
-    };
-  }, []);
 
   const findStickerAt = useCallback(
     (clientX: number, clientY: number) => {
-      for (const sticker of content.stickers) {
+      // Last painted is on top: the shoe overlaps the Cities sticker's corner.
+      for (const sticker of [...content.stickers].reverse()) {
         const element = stickerRefs.current.get(sticker.src);
         if (!element) {
           continue;
@@ -122,6 +102,7 @@ const MacbookCardComponent = ({
           clientY <= rect.bottom
         ) {
           return {
+            anchor: element,
             description: sticker.description,
             stickerSrc: sticker.src,
           };
@@ -132,37 +113,31 @@ const MacbookCardComponent = ({
     [content.stickers]
   );
 
+  // The note follows the pointer by itself; state changes only when the
+  // sticker under the pointer does.
   const handleStickerPointerMove = useCallback(
     (event: PointerEvent<HTMLDivElement>) => {
       if (!isFocused) {
         return;
       }
 
-      const position = resolveTooltipPosition(event);
       const hoveredSticker = findStickerAt(event.clientX, event.clientY);
+      const pointer =
+        event.pointerType === "mouse"
+          ? { x: event.clientX, y: event.clientY }
+          : null;
 
       setTooltip((prev) => {
-        if (!(hoveredSticker && position)) {
+        if (!hoveredSticker) {
           return prev ? null : prev;
         }
-
-        if (
-          prev &&
-          prev.stickerSrc === hoveredSticker.stickerSrc &&
-          prev.x === position.x &&
-          prev.y === position.y
-        ) {
+        if (prev && prev.stickerSrc === hoveredSticker.stickerSrc) {
           return prev;
         }
-
-        return {
-          description: hoveredSticker.description,
-          stickerSrc: hoveredSticker.stickerSrc,
-          ...position,
-        };
+        return { ...hoveredSticker, pointer };
       });
     },
-    [findStickerAt, isFocused, resolveTooltipPosition]
+    [findStickerAt, isFocused]
   );
 
   const handlePointerDown = useCallback(
@@ -208,30 +183,12 @@ const MacbookCardComponent = ({
     return callback;
   }, []);
 
-  // The note can be wider than the room on either side of the pointer, so
-  // measure it and slide it back inside the screen. Layout sizes are
-  // untransformed, so the canvas scale converts them to screen pixels.
-  useLayoutEffect(() => {
-    const container = containerRef.current;
-    const note = tooltipRef.current;
-    if (!(tooltip && container && note)) {
-      return;
-    }
-    const rect = container.getBoundingClientRect();
-    const scale = container.offsetWidth
-      ? rect.width / container.offsetWidth
-      : 1;
-    const width = note.offsetWidth * scale;
-    const start =
-      rect.left + tooltip.x * scale - (tooltip.side === "left" ? width : 0);
-    setEdgeShift(
-      (fitSpan(start, width, window.innerWidth, TOOLTIP_EDGE_MARGIN) - start) /
-        scale
-    );
-  }, [tooltip]);
+  const closeTooltip = useCallback(() => setTooltip(null), []);
 
   useEffect(() => {
-    if (!isFocused) {
+    if (isFocused) {
+      loadStickerLabel().catch(() => undefined);
+    } else {
       setTooltip(null);
     }
   }, [isFocused]);
@@ -310,27 +267,29 @@ const MacbookCardComponent = ({
       onPointerMove={handleStickerPointerMove}
       ref={containerRef}
     >
-      {/* MacBook base image */}
+      {/* MacBook base image. Under the lamp the lit canvas covers it and the
+          stickers; they stay painted so the glass tooltip can picture them. */}
       {/* biome-ignore lint/correctness/useImageSize: dimensions set by CSS classes */}
       <img
         alt="MacBook"
         className={tw(
           "pointer-events-none h-full w-full object-fill transition-[filter] duration-300",
-          isFocused &&
-            !isLampOn &&
-            "drop-shadow-[0_28px_42px_rgba(0,0,0,0.22)]",
-          isDomHidden && "opacity-0"
+          isFocused && !isLampOn && "drop-shadow-[0_28px_42px_rgba(0,0,0,0.22)]"
         )}
         src={macbookImage}
       />
 
+      {isLampOn ? (
+        // Hidden under the lit canvas: night veils that dim the DOM laptop in
+        // the glass tooltip's picture, as the lamp does on screen. The logo
+        // stays above this one: the lit logo stays bright at night.
+        <div className={NIGHT_VEIL_CLASS} style={NIGHT_LID_VEIL_STYLE} />
+      ) : null}
+
       {/* Apple logo, a vector so it stays sharp when focused */}
       <svg
         aria-hidden="true"
-        className={tw(
-          "pointer-events-none absolute -translate-x-1/2 -translate-y-1/2",
-          isDomHidden && "opacity-0"
-        )}
+        className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
         style={APPLE_LOGO_STYLE}
         viewBox={`0 0 ${APPLE_LOGO_VIEWBOX.width} ${APPLE_LOGO_VIEWBOX.height}`}
       >
@@ -348,11 +307,10 @@ const MacbookCardComponent = ({
         <img
           alt={sticker.description}
           className={tw(
-            "pointer-events-auto absolute drop-shadow-[0_0.5px_1px_rgba(0,0,0,0.22)] transition",
+            "pointer-events-auto absolute cursor-default drop-shadow-[0_0.5px_1px_rgba(0,0,0,0.22)] transition",
             isFocused &&
               tooltip?.stickerSrc === sticker.src &&
-              "-translate-y-px drop-shadow-sm",
-            isDomHidden && "opacity-0"
+              "-translate-y-px drop-shadow-sm"
           )}
           data-description={sticker.description}
           data-sticker-src={sticker.src}
@@ -371,61 +329,30 @@ const MacbookCardComponent = ({
         />
       ))}
       {isLampOn ? (
+        <div className={NIGHT_VEIL_CLASS} style={NIGHT_VEIL_STYLE} />
+      ) : null}
+      {isLampOn ? (
         <Suspense fallback={null}>
           <LitMacbook
             hoveredSticker={isFocused ? (tooltip?.stickerSrc ?? null) : null}
             isFocused={isFocused}
             lidSrc={macbookImage}
             onFail={handleLitFail}
-            onReady={handleLitReady}
             stickers={content.stickers}
           />
         </Suspense>
       ) : null}
-      <AnimatePresence>
-        {isFocused && tooltip ? (
-          <motion.div
-            animate={{
-              opacity: 1,
-              scale: 1,
-              x: tooltip.side === "left" ? "-100%" : 0,
-            }}
-            className="pointer-events-none absolute top-0 left-0 z-10 w-max max-w-[calc(100vw-2rem)]"
-            exit={{
-              opacity: 0,
-              scale: 0,
-              x: tooltip.side === "left" ? "-100%" : 0,
-            }}
-            initial={{
-              opacity: 0,
-              scale: 0,
-              x: tooltip.side === "left" ? "-100%" : 0,
-            }}
+      {isFocused && tooltip ? (
+        <Suspense fallback={null}>
+          <StickerLabel
+            anchor={tooltip.anchor}
             key={tooltip.stickerSrc}
-            ref={tooltipRef}
-            style={{
-              left: tooltip.x + edgeShift,
-              top: tooltip.y,
-              transformOrigin:
-                tooltip.side === "right"
-                  ? "-12px -12px"
-                  : "calc(100% + 12px) -12px",
-            }}
-            transition={{ bounce: 0.24, duration: 0.48, type: "spring" }}
-          >
-            <div
-              className={tw(
-                "bg-background1 outline-border px-4 py-3 shadow-lg outline",
-                tooltip.side === "right"
-                  ? "rounded-tr-3xl rounded-b-3xl"
-                  : "rounded-tl-3xl rounded-b-3xl"
-              )}
-            >
-              {tooltip.description}
-            </div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+            label={tooltip.description}
+            onClose={closeTooltip}
+            pointer={tooltip.pointer}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 };

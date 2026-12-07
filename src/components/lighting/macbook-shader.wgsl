@@ -252,6 +252,24 @@ fn lidNormalSlope(p: vec2f) -> vec2f {
   return clamp(n.xy / max(n.z, 0.2), vec2f(-MAX_LID_SLOPE), vec2f(MAX_LID_SLOPE));
 }
 
+// The horizon light on the lid, as on the folder covers: a glow hugging the
+// tube-facing edges and, much fainter, a wash that fades across the whole
+// lid. A single wide fall-off read as a bright band down one side.
+const LID_GLOW_REACH = 9.0;
+const LID_WASH_REACH = 260.0;
+
+// x: the wash, y: the edge glow; both 1 on the lid's tube-facing edges.
+// Stickers read the same lid box, so they sit in the same light.
+fn lidEdgeLight(p: vec2f) -> vec2f {
+  let rect = q.lidRect;
+  if (rect.z <= 0.0) {
+    return vec2f(0.0);
+  }
+  let dir = rigStripDir2D(p, g.rig);
+  let distance = rigEdgeLitDistance(p, rect.xy, rect.xy + rect.zw, dir);
+  return vec2f(exp(-distance / LID_WASH_REACH), exp(-distance / LID_GLOW_REACH));
+}
+
 // One-time bake of the lid's fine bead-blasted micro-grain (a).
 @fragment
 fn fsBake(in: VertexOut) -> @location(0) vec4f {
@@ -349,9 +367,16 @@ fn lidColor(p: vec2f, base: vec4f) -> vec3f {
       lidF0,
       rShadow.x,
     );
-    let bodyHdr = bodyLin * 0.52 * (studioBody.ambient * (1.0 - rShadow.y) + studioBody.directDiffuse)
-      + lidF0 * (0.036 * (1.0 - rShadow.y))
-      + studioBody.specular * 0.90;
+    // The horizon light rakes in over the lid's tube-facing edges and fades
+    // across it, as on the folder covers: a dark room, a lit side.
+    let edgeLight = lidEdgeLight(p) * rShadow.x;
+    let bodyHdr = bodyLin * 0.13 * (studioBody.ambient * (1.0 - rShadow.y) + studioBody.directDiffuse)
+      + bodyLin * RIG_STRIP_MID * (edgeLight.x * 0.075 + edgeLight.y * 0.20)
+      + lidF0 * RIG_STRIP_MID * (edgeLight.y * edgeLight.y * 0.05)
+      + lidF0 * (0.004 * (1.0 - rShadow.y))
+      // The softbox's sheen is flat across a flat lid: kept low, it reads
+      // as a dim room rather than a grey film over the whole lid.
+      + studioBody.specular * 0.32;
 
     var logoHdr = vec3f(0.0);
     if (logo > 0.001) {
@@ -371,34 +396,40 @@ fn lidColor(p: vec2f, base: vec4f) -> vec3f {
         * (1.0 - smoothstep(0.015, 0.095, diagCoord));
       let sbLogo = evalStudioSoftboxDir(nFlat, nFlat, g.rig.softbox.xyz, 0.06);
       let darkChrome = vec3f(0.008, 0.010, 0.014) * (1.0 - rShadow.y * 0.7);
+      // The mirror sits in the lid's light too: brightest toward the lit side.
       logoHdr = darkChrome
-        + logoStudio.specular
-        + vec3f(0.86, 0.92, 1.0) * (sbLogo * 0.45 + diagBand * 0.34) * (0.35 + 0.65 * rShadow.x);
+        + (logoStudio.specular
+          + vec3f(0.86, 0.92, 1.0) * (sbLogo * 0.45 + diagBand * 0.34) * (0.35 + 0.65 * rShadow.x))
+          * (0.6 + 0.4 * edgeLight.x);
     }
 
-    let tightPerimeter = smoothstep(0.43, 0.48, max(abs(uv.x - 0.5), abs(uv.y - 0.5)));
-    let tightRimLen = length(normalSlope * (1.0 - logo) * tightPerimeter);
+    // The rolled edge, masked in the lid's own box: the padded image's uv
+    // (`uv`) puts the lid's outline inside its 0.43 band, so it never lit.
+    let lidUv = (p - q.lidRect.xy) / max(q.lidRect.zw, vec2f(1.0));
+    let tightPerimeter = smoothstep(0.43, 0.48, max(abs(lidUv.x - 0.5), abs(lidUv.y - 0.5)));
+    let tightSlope = normalSlope * (1.0 - logo) * tightPerimeter;
+    let tightRimLen = length(tightSlope);
+    let tightRimDir = tightSlope / max(tightRimLen, 1e-5);
     let rimMag = smoothstep(0.09, 0.36, tightRimLen);
     var chamferHdr = vec3f(0.0);
     if (rimMag > 0.001) {
-      let cutCatch = evalDirectionalCutRim(rimDir, p, g.shadowParams.x, g.rig, rShadow.x) * rimMag;
-      let cutPeak = max(cutCatch.r, max(cutCatch.g, cutCatch.b));
-      if (cutPeak > 0.0001) {
-        let chamferN = normalize(vec3f(rimDir * min(tightRimLen * 1.15, 0.65), 1.0));
-        let chamferStudio = evalNocturneIrradiance(
-          p,
-          g.shadowParams.x,
-          chamferN,
-          nFlat,
-          g.rig,
-          0.08,
-          vec3f(0.92, 0.95, 1.0),
-          rShadow.x,
-        );
-        let chamferFace = smoothstep(0.0, 0.04, cutPeak);
-        chamferHdr = cutCatch * 1.15
-          + (chamferStudio.directDiffuse * 0.35 + chamferStudio.specular * 0.65) * rimMag * chamferFace;
-      }
+      // A bright diamond-cut line where the edge faces the tube, a faint
+      // softbox line on the far edges, so the outline never goes missing.
+      let cutCatch = evalDirectionalCutRim(tightRimDir, p, g.shadowParams.x, g.rig, rShadow.x) * rimMag;
+      let chamferN = normalize(vec3f(tightRimDir * min(tightRimLen * 1.15, 0.65), 1.0));
+      let chamferStudio = evalNocturneIrradiance(
+        p,
+        g.shadowParams.x,
+        chamferN,
+        nFlat,
+        g.rig,
+        0.08,
+        vec3f(0.92, 0.95, 1.0),
+        rShadow.x,
+      );
+      let farLine = RIG_STRIP_MID * 0.022 * (0.4 + 0.6 * rShadow.x);
+      chamferHdr = cutCatch * 4.0
+        + (chamferStudio.directDiffuse * 0.45 + chamferStudio.specular * 0.65 + farLine) * rimMag;
     }
 
     let lidHdr = mix(bodyHdr, logoHdr, logo) * (1.0 - inlaySeam * 0.06) + chamferHdr;
@@ -440,21 +471,34 @@ fn stickerColor(p: vec2f, base: vec4f, rShadow: vec2f) -> vec3f {
   var nocturneSticker = lampSticker;
   if (nocturne > 0.001) {
     let stickerLin = rigSrgbToLinear(base.rgb);
+    // Vinyl is a fraction of a millimetre thick: only its cut, under a pixel
+    // wide, turns. The day's 2.5px curl, under the grazing tube, shaded the
+    // whole white border as a bevel (bright out, dark in), so stickers read
+    // as thick slabs with a line drawn inside their border.
+    let rc = 0.6;
+    let cut = vec2f(
+      tapLevel0(p + vec2f(rc, 0.0)).a - tapLevel0(p - vec2f(rc, 0.0)).a,
+      tapLevel0(p + vec2f(0.0, rc)).a - tapLevel0(p - vec2f(0.0, rc)).a,
+    );
+    let nCut = normalize(vec3f(-cut * 0.3, 1.0));
     let studio = evalNocturneIrradiance(
       p,
       g.shadowParams.x + q.lift,
-      n,
+      nCut,
       v,
       g.rig,
       0.24,
       vec3f(0.045),
       rShadow.x,
     );
-    let edgeMask = smoothstep(0.06, 0.45, length(edge));
-    let cutRim = evalDirectionalCutRim(-edge, p, g.shadowParams.x + q.lift, g.rig, rShadow.x) * edgeMask;
-    let hdr = stickerLin * (studio.ambient * (1.0 - rShadow.y) + studio.directDiffuse)
+    let edgeMask = smoothstep(0.1, 0.6, length(cut));
+    let cutRim = evalDirectionalCutRim(-cut, p, g.shadowParams.x + q.lift, g.rig, rShadow.x) * edgeMask;
+    // The lid's side light, gentler: printed vinyl stays legible far from it.
+    let wash = lidEdgeLight(p).x * rShadow.x;
+    let hdr = stickerLin * (studio.ambient * (1.0 - rShadow.y) * 0.48 + studio.directDiffuse)
+      + stickerLin * RIG_STRIP_MID * (wash * 0.14)
       + studio.specular * 0.85
-      + cutRim * 0.45;
+      + cutRim * 0.5;
     nocturneSticker = rigToneMapLinearToSrgb(hdr);
   }
 

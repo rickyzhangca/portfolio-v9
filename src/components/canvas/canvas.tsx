@@ -395,24 +395,28 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
   // What last hid the toolbar: it waits for the map to fold out of its
   // corner, but comes straight back after the time machine.
   const [toolbarHiddenBy, setToolbarHiddenBy] = useState<
-    "map" | "time-machine" | null
+    "map" | "time-machine" | "content" | null
   >(null);
+  const overlays = [state.expandedStackId, state.focusedItemId].filter(
+    (id): id is string => id !== null
+  );
+  // The toolbar belongs to the bare desk: anything opened (a folder, the
+  // writing or swag stack, a focused card, a reader) fades it out.
+  const isContentOpen =
+    overlays.length > 0 || activeDocument !== null || session.articleOpen;
   let toolbarHideReason: typeof toolbarHiddenBy = null;
   if (isMapUnfolded) {
     toolbarHideReason = "map";
   } else if (session.timeMachineOpen) {
     toolbarHideReason = "time-machine";
+  } else if (isContentOpen) {
+    toolbarHideReason = "content";
   }
   if (toolbarHideReason !== null && toolbarHideReason !== toolbarHiddenBy) {
     setToolbarHiddenBy(toolbarHideReason);
   }
-  const overlays = [state.expandedStackId, state.focusedItemId].filter(
-    (id): id is string => id !== null
-  );
   const isTimecarObscured =
-    overlays.length > 0 ||
-    activeDocument !== null ||
-    session.articleOpen ||
+    isContentOpen ||
     (draggingItemId !== null && draggingItemId !== "timecar-item");
   const showCloseButton =
     isCoarsePointer &&
@@ -698,8 +702,9 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
                     // the fade ended.
                     "canvas-entrance-chrome relative z-50 transition-opacity duration-300 ease-out",
                     // Back only once the map has folded out of its corner.
-                    isMapUnfolded && "pointer-events-none opacity-0",
-                    !isMapUnfolded &&
+                    // The unfolded map is focused content too.
+                    isContentOpen && "pointer-events-none opacity-0",
+                    !isContentOpen &&
                       toolbarHiddenBy === "map" &&
                       "delay-[650ms]",
                     // Gone at once while the time machine scales the canvas:
@@ -709,7 +714,7 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
                     session.timeMachineOpen &&
                       "invisible opacity-0 transition-none"
                   )}
-                  inert={isMapUnfolded || session.timeMachineOpen}
+                  inert={isContentOpen || session.timeMachineOpen}
                 >
                   {showControls ? (
                     <Suspense fallback={null}>

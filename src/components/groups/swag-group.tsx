@@ -1125,9 +1125,10 @@ export const SwagGroup = ({
           <Suspense fallback={null}>
             <SwagLabel
               anchor={activeLabel.anchor}
+              caption={activeLabel.swag.caption}
+              label={activeLabel.swag.label}
               onClose={handleCloseLabel}
               pointer={activeLabel.pointer}
-              swag={activeLabel.swag}
             />
           </Suspense>
         ) : null}

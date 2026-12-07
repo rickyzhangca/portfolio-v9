@@ -1,4 +1,3 @@
-import streetmapCreaseMapsUrl from "@/assets/folders/streetmap-crease-maps.webp?no-inline";
 import {
   type LocalShadowProxy,
   packReceiverProxies,
@@ -10,7 +9,6 @@ import {
   configureCanvas,
   createQuadPipeline,
   drawQuad,
-  TEXTURE_USAGE,
   UNIFORM_USAGE,
 } from "./gpu";
 import {
@@ -47,57 +45,18 @@ export interface MapSurface {
   render: (frame: MapFrame) => void;
 }
 
-// Decode packed RGBA Cycles data map with premultiplyAlpha: "none" and
-// colorSpaceConversion: "none" so the alpha data channel (valley AO / ridge
-// thinning) never premultiplies or corrupts RGB normals and tent lift.
-const loadCreaseTexture = async (device: GPUDevice) => {
-  const response = await fetch(streetmapCreaseMapsUrl);
-  if (!response.ok) {
-    throw new Error(`Could not load ${streetmapCreaseMapsUrl}`);
-  }
-  const bitmap = await createImageBitmap(await response.blob(), {
-    colorSpaceConversion: "none",
-    premultiplyAlpha: "none",
-  });
-  try {
-    const texture = device.createTexture({
-      format: "rgba8unorm",
-      size: [bitmap.width, bitmap.height],
-      usage: TEXTURE_USAGE,
-    });
-    device.queue.copyExternalImageToTexture(
-      { source: bitmap },
-      { premultipliedAlpha: false, texture },
-      [bitmap.width, bitmap.height]
-    );
-    return texture;
-  } finally {
-    bitmap.close();
-  }
-};
-
 const getResources = cachePerDevice(async (gpu) => {
-  const [module, creaseTexture] = await Promise.all([
-    compileShader(gpu.device, buildLitShaderCode(shaderSource)),
-    loadCreaseTexture(gpu.device),
-  ]);
+  const module = await compileShader(
+    gpu.device,
+    buildLitShaderCode(shaderSource)
+  );
   const pipeline = await createQuadPipeline(gpu, module);
-  const sampler = gpu.device.createSampler({
-    addressModeU: "clamp-to-edge",
-    addressModeV: "clamp-to-edge",
-    magFilter: "linear",
-    minFilter: "linear",
-  });
-  return {
-    creaseView: creaseTexture.createView(),
-    pipeline,
-    sampler,
-  };
+  return { pipeline };
 });
 
 /**
- * Prepares the canvas that lights the folded Tiny Toronto street map cover
- * from its Cycles-baked accordion crease and tent-lift maps.
+ * Prepares the canvas that lights the folded Tiny Toronto street map's cover:
+ * one flat printed panel with a rolled cut edge.
  */
 export const attachMap = async (
   canvas: HTMLCanvasElement,
@@ -105,7 +64,7 @@ export const attachMap = async (
 ): Promise<MapSurface> => {
   const {
     gpu,
-    value: { creaseView, pipeline, sampler },
+    value: { pipeline },
   } = await getResources();
   signal.throwIfAborted();
 
@@ -114,11 +73,7 @@ export const attachMap = async (
     usage: UNIFORM_USAGE,
   });
   const bindGroup = gpu.device.createBindGroup({
-    entries: [
-      { binding: 0, resource: { buffer } },
-      { binding: 1, resource: creaseView },
-      { binding: 2, resource: sampler },
-    ],
+    entries: [{ binding: 0, resource: { buffer } }],
     layout: pipeline.getBindGroupLayout(0),
   });
   const context = configureCanvas(canvas, gpu);

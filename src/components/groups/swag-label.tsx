@@ -13,14 +13,15 @@ import {
   type GlassOptics,
 } from "@/components/liquid-glass/glass-layer";
 import { fitSpan } from "@/lib/fit-span";
-import type { Position, SwagItem } from "@/types/canvas";
+import type { Position } from "@/types/canvas";
 
 export interface SwagLabelProps {
-  anchor: HTMLButtonElement;
+  anchor: HTMLElement;
+  caption?: string;
+  label: string;
   onClose: () => void;
   /** Cursor viewport coordinates when opened via mouse hover; null for keyboard/touch. */
   pointer: Position | null;
-  swag: SwagItem;
 }
 
 const CURSOR_OFFSET_PX = 12;
@@ -29,7 +30,7 @@ const EDGE_MARGIN_PX = 16;
 const SIDE_FLIP_THRESHOLD_PX = 220;
 
 /**
- * The kit's card with a little less tint (85% white) and a lit rim, so the
+ * The kit's card with a light tint (40% white) and a lit rim, so the
  * stickers behind show and bend at the edges without competing with the
  * text. Keep the frost light: bending a heavily frosted (8px) picture smeared
  * it into stripes near the ends. The rim mirrors nothing: the kit retakes
@@ -38,7 +39,7 @@ const SIDE_FLIP_THRESHOLD_PX = 220;
  * when it stopped. (The kit's own card is unlit, and unlit glass mirrors
  * nothing.)
  */
-const TIP_TINT = 0.82;
+const TIP_TINT = 0.4;
 const TIP_BLUR = 3;
 const TIP_OPTICS: GlassOptics = {
   borderAlpha: 0.55,
@@ -56,16 +57,17 @@ const POP_TRANSITION = {
 } as const;
 
 /**
- * Single shared cursor-following tooltip for Swag stickers (matching MacBook's
- * sticker notes). Tracks mouse movement directly via DOM transforms for 120fps
+ * Single shared cursor-following tooltip for stickers: Swag and the MacBook's
+ * sticker notes. Tracks mouse movement directly via DOM transforms for 120fps
  * zero-rerender gliding, and anchors cleanly beside the sticker for keyboard
  * focus and touch taps.
  */
 export const SwagLabel = ({
   anchor,
+  caption,
+  label,
   onClose,
   pointer,
-  swag,
 }: SwagLabelProps) => {
   const frameRef = useRef<HTMLDivElement | null>(null);
   const bubbleRef = useRef<HTMLDivElement | null>(null);
@@ -134,7 +136,7 @@ export const SwagLabel = ({
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure when label text or pointer changes
   useLayoutEffect(() => {
     placeAt(pointerRef.current);
-  }, [anchor, placeAt, pointer, swag.caption, swag.label]);
+  }, [anchor, caption, label, placeAt, pointer]);
 
   useEffect(() => {
     if (!isPointerMode) {
@@ -211,10 +213,8 @@ export const SwagLabel = ({
           optics={TIP_OPTICS}
           tint={TIP_TINT}
         >
-          <p>{swag.label}</p>
-          {swag.caption ? (
-            <p className="text-sm opacity-65">{swag.caption}</p>
-          ) : null}
+          <p>{label}</p>
+          {caption ? <p className="text-sm opacity-65">{caption}</p> : null}
         </GlassCard>
       </motion.div>
     </div>,

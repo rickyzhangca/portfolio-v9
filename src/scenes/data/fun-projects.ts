@@ -8,7 +8,6 @@ import fpsrContent from "@/assets/fun-projects/content/fpsr.webp";
 import octiconsFigmaContent from "@/assets/fun-projects/content/octicons-figma.webp";
 import octiconsWebContent from "@/assets/fun-projects/content/octicons-web.webp";
 import paopaoContent from "@/assets/fun-projects/content/paopao.webp";
-import spellbookContent from "@/assets/fun-projects/content/spellbook.webp";
 import summarySlidesContent from "@/assets/fun-projects/content/summary-slides.webp";
 import svgouiContent from "@/assets/fun-projects/content/svgoui.webp";
 import twitterQuoteContent from "@/assets/fun-projects/content/twitter-quote.webp";
@@ -20,7 +19,6 @@ import mirrorIcon from "@/assets/fun-projects/icons/mirror.webp";
 import octiconsIcon from "@/assets/fun-projects/icons/octicons.webp";
 import paopaoIcon from "@/assets/fun-projects/icons/paopao.webp";
 import slidesIcon from "@/assets/fun-projects/icons/slides.webp";
-import spellbookIcon from "@/assets/fun-projects/icons/spellbook.webp";
 import svgoIcon from "@/assets/fun-projects/icons/svgo.webp";
 import type { FunProjectItem } from "@/cards/registry";
 
@@ -138,15 +136,6 @@ export const funProjects: FunProjectItem[] = [
       type: "Figma",
       count: 13_700,
     },
-  },
-  {
-    icon: spellbookIcon,
-    title: "Spellbook",
-    description:
-      "ChatGPT 4o's image generation capability had a huge leap forward in early 2025. It is better than ever on understanding prompts and adhering to instructions (that is written in natural language).\n\nSo I created [Spellbook](https://spellbook-space.pages.dev/). A platform for people to share and grab prompts that really work - guaranteed to reliably generate images in a well defined style for any given subject.\n\n![Spellbook Content](" +
-      spellbookContent +
-      ")",
-    status: "Archived",
   },
 ];
 

@@ -61,12 +61,15 @@ const LitMap = () => {
         }),
       element,
       label: "Streetmap lighting",
-      // Matches the 2x Cycles crease map (240x544 for 120x272) cleanly.
+      // The cover's 2x image needs no more.
       maxPixelScale: 2,
       motionScale: 0.5,
       onReady: () => setReady(true),
       overhang: MAP_MARGIN,
       receiverHeight: readReceiverHeight,
+      // Lit before it scrolls in: otherwise it showed the bright cover image
+      // and dimmed into the night only once in view.
+      warmOffscreen: true,
     });
   }, []);
 
