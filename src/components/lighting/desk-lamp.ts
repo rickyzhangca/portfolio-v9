@@ -1,4 +1,5 @@
 import { cancelFrame, frame as motionFrame } from "framer-motion";
+import { NOCTURNE_START_ATTRIBUTE } from "@/lib/color-scheme";
 import {
   DEFAULT_LAMP_CONFIG,
   LAMP_FOLLOW_RATE,
@@ -129,7 +130,16 @@ export const getStudioRig = (): ScreenStudioRig => studioRig;
 export const setLightingMode = (next: LightingMode) => {
   const previous = lightingMode;
   lightingMode = next;
-  if (!hasListeners() || sceneHidden || previous === "off" || next === "off") {
+  const root =
+    typeof document === "undefined" ? null : document.documentElement;
+  const isFirstPaint = root?.hasAttribute(NOCTURNE_START_ATTRIBUTE);
+  if (
+    isFirstPaint ||
+    !hasListeners() ||
+    sceneHidden ||
+    previous === "off" ||
+    next === "off"
+  ) {
     nocturneMix = next === "off" ? 0 : targetNightMix();
     effectiveHeightPx = computeEffectiveHeight(nocturneMix);
     updateStudioRig();
@@ -138,6 +148,7 @@ export const setLightingMode = (next: LightingMode) => {
     } else {
       writeNightVariable();
     }
+    root?.removeAttribute(NOCTURNE_START_ATTRIBUTE);
   }
   if (previous !== next) {
     wakeLamp();

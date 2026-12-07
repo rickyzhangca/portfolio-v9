@@ -1,10 +1,10 @@
 import { useStore } from "jotai";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { isDeskLampSupported } from "@/components/lighting/desk-lamp";
 import { colorSchemeAtom, lightingModeAtom } from "@/context/atoms";
 import { resolveLightingMode } from "@/hooks/use-color-scheme";
 import type { CanvasEntrancePhase } from "@/hooks/use-canvas-entrance";
-import type { ColorScheme } from "@/lib/color-scheme";
+import { type ColorScheme, NOCTURNE_START_ATTRIBUTE } from "@/lib/color-scheme";
 import type { LightingMode } from "@/lib/lamp-config";
 
 /**
@@ -75,6 +75,12 @@ export const useDefaultDeskLamp = (
   entrance: CanvasEntrancePhase
 ) => {
   const store = useStore();
+
+  useLayoutEffect(() => {
+    if (probe === "none") {
+      document.documentElement.removeAttribute(NOCTURNE_START_ATTRIBUTE);
+    }
+  }, [probe]);
 
   useEffect(() => {
     if (probe === "found" && entrance !== "playing" && !hasSwitchedOn) {

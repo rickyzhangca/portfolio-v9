@@ -4,6 +4,8 @@ import type { LightingMode } from "@/lib/lamp-config";
 export type ColorScheme = "auto" | "light" | "dark";
 
 export const COLOR_SCHEME_STORAGE_KEY = "color-scheme";
+export const DARK_SCHEME_QUERY = "(prefers-color-scheme: dark)";
+export const NOCTURNE_START_ATTRIBUTE = "data-nocturne-start";
 
 export const isColorScheme = (value: unknown): value is ColorScheme =>
   value === "auto" || value === "light" || value === "dark";

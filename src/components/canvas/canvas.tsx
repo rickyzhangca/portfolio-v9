@@ -112,16 +112,13 @@ const DeskLampRoom = lazy(() =>
   }))
 );
 
-/**
- * The glass controls (WebGL glass and its UI kit) are not part of the first
- * view: they fade in after the entrance, so they load once the page is idle.
- */
+// Desktop chrome stays out of the static graph, but loads while the scene
+// prepares its first view rather than waiting for the window load event.
 const CanvasControls = lazy(() =>
   import("./canvas-controls").then((module) => ({
     default: module.CanvasControls,
   }))
 );
-let isControlsIdle = false;
 
 type DocumentModalsComponent = ComponentType<DocumentModalsProps>;
 let documentModalsPromise: Promise<DocumentModalsComponent> | undefined;
@@ -169,25 +166,6 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
   const [DocumentModals, setDocumentModals] =
     useState<DocumentModalsComponent | null>(() => cachedDocumentModals);
   const session = useCanvasSession();
-  const [showControls, setShowControls] = useState(isControlsIdle);
-
-  useEffect(() => {
-    if (showControls || layout.compact) {
-      return;
-    }
-    let cancelled = false;
-    whenPageIdle()
-      .then(() => {
-        isControlsIdle = true;
-        if (!cancelled) {
-          setShowControls(true);
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [layout.compact, showControls]);
 
   // Prewarm document modals once the first view settles (or immediately if a
   // modal opens before idle), keeping `@base-ui/react/dialog` out of initial JS.
@@ -704,13 +682,15 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
                   data-controls-map-return={
                     !isContentOpen && toolbarHiddenBy === "map" ? "" : undefined
                   }
-                  inert={isContentOpen || session.timeMachineOpen}
+                  inert={
+                    entrance === "waiting" ||
+                    isContentOpen ||
+                    session.timeMachineOpen
+                  }
                 >
-                  {showControls ? (
-                    <Suspense fallback={null}>
-                      <CanvasControls />
-                    </Suspense>
-                  ) : null}
+                  <Suspense fallback={null}>
+                    <CanvasControls />
+                  </Suspense>
                 </div>
               )}
               <AnimatePresence>

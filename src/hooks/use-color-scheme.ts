@@ -1,21 +1,23 @@
 import { useStore } from "jotai";
 import { useEffect, useSyncExternalStore } from "react";
 import { colorSchemeAtom, lightingModeAtom } from "@/context/atoms";
-import { type ColorScheme, lightingModeForScheme } from "@/lib/color-scheme";
-
-const DARK_QUERY = "(prefers-color-scheme: dark)";
+import {
+  type ColorScheme,
+  DARK_SCHEME_QUERY,
+  lightingModeForScheme,
+} from "@/lib/color-scheme";
 
 /** Whether the system asks for dark; false where it cannot be asked. */
 export const prefersDarkScheme = () =>
   typeof window !== "undefined" &&
   typeof window.matchMedia === "function" &&
-  window.matchMedia(DARK_QUERY).matches;
+  window.matchMedia(DARK_SCHEME_QUERY).matches;
 
 const subscribeToSystemScheme = (onChange: () => void) => {
   if (typeof window.matchMedia !== "function") {
     return () => undefined;
   }
-  const query = window.matchMedia(DARK_QUERY);
+  const query = window.matchMedia(DARK_SCHEME_QUERY);
   query.addEventListener("change", onChange);
   return () => query.removeEventListener("change", onChange);
 };
@@ -39,7 +41,7 @@ export const useSystemColorScheme = () => {
     if (typeof window.matchMedia !== "function") {
       return;
     }
-    const query = window.matchMedia(DARK_QUERY);
+    const query = window.matchMedia(DARK_SCHEME_QUERY);
     const handleChange = () => {
       const mode = store.get(lightingModeAtom);
       if (mode === "off" || store.get(colorSchemeAtom) !== "auto") {
