@@ -14,6 +14,8 @@ test.skip(
   "desktop WebGPU control"
 );
 
+const BLUR_BACKDROP_RE = /blur\(/u;
+
 const openSchemeControl = async (page: Page) => {
   await page.goto("/");
   await waitForCanvasEntrance(page);
@@ -107,6 +109,40 @@ test("the glass lands with the new scheme's icon before handing it back to the p
   await light.click();
   await expect(page.locator("html")).not.toContainClass("dark");
   expect((await sampleLanding(light)).contrast).toBeGreaterThan(140);
+});
+
+test("both round toolbar buttons use live native glass at rest and hand off to the kit on morph", async ({
+  page,
+}) => {
+  await openSchemeControl(page);
+  const toolbar = page.getByRole("toolbar", { name: "Canvas controls" });
+  const lamp = toolbar.getByRole("button", {
+    name: "Lamp mode (localhost only)",
+  });
+  const playground = toolbar.getByRole("button", { name: "Open playground" });
+
+  const expectNativeGlass = async (button: Locator) => {
+    await expect(button).toHaveAttribute("data-glass-ready", "");
+    await expect(button.locator(":scope > canvas")).toHaveCSS(
+      "visibility",
+      "hidden"
+    );
+    await expect(button).toHaveCSS("backdrop-filter", BLUR_BACKDROP_RE);
+  };
+  await expectNativeGlass(lamp);
+  await expectNativeGlass(playground);
+
+  await playground.click();
+  const panel = page.getByRole("dialog", { name: "Playground" });
+  await expect(panel).toBeVisible();
+  await expect(playground).toHaveAttribute("data-glass-morphing", "");
+  await expect(playground.locator(":scope > canvas")).toHaveCSS(
+    "visibility",
+    "visible"
+  );
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expectNativeGlass(playground);
 });
 
 test("night scheme glass shows the lit folder while the desk is still moving", async ({
