@@ -200,9 +200,45 @@ html,
 .canvas-entrance-item[data-time-travel] {
   z-index: 100000 !important;
 }
+
+/* Paint the actual desk behind each resting control, including WebGPU and
+   camera motion. Layered !important beats the kit's unlayered ready reset.
+   The Playground still hands its trigger to the kit while it morphs. */
+@layer components {
+  .canvas-control-face {
+    --canvas-control-fill: rgb(
+      255 255 255 /
+      var(--canvas-control-day-tint, 0.6)
+    );
+    --canvas-control-rim: rgb(0 0 0 / 0.1);
+    --canvas-control-glint: rgb(255 255 255 / 0.5);
+    transition: opacity 300ms ease-out;
+  }
+  .dark .canvas-control-face {
+    --canvas-control-fill: rgb(0 0 0 / 0.6);
+    --canvas-control-rim: rgb(255 255 255 / 0.12);
+    --canvas-control-glint: rgb(255 255 255 / 0.14);
+  }
+  .canvas-control-face:not([data-glass-morphing]) {
+    background: var(--canvas-control-fill) !important;
+    border-color: var(--canvas-control-rim) !important;
+    box-shadow: inset 0 1px 2px var(--canvas-control-glint) !important;
+    -webkit-backdrop-filter: blur(3px) saturate(1.5) !important;
+    backdrop-filter: blur(3px) saturate(1.5) !important;
+  }
+  .canvas-control-face:not([data-glass-morphing]) > canvas {
+    visibility: hidden;
+  }
+}
+
+/* An opacity fade on an ancestor would stop its children sampling the desk. */
 [data-entrance="waiting"] .canvas-entrance-item,
-[data-entrance="waiting"] .canvas-entrance-chrome {
+[data-entrance="waiting"] .canvas-control-face,
+[data-controls-hidden] .canvas-control-face {
   opacity: 0;
+}
+[data-controls-map-return] .canvas-control-face {
+  transition-delay: 650ms;
 }
 [data-entrance="playing"] .canvas-entrance-item {
   animation:
@@ -211,8 +247,7 @@ html,
     canvas-item-rise 820ms cubic-bezier(0.16, 1, 0.3, 1)
     var(--entrance-delay, 0ms) backwards;
 }
-/* Fixed controls fade only: a transform would become their containing block. */
-[data-entrance="playing"] .canvas-entrance-chrome {
+[data-entrance="playing"] .canvas-control-face {
   animation: canvas-item-fade 600ms ease-out 420ms backwards;
 }
 

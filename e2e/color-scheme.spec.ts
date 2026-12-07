@@ -97,6 +97,55 @@ test("the glass lands with the new scheme's icon before handing it back to the p
   await expect(page.locator("html")).not.toContainClass("dark");
   expect(await landingContrast(light)).toBeGreaterThan(140);
 });
+
+test("night scheme glass shows the lit folder while the desk is still moving", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() =>
+    localStorage.setItem("color-scheme", '"dark"')
+  );
+  const scheme = await openSchemeControl(page);
+  await expect(scheme.getByRole("radio", { name: "Dark" })).toBeChecked();
+  const folder = page.locator('[data-card-stack-id="mintlify-stack"]');
+  await expect(folder.locator("canvas[data-folder-lighting]")).toHaveCSS(
+    "opacity",
+    "1"
+  );
+  const glass = await scheme.boundingBox();
+  if (!glass) {
+    throw new Error("Missing scheme control bounds");
+  }
+  const x = Math.round(glass.x + 7);
+  const y = Math.round(glass.y + 40);
+
+  // Move the green WebGPU cover under the toolbar. Sample what the browser
+  // composites, both under the glass and just outside it, before releasing.
+  await page.mouse.move(480, 160);
+  await page.mouse.down();
+  await page.mouse.move(1210, 650, { steps: 24 });
+  const clip = { height: 1, width: 42, x, y };
+  const screenshot = await page.screenshot({ clip, scale: "css" });
+  await page.mouse.up();
+  const [throughGlass, exposed] = await page.evaluate(async (png) => {
+    const image = await createImageBitmap(
+      await (await fetch(`data:image/png;base64,${png}`)).blob()
+    );
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      throw new Error("Missing screenshot decoding context");
+    }
+    ctx.drawImage(image, 0, 0);
+    return [0, image.width - 1].map((position) => {
+      const [red, green] = ctx.getImageData(position, 0, 1, 1).data;
+      return green - red;
+    });
+  }, screenshot.toString("base64"));
+  expect(exposed).toBeGreaterThan(24);
+  expect(throughGlass).toBeGreaterThan(exposed * 0.32);
+});
+
 test("a diagonal scheme drag follows the pointer between stops and commits only on release", async ({
   page,
 }) => {

@@ -696,24 +696,14 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
               {layout.compact ? null : (
                 <div
                   className={tw(
-                    // Its own layer above the canvas: while it fades, opacity
-                    // makes it a stacking context, and without a z-index the
-                    // fixed controls inside would sink under the scene until
-                    // the fade ended.
-                    "canvas-entrance-chrome relative z-50 transition-opacity duration-300 ease-out",
-                    // Back only once the map has folded out of its corner.
-                    // The unfolded map is focused content too.
-                    isContentOpen && "pointer-events-none opacity-0",
-                    !isContentOpen &&
-                      toolbarHiddenBy === "map" &&
-                      "delay-[650ms]",
-                    // Gone at once while the time machine scales the canvas:
-                    // the controls belong to the desk, and their glass
-                    // would refract a stale snapshot of the shrinking
-                    // canvas. They fade back afterwards.
-                    session.timeMachineOpen &&
-                      "invisible opacity-0 transition-none"
+                    "canvas-entrance-chrome relative z-50",
+                    isContentOpen && "pointer-events-none",
+                    session.timeMachineOpen && "invisible"
                   )}
+                  data-controls-hidden={isContentOpen ? "" : undefined}
+                  data-controls-map-return={
+                    !isContentOpen && toolbarHiddenBy === "map" ? "" : undefined
+                  }
                   inert={isContentOpen || session.timeMachineOpen}
                 >
                   {showControls ? (

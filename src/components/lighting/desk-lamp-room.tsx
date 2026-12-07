@@ -1190,6 +1190,7 @@ export const DeskLampRoom = ({
         ? createPortal(
             <canvas
               className="pointer-events-none absolute inset-0 h-full w-full"
+              data-glass-skip=""
               ref={planeCanvasRef}
             />,
             shadowHost

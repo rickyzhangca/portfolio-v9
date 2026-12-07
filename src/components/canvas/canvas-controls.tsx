@@ -19,7 +19,6 @@ import {
   useState,
 } from "react";
 import { GlassButton } from "@/components/liquid-glass/glass-button";
-import { GlassCard } from "@/components/liquid-glass/glass-card";
 import {
   followGlass,
   GlassLayer,
@@ -43,7 +42,7 @@ const loadControlPanel = () =>
 
 /** 40px glass circles, grown to 44px touch targets on coarse pointers. */
 const ICON_BUTTON =
-  "!h-10 !w-10 !px-0 pointer-coarse:!h-11 pointer-coarse:!w-11";
+  "canvas-control-face !h-10 !w-10 !px-0 pointer-coarse:!h-11 pointer-coarse:!w-11";
 /**
  * The kit's tabs stood upright with square 32px items (36px on coarse
  * pointers). Their grey well stays: on the card's white glass it is what
@@ -65,22 +64,8 @@ const DRAG_GLASS: GlassOptics = {
   magnify: 0.12,
   refraction: 0.8,
 };
-/**
- * A still glass card behind the tabs, as the kit's card draws it: it frosts
- * what is behind and does not swell or light under the pointer, since the
- * tabs are the control. `touch-none`: a vertical drag moves the selection
- * instead of the canvas.
- */
-const SCHEME_CARD = "inline-flex touch-none flex-col rounded-full";
-/**
- * Dark glass as the playground button wears it: the kit's black tint, where
- * the card's own is a lighter grey (#282828) with a white line at 45% inside
- * its rim, which read as a different, lighter material beside the button.
- * A faint line keeps the card's edge on the night desk.
- */
-const SCHEME_CARD_OPTICS: GlassOptics = {
-  dark: { borderAlpha: 0.12, tint: 0.6, tintColor: "#000000" },
-};
+const SCHEME_CARD =
+  "canvas-control-face inline-flex touch-none flex-col rounded-full border [--canvas-control-day-tint:0.85]";
 /**
  * What the lens reads as the page behind it: the nearest background, alpha
  * ignored. The page's own glides with the lamp for ~450ms and was still the
@@ -364,7 +349,7 @@ const ColorSchemeControl = () => {
   );
 
   return (
-    <GlassCard className={SCHEME_CARD} optics={SCHEME_CARD_OPTICS}>
+    <div className={SCHEME_CARD}>
       <div
         className={SCHEME_SURFACE}
         data-scheme-surface=""
@@ -432,7 +417,7 @@ const ColorSchemeControl = () => {
           </div>
         </div>
       </div>
-    </GlassCard>
+    </div>
   );
 };
 
