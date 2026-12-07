@@ -5,7 +5,6 @@ import prtUrl from "@/assets/id1/id1-prt.webp?no-inline";
 import {
   ID1_BAKE_FRAME,
   ID1_COPY,
-  ID1_LED,
   ID1_MAIL,
   ID1_PADDLES,
   ID1_RADIUS,
@@ -42,7 +41,7 @@ const ID1_FLOATS = ID1_CASTERS_OFFSET + RECEIVER_PROXIES_FLOATS;
 const PRT_GRID = 4;
 
 export interface Id1Frame {
-  /** How far the copy button's face has dipped, in local px. */
+  /** How far the top proud TX-6 copy button has depressed in 3D Z, in local px. */
   copyDip: number;
   /** Whether the shader draws the unit's own z = 0 desk shadow. */
   drawDeskShadow: boolean;
@@ -52,10 +51,8 @@ export interface Id1Frame {
   glow: number;
   height: number;
   intensity: number;
-  /** The telemetry LED's brightness: 0 off, 0.52 steady hover, switch dip/blip up to 0.95, 1 flash. */
-  led: number;
   light: { x: number; y: number; z: number };
-  /** How far the TX-6 circular mail cap has depressed in 3D Z, in local px. */
+  /** How far the bottom proud TX-6 mail button has depressed in 3D Z, in local px. */
   mailDip: number;
   /** The canvas's margin around the card, in local px. */
   margin: number;
@@ -174,12 +171,7 @@ const getResources = cachePerDevice(async (gpu) => {
   return { maps, pipeline, prt, sampler, studio };
 });
 
-const COPY_CENTER = [
-  ID1_COPY.x + ID1_COPY.size / 2,
-  ID1_COPY.y + ID1_COPY.size / 2,
-] as const;
-
-/** Prepares the canvas that draws ID-1 and its shadow. */
+/** Prepares the canvas that draws ID-9 and its shadow. */
 export const attachId1 = async (
   canvas: HTMLCanvasElement,
   signal: AbortSignal
@@ -224,13 +216,14 @@ export const attachId1 = async (
         ID1_BAKE_FRAME.y,
         ID1_BAKE_FRAME.width,
         ID1_BAKE_FRAME.height,
-        ...COPY_CENTER,
-        ID1_COPY.size * 0.5,
-        frame.copyDip,
-        ID1_LED.x,
-        ID1_LED.y,
-        frame.led,
-        frame.drawDeskShadow ? 1 : 0,
+        ID1_COPY.cx,
+        ID1_COPY.cy,
+        ID1_COPY.holeRadius,
+        ID1_COPY.radius,
+        ID1_MAIL.cx,
+        ID1_MAIL.cy,
+        ID1_MAIL.holeRadius,
+        ID1_MAIL.radius,
         ID1_PADDLES.x,
         ID1_PADDLES.y,
         ID1_PADDLES.width,
@@ -246,11 +239,11 @@ export const attachId1 = async (
         ID1_THICKNESS,
         ID1_RADIUS,
         ID1_SCREEN.radius,
-        ID1_LED.size / 2,
-        ID1_MAIL.cx,
-        ID1_MAIL.cy,
-        ID1_MAIL.holeRadius,
-        ID1_MAIL.radius,
+        frame.drawDeskShadow ? 1 : 0,
+        frame.copyDip,
+        ID1_COPY.proud,
+        ID1_COPY.bevel,
+        0,
       ]);
       packStudioRig(frame.rig, data, ID1_HEADER_FLOATS);
       packReceiverProxies(frame.shadows, data, ID1_CASTERS_OFFSET);

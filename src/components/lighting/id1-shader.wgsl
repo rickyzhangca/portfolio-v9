@@ -1,16 +1,16 @@
-// Draws ID-1 under the desk lamp and Nocturne in true 90° top-down plan view,
+// Draws ID-9 under the desk lamp and Nocturne in true 90° top-down plan view,
 // matching every other card on the portfolio desk. Its structure is baked in
 // Cycles (`tools/blender/id1-bake.py`) and relit here across two layers:
-//   0  the chassis: cool-silver anodized CNC aluminium framed by a crisp 1.55px
-//      45° perimeter chamfer (11.5px concentric corners), a 1.4px diamond-cut
-//      display chamfer cradling curved 2.5D cover glass over a recessed OLED
-//      silicon die, a flush ringless 8.5px matte telemetry LED diffuser, a
-//      22px copy button bore, a 42px TX-6 circular mail bore receiving the
-//      proud button's directional cast shadow, and the dark 3-paddle pocket;
+//   0  the chassis: bright natural clear-anodized CNC aluminium framed by a
+//      crisp 1.55px 45° perimeter chamfer (11.5px concentric corners), a 1.4px
+//      diamond-cut display chamfer cradling curved 2.5D cover glass over a
+//      recessed OLED silicon die, two stacked 30px TX-6 circular bores
+//      receiving their proud buttons' directional cast shadows, and the dark
+//      3-paddle pocket;
 //   1  the movers: three equal-width bottom-flush hinged aluminium paddles
-//      (8px top cylindrical specular roll, 1px inter-key slits), the proud
-//      TX-6 circular CNC aluminium mail button (+2.6px proud, 1.4px 45° bevel),
-//      and the 22px concave copy button.
+//      (8px top cylindrical specular roll, 1px inter-key slits) and the
+//      vertical TX-6 column of two proud (+2.5px) circular CNC aluminium
+//      buttons (Copy on top, Mail below, each with a 1.3px 45° machined bevel).
 // Units are the card's untransformed CSS px ("local px"); x runs right, y
 // down and z up out of the desk.
 
@@ -25,29 +25,27 @@ struct Id1 {
   light: vec4f,
   // The baked frames: their top left and size, in local px.
   frame: vec4f,
-  // xy: the copy button's centre in plan, z: the copy button's own radius,
-  // w: how far the button has dipped in 3D z.
+  // xy: top proud TX-6 Copy button centre in plan, z: bore radius, w: cap radius.
   copy: vec4f,
-  // xy: the LED's centre in plan, z: its level, w: 1 to draw the
-  // unit's own z = 0 desk shadow (0 when DeskShadowPlane owns it).
-  led: vec4f,
+  // xy: bottom proud TX-6 Mail button centre in plan, z: bore radius, w: cap radius.
+  mail: vec4f,
   // x: the paddles' left edge, y: their hinge line, z: a paddle's width,
   // w: the pitch from one paddle to the next.
   paddles: vec4f,
   // xyz: how far the 3 paddles' free edges have depressed in 3D z;
-  // w: how far the TX-6 circular mail cap has depressed in 3D z.
+  // w: how far the bottom TX-6 mail button has depressed in 3D z.
   drops: vec4f,
   // The display window as the DOM lays it out in plan.
   screen: vec4f,
   // x: physical 3D slab elevation above z = 0, y: outer corner radius,
-  // z: display corner radius, w: flush LED diffuser radius.
+  // z: display corner radius, w: 1 to draw own z = 0 desk shadow.
   shape: vec4f,
-  // xy: TX-6 circular mail button centre in plan, z: bore radius,
-  // w: button cap radius.
-  mail: vec4f,
+  // x: how far the top TX-6 copy button has depressed in 3D z,
+  // y: resting proud height (+2.5px), z: 45° button bevel width (1.3px), w: unused.
+  extra: vec4f,
   // World-consistent StudioRig in surface-local px.
   rig: StudioRig,
-  // Up to 4 elevated neighbor proxies casting soft shadows onto ID-1.
+  // Up to 4 elevated neighbor proxies casting soft shadows onto ID-9.
   casters: array<ShadowCaster, 4>,
 }
 
@@ -94,17 +92,11 @@ const GLASS_MASK_COLOR = vec3f(0.0012, 0.0016, 0.0024);
 const GLASS_OLED_COLOR = vec3f(0.0046, 0.0058, 0.0082);
 const GLASS_GLINT_TINT = vec3f(0.76, 0.94, 1.0);
 const PHOSPHOR = vec3f(0.90, 0.94, 1.0);
-// Flush matte LED diffuser: calm neutral grey off, TE vermilion lit.
-const LED_OFF_ALBEDO = vec3f(0.56, 0.58, 0.605);
-const LED_COLOR = vec3f(1.0, 0.23, 0.08);
-const LED_CORE = vec3f(1.0, 0.49, 0.27);
-// Pure metallic CNC anodized aluminium Fresnel & diamond-cut chamfer.
-const METAL_F0 = 0.78;
-const POLISHED_F0 = 0.94;
-// Crisp 1.55px 45° CNC outer perimeter chamfer & TX-6 proud button constants.
+// Pure metallic clear-anodized CNC aluminium Fresnel & diamond-cut chamfer.
+const METAL_F0 = 0.80;
+const POLISHED_F0 = 0.95;
+// Crisp 1.55px 45° CNC outer perimeter chamfer.
 const OUTER_CHAMFER_W = 1.55;
-const MAIL_PROUD_REST = 2.6;
-const MAIL_BEVEL_W = 1.4;
 // Ultra-fine micro-bead blasting grain scale, in local px.
 const GRAIN = 0.4;
 // Shadows, soft at their narrowest: a slab's tight shadow reads as an outline.
@@ -113,12 +105,12 @@ const MIN_PENUMBRA = 5.0;
 const MAX_PENUMBRA = 18.0;
 const SHADOW_STEPS = 6;
 
-// Lamp mode: linear HDR summed and tone-mapped so cool CNC silver gleams with
-// focused cursor-reactive sheen and crisp TX-6 directional chamfer polarity.
-const ROOM_LIGHT = 0.76;
-const LAMP_LIGHT = 0.78;
-const EXPOSURE = 1.16;
-const WHITE_POINT = 2.6;
+// Lamp mode: calibrated soft-shoulder response so clear-anodized CNC silver
+// stays bright and luminous (~82-88% sRGB, never crushed into gunmetal grey!)
+// while rolling specular highlights smoothly to pure white.
+const ROOM_LIGHT = 0.82;
+const LAMP_LIGHT = 0.72;
+const EXPOSURE = 1.06;
 
 fn thickness() -> f32 {
   return id1.shape.x;
@@ -165,29 +157,32 @@ fn roundRectOutDir(p: vec2f, rect: vec4f, radius: f32) -> vec2f {
   return normalize(raw + vec2f(1e-6, -1e-6));
 }
 
-// Live 2D key light direction at plan point s: blends the upper-left studio
-// window bias with the live mouse DeskLamp horizontal vector so CNC chamfers
-// and the proud TX-6 button's cast shadow dynamically orbit with the cursor
-// while keeping crisp TX-6 top-left definition even when the lamp is overhead.
-fn liveKeyDir2D(s: vec2f, p: vec3f) -> vec2f {
-  let toLamp = id1.light.xy - s;
-  let dist2D = length(toLamp);
-  let lampDir = toLamp / max(dist2D, 1.0);
-  let steer = clamp(dist2D / 85.0, 0.0, 1.0) * mix(0.45, 1.0, falloffAt(p));
-  let dayKey = normalize(mix(STUDIO_KEY_2D, lampDir, clamp(0.24 + 0.72 * steer, 0.0, 0.94)));
+// Live 2D light vector in [-1..1]^2 from the real active light source (the
+// handheld mouse DeskLamp by day, the StudioRig horizon tube in Nocturne).
+// Ramps smoothly through (0, 0) when the bulb is directly overhead so crossing
+// over ID-1 never snaps 180°, and reaches full sculptural contrast by ~110px
+// lateral offset in all 360° — keeping every bevel highlight, seam bounce, and
+// proud-button cast shadow 100% locked to the same light as DeskShadowPlane.
+fn activeKey2D(s: vec2f) -> vec2f {
+  let dayVec = id1.light.xy - s;
+  let dayLen = length(dayVec);
+  let dayKey = (dayVec / max(dayLen, 1.0)) * smoothstep(0.0, 42.0, dayLen);
+
   let stripMid = (id1.rig.stripA.xyz + id1.rig.stripB.xyz) * 0.5;
   let nightVec = stripMid.xy - s;
-  let nightKey = select(STUDIO_KEY_2D, nightVec / max(length(nightVec), 1.0), length(nightVec) > 1.0);
-  return normalize(mix(dayKey, nightKey, nocturneMix()));
+  let nightLen = length(nightVec);
+  let nightKey = (nightVec / max(nightLen, 1.0)) * smoothstep(0.0, 42.0, nightLen);
+
+  return mix(dayKey, nightKey, nocturneMix());
 }
 
-// Architectural cool-silver studio mirrored by CNC anodized aluminium:
-// directional upper-left ceiling gradient so flat surfaces sweep cool metallic
-// sheen and tilted facets differentiate cleanly without dark all-around rings.
+// Bright architectural silver studio mirrored by clear-anodized CNC aluminium:
+// luminous cool-white ceiling so natural silver reads crisp and bright (~RGB 215)
+// rather than dark gunmetal, with subtle directional softbox sweep.
 fn roomReflection(r: vec3f) -> vec3f {
-  let ceiling = mix(0.56, 0.78, smoothstep(-0.25, 0.85, r.z));
-  let dirTone = mix(0.84, 1.14, smoothstep(-0.65, 0.65, dot(r.xy, STUDIO_KEY_2D)));
-  let softbox = pow(max(dot(r, STUDIO_SOFTBOX), 0.0), 6.0) * 0.18;
+  let ceiling = mix(0.68, 0.88, smoothstep(-0.25, 0.85, r.z));
+  let dirTone = mix(0.92, 1.08, smoothstep(-0.65, 0.65, dot(r.xy, STUDIO_KEY_2D)));
+  let softbox = pow(max(dot(r, STUDIO_SOFTBOX), 0.0), 6.0) * 0.14;
   let energy = ceiling * dirTone + softbox;
   return ALUMINUM_TINT * energy;
 }
@@ -206,11 +201,14 @@ fn toSrgb(c: vec3f) -> vec3f {
   return pow(clamp(c, vec3f(0.0), vec3f(1.0)), vec3f(1.0 / 2.2));
 }
 
-// A surface of the given sRGB colour under the room's light and the lamp's,
-// plus reflected specular light, in linear HDR.
+// Soft-shoulder tone curve: preserves true bright silver midtones linearly up
+// to `knee` (avoiding Reinhard's `x / (1 + x)` midtone gunmetal darkening!)
+// and rolls intense specular highlights smoothly toward 1.0 without clipping.
 fn expose(albedo: vec3f, room: f32, lamp: f32, reflected: vec3f) -> vec3f {
-  let light = (toLinear(albedo) * (ROOM_LIGHT * room + LAMP_LIGHT * lamp) + reflected) * EXPOSURE;
-  let mapped = light * (1.0 + light / (WHITE_POINT * WHITE_POINT)) / (1.0 + light);
+  let x = max((toLinear(albedo) * (ROOM_LIGHT * room + LAMP_LIGHT * lamp) + reflected) * EXPOSURE, vec3f(0.0));
+  let knee = vec3f(0.56);
+  let over = max(x - knee, vec3f(0.0));
+  let mapped = min(x, knee) + (1.0 - knee) * (over / (over + (1.0 - knee) * 1.45));
   return toSrgb(mapped);
 }
 
@@ -301,34 +299,6 @@ fn bakedVisibility(surface: Surface, l: vec3f) -> f32 {
 
 // --- Light sources inside the unit ------------------------------------------
 
-fn ledColor(level: f32) -> vec3f {
-  return mix(LED_COLOR, mix(LED_COLOR, LED_CORE, 0.35), smoothstep(0.6, 1.0, level));
-}
-
-// Whisper-tight physical rim spill onto the metal immediately hugging the
-// flush LED diffuser (<= 3px reach; zero blurry airbrush smudge).
-fn ledSpill(q: vec2f) -> vec3f {
-  let level = id1.led.z;
-  if (level <= 0.001) {
-    return vec3f(0.0);
-  }
-  let rimDist = max(length(q - id1.led.xy) - id1.shape.w, 0.0);
-  let reach = 1.0 - smoothstep(0.0, 3.2, rimDist);
-  return toLinear(ledColor(level)) * level * 0.11 * reach * reach;
-}
-
-// Whisper-tight optical rim glow hugging the 8.5px circular LED perimeter.
-fn ledBloom(q: vec2f) -> vec3f {
-  let level = id1.led.z;
-  if (level <= 0.001) {
-    return vec3f(0.0);
-  }
-  let rimDist = max(length(q - id1.led.xy) - id1.shape.w, 0.0);
-  let halo = exp(-rimDist * rimDist / (2.0 * 0.9 * 0.9));
-  let gain = mix(0.09, 0.16, nocturneMix());
-  return ledColor(level) * level * halo * gain;
-}
-
 // Subtle cool-white OLED pixel spill catching on the 1.4px inner chamfer.
 fn phosphorSpill(q: vec2f) -> vec3f {
   let inScreen = sdRoundRect(q, id1.screen, id1.shape.z);
@@ -341,7 +311,7 @@ fn phosphorSpill(q: vec2f) -> vec3f {
 
 // --- Shading ----------------------------------------------------------------
 
-// Cool-silver anodized CNC aluminium (or dark pocket interior, or 1.4px
+// Bright clear-anodized CNC aluminium (or dark pocket interior, or 1.4px
 // diamond-cut screen chamfer) at plan point q, relit from the Cycles bake.
 fn shadeMetal(
   q: vec2f,
@@ -363,17 +333,16 @@ fn shadeMetal(
   let metal = smoothstep(0.62, 0.78, surface.albedo);
   let polished = smoothstep(0.91, 0.955, surface.albedo);
   let blasted = metal * (1.0 - polished);
-  // 2.2px 45° CNC perimeter bevels, bore chamfers, and paddle hinge rolls.
   let edge = smoothstep(0.03, 0.24, 1.0 - base.z) * smoothstep(0.06, 0.45, base.z);
   // Ultra-fine silky micro-bead satin grain (zero concrete grit or sparkle).
   let cell = floor(q / GRAIN);
   let grainSeen = clamp(GRAIN * 1.4 / max(footprint, 1e-3), 0.0, 1.0);
   let grain = (hash(cell) + hash(cell + 41.7) - 1.0) * grainSeen * blasted;
-  let jitter = (vec2f(hash(cell + 7.1), hash(cell + 19.19)) - 0.5) * 0.018 * grainSeen * blasted * mix(1.0, 0.4, nocturne);
+  let jitter = (vec2f(hash(cell + 7.1), hash(cell + 19.19)) - 0.5) * 0.016 * grainSeen * blasted * mix(1.0, 0.4, nocturne);
   let n = normalize(base + vec3f(jitter, 0.0));
   let albedoIn = vec3f(surface.albedo) * ALUMINUM_TINT;
-  // Responsive bead-blasted satin aluminum body + high metallic Fresnel specular.
-  let diffuseAlbedo = albedoIn * mix(1.0, 0.52, metal) * (1.0 + grain * 0.012);
+  // Clear-anodized satin aluminium keeps bright micro-facet diffuse + high metallic Fresnel.
+  let diffuseAlbedo = albedoIn * mix(1.0, 0.60, metal) * (1.0 + grain * 0.012);
   let baseF0 = mix(mix(0.04, METAL_F0, metal), POLISHED_F0, polished);
   let nv = max(dot(n, v), 0.0);
   let fresnel = fresnelSchlick(nv, baseF0);
@@ -383,35 +352,32 @@ fn shadeMetal(
   let nh = max(dot(n, halfway), 0.0);
   let nl = max(dot(n, l), 0.0);
   let mirrored = reflect(-v, n);
-  // Subtle Cycles path-traced bevel & cavity bounce modulation (never darkens perimeter).
-  let cyclesMod = mix(1.0, surface.studioMod, mix(0.24, 0.45, edge) * metal);
+  let cyclesMod = mix(1.0, surface.studioMod, mix(0.20, 0.40, edge) * metal);
 
   var lampLit = albedoIn;
   if (nocturne < 0.999) {
     let irradiance = bakedIrradiance(surface, l);
     let visible = bakedVisibility(surface, l);
-    // Modulate studio room light by lamp proximity so ID-1 visibly cools into
-    // soft studio shadow when the cursor moves away and blooms alive under the lamp.
-    let roomProximity = mix(0.50, 0.96, falloff);
-    let room = (0.54 + 0.46 * sky) * sky * (1.0 - rShadow.y) * mix(0.64, 1.0, falloff);
-    let diffuse = irradiance * falloff * shadow * 1.18;
-    let envCol = roomReflection(mirrored) * sky * (1.0 - 0.30 * rShadow.y) * cyclesMod * roomProximity;
+    // Gentle room proximity matching DeskLampRoom (~20% dim away from lamp) so
+    // the chassis stays bright natural silver (~RGB 212) everywhere on the desk.
+    let roomProximity = mix(0.78, 1.0, falloff);
+    let room = (0.62 + 0.38 * sky) * sky * (1.0 - rShadow.y) * roomProximity;
+    let diffuse = irradiance * falloff * shadow * 1.12;
+    let envCol = roomReflection(mirrored) * sky * (1.0 - 0.28 * rShadow.y) * cyclesMod * roomProximity;
     // Live directional specular on 45° chamfers, bore rims & 8px paddle hinge rolls.
-    let key2D = liveKeyDir2D(q, p);
+    let key2D = activeKey2D(q);
     let bevelDir = base.xy / max(length(base.xy), 1e-4);
     let bevelFacing = dot(bevelDir, key2D);
     let litFacet = smoothstep(-0.12, 0.82, bevelFacing);
-    let bevelSpec = (pow(max(dot(mirrored, l), 0.0), 2.8) * 0.45 * falloff + 0.34 * litFacet * mix(0.55, 1.0, falloff))
+    let bevelSpec = (pow(max(dot(mirrored, l), 0.0), 2.8) * 0.45 * falloff + 0.36 * litFacet * mix(0.65, 1.0, falloff))
       * edge * metal * shadow * mix(0.55, 1.0, visible) * sky;
-    let chamferGlint = (pow(max(dot(mirrored, l), 0.0), 5.5) * 0.65 * falloff + 0.42 * litFacet * mix(0.6, 1.0, falloff))
+    let chamferGlint = (pow(max(dot(mirrored, l), 0.0), 5.5) * 0.65 * falloff + 0.44 * litFacet * mix(0.65, 1.0, falloff))
       * polished * shadow * sky;
-    let env = envCol * fresnel * mix(0.80, 0.92, polished) * (1.0 + grain * 0.018);
-    // Focused cursor-reactive metallic sheen: normalized power lobes so moving
-    // the mouse across ID-1 glides an unmistakable liquid-silver highlight pool
-    // right under the cursor without clipping or flattening across the billet.
-    let cursorSheen = (pow(nh, 6.5) * 0.14 + pow(nh, 24.0) * 0.24 + pow(nh, 72.0) * 0.14 * polished)
+    let env = envCol * fresnel * mix(0.84, 0.94, polished) * (1.0 + grain * 0.016);
+    // Focused cursor-reactive metallic sheen gliding right under the DeskLamp.
+    let cursorSheen = (pow(nh, 6.5) * 0.14 + pow(nh, 24.0) * 0.26 + pow(nh, 72.0) * 0.16 * polished)
       * fresnel * nl * falloff * shadow * visible;
-    let lampTint = mix(LAMP_COLOR, ALUMINUM_TINT, 0.58);
+    let lampTint = mix(LAMP_COLOR, ALUMINUM_TINT, 0.62);
     let reflected = toLinear(ALUMINUM_TINT) * (bevelSpec + chamferGlint)
       + env
       + toLinear(lampTint) * cursorSheen
@@ -439,15 +405,16 @@ fn shadeMetal(
   return mix(albedoIn, lit, id1.intensity);
 }
 
-// Analytical TX-6 1.55px 45° CNC outer perimeter chamfer: crisp silver-white
-// highlight along light-facing edges (top & left at rest, orbiting live with
-// the mouse lamp), smooth metallic wrap around the 11.5px concentric corners,
-// and a razor-thin ~0.7px cool gunmetal machined cut on the opposite shadow
-// edge (matching TX-6 macro photography with zero all-around dark border).
+// Analytical TX-6 1.55px 45° CNC outer perimeter chamfer: luminous silver-white
+// facet (+28..36 sRGB levels above the faceplate) along top & left studio-lit
+// edges (plus live additive glint wherever the mouse DeskLamp approaches),
+// smooth metallic wrap around the 11.5px concentric corners, and a razor-thin
+// ~0.65px cool gunmetal cut ONLY on the opposite shadow-facing edges.
 struct PerimeterResult {
   surface: Surface,
   emit: vec3f,
   occ: f32,
+  postHighlight: f32,
 }
 
 fn applyOuterChamfer(
@@ -461,39 +428,49 @@ fn applyOuterChamfer(
   res.surface = surfaceIn;
   res.emit = vec3f(0.0);
   res.occ = 1.0;
-  if (dIn >= OUTER_CHAMFER_W + 0.45) {
+  res.postHighlight = 0.0;
+  if (dIn >= OUTER_CHAMFER_W + 0.50) {
     return res;
   }
   let outDir = roundRectOutDir(s, outerRect, id1.shape.y);
   let p = vec3f(s, pHeight);
-  let key2D = liveKeyDir2D(s, p);
   let nocturne = nocturneMix();
   let falloff = falloffAt(p);
 
-  // Crisp 45° machined facet across [0 .. OUTER_CHAMFER_W], easing cleanly into
-  // the dead-flat faceplate with a delicate inner machining crease.
-  let facet = 1.0 - smoothstep(OUTER_CHAMFER_W - 0.22, OUTER_CHAMFER_W + 0.28, dIn);
-  let nxy = outDir * (0.72 * facet);
-  let analyticalN = normalize(vec3f(nxy, sqrt(max(1.0 - dot(nxy, nxy), 0.05))));
-  res.surface.n = normalize(mix(res.surface.n, analyticalN, facet * 0.92));
+  // Exterior top chamfer has 100% open sky visibility (undo baked silhouette PRT dip).
+  let facet = 1.0 - smoothstep(OUTER_CHAMFER_W - 0.20, OUTER_CHAMFER_W + 0.26, dIn);
+  let nxy = outDir * (0.42 * facet);
+  let analyticalN = normalize(vec3f(nxy, sqrt(max(1.0 - dot(nxy, nxy), 0.1))));
+  res.surface.n = normalize(mix(res.surface.n, analyticalN, facet));
+  res.surface.ring1.w = mix(res.surface.ring1.w, max(res.surface.ring1.w, 0.98), facet);
   res.surface.studioMod = mix(res.surface.studioMod, 1.0, facet);
 
-  let facing = dot(outDir, key2D);
-  let litArc = smoothstep(-0.10, 0.80, facing);
-  let shadowArc = smoothstep(-0.04, 0.82, -facing);
+  // 100% live light polarity: follows the mouse DeskLamp by day and the
+  // StudioRig horizon strip in Nocturne across all 360° (overhead -> gentle
+  // uniform halo, lateral -> bright silver-white lit facet + thin gunmetal opposite cut).
+  let key2D = activeKey2D(s);
+  let keyMag = length(key2D);
+  let keyUnit = key2D / max(keyMag, 1e-4);
+  let facing = dot(outDir, keyUnit);
+  let overheadHalo = (1.0 - keyMag) * 0.36;
 
-  // Brilliant white-silver CNC facet gleam on light-facing edges.
-  let litBand = smoothstep(0.06, 0.36, dIn) * (1.0 - smoothstep(OUTER_CHAMFER_W - 0.25, OUTER_CHAMFER_W + 0.18, dIn));
-  let dayGain = mix(0.62, 1.0, falloff);
-  res.emit = toLinear(ALUMINUM_TINT) * (0.34 * litArc * litBand * mix(dayGain, 0.22, nocturne));
+  let litArc = smoothstep(-0.08, 0.76, facing) * keyMag + overheadHalo;
+  let shadowArc = smoothstep(-0.02, 0.80, -facing) * keyMag;
 
-  // Delicate inner crease just inside the lit chamfer + razor-thin ~0.7px cool
-  // gunmetal rim ONLY on the shadow-facing outer cut (never all 4 sides!).
-  let innerCrease = smoothstep(OUTER_CHAMFER_W - 0.35, OUTER_CHAMFER_W, dIn)
-    * (1.0 - smoothstep(OUTER_CHAMFER_W, OUTER_CHAMFER_W + 0.40, dIn));
-  let outerShadowCut = 1.0 - smoothstep(0.28, 0.92, dIn);
-  let bevelShade = 1.0 - 0.10 * shadowArc * facet - 0.38 * shadowArc * outerShadowCut * mix(1.0, 0.55, nocturne) - 0.035 * innerCrease * litArc;
-  res.occ = clamp(bevelShade, 0.46, 1.0);
+  let litBand = smoothstep(0.04, 0.30, dIn) * (1.0 - smoothstep(OUTER_CHAMFER_W - 0.24, OUTER_CHAMFER_W + 0.16, dIn));
+  let dayGain = mix(0.68, 1.0, falloff);
+  let litStrength = litArc * 0.96 * litBand;
+  res.emit = toLinear(ALUMINUM_TINT) * (0.50 * litStrength * mix(dayGain, 0.26, nocturne));
+  res.postHighlight = clamp(litStrength * mix(0.50 * dayGain, 0.16, nocturne), 0.0, 0.66);
+
+  // Delicate inner machining crease + razor-thin ~0.65px cool gunmetal cut on shadow edges only.
+  let innerCrease = smoothstep(OUTER_CHAMFER_W - 0.30, OUTER_CHAMFER_W, dIn)
+    * (1.0 - smoothstep(OUTER_CHAMFER_W, OUTER_CHAMFER_W + 0.38, dIn));
+  let outerShadowCut = 1.0 - smoothstep(0.22, 0.78, dIn);
+  let bevelShade = 1.0 - 0.08 * shadowArc * facet
+    - 0.44 * shadowArc * outerShadowCut * mix(1.0, 0.52, nocturne)
+    - 0.035 * innerCrease * litArc;
+  res.occ = clamp(bevelShade, 0.44, 1.0);
   return res;
 }
 
@@ -581,10 +558,10 @@ fn shadeGlass(q: vec2f, surface: Surface, footprint: f32) -> vec3f {
   var nocturneLit = lampLit;
   if (nocturne > 0.001) {
     let studio = evalNocturneIrradiance(p.xy, p.z, nGlass, v, id1.rig, 0.05, vec3f(0.006), shadow);
-    let nightRim = cyanGlint * 0.34;
+    let nightRim = cyanGlint * 0.20;
     let nightGrid = inOled * cellLine * gridDetail * 0.0022;
     nocturneLit = rigToneMapLinearToSrgb(
-      substrate * 0.55 + ground * 1.15 + studio.specular * (0.045 + 0.22 * meniscusRim) + nightRim + vec3f(0.7, 0.86, 1.0) * nightGrid
+      substrate * 0.55 + ground * 1.15 + studio.specular * (0.04 + 0.10 * meniscusRim) + nightRim + vec3f(0.7, 0.86, 1.0) * nightGrid
     );
   }
 
@@ -592,54 +569,38 @@ fn shadeGlass(q: vec2f, surface: Surface, footprint: f32) -> vec3f {
   return mix(toSrgb(substrate + ground + cyanGlint * 0.45 + glassBand), lit, id1.intensity);
 }
 
-// Flush matte neutral grey LED diffuser off; uniform rich vermilion when blipping/flashing.
-fn shadeLedDiffuser(s: vec2f, surface: Surface, ledDistance: f32) -> vec3f {
-  let radius = id1.shape.w;
-  let level = id1.led.z;
-  let p = vec3f(s, thickness());
-  let v = viewDir(s);
-  let lamp = id1.light.xyz;
+// Live directional cast shadow thrown onto the silver chassis by a proud TX-6
+// circular aluminium button (`+2.5px` proud at rest, retracting as `dip` rises).
+fn evalProudButtonShadow(s: vec2f, center: vec2f, btnR: f32, dip: f32) -> f32 {
+  let proudRest = id1.extra.y;
+  let proudH = max(proudRest - dip, 0.22);
+  let distFromCenter = length(s - center);
+  if (distFromCenter < btnR - 0.35 || distFromCenter >= btnR + 4.8) {
+    return 1.0;
+  }
   let nocturne = nocturneMix();
-  let rShadow = evalReceiverShadowNocturne(p.xy, p.z, lamp, id1.casters, nocturne);
-  let sky = clamp(surface.ring1.w, 0.0, 1.0);
-
-  var offColor = LED_OFF_ALBEDO;
-  if (nocturne < 0.999) {
-    let l = normalize(lamp - p);
-    let diffuse = bakedIrradiance(surface, l) * falloffAt(p) * rShadow.x;
-    let room = (0.58 + 0.42 * sky) * sky * (1.0 - rShadow.y);
-    offColor = expose(LED_OFF_ALBEDO, room, diffuse, vec3f(0.0));
-  }
-  if (nocturne > 0.001) {
-    let albedoLin = rigSrgbToLinear(LED_OFF_ALBEDO);
-    let studio = evalNocturneIrradiance(p.xy, p.z, vec3f(0.0, 0.0, 1.0), v, id1.rig, 0.85, albedoLin, rShadow.x);
-    let darkOff = rigToneMapLinearToSrgb(albedoLin * 0.78 * (studio.ambient * sky * (1.0 - rShadow.y) + studio.directDiffuse));
-    offColor = mix(offColor, darkOff, nocturne);
-  }
-  offColor = mix(LED_OFF_ALBEDO, offColor, id1.intensity);
-
-  // Steady hover (0.52) reads as a calm warm TE vermilion glow; switch wink
-  // (0.06) dips crisply toward grey; switch peak (0.95) and click flash (1.0)
-  // flare brightly with a hot luminous core.
-  let on = smoothstep(0.015, 0.24, level);
-  let radial = clamp(ledDistance / max(radius, 1.0), 0.0, 1.0);
-  let diffuserFalloff = 1.0 - 0.08 * radial * radial * radial;
-  let core = 1.0 - smoothstep(0.0, 0.78, radial);
-  let intensity = mix(0.62, 1.16, smoothstep(0.20, 1.0, level));
-  let hotCore = mix(0.28, 0.85, smoothstep(0.52, 0.96, level));
-  let litDisc = mix(LED_COLOR, LED_CORE, core * hotCore)
-    * diffuserFalloff
-    * intensity;
-  return mix(offColor, clamp(litDisc, vec3f(0.0), vec3f(1.0)), on);
+  let key2D = activeKey2D(center);
+  let keyMag = length(key2D);
+  let keyUnit = key2D / max(keyMag, 1e-4);
+  let shadowShift = -key2D * (proudH * mix(1.05, 1.32, nocturne));
+  let dShadow = length(s - (center + shadowShift)) - btnR;
+  let radDir = (s - center) / max(distFromCenter, 1e-4);
+  let shadowSide = smoothstep(-0.12, 0.62, dot(radDir, -keyUnit)) * keyMag;
+  let castShadow = (1.0 - smoothstep(-0.22, 2.10, dShadow))
+    * shadowSide
+    * clamp(proudH / max(proudRest, 0.1), 0.0, 1.0);
+  return 1.0 - mix(0.46, 0.60, nocturne) * castShadow;
 }
 
-// Analytical CNC circular bore + chamfer for the copy and TX-6 mail holes,
-// replacing the Cartesian heightfield rim so Nocturne has zero staircase pixels.
+// Analytical CNC circular bore + chamfer for both stacked 30px TX-6 holes,
+// with directional seam illumination (`litSeamFloor`) so a proud button's
+// light-facing clearance gleams bright silver instead of forming a 360° black ring.
 fn applyBore(
   s: vec2f,
   center: vec2f,
   holeR: f32,
   chamferW: f32,
+  litSeamFloor: f32,
   footprint: f32,
   surfaceIn: Surface,
 ) -> Surface {
@@ -658,67 +619,155 @@ fn applyBore(
   let analyticalN = normalize(vec3f(nxy, sqrt(max(1.0 - dot(nxy, nxy), 0.01))));
   let inMetal = smoothstep(holeR - aa, holeR + aa, r);
   let blend = 1.0 - smoothstep(holeR + chamferW, outerR, r);
+  let key2D = activeKey2D(center);
+  let keyMag = length(key2D);
+  let keyUnit = key2D / max(keyMag, 1e-4);
+  let seamLight = clamp(
+    smoothstep(-0.18, 0.68, dot(radDir, keyUnit)) * keyMag + (1.0 - keyMag) * 0.48,
+    0.0,
+    1.0,
+  );
+  let seamFloor = mix(0.06, litSeamFloor, seamLight);
   surface.n = normalize(mix(surface.n, analyticalN, blend));
-  surface.albedo = mix(surface.albedo, mix(0.09, 0.85, inMetal), blend);
+  surface.albedo = mix(surface.albedo, mix(seamFloor, 0.87, inMetal), blend);
+  let openSeam = mix(0.35, 0.98, seamLight);
+  let seamMask = blend * (1.0 - inMetal);
+  surface.ring0 = mix(surface.ring0, vec4f(openSeam * 0.85), seamMask * seamLight);
+  surface.ring1 = mix(surface.ring1, vec4f(openSeam * 0.85, openSeam * 0.85, openSeam, openSeam), seamMask * seamLight);
   surface.studioMod = mix(surface.studioMod, 1.0, blend);
   return surface;
 }
 
-// The chassis at plan point s: cool CNC silver with analytical TX-6 perimeter
-// chamfer, directional proud-button cast shadow outside the 42px mail bore,
-// 2.5D curved obsidian display glass, and flush matte telemetry LED diffuser.
-fn shadeChassis(s: vec2f, surfaceIn: Surface, footprint: f32) -> vec3f {
-  var surface = applyBore(s, id1.copy.xy, id1.copy.z + 0.65, 0.55, footprint, surfaceIn);
-  surface = applyBore(s, id1.mail.xy, id1.mail.z, 0.50, footprint, surface);
+// Analytical 1.4px 45° diamond-cut display window chamfer so the screen boundary
+// has zero baked heightfield speckles in Nocturne or DeskLamp modes.
+fn applyScreenChamfer(s: vec2f, footprint: f32, surfaceIn: Surface) -> Surface {
+  let chamferW = 1.4;
+  let dScreen = -sdRoundRect(s, id1.screen, id1.shape.z);
+  if (dScreen <= -0.5 || dScreen >= chamferW + 0.6) {
+    return surfaceIn;
+  }
+  var surface = surfaceIn;
+  let aa = max(footprint * 0.65, 0.25);
+  let inCut = smoothstep(-aa, aa, dScreen) * (1.0 - smoothstep(chamferW - aa, chamferW + aa, dScreen));
+  let inDir = -roundRectOutDir(s, id1.screen, id1.shape.z);
+  let nxy = inDir * 0.68;
+  let analyticalN = normalize(vec3f(nxy, sqrt(max(1.0 - dot(nxy, nxy), 0.05))));
+  surface.n = normalize(mix(surface.n, analyticalN, inCut));
+  surface.albedo = mix(surface.albedo, 0.96, inCut);
+  surface.ring1.w = mix(surface.ring1.w, 0.94, inCut);
+  surface.studioMod = mix(surface.studioMod, 1.0, inCut);
+  return surface;
+}
 
-  // Outside the 3-paddle corner pocket, apply the analytical 1.55px TX-6 outer chamfer.
+// The chassis at plan point s: bright clear-anodized CNC silver with analytical
+// TX-6 perimeter chamfer, directional cast shadows from both stacked proud TX-6
+// circular buttons, and 2.5D curved obsidian display glass.
+fn shadeChassis(s: vec2f, surfaceIn: Surface, footprint: f32) -> vec3f {
+  var surface = applyBore(s, id1.copy.xy, id1.copy.z, 0.45, 0.82, footprint, surfaceIn);
+  surface = applyBore(s, id1.mail.xy, id1.mail.z, 0.45, 0.82, footprint, surface);
+  surface = applyScreenChamfer(s, footprint, surface);
+
   let inPocket = s.x >= id1.paddles.x - 2.6 && s.y >= id1.paddles.y - 2.2;
   var perimEmit = vec3f(0.0);
+  var perimHighlight = 0.0;
   var localOcc = 1.0;
   if (!inPocket) {
     let perim = applyOuterChamfer(s, thickness(), surface);
     surface = perim.surface;
     perimEmit = perim.emit;
+    perimHighlight = perim.postHighlight;
     localOcc *= perim.occ;
   }
 
-  // Live directional cast shadow thrown onto the silver chassis by the +2.6px
-  // proud TX-6 aluminium mail button (orbits opposite the mouse lamp and
-  // physically retracts into the bore as the button is pressed down).
-  let proudH = max(MAIL_PROUD_REST - id1.drops.w, 0.25);
-  let key2D = liveKeyDir2D(s, vec3f(s, thickness()));
-  let nocturne = nocturneMix();
-  let shadowShift = -key2D * (proudH * mix(0.88, 1.32, nocturne));
-  let distFromShiftedBtn = length(s - (id1.mail.xy + shadowShift)) - id1.mail.w;
-  let distFromMailCenter = length(s - id1.mail.xy);
-  if (distFromMailCenter >= id1.mail.w - 0.3 && distFromShiftedBtn < 2.4) {
-    let proudShadow = (1.0 - smoothstep(-0.35, 1.95, distFromShiftedBtn))
-      * clamp(proudH / MAIL_PROUD_REST, 0.0, 1.0);
-    localOcc *= 1.0 - mix(0.50, 0.62, nocturne) * proudShadow;
+  // Both stacked proud TX-6 circular buttons (Copy top, Mail bottom) throw live
+  // directional crescent shadows onto the silver faceplate.
+  localOcc *= evalProudButtonShadow(s, id1.copy.xy, id1.copy.w, id1.extra.x);
+  localOcc *= evalProudButtonShadow(s, id1.mail.xy, id1.mail.w, id1.drops.w);
+
+  let emit = phosphorSpill(s) + perimEmit;
+  var color = shadeMetal(s, surface, emit, footprint, 0.0, localOcc);
+  if (perimHighlight > 0.0) {
+    color = mix(color, vec3f(0.985, 0.992, 1.0), perimHighlight);
   }
 
-  let emit = ledSpill(s) + phosphorSpill(s) + perimEmit;
-  var color = shadeMetal(s, surface, emit, footprint, 0.0, localOcc);
-  let inScreen = sdRoundRect(s, id1.screen, id1.shape.z);
-  if (inScreen < 0.0) {
-    let glass = 1.0 - smoothstep(0.055, 0.072, surface.albedo);
-    if (glass > 0.0) {
-      color = mix(color, shadeGlass(s, surface, footprint), glass);
-    }
-  }
-  let radius = id1.shape.w;
-  let ledDistance = length(s - id1.led.xy);
-  let aa = max(footprint * 0.6, 0.35);
-  let disc = 1.0 - smoothstep(radius - aa, radius + aa * 0.4, ledDistance);
-  if (disc > 0.0) {
-    color = mix(color, shadeLedDiffuser(s, surface, ledDistance), disc);
+  let glassRect = vec4f(
+    id1.screen.x + 1.4,
+    id1.screen.y + 1.4,
+    id1.screen.z - 2.8,
+    id1.screen.w - 2.8,
+  );
+  let dGlass = sdRoundRect(s, glassRect, max(id1.shape.z - 1.4, 1.5));
+  let glass = 1.0 - smoothstep(-footprint * 0.65, footprint * 0.35, dGlass);
+  if (glass > 0.0) {
+    color = mix(color, shadeGlass(s, surface, footprint), glass);
   }
   return color;
 }
 
-// Identifies which mover occupies plan point s (`-1` for the 22px concave
-// copy button, `3` for the proud TX-6 circular CNC aluminium mail button,
-// `0..2` for the three bottom-flush hinged paddles).
+// Shared shader for both stacked proud TX-6 circular CNC aluminium buttons
+// (Copy on top, Mail below): +2.5px proud cap with a razor-crisp 1.3px 45°
+// diamond-turned perimeter chamfer.
+fn shadeProudTx6Button(
+  s: vec2f,
+  q: vec2f,
+  center: vec2f,
+  btnR: f32,
+  dip: f32,
+  surfaceIn: Surface,
+  footprint: f32,
+) -> vec3f {
+  var surface = surfaceIn;
+  let bevelW = id1.extra.z;
+  let proudRest = id1.extra.y;
+  let dVec = s - center;
+  let rPx = length(dVec);
+  let radDir = dVec / max(rPx, 1e-4);
+  let dEdge = max(btnR - rPx, 0.0);
+  let zOffset = max(proudRest - dip, 0.22);
+
+  let bevelFacet = 1.0 - smoothstep(bevelW - 0.18, bevelW + 0.22, dEdge);
+  let nxy = radDir * (0.44 * bevelFacet);
+  surface.n = normalize(vec3f(nxy, sqrt(max(1.0 - dot(nxy, nxy), 0.1))));
+  surface.albedo = mix(0.875, 0.94, bevelFacet * 0.55);
+  surface.ring1.w = 0.99;
+  surface.studioMod = 1.0;
+
+  let nocturne = nocturneMix();
+  let p = vec3f(s, thickness() + zOffset);
+  let falloff = falloffAt(p);
+  let key2D = activeKey2D(center);
+  let keyMag = length(key2D);
+  let keyUnit = key2D / max(keyMag, 1e-4);
+  let facing = dot(radDir, keyUnit);
+  let overheadHalo = (1.0 - keyMag) * 0.36;
+
+  let litArc = smoothstep(-0.10, 0.78, facing) * keyMag + overheadHalo;
+  let shadowArc = smoothstep(-0.04, 0.78, -facing) * keyMag;
+
+  let bevelBand = smoothstep(0.03, 0.24, dEdge) * (1.0 - smoothstep(bevelW - 0.20, bevelW + 0.15, dEdge));
+  let innerCrease = smoothstep(bevelW - 0.26, bevelW, dEdge)
+    * (1.0 - smoothstep(bevelW, bevelW + 0.34, dEdge));
+  let outerRimCut = 1.0 - smoothstep(0.16, 0.64, dEdge);
+  let dayGain = mix(0.76, 1.0, falloff);
+  let litStrength = litArc * 1.04 * bevelBand;
+  let bevelEmit = toLinear(ALUMINUM_TINT) * (0.56 * litStrength * mix(dayGain, 0.28, nocturne));
+
+  let flatSweep = 1.0 + 0.030 * dot(radDir, key2D) * (1.0 - bevelFacet);
+  let pressOcc = 1.0 - 0.04 * (dip / 2.1);
+  let localOcc = clamp(
+    (flatSweep - 0.12 * shadowArc * bevelBand - 0.26 * shadowArc * outerRimCut * mix(1.0, 0.52, nocturne) - 0.035 * innerCrease * litArc) * pressOcc,
+    0.52,
+    1.05,
+  );
+  var btnCol = shadeMetal(q, surface, bevelEmit, footprint, zOffset, localOcc);
+  let postGleam = clamp(litStrength * mix(0.58 * dayGain, 0.18, nocturne), 0.0, 0.74);
+  btnCol = mix(btnCol, vec3f(0.988, 0.994, 1.0), postGleam);
+  return btnCol;
+}
+
+// Identifies which mover occupies plan point s (`-1` for the top proud TX-6
+// copy button, `3` for the bottom proud TX-6 mail button, `0..2` for the three
+// bottom-flush hinged paddles).
 struct MoverSample {
   q: vec2f,
   index: i32,
@@ -726,10 +775,10 @@ struct MoverSample {
 }
 
 fn moverSample(s: vec2f) -> MoverSample {
-  if (length(s - id1.copy.xy) < id1.copy.z + 2.0) {
-    return MoverSample(s, -1, id1.copy.w);
+  if (length(s - id1.copy.xy) < id1.copy.z + 1.5) {
+    return MoverSample(s, -1, id1.extra.x);
   }
-  if (length(s - id1.mail.xy) < id1.mail.w + 2.0) {
+  if (length(s - id1.mail.xy) < id1.mail.z + 1.5) {
     return MoverSample(s, 3, id1.drops.w);
   }
   let local = s.x - id1.paddles.x;
@@ -743,89 +792,19 @@ fn shadeMover(s: vec2f, mover: MoverSample, surfaceIn: Surface, footprint: f32) 
   var localOcc = 1.0;
 
   if (mover.index < 0) {
-    // 22px concave copy button: 100% analytical spherical dish + smooth 0.4px
-    // outer bevel taper masked inside btnR so Nocturne has zero jagged rim pixels.
-    let btnR = max(id1.copy.z, 1.0);
-    let rel = (s - id1.copy.xy) / btnR;
-    let r = length(rel);
-    let rPx = r * btnR;
-    let radDir = rel / max(r, 1e-4);
-    let dishMask = 1.0 - smoothstep(btnR - 0.9, btnR - 0.4, rPx);
-    let rimTaper = smoothstep(btnR - 0.55, btnR - 0.15, rPx);
-    let nxy = -radDir * (0.38 * r * dishMask) + radDir * (0.34 * rimTaper);
-    surface.n = normalize(vec3f(nxy, sqrt(max(1.0 - dot(nxy, nxy), 0.01))));
-    surface.albedo = 0.85;
-    surface.studioMod = mix(surface.studioMod, 1.0, smoothstep(btnR - 1.2, btnR - 0.3, rPx));
-    if (mover.drop > 0.0) {
-      zOffset = -mover.drop;
-      let rimProx = smoothstep(0.55, 1.0, r);
-      localOcc = 1.0 - (0.06 + 0.12 * rimProx) * (mover.drop / 1.8);
-    }
-    let nocturne = nocturneMix();
-    let p = vec3f(s, max(thickness() + zOffset, 0.0));
-    let lampDir = normalize(id1.light.xyz - p);
-    let stripDir = normalize((id1.rig.stripA.xyz + id1.rig.stripB.xyz) * 0.5 - p);
-    let keyDir = normalize(mix(lampDir, stripDir, nocturne));
-    let rimRing = smoothstep(0.72, 0.84, r) * (1.0 - smoothstep(0.88, 0.95, r));
-    let rimFacing = smoothstep(-0.2, 0.85, dot(-radDir, keyDir.xy));
-    let rimCatch = toLinear(ALUMINUM_TINT)
-      * (0.16 * rimRing * rimFacing * localOcc * mix(falloffAt(p), 0.15, nocturne));
-    return shadeMetal(mover.q, surface, ledSpill(s) * 0.6 + rimCatch, footprint, zOffset, localOcc);
+    return shadeProudTx6Button(s, mover.q, id1.copy.xy, id1.copy.w, mover.drop, surface, footprint);
   }
 
   if (mover.index == 3) {
-    // Proud TX-6 circular CNC aluminium mail button (+2.6px proud above the
-    // faceplate): 100% cool-silver bead-blasted metal with a razor-crisp 1.4px
-    // 45° diamond-turned perimeter chamfer that gleams pure silver-white on
-    // the light-facing arc and shades into sculpted gunmetal opposite.
-    let btnR = max(id1.mail.w, 1.0);
-    let dVec = s - id1.mail.xy;
-    let rPx = length(dVec);
-    let radDir = dVec / max(rPx, 1e-4);
-    let dEdge = max(btnR - rPx, 0.0);
-    let proudH = max(MAIL_PROUD_REST - mover.drop, 0.25);
-    zOffset = proudH;
-
-    // Analytical 1.4px 45° CNC perimeter chamfer around the flat silver top face.
-    let bevelFacet = 1.0 - smoothstep(MAIL_BEVEL_W - 0.20, MAIL_BEVEL_W + 0.22, dEdge);
-    let nxy = radDir * (0.76 * bevelFacet);
-    surface.n = normalize(vec3f(nxy, sqrt(max(1.0 - dot(nxy, nxy), 0.05))));
-    surface.albedo = mix(0.855, 0.93, bevelFacet * 0.55);
-    surface.studioMod = 1.0;
-
-    let nocturne = nocturneMix();
-    let p = vec3f(s, thickness() + zOffset);
-    let key2D = liveKeyDir2D(s, p);
-    let facing = dot(radDir, key2D);
-    let litArc = smoothstep(-0.12, 0.82, facing);
-    let shadowArc = smoothstep(-0.05, 0.80, -facing);
-
-    // Brilliant pure-white silver crescent along the light-facing 1.4px bevel
-    // + delicate inner machining crease + crisp sculpted gunmetal shadow bevel.
-    let bevelBand = smoothstep(0.05, 0.30, dEdge) * (1.0 - smoothstep(MAIL_BEVEL_W - 0.22, MAIL_BEVEL_W + 0.16, dEdge));
-    let innerCrease = smoothstep(MAIL_BEVEL_W - 0.32, MAIL_BEVEL_W, dEdge)
-      * (1.0 - smoothstep(MAIL_BEVEL_W, MAIL_BEVEL_W + 0.38, dEdge));
-    let outerRimCut = 1.0 - smoothstep(0.22, 0.72, dEdge);
-    let dayGain = mix(0.66, 1.0, falloffAt(p));
-    let bevelEmit = toLinear(ALUMINUM_TINT) * (0.44 * litArc * bevelBand * mix(dayGain, 0.26, nocturne));
-
-    // Subtle directional metallic sheen across the flat bead-blasted plateau + bevel shade.
-    let flatSweep = 1.0 + 0.035 * (-facing) * (1.0 - bevelFacet);
-    let pressOcc = 1.0 - 0.04 * (mover.drop / 2.2);
-    localOcc = clamp(
-      (flatSweep - 0.14 * shadowArc * bevelBand - 0.26 * shadowArc * outerRimCut * mix(1.0, 0.55, nocturne) - 0.045 * innerCrease) * pressOcc,
-      0.52,
-      1.04,
-    );
-    return shadeMetal(mover.q, surface, bevelEmit, footprint, zOffset, localOcc);
+    return shadeProudTx6Button(s, mover.q, id1.mail.xy, id1.mail.w, mover.drop, surface, footprint);
   }
 
   // Apply the matching 1.55px outer perimeter chamfer where the 3 paddles
   // meet the chassis's right (x -> W) and bottom (y -> H) edges.
-  var paddleEmit = vec3f(0.0);
   let perimPaddle = applyOuterChamfer(s, max(thickness() - mover.drop, 0.0), surface);
   surface = perimPaddle.surface;
-  paddleEmit = perimPaddle.emit;
+  let paddleEmit = perimPaddle.emit;
+  let paddleHighlight = perimPaddle.postHighlight;
   localOcc *= perimPaddle.occ;
 
   if (mover.drop > 0.0) {
@@ -859,7 +838,11 @@ fn shadeMover(s: vec2f, mover: MoverSample, surfaceIn: Surface, footprint: f32) 
     let recessAO = (mover.drop / 2.4) * (0.045 * t);
     localOcc *= clamp(1.0 - 0.22 * (leftAO + rightAO) - hingeAO - recessAO, 0.65, 1.0);
   }
-  return shadeMetal(mover.q, surface, paddleEmit, footprint, zOffset, localOcc);
+  var paddleCol = shadeMetal(mover.q, surface, paddleEmit, footprint, zOffset, localOcc);
+  if (paddleHighlight > 0.0) {
+    paddleCol = mix(paddleCol, vec3f(0.965, 0.978, 0.995), paddleHighlight);
+  }
+  return paddleCol;
 }
 
 // The lamp as shadows see it from p: no further off than casts a shadow 1.6
@@ -902,7 +885,7 @@ fn shadeDesk(s: vec2f) -> vec4f {
   let nocturne = nocturneMix();
   var alpha = 0.0;
   let rect = chassisFootprint();
-  if (id1.led.w > 0.5) {
+  if (id1.shape.w > 0.5) {
     let p = vec3f(s, 0.0);
     let hidden = 1.0 - visiblePast(p, shadowLamp(p), rect, id1.shape.y, 0.0, thickness());
     let strength = mix((0.08 + 0.16 * falloffAt(p)) * 0.6, clamp(0.3 + 0.42 * falloffAt(p), 0.0, 0.84), nocturne);
@@ -932,7 +915,7 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   let mover = moverSample(s);
   var moving = sampleLayer(mover.q, 1, lod);
   if (mover.index < 0) {
-    let btnR = id1.copy.z - 0.08;
+    let btnR = id1.copy.w - 0.04;
     moving.coverage = 1.0 - smoothstep(
       btnR - footprint * 0.85,
       btnR + footprint * 0.15,
@@ -957,8 +940,5 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     let a = moving.coverage;
     out = vec4f(shadeMover(s, mover, moving, footprint) * a, a) + out * (1.0 - a);
   }
-  // Tight optical rim glow around the flush telemetry LED diffuser, clamped to the unit.
-  let bloom = ledBloom(s) * id1.intensity * out.a;
-  out = vec4f(min(out.rgb + bloom, vec3f(out.a)), out.a);
   return out;
 }

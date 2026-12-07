@@ -1,18 +1,29 @@
 /**
- * ID-1, the desk's comms unit: a machined bead-blasted cool-silver aluminium
+ * ID-9, the desk's comms unit: a machined bead-blasted bright-silver aluminium
  * slab in 90° plan view built on a strict 11px modular Swiss grid with a
- * recessed 2.5D curved-glass OLED display, a flush matte LED telemetry
- * indicator, a 22px concave copy button, a proud TX-6 circular CNC aluminium
- * mail button, and three bottom-flush TP-7 hinged paddles (LinkedIn, Twitter,
- * GitHub).
+ * recessed 2.5D curved-glass OLED display, a Univers TE40 Light `ID–9` mark,
+ * a vertical TX-6 column of two proud circular CNC aluminium buttons (Copy on
+ * top, Mail below), and three bottom-flush TP-7 hinged paddles (LinkedIn,
+ * Twitter, GitHub).
  * The DOM card, its lit WebGPU twin, the Blender bake and the scenes share
  * these numbers. Units are the card's untransformed CSS px.
  */
 
 /** Strict modular Swiss grid unit for every bezel wall and inter-zone gap. */
 export const ID1_WALL = 11;
-/** The chassis's plan footprint, as the DOM card lays it out. */
-export const ID1_SIZE = { height: 86, width: 394 } as const;
+/** Vertical gap between the two stacked TX-6 circular bores. */
+export const ID1_BUTTON_GAP = 6;
+
+const TX6_HOLE_RADIUS = 15;
+const TX6_BUTTON_RADIUS = 14.55;
+const TX6_PROUD = 2.5;
+const TX6_BEVEL = 1.3;
+
+/** The chassis's plan footprint, as the DOM card lays it out: 11 + 30 + 6 + 30 + 11 = 88. */
+export const ID1_SIZE = {
+  height: ID1_WALL * 2 + TX6_HOLE_RADIUS * 4 + ID1_BUTTON_GAP,
+  width: 382,
+} as const;
 /**
  * Physical 3D elevation above the z = 0 desk for shadows and lighting
  * vectors; never added to the 2D plan height.
@@ -39,60 +50,50 @@ export const ID1_SCREEN = {
   y: ID1_WALL,
 } as const;
 
-/** The row below the display: the ID-1 mark, the LED and the copy button. */
-const ROW_CENTER = (ID1_SCREEN.y + ID1_SCREEN.height + ID1_SIZE.height) / 2;
-
-/** Optical inset of the ID-1 wordmark, aligned with the inner OLED die edge. */
-export const ID1_WORDMARK_X = ID1_WALL + 5;
-
-/** The 22px round concave copy button, right-aligned with the display's right edge. */
-const COPY_SIZE = ID1_WALL * 2;
-export const ID1_COPY = {
-  /** Radius of the machined hole: a 0.65px hairline gap round the button. */
-  holeRadius: COPY_SIZE / 2 + 0.65,
-  /** Diameter of the button's concave face. */
-  size: COPY_SIZE,
-  x: ID1_SCREEN.x + ID1_SCREEN.width - COPY_SIZE,
-  y: ROW_CENTER - COPY_SIZE / 2,
-} as const;
-
-/** The flush, ringless matte LED diffuser disc left of the copy button. */
-export const ID1_LED = {
-  size: 8.5,
-  x: ID1_COPY.x - 12,
-  y: ROW_CENTER,
-} as const;
-
 /**
- * Middle column: proud TX-6 circular tactile mail button in matching cool-silver
- * bead-blasted CNC aluminium, standing 2.6px proud out of a precision 42px
- * circular bore (0.45px hairline clearance, 1.4px 45° machined button bevel)
- * 11px right of the left column and 22px (2 x WALL) from top and bottom edges.
+ * Middle column: two stacked proud TX-6 circular CNC aluminium buttons
+ * (Copy on top aligned with the display's top edge, Mail below aligned with
+ * the bottom bezel wall), 11px right of the display and 11px left of the paddles.
  */
-const MAIL_HOLE_RADIUS = 21;
-const MAIL_BUTTON_RADIUS = 20.55;
-const MAIL_PROUD = 2.6;
-const MAIL_CX = ID1_SCREEN.x + ID1_SCREEN.width + ID1_WALL + MAIL_HOLE_RADIUS;
-const MAIL_CY = ID1_SIZE.height / 2;
-export const ID1_MAIL = {
-  bevel: 1.4,
-  cx: MAIL_CX,
-  cy: MAIL_CY,
-  holeRadius: MAIL_HOLE_RADIUS,
-  proud: MAIL_PROUD,
-  radius: MAIL_BUTTON_RADIUS,
-  size: MAIL_BUTTON_RADIUS * 2,
-  x: MAIL_CX - MAIL_BUTTON_RADIUS,
-  y: MAIL_CY - MAIL_BUTTON_RADIUS,
+const TX6_COL_CX = ID1_SCREEN.x + ID1_SCREEN.width + ID1_WALL + TX6_HOLE_RADIUS;
+const COPY_CY = ID1_WALL + TX6_HOLE_RADIUS;
+const MAIL_CY = ID1_SIZE.height - ID1_WALL - TX6_HOLE_RADIUS;
+
+export const ID1_COPY = {
+  bevel: TX6_BEVEL,
+  cx: TX6_COL_CX,
+  cy: COPY_CY,
+  holeRadius: TX6_HOLE_RADIUS,
+  proud: TX6_PROUD,
+  radius: TX6_BUTTON_RADIUS,
+  size: TX6_BUTTON_RADIUS * 2,
+  x: TX6_COL_CX - TX6_BUTTON_RADIUS,
+  y: COPY_CY - TX6_BUTTON_RADIUS,
 } as const;
 
-/** The three TP-7 paddles' pocket, 11px right of the mail bore. */
+export const ID1_MAIL = {
+  bevel: TX6_BEVEL,
+  cx: TX6_COL_CX,
+  cy: MAIL_CY,
+  holeRadius: TX6_HOLE_RADIUS,
+  proud: TX6_PROUD,
+  radius: TX6_BUTTON_RADIUS,
+  size: TX6_BUTTON_RADIUS * 2,
+  x: TX6_COL_CX - TX6_BUTTON_RADIUS,
+  y: MAIL_CY - TX6_BUTTON_RADIUS,
+} as const;
+
+/** Optical placement of the ID–9 wordmark: aligned with inner OLED die & bottom button axis. */
+export const ID1_WORDMARK_X = ID1_WALL + 4;
+export const ID1_WORDMARK_Y = MAIL_CY;
+
+/** The three TP-7 paddles' pocket, 11px right of the stacked TX-6 button column. */
 const PADDLE_SLIT = 1;
 const PADDLE_COUNT = 3;
 const PADDLE_WIDTH = 39;
 const POCKET_LEFT_GAP = 2;
 const POCKET_TOP_GAP = 1.6;
-const POCKET_X = MAIL_CX + MAIL_HOLE_RADIUS + ID1_WALL;
+const POCKET_X = TX6_COL_CX + TX6_HOLE_RADIUS + ID1_WALL;
 
 /**
  * The paddle pocket: recessed dark U-channel cut from the chassis's
@@ -156,10 +157,10 @@ export const ID1_BAKE_FRAME = {
  * button's dip, in px.
  */
 export const ID1_TRAVEL = {
-  copyHover: 0.7,
-  copyPressed: 1.8,
+  copyHover: 0.85,
+  copyPressed: 2.1,
   mailHover: 0.85,
-  mailPressed: 2.2,
+  mailPressed: 2.1,
   paddleHover: 1,
   paddlePressed: 2.4,
 } as const;
@@ -227,66 +228,4 @@ export const easeToward = (
 ) => {
   const next = value + (target - value) * (1 - Math.exp(-elapsed * rate));
   return Math.abs(next - target) < 1e-4 ? target : next;
-};
-
-/**
- * Hardware telemetry LED:
- * - Off (`0`) when idle;
- * - Steady warm glow (`ID1_LED_ARMED = 0.52`) while hovering/focusing any control;
- * - Switching to any control (`null -> A` or `A -> B`) fires a crisp switch wink
- *   (dipping to `0.06` for `38ms`, spiking to `0.95` by `90ms`, then decaying
- *   exponentially over `110ms` back to exact `ID1_LED_ARMED` or `0`);
- * - Click / press / copy flashes immediately to `1.0` (`tau = 240ms`) and
- *   settles cleanly back to exact baseline so the WebGPU loop can sleep.
- */
-export const ID1_LED_ARMED = 0.52;
-export const ID1_LED_DIP_LEVEL = 0.06;
-export const ID1_LED_DIP_MS = 38;
-export const ID1_LED_RISE_MS = 90;
-export const ID1_LED_BLIP_PEAK = 0.95;
-export const ID1_LED_BLIP_MS = 110;
-export const ID1_LED_FLASH_PEAK = 1;
-export const ID1_LED_FLASH_MS = 240;
-/** Time after which a blip/flash has guaranteed settled onto baseline. */
-export const ID1_LED_BLIP_SETTLE_MS = 750;
-export const ID1_LED_FLASH_SETTLE_MS = 1450;
-
-const LED_SETTLE_EPSILON = 5e-3;
-
-export const getLedLevel = (
-  armed: boolean,
-  sinceBlipMs: number | null,
-  sinceFlashMs: number | null
-): number => {
-  const baseline = armed ? ID1_LED_ARMED : 0;
-  let level = baseline;
-
-  if (sinceBlipMs !== null && sinceBlipMs >= 0) {
-    if (sinceBlipMs < ID1_LED_DIP_MS) {
-      level = ID1_LED_DIP_LEVEL;
-    } else if (sinceBlipMs < ID1_LED_RISE_MS) {
-      const t =
-        (sinceBlipMs - ID1_LED_DIP_MS) / (ID1_LED_RISE_MS - ID1_LED_DIP_MS);
-      const eased = 1 - (1 - t) * (1 - t);
-      level =
-        ID1_LED_DIP_LEVEL + (ID1_LED_BLIP_PEAK - ID1_LED_DIP_LEVEL) * eased;
-    } else {
-      const decay =
-        (ID1_LED_BLIP_PEAK - baseline) *
-        Math.exp(-(sinceBlipMs - ID1_LED_RISE_MS) / ID1_LED_BLIP_MS);
-      level = decay < LED_SETTLE_EPSILON ? baseline : baseline + decay;
-    }
-  }
-
-  if (sinceFlashMs !== null && sinceFlashMs >= 0) {
-    const decay =
-      (ID1_LED_FLASH_PEAK - baseline) *
-      Math.exp(-sinceFlashMs / ID1_LED_FLASH_MS);
-    const flash = decay < LED_SETTLE_EPSILON ? baseline : baseline + decay;
-    if (flash > baseline) {
-      level = Math.max(level, flash);
-    }
-  }
-
-  return level;
 };

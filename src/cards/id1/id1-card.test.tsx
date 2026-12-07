@@ -136,43 +136,20 @@ describe("Id1Card", () => {
     }
   });
 
-  it("draws the Univers TE40 Light ID–1 wordmark SVG, winks and flashes on switch, and holds steady glow while hovered", async () => {
+  it("draws the Univers TE40 Light ID–9 wordmark SVG, omits the LED, and stacks Copy above Mail", () => {
     render(<Id1Card content={CONTENT} />);
     const wordmark = document.querySelector("[data-id1-part='wordmark']");
     expect(wordmark?.textContent).toBe("");
     const svg = wordmark?.querySelector("svg");
     expect(svg?.getAttribute("aria-hidden")).toBe("true");
-    expect(svg?.getAttribute("viewBox")).toBe("0 0 22.02 10");
+    expect(svg?.getAttribute("viewBox")).toBe("0 0 24.36 10");
+    expect(document.querySelector("[data-id1-part='led']")).toBeNull();
 
-    const led = document.querySelector("[data-id1-part='led']");
-    const halo = document.querySelector<HTMLElement>("[data-id1-led-halo]");
-    expect(led?.getAttribute("data-id1-led")).toBe("off");
-    expect(halo?.style.width).toBe("13px");
-    expect(halo?.style.opacity).toBe("0");
-
-    const github = screen.getByRole("link", { name: "GitHub" });
-    const twitter = screen.getByRole("link", { name: "Twitter" });
-
-    fireEvent.pointerEnter(github);
-    expect(led?.getAttribute("data-id1-led")).toBe("dip");
-
-    await waitFor(
-      () => expect(led?.getAttribute("data-id1-led")).toBe("steady"),
-      { timeout: 600 }
+    const copy = document.querySelector<HTMLElement>("[data-id1-part='copy']");
+    const mail = document.querySelector<HTMLElement>("[data-id1-part='mail']");
+    expect(copy?.style.left).toBe(mail?.style.left);
+    expect(Number.parseFloat(copy?.style.top ?? "0")).toBeLessThan(
+      Number.parseFloat(mail?.style.top ?? "0")
     );
-    expect(halo?.style.opacity).toBe("0.2");
-
-    // Switching directly to another button fires a fresh wink + flash, then settles back to steady.
-    fireEvent.pointerEnter(twitter);
-    expect(led?.getAttribute("data-id1-led")).toBe("dip");
-    await waitFor(
-      () => expect(led?.getAttribute("data-id1-led")).toBe("steady"),
-      { timeout: 600 }
-    );
-
-    // Leaving turns the LED cleanly off.
-    fireEvent.pointerLeave(twitter);
-    expect(led?.getAttribute("data-id1-led")).toBe("off");
-    expect(halo?.style.opacity).toBe("0");
   });
 });

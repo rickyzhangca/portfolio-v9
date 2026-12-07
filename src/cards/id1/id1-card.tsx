@@ -21,8 +21,6 @@ import {
   ID1_BAKE_FRAME,
   ID1_COPIED_MS,
   ID1_COPY,
-  ID1_LED,
-  ID1_LED_DIP_MS,
   ID1_MAIL,
   ID1_MIN_PRESS_MS,
   ID1_PADDLE_ORDER,
@@ -32,6 +30,7 @@ import {
   ID1_SIZE,
   ID1_TRAVEL,
   ID1_WORDMARK_X,
+  ID1_WORDMARK_Y,
   type Id1Control,
   type Id1Notice,
   type Id1Paddle,
@@ -96,48 +95,12 @@ const BAKE_STYLE = {
     "brightness(calc(1 - 0.62 * var(--night-surface, 0))) saturate(calc(1 - 0.2 * var(--night-surface, 0)))",
 } as const;
 const KEYS_BACKGROUND = `url(${keysImage})`;
-/** The copy button's centre in plan. */
-const COPY_CENTER = {
-  x: ID1_COPY.x + ID1_COPY.size / 2,
-  y: ID1_COPY.y + ID1_COPY.size / 2,
-};
 /** A slice of the movers' render, placed at (x, y) on the faceplate. */
 const keysAt = (x: number, y: number) => ({
   ...BAKE_STYLE,
   backgroundImage: KEYS_BACKGROUND,
   backgroundPosition: `${ID1_BAKE_FRAME.x - x}px ${ID1_BAKE_FRAME.y - y}px`,
 });
-
-type LedState = "blip" | "dip" | "flash" | "off" | "steady";
-/** Whisper-tight optical rim around the 8.5px flush diffuser. */
-const LED_HALO = 13;
-const LED_HALO_OPACITY: Record<LedState, number> = {
-  blip: 0.38,
-  dip: 0.04,
-  flash: 0.44,
-  off: 0,
-  steady: 0.2,
-};
-/** Crisp machined perimeter edge on the 8.5px flush diffuser. */
-const LED_RIM_GLOW: Record<LedState, string> = {
-  blip: "inset 0 0 0 0.5px rgba(255,168,118,0.38)",
-  dip: "inset 0 0 0 0.5px rgba(0,0,0,0.14)",
-  flash: "inset 0 0 0 0.5px rgba(255,180,130,0.42)",
-  off: "inset 0 0 0 0.5px rgba(0,0,0,0.16)",
-  steady: "inset 0 0 0 0.5px rgba(255,140,92,0.24)",
-};
-/** Ringless flush matte diffuser: grey off, steady warm glow on hover, wink + flash on switch. */
-const LED_DISC: Record<LedState, string> = {
-  blip: "radial-gradient(circle at 50% 48%, #FF824D 0%, #FF4D1C 66%, #F63B13 100%)",
-  dip: "#a0827a",
-  flash:
-    "radial-gradient(circle at 50% 48%, #FF8652 0%, #FF4F1E 66%, #FA3C14 100%)",
-  off: "#9499a1",
-  steady:
-    "radial-gradient(circle at 50% 48%, #FF622E 0%, #F04016 70%, #D93410 100%)",
-};
-const DOM_LED_BLIP_MS = 130;
-const DOM_LED_FLASH_MS = 280;
 
 /** A focus ring that reads on silver by day and at night. */
 const FOCUS_RING =
@@ -169,15 +132,9 @@ const Id1CardComponent = ({ content, size }: Id1CardProps) => {
   const [focused, setFocused] = useState<Id1Control | null>(null);
   const [pressed, setPressed] = useState<Id1Control | null>(null);
   const [notice, setNotice] = useState<Id1Notice | null>(null);
-  // Counts hover/focus entries (telemetry blip) and clicks/copies (full flash).
-  const [blip, setBlip] = useState(0);
-  const [flash, setFlash] = useState(0);
-  const [domLed, setDomLed] = useState<LedState>("off");
   const pressedAtRef = useRef(0);
   const releaseTimerRef = useRef<number | undefined>(undefined);
   const noticeTimerRef = useRef<number | undefined>(undefined);
-  const domLedTimerRef = useRef<number | undefined>(undefined);
-  const isFlashingRef = useRef<boolean>(false);
 
   useEffect(() => {
     if (!isLampOn) {
@@ -189,15 +146,11 @@ const Id1CardComponent = ({ content, size }: Id1CardProps) => {
     () => () => {
       window.clearTimeout(releaseTimerRef.current);
       window.clearTimeout(noticeTimerRef.current);
-      window.clearTimeout(domLedTimerRef.current);
     },
     []
   );
 
   const active = hovered ?? focused;
-  const activeRef = useRef<Id1Control | null>(active);
-  activeRef.current = active;
-  const prevActiveRef = useRef<Id1Control | null>(null);
   const readout = getId1Readout(active, notice, content);
 
   // Skip OLED scan-in on initial mount; animate every subsequent readout change.
@@ -207,46 +160,6 @@ const Id1CardComponent = ({ content, size }: Id1CardProps) => {
     prevReadoutRef.current = readout;
     hasReadoutChangedRef.current = true;
   }
-
-  // Trigger a switch wink + bright flash whenever active changes to a control,
-  // settling onto steady warm hover glow while hovered, and returning to off on leave.
-  useEffect(() => {
-    const previous = prevActiveRef.current;
-    prevActiveRef.current = active;
-    if (active === previous) {
-      return;
-    }
-    if (active === null) {
-      if (!isFlashingRef.current) {
-        window.clearTimeout(domLedTimerRef.current);
-        setDomLed("off");
-      }
-      return;
-    }
-    setBlip((count) => count + 1);
-    if (isFlashingRef.current) {
-      return;
-    }
-    window.clearTimeout(domLedTimerRef.current);
-    setDomLed("dip");
-    domLedTimerRef.current = window.setTimeout(() => {
-      setDomLed("blip");
-      domLedTimerRef.current = window.setTimeout(() => {
-        setDomLed(activeRef.current ? "steady" : "off");
-      }, DOM_LED_BLIP_MS);
-    }, ID1_LED_DIP_MS);
-  }, [active]);
-
-  const triggerFlash = useCallback(() => {
-    setFlash((count) => count + 1);
-    window.clearTimeout(domLedTimerRef.current);
-    isFlashingRef.current = true;
-    setDomLed("flash");
-    domLedTimerRef.current = window.setTimeout(() => {
-      isFlashingRef.current = false;
-      setDomLed(activeRef.current ? "steady" : "off");
-    }, DOM_LED_FLASH_MS);
-  }, []);
 
   const press = useCallback((control: Id1Control) => {
     window.clearTimeout(releaseTimerRef.current);
@@ -280,7 +193,6 @@ const Id1CardComponent = ({ content, size }: Id1CardProps) => {
       track(AnalyticsEvents.EMAIL_COPY, { success: false });
       return;
     }
-    triggerFlash();
     show("copied");
     write.then(
       () => track(AnalyticsEvents.EMAIL_COPY, { success: true }),
@@ -289,7 +201,7 @@ const Id1CardComponent = ({ content, size }: Id1CardProps) => {
         track(AnalyticsEvents.EMAIL_COPY, { success: false });
       }
     );
-  }, [content.email, triggerFlash]);
+  }, [content.email]);
 
   const controlProps = (control: Id1Control) => ({
     "data-id1-control": control,
@@ -305,7 +217,6 @@ const Id1CardComponent = ({ content, size }: Id1CardProps) => {
         copyAddress();
         return;
       }
-      triggerFlash();
       if (control === "mail") {
         track(AnalyticsEvents.EMAIL_OPEN, { method: "mailto" });
       } else {
@@ -378,8 +289,6 @@ const Id1CardComponent = ({ content, size }: Id1CardProps) => {
           <Suspense fallback={null}>
             <LitId1
               active={active}
-              blip={blip}
-              flash={flash}
               onReady={handleLitReady}
               pressed={pressed}
             />
@@ -488,63 +397,20 @@ const Id1CardComponent = ({ content, size }: Id1CardProps) => {
           {notice === "failed" ? "Could not copy the email address" : ""}
         </span>
 
-        {/* Exact Univers TE40 Light ID–1 wordmark aligned with the inner OLED die. */}
+        {/* Exact Univers TE40 Light ID–9 wordmark aligned with the inner OLED die & bottom button axis. */}
         <span
           aria-hidden="true"
           className="pointer-events-none absolute"
           data-id1-part="wordmark"
           style={{
             left: ID1_WORDMARK_X,
-            top: COPY_CENTER.y - 5.5,
+            top: ID1_WORDMARK_Y - 5.5,
           }}
         >
           <Id1Wordmark />
         </span>
 
-        {/* Flush, ringless 8.5px matte telemetry LED diffuser: off at rest, blips on hover, flashes on click. */}
-        <span
-          aria-hidden="true"
-          className={tw(
-            "pointer-events-none absolute",
-            isDomHidden && "opacity-0"
-          )}
-          data-id1-led={domLed}
-          data-id1-part="led"
-          style={{ left: ID1_LED.x, top: ID1_LED.y }}
-        >
-          <span
-            className="absolute rounded-full transition-opacity duration-150"
-            data-id1-led-halo
-            style={{
-              background:
-                "radial-gradient(circle, rgba(255,72,24,0.9) 55%, rgba(255,58,18,0) 100%)",
-              height: LED_HALO,
-              left: -LED_HALO / 2,
-              opacity: LED_HALO_OPACITY[domLed],
-              top: -LED_HALO / 2,
-              transitionDuration: domLed === "off" ? "160ms" : "0ms",
-              width: LED_HALO,
-            }}
-          />
-          <span
-            className="absolute rounded-full transition-[background,box-shadow] duration-150"
-            style={{
-              background: LED_DISC[domLed],
-              boxShadow: LED_RIM_GLOW[domLed],
-              filter:
-                domLed === "off"
-                  ? "brightness(calc(1 - 0.55 * var(--night-surface, 0)))"
-                  : undefined,
-              height: ID1_LED.size,
-              left: -ID1_LED.size / 2,
-              top: -ID1_LED.size / 2,
-              transitionDuration: domLed === "off" ? "160ms" : "0ms",
-              width: ID1_LED.size,
-            }}
-          />
-        </span>
-
-        {/* 22px concave copy button with 0.65px hairline circular gap and etched copy mark. */}
+        {/* Middle column top: proud TX-6 circular CNC aluminium copy button. */}
         <button
           aria-label="Copy email address"
           className={tw(

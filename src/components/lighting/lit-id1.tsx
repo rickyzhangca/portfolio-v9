@@ -2,9 +2,6 @@ import { useEffect, useRef } from "react";
 import screenFontUrl from "@/assets/fonts/matrix-sans/MatrixSansRaster-Regular.woff2?url";
 import {
   easeToward,
-  getLedLevel,
-  ID1_LED_BLIP_SETTLE_MS,
-  ID1_LED_FLASH_SETTLE_MS,
   ID1_PADDLE_ORDER,
   ID1_RADIUS,
   ID1_THICKNESS,
@@ -18,10 +15,6 @@ import { runLitSurface } from "./lit-surface";
 interface LitId1Props {
   /** The control under the pointer or keyboard focus. */
   active: Id1Control | null;
-  /** Bumped each time hover/focus enters a control; fires a telemetry LED blip. */
-  blip: number;
-  /** Bumped on every copy and control click; each fires a full LED flash. */
-  flash: number;
   onReady: () => void;
   /** The control held down, kept for at least a short press. */
   pressed: Id1Control | null;
@@ -71,21 +64,11 @@ const isCopyControl = (control: Id1Control | null) =>
  * `src/lib/id1.ts`, and once every motion and LED decay lands on exact rest
  * the surface stops asking for frames.
  */
-export const LitId1 = ({
-  active,
-  blip,
-  flash,
-  onReady,
-  pressed,
-}: LitId1Props) => {
+export const LitId1 = ({ active, onReady, pressed }: LitId1Props) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const onReadyRef = useRef(onReady);
   const activeRef = useRef(active);
   const pressedRef = useRef(pressed);
-  const blipAtRef = useRef<number | null>(null);
-  const lastBlipRef = useRef(blip);
-  const flashAtRef = useRef<number | null>(null);
-  const lastFlashRef = useRef(flash);
 
   useEffect(() => {
     onReadyRef.current = onReady;
@@ -96,25 +79,6 @@ export const LitId1 = ({
     pressedRef.current = pressed;
     wakeLamp();
   }, [active, pressed]);
-
-  useEffect(() => {
-    if (blip === lastBlipRef.current) {
-      return;
-    }
-    lastBlipRef.current = blip;
-    blipAtRef.current = performance.now();
-    wakeLamp();
-  }, [blip]);
-
-  useEffect(() => {
-    // The count a remount starts with is not a new flash.
-    if (flash === lastFlashRef.current) {
-      return;
-    }
-    lastFlashRef.current = flash;
-    flashAtRef.current = performance.now();
-    wakeLamp();
-  }, [flash]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -136,7 +100,6 @@ export const LitId1 = ({
     let copyDip = 0;
     let mailDip = 0;
     let glow = 0;
-    let led = 0;
 
     const unregisterCaster = registerDeskCaster(element, () => ({
       bottomZ: 0,
@@ -164,7 +127,6 @@ export const LitId1 = ({
           glow,
           height,
           intensity,
-          led,
           light,
           mailDip,
           margin: SHADOW_MARGIN,
@@ -238,24 +200,11 @@ export const LitId1 = ({
           GLOW_RATE,
           elapsed
         );
-        const now = performance.now();
-        const blipAt = blipAtRef.current;
-        const flashAt = flashAtRef.current;
-        const sinceBlip = blipAt === null ? null : now - blipAt;
-        const sinceFlash = flashAt === null ? null : now - flashAt;
-        led = getLedLevel(current !== null, sinceBlip, sinceFlash);
-        if (sinceBlip !== null && sinceBlip >= ID1_LED_BLIP_SETTLE_MS) {
-          blipAtRef.current = null;
-        }
-        if (sinceFlash !== null && sinceFlash >= ID1_LED_FLASH_SETTLE_MS) {
-          flashAtRef.current = null;
-        }
         return [
           ...drops,
           mailDip,
           copyDip,
           glow,
-          led,
           isDeskShadowPlaneReady() ? 1 : 0,
         ];
       },

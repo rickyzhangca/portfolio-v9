@@ -56,6 +56,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 import zlib
 
 import bpy
@@ -81,7 +82,16 @@ os.makedirs(TMP_DIR, exist_ok=True)
 
 # --- Geometry, in the card's CSS px (src/lib/id1.ts) ------------------------
 WALL = 11.0
-W, H = 394.0, 86.0
+BUTTON_GAP = 6.0
+TX6_HOLE_R = 15.0
+TX6_HOLE_CHAMFER = 0.5
+TX6_HOLE_DEPTH = 6.0
+TX6_BTN_R = 14.55
+TX6_PROUD = 2.5
+TX6_BEVEL_W = 1.3
+TX6_BEVEL_MICRO = 0.18
+
+W, H = 382.0, 88.0
 T = 14.0
 R = 11.5
 EDGE_ROLL = 1.55
@@ -94,31 +104,16 @@ GLASS_STEP = 0.15
 GLASS_MENISCUS_W = 2.6
 GLASS_MENISCUS_D = 1.15
 
-ROW_Y = (SCREEN[3] + H) / 2.0
-COPY_R = WALL
-COPY_C = (SCREEN[2] - COPY_R, ROW_Y)
-HOLE_R = COPY_R + 0.65
-HOLE_CHAMFER = 0.5
-HOLE_DEPTH = 5.0
-
-LED_R = 4.25
-LED_C = (SCREEN[2] - 2.0 * COPY_R - 12.0, ROW_Y)
-
-MAIL_HOLE_R = 21.0
-MAIL_HOLE_CHAMFER = 0.55
-MAIL_HOLE_DEPTH = 6.0
-MAIL_BTN_R = 20.55
-MAIL_C = (SCREEN[2] + WALL + MAIL_HOLE_R, H * 0.5)
-MAIL_PROUD = 2.6
-MAIL_BEVEL_W = 1.4
-MAIL_BEVEL_MICRO = 0.18
+TX6_CX = SCREEN[2] + WALL + TX6_HOLE_R
+COPY_C = (TX6_CX, WALL + TX6_HOLE_R)
+MAIL_C = (TX6_CX, H - WALL - TX6_HOLE_R)
 
 PADDLE_SLIT = 1.0
 PADDLE_COUNT = 3
 PADDLE_W = 39.0
 POCKET_LEFT_GAP = 2.0
 POCKET_TOP_GAP = 1.6
-POCKET_X = MAIL_C[0] + MAIL_HOLE_R + WALL
+POCKET_X = TX6_CX + TX6_HOLE_R + WALL
 POCKET_Y = WALL
 POCKET_FLOOR = 6.0
 POCKET_EDGE = 0.7
@@ -152,13 +147,12 @@ SUN_ANGLE = math.radians(3.0)
 
 # The shader tells the finishes apart by these greys.
 ALBEDO = {
-    "metal": 0.85,
+    "metal": 0.87,
     "interior": 0.09,
     "glass": 0.045,
-    "led": 0.20,
     "polished": 0.97,
 }
-CLASSES = ["metal", "interior", "glass", "led", "polished"]
+CLASSES = ["metal", "interior", "glass", "polished"]
 
 
 # --- Small helpers ---------------------------------------------------------
@@ -255,7 +249,7 @@ def dilate(rgb, mask, steps):
 
 # --- Height fields ---------------------------------------------------------
 
-METAL, INTERIOR, GLASS, LED, POLISHED = range(5)
+METAL, INTERIOR, GLASS, POLISHED = range(4)
 
 
 def grid(x0, x1, y0, y1, step=STEP):
@@ -265,11 +259,11 @@ def grid(x0, x1, y0, y1, step=STEP):
 
 
 def chassis_field():
-    """The slab's top faceplate in 90° plan view: dead-flat satin aluminium
-    framed by a crisp 2.2px 45° CNC perimeter bevel (11.5px concentric corners),
-    a 1.4px 45° diamond-cut display chamfer cradling 2.5D curved cover glass,
-    a flush ringless 8.5px matte LED diffuser, a 22px copy button bore, a 42px
-    TX-6 circular mail bore, and the recessed dark 3-paddle pocket.
+    """The slab's top faceplate in 90° plan view: dead-flat bright silver
+    aluminium framed by a crisp 1.55px 45° CNC perimeter chamfer (11.5px
+    concentric corners), a 1.4px 45° diamond-cut display chamfer cradling
+    2.5D curved cover glass, two stacked 30px TX-6 circular CNC bores (Copy
+    on top, Mail below), and the recessed dark 3-paddle pocket.
     """
     X, Y = grid(-1.0, W + 1.0, -1.0, H + 1.0, step=DETAIL_STEP)
     inside = -sd_round_rect(X, Y, 0, 0, W, H, (R, R, R, R))
@@ -286,23 +280,13 @@ def chassis_field():
     cls = np.where((depth > 0.05) & (depth < BEZEL), POLISHED, cls)
     cls = np.where(depth >= BEZEL, GLASS, cls)
 
-    # Copy button bore: 0.65px hairline circular gap + crisp 0.5px bore chamfer.
-    rho = np.hypot(X - COPY_C[0], Y - COPY_C[1])
-    rim = HOLE_R + HOLE_CHAMFER
-    Z = np.where(rho < rim, np.minimum(Z, T - (rim - rho) * 0.85), Z)
-    Z = np.where(rho < HOLE_R, T - HOLE_DEPTH, Z)
-    cls = np.where(rho < HOLE_R - 0.1, INTERIOR, cls)
-
-    # TX-6 circular mail bore: 42px diameter CNC bore with crisp 0.6px 45° chamfer.
-    rm = np.hypot(X - MAIL_C[0], Y - MAIL_C[1])
-    mail_rim = MAIL_HOLE_R + MAIL_HOLE_CHAMFER
-    Z = np.where(rm < mail_rim, np.minimum(Z, T - (mail_rim - rm) * 0.95), Z)
-    Z = np.where(rm < MAIL_HOLE_R, T - MAIL_HOLE_DEPTH, Z)
-    cls = np.where(rm < MAIL_HOLE_R - 0.1, INTERIOR, cls)
-
-    # Flush, ringless matte LED diffuser disc (dead-flush at Z = T, zero bezel ring).
-    rl = np.hypot(X - LED_C[0], Y - LED_C[1])
-    cls = np.where(rl < LED_R, LED, cls)
+    # Two stacked 30px TX-6 circular CNC bores (Copy top, Mail bottom).
+    for cx, cy in (COPY_C, MAIL_C):
+        rb = np.hypot(X - cx, Y - cy)
+        bore_rim = TX6_HOLE_R + TX6_HOLE_CHAMFER
+        Z = np.where(rb < bore_rim, np.minimum(Z, T - (bore_rim - rb) * 0.95), Z)
+        Z = np.where(rb < TX6_HOLE_R, T - TX6_HOLE_DEPTH, Z)
+        cls = np.where(rb < TX6_HOLE_R - 0.1, INTERIOR, cls)
 
     # Recessed dark 3-paddle pocket: U-channel on left and top with crisp 0.7px
     # rolled pocket lip, deep dark floor visible only through the slits/channels.
@@ -484,45 +468,27 @@ def polar_disc_object(name, cx, cy, radius, bottom_z, radii, profile_fn, mat_cla
     return obj
 
 
-def button_object(name):
-    """Flush 22px concave machined copy button matching the TP-7 +/- buttons:
-    polar mesh with rich spherical dish across the top face and crisp 0.5px outer roll.
-    """
-    dish_r = COPY_R - 0.6
-
-    def profile(r):
-        dish = 0.85 * max(1.0 - (r / dish_r) ** 2, 0.0)
-        return T - 0.12 - dish - float(fillet(COPY_R - r, 0.5))
-
-    inner = np.linspace(0.0, dish_r, 25)[1:]
-    rim = np.linspace(dish_r, COPY_R, 17)[1:]
-    radii = np.concatenate([inner, rim]).tolist()
-    return polar_disc_object(
-        name, COPY_C[0], COPY_C[1], COPY_R, T - HOLE_DEPTH, radii, profile, METAL
-    )
-
-
-def mail_button_object(name):
-    """Proud TX-6 circular tactile mail button (41.1px diameter) in matching
-    cool-silver bead-blasted CNC aluminium, rising 2.6px proud (Z = T + 2.6)
-    out of its 42px CNC circular bore with a razor-crisp 1.4px 45° machined
+def tx6_button_object(name, center):
+    """Proud TX-6 circular tactile button (29.1px diameter) in matching bright
+    cool-silver bead-blasted CNC aluminium, rising +2.5px proud (Z = T + 2.5)
+    out of its 30px CNC circular bore with a razor-crisp 1.3px 45° machined
     perimeter chamfer and dead-flat top plateau.
     """
-    flat_r = MAIL_BTN_R - MAIL_BEVEL_W - MAIL_BEVEL_MICRO
+    flat_r = TX6_BTN_R - TX6_BEVEL_W - TX6_BEVEL_MICRO
 
     def profile(r):
-        bevel = float(cnc_bevel(MAIL_BTN_R - r, MAIL_BEVEL_W, MAIL_BEVEL_MICRO))
-        return T + MAIL_PROUD - bevel
+        bevel = float(cnc_bevel(TX6_BTN_R - r, TX6_BEVEL_W, TX6_BEVEL_MICRO))
+        return T + TX6_PROUD - bevel
 
     inner = np.linspace(0.0, flat_r, 25)[1:]
-    bevel_rings = np.linspace(flat_r, MAIL_BTN_R, 29)[1:]
+    bevel_rings = np.linspace(flat_r, TX6_BTN_R, 29)[1:]
     radii = np.concatenate([inner, bevel_rings]).tolist()
     return polar_disc_object(
         name,
-        MAIL_C[0],
-        MAIL_C[1],
-        MAIL_BTN_R,
-        T - MAIL_HOLE_DEPTH,
+        center[0],
+        center[1],
+        TX6_BTN_R,
+        T - TX6_HOLE_DEPTH,
         radii,
         profile,
         METAL,
@@ -692,8 +658,8 @@ def beauty_materials():
         bsdf.inputs["IOR"].default_value = ior
         return mat, bsdf
 
-    # Cool anodized bead-blasted silver CNC aluminium (zero yellow cast).
-    metal, bsdf = principled("Aluminium", (0.79, 0.815, 0.845), 1.0, 0.27)
+    # Bright clear-anodized bead-blasted silver CNC aluminium matching TX-6.
+    metal, bsdf = principled("Aluminium", (0.88, 0.896, 0.918), 1.0, 0.28)
     nodes, links = metal.node_tree.nodes, metal.node_tree.links
     coord = nodes.new("ShaderNodeTexCoord")
     noise = nodes.new("ShaderNodeTexNoise")
@@ -715,14 +681,10 @@ def beauty_materials():
     )
     glass_bsdf.inputs["Specular IOR Level"].default_value = 0.55
 
-    # Flush matte neutral grey acrylic diffuser when off (zero red tint).
-    led, led_bsdf = principled("Led", (0.25, 0.262, 0.278), 0.0, 0.72)
-    led_bsdf.inputs["Specular IOR Level"].default_value = 0.08
-
     # 1.4px diamond-cut cool-silver chamfer around the display window.
-    polished, _ = principled("Polished", (0.93, 0.955, 0.985), 1.0, 0.07)
+    polished, _ = principled("Polished", (0.95, 0.97, 0.992), 1.0, 0.07)
 
-    return [metal, interior, glass, led, polished]
+    return [metal, interior, glass, polished]
 
 
 def set_materials(objects, mats):
@@ -771,8 +733,8 @@ def set_studio_world(scene):
     ramp = nodes.new("ShaderNodeMapRange")
     ramp.inputs["From Min"].default_value = -0.65
     ramp.inputs["From Max"].default_value = 0.85
-    ramp.inputs["To Min"].default_value = 0.26
-    ramp.inputs["To Max"].default_value = 0.92
+    ramp.inputs["To Min"].default_value = 0.42
+    ramp.inputs["To Max"].default_value = 1.02
     ramp.interpolation_type = "SMOOTHSTEP"
     links.new(dot_node.outputs["Value"], ramp.inputs["Value"])
     links.new(ramp.outputs["Result"], bg.inputs["Strength"])
@@ -871,9 +833,9 @@ def main():
     add_desk()
     chassis = [height_object("Chassis", chassis_field()), wall_object("Wall")]
     paddles = height_object("Paddles", paddles_field())
-    button = button_object("Button")
-    mail_button = mail_button_object("MailButton")
-    movers = [paddles, button, mail_button]
+    copy_button = tx6_button_object("CopyButton", COPY_C)
+    mail_button = tx6_button_object("MailButton", MAIL_C)
+    movers = [paddles, copy_button, mail_button]
     layers = [("chassis", chassis, movers), ("movers", movers, chassis)]
     meshes = [*chassis, *movers]
 
