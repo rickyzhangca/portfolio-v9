@@ -5,6 +5,7 @@ import {
   BAG_SIDE_SEAL,
   BAG_WIDTH,
   BAG_WINDOW,
+  BAG_ZIP_SPLIT,
   type BagSimulation,
   type BagSticker,
   confineSticker,
@@ -12,8 +13,6 @@ import {
   FILM_CELL,
   FILM_COLS,
   getBagMouthPose,
-  getBagPeekers,
-  getBagPeekTiming,
   getBagPileSlots,
   getVisibleBagStickers,
 } from "./swag-bag";
@@ -119,35 +118,49 @@ describe("swag bag simulation", () => {
     expect(simulation.zipOpen).toBe(0);
   });
 
-  it("teases the top of the pile out of the zip, topmost first", () => {
+  it("draws the whole pile up toward the zip, the top layers out of it", () => {
     const simulation = createBagSimulation(ASPECTS);
-    const peekers = getBagPeekers(ASPECTS.length);
-    expect(peekers[0]).toBe(ASPECTS.length - 1);
-    const [top, second] = peekers.map((image) => simulation.stickers[image]);
-    const homeY = top?.y ?? 0;
+    const rest = simulation.stickers.map((sticker) => sticker.y);
+    const riseOf = () =>
+      simulation.stickers.map(
+        (sticker, index) => (rest[index] ?? 0) - sticker.y
+      );
+    const last = ASPECTS.length - 1;
     simulation.setPeek(true);
-    run(simulation, 0.1);
-    // The topmost has set off up the window; the next waits its turn.
-    expect(top?.y).toBeLessThan(homeY);
-    expect(second?.phase).toBe("peeking");
-    run(simulation, 1);
-    for (const image of peekers) {
-      expect(simulation.stickers[image]?.phase).toBe("out");
+    run(simulation, 0.12);
+    // The upper layers set off first.
+    const early = riseOf();
+    expect(early[last]).toBeGreaterThan((early[0] ?? 0) * 2);
+    run(simulation, 1.5);
+    const rise = riseOf();
+    // Every sticker rises and stays packed in the pile.
+    for (const [index, sticker] of simulation.stickers.entries()) {
+      expect(sticker.phase).toBe("in");
+      expect(rise[index]).toBeGreaterThan(2);
     }
-    // Its twin rises from the slit about when it gets there.
-    const timing = getBagPeekTiming(ASPECTS.length, 0);
-    expect(timing?.delay).toBeGreaterThan(0);
-    expect(timing?.delay).toBeLessThan(0.6);
-    // The rest of the pile stays put.
-    expect(simulation.stickers[0]?.phase).toBe("in");
+    // The bottom layers barely; the topmost comes out of the zip, and only
+    // the top few do.
+    const outOfZip = simulation.stickers.filter(
+      (sticker) => sticker.y - sticker.halfHeight < BAG_ZIP_SPLIT
+    );
+    expect(outOfZip.length).toBeGreaterThan(1);
+    expect(outOfZip.length).toBeLessThan(ASPECTS.length / 3);
+    const top = simulation.stickers[last];
+    expect((top?.y ?? 0) - (top?.halfHeight ?? 0)).toBeLessThan(
+      BAG_ZIP_SPLIT - (top?.halfHeight ?? 0) * 0.6
+    );
+    expect(Math.max(...rise.slice(0, Math.floor(last * 0.4)))).toBeLessThan(6);
+    // Within the zip's width.
+    for (const sticker of outOfZip) {
+      expect(sticker.x - sticker.halfWidth).toBeGreaterThan(BAG_SIDE_SEAL - 2);
+      expect(sticker.x + sticker.halfWidth).toBeLessThan(
+        BAG_WIDTH - BAG_SIDE_SEAL + 2
+      );
+    }
     simulation.setPeek(false);
     settle(simulation);
-    for (const image of peekers) {
-      const sticker = simulation.stickers[image];
-      expect(sticker?.phase).toBe("in");
-      expect(Math.abs((sticker?.y ?? 0) - (sticker?.home.y ?? 0))).toBeLessThan(
-        1
-      );
+    for (const [index, sticker] of simulation.stickers.entries()) {
+      expect(Math.abs(sticker.y - (rest[index] ?? 0))).toBeLessThan(1);
     }
   });
 

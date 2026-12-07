@@ -105,7 +105,6 @@ describe("AnalyticsEvents", () => {
     expect(AnalyticsEvents.EMAIL_OPEN).toBe("email_open");
     expect(AnalyticsEvents.PROJECT_LINK_CLICK).toBe("project_link_click");
     expect(AnalyticsEvents.SOCIAL_LINK_CLICK).toBe("social_link_click");
-    expect(AnalyticsEvents.SOCIALS_TOGGLE).toBe("socials_toggle");
     expect(AnalyticsEvents.RESUME_VIEW).toBe("resume_view");
     expect(AnalyticsEvents.ABOUT_VIEW).toBe("about_view");
     expect(AnalyticsEvents.MODAL_CLOSE).toBe("modal_close");

@@ -781,7 +781,7 @@ const startLampShadows = (
       }
     }
 
-    // Collect self-lit 3D WebGPU cards (MacBook, DeLorean, Keyboard, Email, Badge).
+    // Collect self-lit 3D WebGPU cards (MacBook, DeLorean, ID-1, Badge).
     for (const [element, readState] of getRegisteredDeskCasters()) {
       const caster = readState();
       if (!caster || cameraScale === 0) {
@@ -1182,9 +1182,13 @@ export const DeskLampRoom = ({
             shadowHost
           )
         : null}
+      {/* Liquid Glass leaves the room out of the page it bends: copied into
+          its 2D snapshot, this canvas came out solid white and hid
+          everything behind the glass. */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-40 overflow-hidden opacity-0 transition-opacity"
+        data-glass-skip=""
         ref={ref}
         style={{ transitionDuration: `${ROOM_FADE_MS}ms` }}
       >

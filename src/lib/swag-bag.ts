@@ -57,11 +57,11 @@ export const BAG_WINDOW = {
   radius: 12,
   width: 148,
   x: 16,
-  y: 60,
+  y: 72,
 } as const;
 /** A bold title on one line between the zip and the window, shrunk to fit. */
-export const BAG_TITLE_SIZE = 16;
-export const BAG_TITLE_BASELINE = 47;
+export const BAG_TITLE_SIZE = 15;
+export const BAG_TITLE_BASELINE = 53;
 /** Where stickers can lie: inside the seals and below the zip. */
 export const BAG_POCKET = {
   bottom: BAG_HEIGHT - BAG_BOTTOM_SEAL - 1,
@@ -126,18 +126,47 @@ const ZIP_CLOSE_HOLD_S = 1.05;
 const REST_FILM_DELTA = 0.002;
 const REST_SPEED = 0.8;
 
-export type BagStickerPhase = "entering" | "in" | "leaving" | "out" | "peeking";
+export type BagStickerPhase = "entering" | "in" | "leaving" | "out";
 
 /**
- * Hovering the closed bag teases the top few stickers of the pile out of
- * the zip, the topmost first: each slides up across the window, under the
- * foil and out of the slit, where its DOM twin rises (`getBagPeekTiming`).
+ * Hovering the closed bag draws the whole pile up toward the parted zip, as
+ * one, the upper layers further and sooner: every sticker rises at least
+ * `PILE_LIFT_BOTTOM` px; from `PILE_REACH_FROM` up a layer covers more of
+ * the way to the zip's mouth, reaching it at `PILE_PEEK_FROM`; above that
+ * it comes out of the zip, the topmost showing `PILE_PEEK_OUT` of its
+ * height. What is out is drawn over the back canvas (`BAG_BACK_OVERHANG`).
  */
-export const BAG_PEEK_COUNT = 3;
-export const BAG_PEEK_STAGGER_S = 0.16;
-const PEEK_ACCELERATION = 1500;
-/** Unpeeked, a sticker waits for its twin to slide back in, then drops home. */
-const PEEK_RETURN_DELAY_S = 0.22;
+const PILE_LIFT_BOTTOM = 4;
+const PILE_REACH_FROM = 0.4;
+const PILE_PEEK_FROM = 0.7;
+const PILE_PEEK_OUT = 0.55;
+const PILE_LIFT_LAG = 0.3;
+const PILE_LIFT_RATE = 6;
+const PILE_LIFT_STIFFNESS = 120;
+const PILE_LIFT_DAMPING = 20;
+/** The front lip's middle while the zip is parted for a hover. */
+const PEEK_MOUTH = BAG_ZIP_SPLIT + BAG_SLIT_DEPTH * BAG_PEEK_OPEN;
+/** Room above the bag's top edge for stickers that come out of the zip. */
+export const BAG_BACK_OVERHANG = 40;
+
+const smoothstep = (edge0: number, edge1: number, value: number) => {
+  const t = clamp((value - edge0) / (edge1 - edge0), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * How far a pile sticker (its top `top` px down the bag, `height` tall, at
+ * `layer` 0 bottom .. 1 top) rises while the bag is hovered.
+ */
+export const getPileLift = (top: number, height: number, layer: number) => {
+  const toMouth = Math.max(0, top - PEEK_MOUTH);
+  const reach = smoothstep(PILE_REACH_FROM, PILE_PEEK_FROM, layer);
+  const out =
+    clamp((layer - PILE_PEEK_FROM) / (1 - PILE_PEEK_FROM), 0, 1) *
+    PILE_PEEK_OUT *
+    height;
+  return Math.max(PILE_LIFT_BOTTOM, toMouth * reach) + out;
+};
 
 export interface BagSticker {
   angle: number;
@@ -259,40 +288,6 @@ export const getBagMouthPose = (index: number) => {
   };
 };
 
-/** Pile stickers (by picture) that peek, topmost first. */
-export const getBagPeekers = (count: number) => {
-  const peekers: number[] = [];
-  for (let slot = 0; slot < Math.min(BAG_PEEK_COUNT, count); slot += 1) {
-    peekers.push(count - 1 - slot);
-  }
-  return peekers;
-};
-
-/** Where a peeking sticker crosses the zip, kept clear of the seals. */
-const peekCrossingX = (x: number, halfWidth: number) =>
-  clamp(x, BAG_POCKET.left + halfWidth + 6, BAG_POCKET.right - halfWidth - 6);
-
-/**
- * When the `slot`th peeking sticker of a pile of `count` reaches the zip
- * after the peek begins, where along it, its turn (degrees) and size: what
- * its DOM twin rises out of the slit with.
- */
-export const getBagPeekTiming = (count: number, slot: number) => {
-  const image = count - 1 - slot;
-  const pile = getBagPileSlots(count)[image];
-  if (!pile) {
-    return null;
-  }
-  const rise = Math.max(0, pile.y - pile.height / 2 - BAG_POCKET.top);
-  return {
-    angle: pile.angle,
-    delay:
-      slot * BAG_PEEK_STAGGER_S + Math.sqrt((2 * rise) / PEEK_ACCELERATION),
-    height: pile.height,
-    x: peekCrossingX(pile.x, pile.height * 0.6),
-  };
-};
-
 /** How far the zip has parted at `x` (0..1 of the slit's depth). */
 const zipGapAtIn = (profile: ArrayLike<number>, x: number) =>
   sampleZipProfile(
@@ -370,7 +365,6 @@ export const confineSticker = (sticker: BagSticker, includeTop = true) => {
 const isStickerVisible = (sticker: BagSticker) =>
   sticker.phase === "in" ||
   sticker.phase === "leaving" ||
-  sticker.phase === "peeking" ||
   (sticker.phase === "entering" && sticker.delay <= 0);
 
 /** Box blur along rows then columns, `passes` times: a cheap Gaussian. */
@@ -486,6 +480,28 @@ export const createBagSimulation = (
   let fingerTarget = 0;
   let isOpen = open;
   let isPeeking = false;
+  /** How far the pile is drawn up toward the zip, 0..1, and its target. */
+  let pileLift = 0;
+  let pileLiftTarget = 0;
+  const lastImage = Math.max(stickers.length - 1, 1);
+  /** Where a packed sticker rests now: home, drawn up while hovered. */
+  const restYOf = (sticker: BagSticker) => {
+    if (pileLift <= 0) {
+      return sticker.home.y;
+    }
+    const layer = sticker.image / lastImage;
+    const share = clamp(
+      (pileLift - (1 - layer) * PILE_LIFT_LAG) / (1 - PILE_LIFT_LAG),
+      0,
+      1
+    );
+    const lift = getPileLift(
+      sticker.home.y - sticker.halfHeight,
+      sticker.halfHeight * 2,
+      layer
+    );
+    return sticker.home.y - lift * share * share * (3 - 2 * share);
+  };
   const zip = createZip(open ? ZIP_OPEN_PULL : 0);
   let zipOpen = zip.open;
   const zipGapAt = (x: number) => zipGapAtIn(zip.profile, x);
@@ -669,15 +685,10 @@ export const createBagSimulation = (
       return sticker.phase === "entering" && sticker.delay === 0;
     }
     const before = sticker.x + sticker.y + sticker.angle * 40;
-    if (sticker.phase === "leaving" || sticker.phase === "peeking") {
-      const isPeek = sticker.phase === "peeking";
-      sticker.vy -= (isPeek ? PEEK_ACCELERATION : LEAVE_ACCELERATION) * dt;
-      // Out through the zip: peeking ones straight up, where their twins
-      // rise; poured ones toward the middle.
-      const toward = isPeek
-        ? peekCrossingX(sticker.home.x, sticker.halfHeight * 1.2)
-        : BAG_WIDTH / 2;
-      sticker.vx += (toward - sticker.x) * 6 * dt;
+    if (sticker.phase === "leaving") {
+      sticker.vy -= LEAVE_ACCELERATION * dt;
+      // Out through the zip, toward the middle.
+      sticker.vx += (BAG_WIDTH / 2 - sticker.x) * 6 * dt;
       sticker.va *= Math.exp(-dt * SPIN_FRICTION);
       sticker.x += sticker.vx * dt;
       sticker.y += sticker.vy * dt;
@@ -691,12 +702,20 @@ export const createBagSimulation = (
       }
       return true;
     }
-    const stiffness =
-      sticker.phase === "entering" ? ENTER_STIFFNESS : HOME_STIFFNESS;
-    const friction =
-      sticker.phase === "entering" ? ENTER_DAMPING : SLIDE_FRICTION;
+    const isLifting =
+      sticker.phase === "in" && (pileLift > 0 || pileLiftTarget > 0);
+    let stiffness = HOME_STIFFNESS;
+    let friction = SLIDE_FRICTION;
+    if (sticker.phase === "entering") {
+      stiffness = ENTER_STIFFNESS;
+      friction = ENTER_DAMPING;
+    } else if (isLifting) {
+      stiffness = PILE_LIFT_STIFFNESS;
+      friction = PILE_LIFT_DAMPING;
+    }
+    const restY = sticker.phase === "in" ? restYOf(sticker) : sticker.home.y;
     let ax = (sticker.home.x - sticker.x) * stiffness;
-    let ay = (sticker.home.y - sticker.y) * stiffness;
+    let ay = (restY - sticker.y) * stiffness;
     if (sticker.phase === "in") {
       // A flung bag slides the pile once it beats the stickers' grip.
       const magnitude = Math.hypot(accelerationX, accelerationY);
@@ -717,9 +736,21 @@ export const createBagSimulation = (
     sticker.y += sticker.vy * dt;
     sticker.angle += sticker.va * dt;
     const isBelowMouth = sticker.y - sticker.halfHeight > BAG_POCKET.top;
+    // A packed sticker keeps below the zip, unless it is drawn out of it or
+    // on its way back in.
+    const keepsInside =
+      sticker.phase === "in" &&
+      restY - sticker.halfHeight * 1.2 > BAG_POCKET.top &&
+      Math.min(...cornersOf(sticker).map((corner) => corner.y)) >
+        BAG_POCKET.top - 0.5;
     // A few passes: a hard fling can push a corner well into a seal.
     for (let pass = 0; pass < CONFINE_PASSES; pass += 1) {
-      if (!confineSticker(sticker, sticker.phase === "in" || isBelowMouth)) {
+      if (
+        !confineSticker(
+          sticker,
+          sticker.phase === "in" ? keepsInside : isBelowMouth
+        )
+      ) {
         break;
       }
     }
@@ -735,7 +766,7 @@ export const createBagSimulation = (
       Math.hypot(sticker.vx, sticker.vy) < REST_SPEED &&
       Math.abs(sticker.va) < 0.01 &&
       Math.abs(sticker.home.x - sticker.x) < 0.05 &&
-      Math.abs(sticker.home.y - sticker.y) < 0.05
+      Math.abs(restY - sticker.y) < 0.05
     ) {
       sticker.vx = 0;
       sticker.vy = 0;
@@ -746,12 +777,11 @@ export const createBagSimulation = (
 
   const isStickerMoving = (sticker: BagSticker) =>
     sticker.phase === "leaving" ||
-    sticker.phase === "peeking" ||
     sticker.phase === "entering" ||
     Math.hypot(sticker.vx, sticker.vy) >= REST_SPEED ||
     Math.abs(sticker.va) >= 0.01 ||
     (sticker.phase === "in" &&
-      Math.hypot(sticker.home.x - sticker.x, sticker.home.y - sticker.y) >
+      Math.hypot(sticker.home.x - sticker.x, restYOf(sticker) - sticker.y) >
         0.05);
 
   let zipHold = 0;
@@ -761,36 +791,6 @@ export const createBagSimulation = (
     } else {
       zip.setPull(isPeeking ? ZIP_PEEK_PULL : 0);
     }
-  };
-
-  const peekPile = (peek: boolean) => {
-    getBagPeekers(stickers.length).forEach((image, slot) => {
-      const sticker = stickers[image];
-      if (!sticker) {
-        return;
-      }
-      if (peek) {
-        if (sticker.phase === "in") {
-          sticker.phase = "peeking";
-          sticker.delay = slot * BAG_PEEK_STAGGER_S;
-        }
-        return;
-      }
-      if (sticker.phase === "peeking") {
-        // Not out yet: it slides back to its place.
-        sticker.phase = "entering";
-        sticker.delay = 0;
-      } else if (sticker.phase === "out") {
-        sticker.phase = "entering";
-        sticker.delay = PEEK_RETURN_DELAY_S + slot * 0.05;
-        sticker.x = sticker.home.x;
-        sticker.y = BAG_POCKET.top - sticker.halfHeight * 0.4;
-        sticker.angle = sticker.home.angle;
-        sticker.vx = 0;
-        sticker.vy = 200;
-        sticker.va = 0;
-      }
-    });
   };
 
   const simulation: BagSimulation = {
@@ -814,6 +814,9 @@ export const createBagSimulation = (
       isSettled = false;
     },
     setOpen: (next, { immediate = false } = {}) => {
+      if (next) {
+        pileLiftTarget = 0;
+      }
       zipHold = !next && isOpen && !immediate ? ZIP_CLOSE_HOLD_S : 0;
       isOpen = next;
       updateZipTarget();
@@ -864,9 +867,7 @@ export const createBagSimulation = (
       }
       isPeeking = peek;
       updateZipTarget();
-      if (!isOpen) {
-        peekPile(peek);
-      }
+      pileLiftTarget = peek && !isOpen ? 1 : 0;
       isSettled = false;
     },
     step: (rawDt) => {
@@ -878,6 +879,13 @@ export const createBagSimulation = (
         (fingerTarget - finger.amount) * (1 - Math.exp(-dt * FINGER_RATE));
       if (Math.abs(fingerTarget - finger.amount) < 0.002) {
         finger.amount = fingerTarget;
+      }
+      if (pileLift !== pileLiftTarget) {
+        pileLift +=
+          (pileLiftTarget - pileLift) * (1 - Math.exp(-dt * PILE_LIFT_RATE));
+        if (Math.abs(pileLiftTarget - pileLift) < 0.002) {
+          pileLift = pileLiftTarget;
+        }
       }
       if (zipHold > 0) {
         zipHold -= dt;
@@ -911,7 +919,8 @@ export const createBagSimulation = (
         !stickers.some(isStickerMoving) &&
         finger.amount === fingerTarget &&
         !zip.isActive() &&
-        zipHold === 0;
+        zipHold === 0 &&
+        pileLift === pileLiftTarget;
     },
     stickers,
     get stickersVersion() {

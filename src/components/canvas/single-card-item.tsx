@@ -116,13 +116,12 @@ export const SingleCardItem = ({
     isLampOn &&
     (item.card.kind === "macbook" ||
       item.card.kind === "profilepic" ||
-      item.card.kind === "socials" ||
-      item.card.kind === "email" ||
+      item.card.kind === "id1" ||
       item.card.kind === "timecar");
   // The street map's cover and unfolded sheet cast their own shadows.
   const drawsOwnShadow = item.card.kind === "streetmap";
-  // Papers cast from their own surface; the lit laptop, badge, keyboard and
-  // email card draw their own shadows.
+  // Papers cast from their own surface; the lit laptop, badge and ID-1 draw
+  // their own shadows.
   let castShadowLift: number | undefined;
   if (!(projectsPaper || isLampLit || drawsOwnShadow)) {
     castShadowLift = isDragged ? LAMP_LIFT.dragged : LAMP_LIFT.card;

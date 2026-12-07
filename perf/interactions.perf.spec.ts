@@ -297,7 +297,7 @@ test("initial canvas load", {
   });
 
   await expect(githubToggle).toBeVisible();
-  await expect(toggles).toHaveCount(9);
+  await expect(toggles).toHaveCount(8);
   await expect(playground).toBeVisible();
   const paintFeedback = await lab.firstContentfulPaint(token);
   const feedback =
@@ -311,7 +311,7 @@ test("initial canvas load", {
   const ready = await measureCanvasReady(
     lab,
     token,
-    "Eight stack controls, keyboard-mode toggle, and playground control are rendered"
+    "Eight stack controls and playground control are rendered"
   );
   const sample = await lab.finishCapture(
     token,
@@ -321,8 +321,7 @@ test("initial canvas load", {
     ready,
     {
       expectedStackControls: 8,
-      expectedToggleButtons: 9,
-      includesKeyboardModeToggle: true,
+      expectedToggleButtons: 8,
       initialResetDisabled: true,
     }
   );

@@ -17,6 +17,7 @@ import timecarNormal from "@/assets/timecar/delorean-normal.webp";
 import timecarPrt from "@/assets/timecar/delorean-prt.avif";
 import { ABOUT_CARD_SIZE } from "@/cards/about/about-data";
 import { RESUME_CARD_SIZE, resumeData } from "@/cards/resume/resume-data";
+import { ID1_SIZE } from "@/lib/id1";
 import { PROFILE_LINKS } from "@/lib/site";
 import type {
   CanvasFunStackItem,
@@ -51,37 +52,29 @@ export const aboutItem: CanvasSingleItem = {
   },
 };
 
-export const emailItem: CanvasSingleItem = {
-  id: "email-item",
+/**
+ * ID-1, the comms unit, beside the profile badge: the screen copies the
+ * address and the paddles open mail and the profiles. Centred on the badge.
+ */
+export const id1Item: CanvasSingleItem = {
+  id: "id1-item",
   kind: "single",
-  position: { x: 140, y: 60 },
-  zIndex: 1,
-  card: {
-    id: "email-card",
-    kind: "email",
-    size: {},
-    content: {
-      link: {
-        label: "ricky.zhang@queensu.ca",
-        url: "mailto:ricky.zhang@queensu.ca",
-      },
-    },
+  position: {
+    x: 148,
+    y: 32 + (100 - ID1_SIZE.height) / 2,
   },
-};
-
-export const socialsItem: CanvasSingleItem = {
-  id: "socials-item",
-  kind: "single",
-  position: { x: 1080, y: 48 },
   zIndex: 1,
   card: {
-    id: "socials-card",
-    kind: "socials",
-    size: {},
+    id: "id1-card",
+    kind: "id1",
+    size: { width: ID1_SIZE.width, height: ID1_SIZE.height },
     content: {
-      githubUrl: PROFILE_LINKS.github,
-      linkedinUrl: PROFILE_LINKS.linkedin,
-      twitterUrl: PROFILE_LINKS.x,
+      email: "ricky.zhang@queensu.ca",
+      links: {
+        github: PROFILE_LINKS.github,
+        linkedin: PROFILE_LINKS.linkedin,
+        twitter: PROFILE_LINKS.x,
+      },
     },
   },
 };
@@ -255,9 +248,8 @@ export const timecarItem: CanvasSingleItem = {
 export const singleItems = [
   resumeItem,
   aboutItem,
-  emailItem,
-  socialsItem,
   profilePicItem,
+  id1Item,
   macbookItem,
   streetmapItem,
   timecarItem,

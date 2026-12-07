@@ -30,14 +30,12 @@ import {
 } from "@/lib/animation";
 import { getSwagPosition } from "@/lib/card-layout";
 import {
+  BAG_BACK_OVERHANG,
   BAG_BACK_STRIP,
-  BAG_PEEK_OPEN,
   BAG_SLIT_DEPTH,
   BAG_WIDTH,
   BAG_ZIP_SPLIT,
   getBagMouthPose,
-  getBagPeekers,
-  getBagPeekTiming,
 } from "@/lib/swag-bag";
 import { getSwagFlight } from "@/lib/swag-flight";
 import type {
@@ -64,50 +62,8 @@ const BAG_INSIDE_SCALE = 0.5;
 const BAG_LIFT_SCALE = 1.1;
 /** Inside the bag, a loose sticker's top sits this far below the open lip. */
 const BAG_INSIDE_TOP = BAG_ZIP_SPLIT + BAG_SLIT_DEPTH + 6;
-/** The front lip's middle while the zip is parted for a peek. */
-const BAG_PEEK_LIP = BAG_ZIP_SPLIT + BAG_SLIT_DEPTH * BAG_PEEK_OPEN;
-/**
- * While a pointer hovers the closed bag, the top few stickers of the pile
- * slide up the window and out of the zip, the topmost first: the bag's
- * simulation moves them inside, and their DOM twins rise out of the slit
- * as they get there (`getBagPeekTiming`), showing this much above the lip.
- */
-const PEEK_RISE = [0.55, 0.44, 0.36] as const;
-/** Peeks wait this long after a toggle: the pointer is still on the bag. */
+/** Hovers wait this long after a toggle: the pointer is still on the bag. */
 const PEEK_COOLDOWN_MS = 700;
-/** Peeking stickers stay mounted while they slide back in. */
-const PEEK_RETAIN_MS = 450;
-const SWAG_PEEK_MOVE = {
-  type: "spring",
-  stiffness: 220,
-  damping: 24,
-  mass: 0.8,
-} as const;
-
-interface PeekPose {
-  angle: number;
-  delay: number;
-  height: number;
-  rise: number;
-  x: number;
-}
-
-/**
- * Which stickers peek, by index, and how: the pile's topmost pictures (the
- * pile holds the text-free stickers, in order, bottom first).
- */
-const getPeekPoses = (swags: readonly SwagItem[]) => {
-  const pile = swags.flatMap((swag, index) => (swag.isTextFree ? [index] : []));
-  const poses = new Map<number, PeekPose>();
-  getBagPeekers(pile.length).forEach((image, slot) => {
-    const index = pile[image];
-    const timing = getBagPeekTiming(pile.length, slot);
-    if (index !== undefined && timing) {
-      poses.set(index, { ...timing, rise: PEEK_RISE[slot] ?? 0.4 });
-    }
-  });
-  return poses;
-};
 /**
  * Out: up through the zip, over the top in one arc and down onto its place,
  * never across the bag's face (`swag-flight.ts`). In: the same backwards.
@@ -211,7 +167,7 @@ export const SwagGroup = ({
     return () => clearTimeout(timer);
   }, [isExpanded]);
 
-  // A mouse over the closed bag parts its zip and a few stickers peek out.
+  // A mouse over the closed bag parts its zip and draws the pile up to it.
   // Not right after a toggle: the pointer that clicked is still there.
   const [isPeeking, setIsPeeking] = useState(false);
   if (isExpanded && isPeeking) {
@@ -238,15 +194,6 @@ export const SwagGroup = ({
   const handleBagPointerLeave = useCallback(() => {
     setIsPeeking(false);
   }, []);
-  const [retainPeek, setRetainPeek] = useState(false);
-  useEffect(() => {
-    if (isPeeking) {
-      setRetainPeek(true);
-      return;
-    }
-    const timer = setTimeout(() => setRetainPeek(false), PEEK_RETAIN_MS);
-    return () => clearTimeout(timer);
-  }, [isPeeking]);
   // Preload the shared tooltip chunk on idle (or immediately on expand) so
   // stickers stay plain buttons without suspending when first interacted with.
   const [labelsReady, setLabelsReady] = useState(false);
@@ -321,7 +268,6 @@ export const SwagGroup = ({
     () => ({ backCanvas, isExpanded, isPeeking, swags: item.swags }),
     [backCanvas, isExpanded, isPeeking, item.swags]
   );
-  const peekPoses = useMemo(() => getPeekPoses(item.swags), [item.swags]);
   const swagCount = item.swags.length;
 
   // Desktop-only PBD relaxation + hover ripple load after page idle (or on
@@ -777,15 +723,13 @@ export const SwagGroup = ({
         expandedPositions[index] ??
         getSwagPosition(index, coverWidth, fanConfig, swagLayout);
 
-      // Packed: inside the bag under its mouth, at the pile's size. A
-      // peeking sticker waits right where its twin in the pile leaves.
-      const peekPose = peekPoses.get(index);
+      // Packed: inside the bag under its mouth, at the pile's size.
       const mouth = getBagMouthPose(index);
       const width = swagLayout.itemSize * BAG_INSIDE_SCALE;
       const inside = {
-        rotate: peekPose ? peekPose.angle : mouth.angle * 0.4,
+        rotate: mouth.angle * 0.4,
         scale: BAG_INSIDE_SCALE,
-        x: (peekPose ? peekPose.x : mouth.x) - width / 2,
+        x: mouth.x - width / 2,
         y: BAG_INSIDE_TOP,
       };
       const placed = {
@@ -799,25 +743,6 @@ export const SwagGroup = ({
         liftScale: BAG_INSIDE_SCALE * BAG_LIFT_SCALE,
       };
 
-      let peek: {
-        delay: number;
-        rotate: number;
-        scale: number;
-        x: number;
-        y: number;
-      } | null = null;
-      if (peekPose) {
-        // As big as its twin in the pile, out of the slit above it.
-        const peekScale = peekPose.height / swagLayout.imageHeight;
-        peek = {
-          delay: peekPose.delay,
-          rotate: peekPose.angle * 0.6,
-          scale: peekScale,
-          x: peekPose.x - (swagLayout.itemSize * peekScale) / 2,
-          y: BAG_PEEK_LIP - peekPose.height * peekPose.rise,
-        };
-      }
-
       return {
         back: getSwagFlight(inside, placed, "in", flightOptions),
         expandedX: expanded.x,
@@ -825,10 +750,9 @@ export const SwagGroup = ({
         fanRotate: expanded.rotate,
         inside,
         out: getSwagFlight(inside, placed, "out", flightOptions),
-        peek,
       };
     },
-    [coverWidth, expandedPositions, fanConfig, peekPoses, swagLayout]
+    [coverWidth, expandedPositions, fanConfig, swagLayout]
   );
 
   /**
@@ -995,13 +919,16 @@ export const SwagGroup = ({
         ref={itemsContainerRef}
         transition={isDragging ? TRANSITIONS.none : SPRING_PRESETS.quick}
       >
-        {/* The bag's back above the zip, under the loose stickers */}
+        {/* The bag's back above the zip, under the loose stickers, with
+            room above it for the pile drawn out of the zip on hover */}
         <canvas
           aria-hidden
-          className="pointer-events-none absolute top-0 left-0"
+          className="pointer-events-none absolute left-0"
           ref={setBackCanvas}
           style={{
-            height: (BAG_BACK_STRIP * coverWidth) / BAG_WIDTH,
+            height:
+              ((BAG_BACK_OVERHANG + BAG_BACK_STRIP) * coverWidth) / BAG_WIDTH,
+            top: (-BAG_BACK_OVERHANG * coverWidth) / BAG_WIDTH,
             width: coverWidth,
             zIndex: 0,
           }}
@@ -1040,14 +967,7 @@ export const SwagGroup = ({
         {/* Swag items in grid: every visible row shares one unified tuck/fan motion from behind the cover */}
         {item.swags.map((swag, index) => {
           const offset = getSwagOffset(index);
-          const isPeekSticker = offset.peek !== null;
-          if (
-            !(
-              isExpanded ||
-              retainExpandedSwags ||
-              (isPeekSticker && (isPeeking || retainPeek))
-            )
-          ) {
+          if (!(isExpanded || retainExpandedSwags)) {
             return null;
           }
 
@@ -1124,19 +1044,6 @@ export const SwagGroup = ({
                 opacity: { delay: openDelay, duration: 0.01 },
               },
             };
-          } else if (isPeekSticker && isPeeking && offset.peek) {
-            animate = {
-              opacity: 1,
-              rotate: offset.peek.rotate,
-              scale: offset.peek.scale,
-              x: offset.peek.x,
-              y: offset.peek.y,
-              transition: {
-                ...SWAG_PEEK_MOVE,
-                delay: offset.peek.delay,
-                opacity: { delay: offset.peek.delay, duration: 0.01 },
-              },
-            };
           } else if (retainExpandedSwags && isFarBelowFold) {
             animate = {
               opacity: 0,
@@ -1146,7 +1053,7 @@ export const SwagGroup = ({
               y: offset.expandedY,
               transition: { duration: 0.14, ease: "easeOut" },
             };
-          } else if (retainExpandedSwags) {
+          } else {
             // Back along its arc and down through the zip out of sight.
             const { back } = offset;
             animate = {
@@ -1165,15 +1072,6 @@ export const SwagGroup = ({
                   duration: SWAG_IN_S,
                   times: [0, 0.97, 1],
                 },
-              },
-            };
-          } else {
-            // A peek slides back into the bag.
-            animate = {
-              ...insidePose,
-              transition: {
-                ...SWAG_PEEK_MOVE,
-                opacity: { delay: 0.3, duration: 0.01 },
               },
             };
           }

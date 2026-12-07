@@ -45,10 +45,13 @@ test("the first screen is a single column that fits the phone", async ({
     throw new Error("Phone projects use a fixed viewport");
   }
   const introduction = page.getByRole("button", {
-    name: "Toggle keyboard mode",
+    name: "Copy email address",
     exact: true,
   });
   await expect(introduction).toBeVisible();
+  const id1 = await page.locator("[data-id1]").boundingBox();
+  expect(id1?.x ?? -1).toBeGreaterThanOrEqual(0);
+  expect((id1?.x ?? 0) + (id1?.width ?? 0)).toBeLessThanOrEqual(viewport.width);
   for (const name of [
     "Toggle GitHub",
     "Toggle Wealthsimple",

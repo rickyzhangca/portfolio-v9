@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ID1_SIZE } from "@/lib/id1";
 import type { CanvasItem } from "@/types/canvas";
 import { createCompactScene } from "./compact-scene";
 import { initialItems } from "./home-scene";
@@ -39,6 +40,25 @@ describe("createCompactScene", () => {
     const ys = scene.map((item) => item.position.y);
     expect(ys).toEqual([...ys].sort((a, b) => a - b));
     expect(new Set(ys).size).toBe(ys.length);
+  });
+
+  it("puts ID-1 right after the profile badge, inside a 375px phone's margins", () => {
+    const scene = createCompactScene(initialItems, 375);
+    const [, id1] = scene;
+    expect(id1?.id).toBe("id1-item");
+    expect(id1?.position.x).toBeGreaterThanOrEqual(16);
+    expect(
+      (id1?.position.x ?? 0) + (id1 ? footprint(id1).width : 0)
+    ).toBeLessThanOrEqual(375 - 16);
+  });
+
+  it("scales ID-1 down whole on a phone, keeping its proportions", () => {
+    const [, id1] = createCompactScene(initialItems, 375);
+    const size = id1?.kind === "single" ? id1.card.size : undefined;
+    expect(size?.width).toBe(375 - 32);
+    expect(size?.height).toBe(
+      Math.round(ID1_SIZE.height * ((375 - 32) / ID1_SIZE.width))
+    );
   });
 
   it("never overlaps a card with the one above it", () => {

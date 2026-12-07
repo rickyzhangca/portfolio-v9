@@ -52,8 +52,7 @@ describe("Card Registry Contract", () => {
     // Others should have no activation
     expect(getInteractionPolicy("cover").activate).toBe("none");
     expect(getInteractionPolicy("project").activate).toBe("none");
-    expect(getInteractionPolicy("email").activate).toBe("none");
-    expect(getInteractionPolicy("socials").activate).toBe("none");
+    expect(getInteractionPolicy("id1").activate).toBe("none");
     expect(getInteractionPolicy("stickynote").activate).toBe("none");
     expect(getInteractionPolicy("profilepic").activate).toBe("none");
     expect(getInteractionPolicy("funproject").activate).toBe("none");
@@ -66,8 +65,7 @@ describe("Card Registry Contract", () => {
       "project",
       "resume",
       "about",
-      "email",
-      "socials",
+      "id1",
       "stickynote",
       "profilepic",
       "macbook",
@@ -89,14 +87,18 @@ describe("Card Renderer Contract", () => {
     expect(typeof RenderCard).toBe("object");
   });
 
+  it("replaces the email and socials cards with ID-1", () => {
+    expect(CARD_REGISTRY).not.toHaveProperty("email");
+    expect(CARD_REGISTRY).not.toHaveProperty("socials");
+  });
+
   it("all card kinds have entries in CARD_REGISTRY", () => {
     const expectedKinds = [
       "cover",
       "project",
       "resume",
       "about",
-      "email",
-      "socials",
+      "id1",
       "stickynote",
       "profilepic",
       "macbook",

@@ -4,7 +4,6 @@ export const AnalyticsEvents = {
   EMAIL_OPEN: "email_open",
   PROJECT_LINK_CLICK: "project_link_click",
   SOCIAL_LINK_CLICK: "social_link_click",
-  SOCIALS_TOGGLE: "socials_toggle",
   RESUME_VIEW: "resume_view",
   ABOUT_VIEW: "about_view",
   MODAL_CLOSE: "modal_close",
@@ -31,8 +30,7 @@ interface AnalyticsEventProperties {
     project_name: string;
     link_type?: string;
   };
-  social_link_click: { platform: "linkedin" | "twitter" };
-  socials_toggle: { mode: "apple" | "linkedin" };
+  social_link_click: { platform: "github" | "linkedin" | "twitter" };
   resume_view: Record<string, never>;
   about_view: Record<string, never>;
   modal_close: {

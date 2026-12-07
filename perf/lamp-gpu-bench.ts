@@ -264,39 +264,34 @@ try {
     );
     const sweepSummary = summarize("1. Lamp sweep (resting)", sweepSamples);
 
-    // 2. Email hover CRT glow (lamp static, verifying external pass cache)
-    const emailBox = await page.evaluate(() => {
-      const root = document.querySelector('[data-card-item-id="email-item"]');
+    // 2. ID-1 display hover glow (lamp static; the glow redraws the unit only)
+    const id1Box = await page.evaluate(() => {
+      const root = document.querySelector("[data-id1]");
       if (!root) {
         return null;
       }
-      for (const el of root.querySelectorAll("*")) {
-        const r = el.getBoundingClientRect();
-        if (r.width > 80 && r.height > 40) {
-          return { height: r.height, width: r.width, x: r.x, y: r.y };
-        }
-      }
-      return null;
+      const r = root.getBoundingClientRect();
+      return { height: r.height, width: r.width, x: r.x, y: r.y };
     });
-    let emailSummary: BenchSummary | null = null;
-    if (emailBox) {
-      // Settle lamp directly over email card first.
+    let id1Summary: BenchSummary | null = null;
+    if (id1Box) {
+      // Settle lamp directly over the unit first.
       await page.mouse.move(
-        emailBox.x + emailBox.width * 0.35,
-        emailBox.y + emailBox.height * 0.5
+        id1Box.x + id1Box.width * 0.35,
+        id1Box.y + id1Box.height * 0.5
       );
       await page.waitForTimeout(450);
-      const emailSamples = await measureUncappedFrames(
+      const id1Samples = await measureUncappedFrames(
         page,
         60,
-        `const addr = document.querySelector('[data-email-screen]')?.previousElementSibling;
-         if (addr && i % 10 === 0) {
-           const type = i % 20 === 0 ? "pointerenter" : "pointerleave";
-           addr.dispatchEvent(new PointerEvent(type, { bubbles: true }));
-           window.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+        // React derives enter and leave from pointerover and pointerout.
+        `const screen = document.querySelector('[data-id1-part="screen"]');
+         if (screen && i % 10 === 0) {
+           const type = i % 20 === 0 ? "pointerover" : "pointerout";
+           screen.dispatchEvent(new PointerEvent(type, { bubbles: true }));
          }`
       );
-      emailSummary = summarize("2. Email CRT glow toggle", emailSamples);
+      id1Summary = summarize("2. ID-1 display glow toggle", id1Samples);
     }
 
     // 3. Drag About continuously across the center of the desk (DeskShadowPlane + receivers)
@@ -380,7 +375,7 @@ try {
         {
           dpr: DPR,
           height: HEIGHT,
-          results: [sweepSummary, emailSummary, dragSummary].filter(Boolean),
+          results: [sweepSummary, id1Summary, dragSummary].filter(Boolean),
           timestamp: new Date().toISOString(),
           width: WIDTH,
         },

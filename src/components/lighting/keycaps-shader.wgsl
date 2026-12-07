@@ -1,11 +1,10 @@
 // Draws the fun-project icons under the desk lamp as plastic keycaps lying on
 // the desk, each with its icon printed on its top. The DOM draws the icons in
-// the socials keyboard's oblique view (keyboard-shader.wgsl), where a height
+// the desk's oblique view (as id1-shader.wgsl does), where a height
 // of z lifts a point z px up the screen: a cap's top shows above its front.
 // A cap is a rounded square extruded into a soft pillow: its top rolls over
 // into its sides along a quarter circle and its foot tucks under along a
-// smaller one, so the ray is marched down the cap's height, as the keyboard's
-// sloped caps are. Caps the pointer lifts float off the desk, and shade the
+// smaller one, so the ray is marched down the cap's height. Caps the pointer lifts float off the desk, and shade the
 // desk and their neighbours.
 // Units are the card's untransformed CSS px ("local px"); x runs right, y
 // down and z up out of the desk. A footprint is where a cap stands in the
@@ -73,7 +72,7 @@ const SHADOW_DEPTH = 1.16;
 // Towards the viewer of the oblique view: up the screen as much as out of it.
 const VIEW = vec3f(0.0, 0.70710678, 0.70710678);
 // Shadows: penumbra growth with distance (1 / the lamp's apparent radius)
-// and its limits. Softer than the keyboard's, so a lifted cap's shadow
+// and its limits. Soft, so a lifted cap's shadow
 // spreads into a wide, faint haze rather than a dark copy of the cap.
 const SHADOW_SOFTNESS = 1.4;
 const MIN_PENUMBRA = 2.0;
@@ -83,7 +82,7 @@ const SHADOW_FADE_LIFT = 20.0;
 const SHADOW_STEPS = 6;
 // How far before the canvas edge a cap's shadow starts fading out, in px.
 const SHADOW_EDGE_FADE = 40.0;
-// Lit as the keyboard is: summed in linear light, tone mapped, and encoded
+// Summed in linear light, tone mapped, and encoded
 // back to sRGB.
 const ROOM_LIGHT = 0.95;
 const LAMP_LIGHT = 0.8;

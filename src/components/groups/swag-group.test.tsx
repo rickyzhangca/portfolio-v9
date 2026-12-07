@@ -79,28 +79,23 @@ describe("SwagGroup", () => {
     expect(screen.queryAllByRole("img")).toHaveLength(0);
   });
 
-  it("slides the top of the pile out of the parted zip while a mouse hovers the bag", () => {
+  it("keeps the pile inside the bag while a mouse hovers it", () => {
     render(<SwagGroup {...props()} isExpanded={false} />, {
       wrapper: Providers,
     });
     const cover = screen.getByRole("button", {
       name: "Toggle swag collection",
     });
-    expect(screen.queryAllByRole("img")).toHaveLength(0);
-    // Not while the pointer that toggled is still there.
     act(() => {
       vi.advanceTimersByTime(800);
     });
     fireEvent.pointerMove(cover, { pointerType: "mouse" });
-    // The pile's topmost three: the last text-free stickers.
-    expect(
-      screen.getAllByRole("img").map((image) => image.getAttribute("src"))
-    ).toEqual(["/swag-6.webp", "/swag-8.webp", "/swag-10.webp"]);
-    fireEvent.pointerLeave(cover, { pointerType: "mouse" });
     act(() => {
-      vi.advanceTimersByTime(500);
+      vi.advanceTimersByTime(1000);
     });
+    // The bag draws the pile rising toward the zip; no sticker leaves it.
     expect(screen.queryAllByRole("img")).toHaveLength(0);
+    fireEvent.pointerLeave(cover, { pointerType: "mouse" });
   });
 
   it("renders swag before the tooltip module loads, then upgrades it", async () => {

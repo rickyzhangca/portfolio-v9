@@ -89,6 +89,12 @@ const DOF_VIGNETTE_STACK_NOCTURNE =
 const DOF_VIGNETTE_STACK_DAYLIGHT =
   "radial-gradient(ellipse 75% 75% at 50% 50%, rgba(0, 0, 0, 0) 50%, rgba(16, 20, 28, 0.06) 100%)";
 const DOF_ENTER_EASE = [0.33, 1, 0.68, 1] as const;
+/**
+ * The Close pill ignores clicks this soon after it appears: the tap that
+ * opened a folder low on the screen is replayed as a click where the pill
+ * now sits, and closed the folder 13ms after it opened.
+ */
+const CLOSE_GHOST_CLICK_MS = 350;
 
 // The dimmed room and its shadow loop exist only under the lamp.
 const DeskLampRoom = lazy(() =>
@@ -403,6 +409,19 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
     isCoarsePointer &&
     !interaction.isLocked &&
     (state.expandedStackId !== null || state.focusedItemId !== null);
+  const closeShownAtRef = useRef(Number.NEGATIVE_INFINITY);
+  useLayoutEffect(() => {
+    if (showCloseButton) {
+      closeShownAtRef.current = performance.now();
+    }
+  }, [showCloseButton]);
+  const { closeActive } = interaction;
+  const handleCloseClick = useCallback(() => {
+    if (performance.now() - closeShownAtRef.current < CLOSE_GHOST_CLICK_MS) {
+      return;
+    }
+    closeActive();
+  }, [closeActive]);
   const { canvasVisible } = session;
   const { containerRef } = viewport;
   const dofBackdropsRef = useRef(new Set<HTMLDivElement>());
@@ -701,7 +720,7 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
                     <button
                       className="active:bg-foreground1 pointer-events-auto flex items-center gap-2 rounded-full bg-[color-mix(in_oklab,rgb(38_37_31/0.8),rgb(26_32_44/0.9)_var(--night-amount))] px-5 py-3.5 font-medium text-[color-mix(in_oklab,#fff,#eaeef5_var(--night-amount))] shadow-lg ring-1 ring-[rgb(255_255_255/calc(0.15*var(--night)))] backdrop-blur"
                       data-no-collapse
-                      onClick={interaction.closeActive}
+                      onClick={handleCloseClick}
                       type="button"
                     >
                       <XIcon size={16} weight="bold" />

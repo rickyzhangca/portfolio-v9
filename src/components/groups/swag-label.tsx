@@ -7,8 +7,12 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { GlassCard } from "@/components/liquid-glass/glass-card";
+import {
+  followGlass,
+  type GlassOptics,
+} from "@/components/liquid-glass/glass-layer";
 import { fitSpan } from "@/lib/fit-span";
-import { tw } from "@/lib/utils";
 import type { Position, SwagItem } from "@/types/canvas";
 
 export interface SwagLabelProps {
@@ -23,6 +27,23 @@ const CURSOR_OFFSET_PX = 12;
 const ANCHOR_GAP_PX = 10;
 const EDGE_MARGIN_PX = 16;
 const SIDE_FLIP_THRESHOLD_PX = 220;
+
+/**
+ * Clearer glass than the kit's card (85% white, 3px frost), which read as a
+ * flat white bubble over the plain desk: a light tint and frost, and a
+ * deeper, livelier rim so the bend shows over the stickers behind.
+ */
+const TIP_TINT = 0.4;
+const TIP_BLUR = 1.5;
+const TIP_OPTICS: GlassOptics = {
+  bendCurve: 4,
+  bendDepth: 1,
+  borderAlpha: 0.55,
+  borderColor: "#ffffff",
+  dispersion: 0.2,
+  light: 0.9,
+  refraction: 1.6,
+};
 
 const POP_TRANSITION = {
   bounce: 0.24,
@@ -87,6 +108,8 @@ export const SwagLabel = ({
         const left = fitSpan(rawLeft, width, vw, EDGE_MARGIN_PX);
         const top = fitSpan(rawTop, height, vh, EDGE_MARGIN_PX);
         frame.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+        // The glass bends what is behind it: it measures again as it moves.
+        followGlass(frame);
         return;
       }
 
@@ -98,6 +121,7 @@ export const SwagLabel = ({
       const rawTop = aboveTop >= EDGE_MARGIN_PX ? aboveTop : belowTop;
       const top = fitSpan(rawTop, height, vh, EDGE_MARGIN_PX);
       frame.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+      followGlass(frame);
     },
     [anchor]
   );
@@ -153,13 +177,10 @@ export const SwagLabel = ({
     return null;
   }
 
-  let cornerClass = "rounded-2xl";
+  // The glass takes one radius for every corner, so the bubble no longer
+  // points at the cursor with a sharp corner; it grows from that side.
   let transformOrigin = "50% 100%";
   if (isPointerMode) {
-    cornerClass =
-      side === "right"
-        ? "rounded-tr-3xl rounded-b-3xl"
-        : "rounded-tl-3xl rounded-b-3xl";
     transformOrigin =
       side === "right" ? "-12px -12px" : "calc(100% + 12px) -12px";
   }
@@ -171,10 +192,7 @@ export const SwagLabel = ({
     >
       <motion.div
         animate={{ opacity: 1, scale: 1 }}
-        className={tw(
-          "bg-background1 outline-border w-max max-w-[calc(100vw-2rem)] px-4 py-2.5 text-center text-balance shadow-lg outline",
-          cornerClass
-        )}
+        className="w-max max-w-[calc(100vw-2rem)]"
         data-slot="tooltip-popup"
         initial={{ opacity: 0, scale: 0.84 }}
         ref={bubbleRef}
@@ -182,10 +200,18 @@ export const SwagLabel = ({
         style={{ transformOrigin }}
         transition={POP_TRANSITION}
       >
-        <p>{swag.label}</p>
-        {swag.caption ? (
-          <p className="text-foreground2 text-sm">{swag.caption}</p>
-        ) : null}
+        {/* Text follows the glass's tone, light or dark behind it. */}
+        <GlassCard
+          blur={TIP_BLUR}
+          className="relative rounded-[20px] px-4 py-2.5 text-center text-balance"
+          optics={TIP_OPTICS}
+          tint={TIP_TINT}
+        >
+          <p>{swag.label}</p>
+          {swag.caption ? (
+            <p className="text-sm opacity-65">{swag.caption}</p>
+          ) : null}
+        </GlassCard>
       </motion.div>
     </div>,
     document.body

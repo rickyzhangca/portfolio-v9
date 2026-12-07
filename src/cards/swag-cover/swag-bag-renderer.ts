@@ -1,4 +1,5 @@
 import {
+  BAG_BACK_OVERHANG,
   BAG_BACK_STRIP,
   BAG_BOTTOM_SEAL,
   BAG_HEIGHT,
@@ -387,47 +388,51 @@ export const createSwagBagRenderer = (
     }
   };
 
+  /** One sticker with its shadow, `scale` canvas px per bag px. */
+  const drawSticker = (
+    target: CanvasRenderingContext2D,
+    sticker: BagSticker,
+    scale: number,
+    offsetY: number
+  ) => {
+    const bitmap = bitmaps[sticker.image];
+    if (!bitmap) {
+      return;
+    }
+    const cos = Math.cos(sticker.angle) * scale;
+    const sin = Math.sin(sticker.angle) * scale;
+    const width = sticker.halfWidth * 2;
+    const height = sticker.halfHeight * 2;
+    const unit = height / STICKER_BITMAP_HEIGHT;
+    const pad = SHADOW_PAD * unit;
+    const y = sticker.y + offsetY;
+    // The shadow falls along the desk, whatever the sticker's turn.
+    target.setTransform(
+      cos,
+      sin,
+      -sin,
+      cos,
+      (sticker.x + STICKER_SHADOW.x * unit) * scale,
+      (y + STICKER_SHADOW.y * unit) * scale
+    );
+    target.drawImage(
+      bitmap.shadow,
+      -width / 2 - pad,
+      -height / 2 - pad,
+      width + pad * 2,
+      height + pad * 2
+    );
+    target.setTransform(cos, sin, -sin, cos, sticker.x * scale, y * scale);
+    target.drawImage(bitmap.color, -width / 2, -height / 2, width, height);
+  };
+
   /** The pile, bottom first: each sticker shades the ones under it. */
   const drawPile = (stickers: readonly BagSticker[]) => {
     const contents = context2d(contentsCanvas);
     contents.setTransform(1, 0, 0, 1, 0, 0);
     contents.clearRect(0, 0, contentsCanvas.width, contentsCanvas.height);
     for (const sticker of stickers) {
-      const bitmap = bitmaps[sticker.image];
-      if (!bitmap) {
-        continue;
-      }
-      const cos = Math.cos(sticker.angle) * contentScale;
-      const sin = Math.sin(sticker.angle) * contentScale;
-      const width = sticker.halfWidth * 2;
-      const height = sticker.halfHeight * 2;
-      const unit = height / STICKER_BITMAP_HEIGHT;
-      const pad = SHADOW_PAD * unit;
-      // The shadow falls along the desk, whatever the sticker's turn.
-      contents.setTransform(
-        cos,
-        sin,
-        -sin,
-        cos,
-        (sticker.x + STICKER_SHADOW.x * unit) * contentScale,
-        (sticker.y + STICKER_SHADOW.y * unit) * contentScale
-      );
-      contents.drawImage(
-        bitmap.shadow,
-        -width / 2 - pad,
-        -height / 2 - pad,
-        width + pad * 2,
-        height + pad * 2
-      );
-      contents.setTransform(
-        cos,
-        sin,
-        -sin,
-        cos,
-        sticker.x * contentScale,
-        sticker.y * contentScale
-      );
-      contents.drawImage(bitmap.color, -width / 2, -height / 2, width, height);
+      drawSticker(contents, sticker, contentScale, 0);
     }
     upload(textures.contents, 1, contentsCanvas);
   };
@@ -510,11 +515,13 @@ export const createSwagBagRenderer = (
       const { back } = frame;
       if (back) {
         // The whole bag in the strip above the zip, copied into the canvas
-        // under the loose stickers while this frame's buffer is current.
+        // under the loose stickers while this frame's buffer is current,
+        // below room for what comes out of the zip.
         const strip = Math.round(BAG_BACK_STRIP * frame.pixelScale);
-        if (back.width !== width || back.height !== strip) {
+        const overhang = Math.round(BAG_BACK_OVERHANG * frame.pixelScale);
+        if (back.width !== width || back.height !== overhang + strip) {
           back.width = width;
-          back.height = strip;
+          back.height = overhang + strip;
         }
         gl.enable(gl.SCISSOR_TEST);
         gl.scissor(0, height - strip, width, strip);
@@ -522,8 +529,33 @@ export const createSwagBagRenderer = (
         draw(0);
         gl.disable(gl.SCISSOR_TEST);
         const backContext = context2d(back);
-        backContext.clearRect(0, 0, width, strip);
-        backContext.drawImage(canvas, 0, 0, width, strip, 0, 0, width, strip);
+        backContext.setTransform(1, 0, 0, 1, 0, 0);
+        backContext.clearRect(0, 0, width, overhang + strip);
+        backContext.drawImage(
+          canvas,
+          0,
+          0,
+          width,
+          strip,
+          0,
+          overhang,
+          width,
+          strip
+        );
+        // Stickers drawn up into the slit and out of the zip lie over the
+        // back panel; the front lip, on the bag's own canvas, covers the
+        // rest of them.
+        for (const sticker of frame.stickers) {
+          const reach = Math.hypot(sticker.halfWidth, sticker.halfHeight);
+          if (sticker.y - reach < BAG_BACK_STRIP) {
+            drawSticker(
+              backContext,
+              sticker,
+              frame.pixelScale,
+              BAG_BACK_OVERHANG
+            );
+          }
+        }
       }
       gl.clear(gl.COLOR_BUFFER_BIT);
       draw(back ? 1 : 0);

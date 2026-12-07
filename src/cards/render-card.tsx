@@ -2,15 +2,14 @@ import { memo, useLayoutEffect, useRef } from "react";
 import { AboutCard } from "@/cards/about/about-card";
 import { ArticleCard } from "@/cards/article/article-card";
 import { CoverCard } from "@/cards/cover/cover-card";
-import { EmailCard } from "@/cards/email/email-card";
 import { FolderCoverCard } from "@/cards/folder-cover/folder-cover-card";
 import { FunProjectCard } from "@/cards/fun-project/fun-project-card";
+import { Id1Card } from "@/cards/id1/id1-card";
 import { MacbookCard } from "@/cards/macbook/macbook-card";
 import { ProfilePicCard } from "@/cards/profilepic/profilepic-card";
 import { ProjectCard } from "@/cards/project/project-card";
 import type { CardInstance } from "@/cards/registry";
 import { ResumeCard } from "@/cards/resume/resume-card";
-import { SocialsCard } from "@/cards/socials/socials-card";
 import { StickyNoteCard } from "@/cards/stickynote/stickynote-card";
 import { StreetmapCard } from "@/cards/streetmap/streetmap-card";
 import { SwagCoverCard } from "@/cards/swag-cover/swag-cover-card";
@@ -92,10 +91,8 @@ const RenderCardComponent = ({
         return <ResumeCard content={card.content} />;
       case "about":
         return <AboutCard content={card.content} />;
-      case "email":
-        return <EmailCard content={card.content} />;
-      case "socials":
-        return <SocialsCard content={card.content} />;
+      case "id1":
+        return <Id1Card content={card.content} size={card.size} />;
       case "stickynote":
         return <StickyNoteCard content={card.content} />;
       case "profilepic":

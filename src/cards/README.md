@@ -9,7 +9,7 @@ Canvas measurement and auto-pan rules (untransformed border boxes, settled-layou
 - **`registry.ts`** - Canonical registry of all card kinds with their interaction policies and type definitions
 - **`render-card.tsx`** - Generic card renderer that routes to appropriate card components based on registry
 - **`responsive-image.ts`** - `srcset` helper that serves the `-2x.webp` sibling of covers and project screenshots to 1x/2x screens
-- **`*/`** - Individual card implementations organized by kind (`about`, `article`, `cover`, `email`, `folder-cover`, `fun-project`, `macbook`, `profilepic`, `project`, `resume`, `socials`, `stickynote`, `streetmap`, `swag-cover`, `timecar`)
+- **`*/`** - Individual card implementations organized by kind (`about`, `article`, `cover`, `folder-cover`, `fun-project`, `id1`, `macbook`, `profilepic`, `project`, `resume`, `stickynote`, `streetmap`, `swag-cover`, `timecar`)
 
 ## Responsibility Boundaries
 

@@ -3,8 +3,7 @@ import type { CanvasItem } from "@/types/canvas";
 /** Reading order of the phone scene; ids not listed follow in scene order. */
 const COMPACT_ORDER = [
   "profilepic-item",
-  "email-item",
-  "socials-item",
+  "id1-item",
   "github-stack",
   "wealthsimple-stack",
   "mintlify-stack",
@@ -19,12 +18,6 @@ const COMPACT_ORDER = [
   "swag-stack",
 ] as const;
 
-/** Single cards that size themselves; measured from the rendered cards. */
-const SELF_SIZED_FOOTPRINTS: Record<string, { height: number; width: number }> =
-  {
-    email: { height: 72, width: 296 },
-    socials: { height: 96, width: 300 },
-  };
 const FUN_COVER_HEIGHT_ESTIMATE = 156;
 const DEFAULT_CARD_HEIGHT = 360;
 const DEFAULT_CARD_WIDTH = 240;
@@ -95,15 +88,30 @@ const adaptItem = (item: CanvasItem, viewportWidth: number): CanvasItem => {
       },
     };
   }
+  if (item.kind === "single" && item.card.kind === "id1") {
+    // ID-1 is a machined unit: it scales down whole rather than narrowing.
+    const width = item.card.size.width ?? DEFAULT_CARD_WIDTH;
+    const height = item.card.size.height ?? DEFAULT_CARD_HEIGHT;
+    const fitted = fitToViewport(width, viewportWidth);
+    return {
+      ...item,
+      card: {
+        ...item.card,
+        size: {
+          height: Math.round(height * (fitted / width)),
+          width: fitted,
+        },
+      },
+    };
+  }
   return item;
 };
 
 const getFootprint = (item: CanvasItem): Footprint => {
   if (item.kind === "single") {
-    const fallback = SELF_SIZED_FOOTPRINTS[item.card.kind];
     return {
-      height: item.card.size.height ?? fallback?.height ?? DEFAULT_CARD_HEIGHT,
-      width: item.card.size.width ?? fallback?.width ?? DEFAULT_CARD_WIDTH,
+      height: item.card.size.height ?? DEFAULT_CARD_HEIGHT,
+      width: item.card.size.width ?? DEFAULT_CARD_WIDTH,
     };
   }
   if (item.kind === "funstack") {

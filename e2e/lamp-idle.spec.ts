@@ -43,6 +43,8 @@ test("the lamp sleeps, wakes for interaction and sleeps with a reader open", asy
     browserName !== "chromium" || isMobile,
     "requires desktop Chromium WebGPU"
   );
+  // Waits out several wakes, each up to 10s to settle.
+  test.setTimeout(90_000);
   await page.addInitScript(() => {
     window.__lampWork = { bounds: 0, styles: 0 };
     const readStyle = window.getComputedStyle;
@@ -60,12 +62,25 @@ test("the lamp sleeps, wakes for interaction and sleeps with a reader open", asy
   });
   await page.goto("/");
   await waitForCanvasEntrance(page);
-  // Day and night appear in the toolbar only once the lamp is running.
-  const dayNight = page.getByRole("slider", { name: "Day to night" });
-  test.skip((await dayNight.count()) === 0, "WebGPU adapter unavailable");
+  // The colour scheme tabs appear in the toolbar only once the lamp is running.
+  const scheme = page.getByRole("radiogroup", { name: "Color scheme" });
+  test.skip((await scheme.count()) === 0, "WebGPU adapter unavailable");
   await expectSleeping(page);
   await page.mouse.move(1100, 100);
   expect((await sampleWork(page)).bounds).toBeGreaterThan(0);
+  await expectSleeping(page);
+
+  // ID-1's paddle and copy button travel, glow and LED land exactly on
+  // their targets, so a hovered or flashed unit stops asking for frames.
+  const linkedin = page.getByRole("link", { exact: true, name: "LinkedIn" });
+  await linkedin.hover();
+  await expect(page.locator("[data-id1-readout]")).toHaveText("LINKEDIN ↗");
+  await expectSleeping(page);
+  await page
+    .getByRole("button", { exact: true, name: "Copy email address" })
+    .click();
+  await expectSleeping(page);
+  await page.mouse.move(5, 5);
   await expectSleeping(page);
 
   const wealthsimple = page.getByRole("button", {
@@ -101,4 +116,12 @@ test("the lamp sleeps, wakes for interaction and sleeps with a reader open", asy
   await page.mouse.move(1200, 400);
   expect((await sampleWork(page)).bounds).toBeGreaterThan(0);
   await expectSleeping(page);
+
+  // Settled in Nocturne the rig is stationary: pointer moves away from the
+  // cards wake nothing.
+  await scheme.getByRole("radio", { name: "Dark" }).click();
+  await page.mouse.move(700, 160);
+  await expectSleeping(page);
+  await page.mouse.move(760, 180, { steps: 8 });
+  expect(await sampleWork(page)).toEqual({ bounds: 0, styles: 0 });
 });

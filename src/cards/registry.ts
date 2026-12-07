@@ -160,17 +160,14 @@ export interface ProjectCardContent {
   title: string;
 }
 
-export interface EmailCardContent {
-  link: {
-    label: string;
-    url: string;
+/** ID-1, the comms unit: copies the address and opens the profiles. */
+export interface Id1CardContent {
+  email: string;
+  links: {
+    github: string;
+    linkedin: string;
+    twitter: string;
   };
-}
-
-export interface SocialsCardContent {
-  githubUrl: string;
-  linkedinUrl: string;
-  twitterUrl: string;
 }
 
 export interface StickyNoteCardContent {
@@ -352,14 +349,9 @@ export interface AboutCardInstance extends BaseCardInstance {
   kind: "about";
 }
 
-export interface EmailCardInstance extends BaseCardInstance {
-  content: EmailCardContent;
-  kind: "email";
-}
-
-export interface SocialsCardInstance extends BaseCardInstance {
-  content: SocialsCardContent;
-  kind: "socials";
+export interface Id1CardInstance extends BaseCardInstance {
+  content: Id1CardContent;
+  kind: "id1";
 }
 
 export interface StickyNoteCardInstance extends BaseCardInstance {
@@ -407,8 +399,7 @@ export type CardInstance =
   | ProjectCardInstance
   | ResumeCardInstance
   | AboutCardInstance
-  | EmailCardInstance
-  | SocialsCardInstance
+  | Id1CardInstance
   | StickyNoteCardInstance
   | ProfilePicCardInstance
   | MacbookCardInstance
@@ -479,13 +470,6 @@ export const CARD_REGISTRY: Readonly<Record<CardKind, LazyCardDefinition>> =
       },
       kind: "cover",
     },
-    email: {
-      interactionPolicy: {
-        activate: "none",
-        drag: "full",
-      },
-      kind: "email",
-    },
     "folder-cover": {
       interactionPolicy: { activate: "none", drag: "full" },
       kind: "folder-cover",
@@ -496,6 +480,13 @@ export const CARD_REGISTRY: Readonly<Record<CardKind, LazyCardDefinition>> =
         drag: "full",
       },
       kind: "funproject",
+    },
+    id1: {
+      interactionPolicy: {
+        activate: "none",
+        drag: "full",
+      },
+      kind: "id1",
     },
     macbook: {
       interactionPolicy: {
@@ -525,13 +516,6 @@ export const CARD_REGISTRY: Readonly<Record<CardKind, LazyCardDefinition>> =
         drag: "full",
       },
       kind: "resume",
-    },
-    socials: {
-      interactionPolicy: {
-        activate: "none",
-        drag: "full",
-      },
-      kind: "socials",
     },
     stickynote: {
       interactionPolicy: {

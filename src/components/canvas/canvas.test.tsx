@@ -568,11 +568,21 @@ describe("Canvas interaction contracts", () => {
       fireEvent.click(screen.getByText("stack"));
       settle();
       expect(screen.getByTestId("stack").dataset.expanded).toBe("true");
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
       fireEvent.click(screen.getByText("Close"));
       settle();
       expect(screen.getByTestId("stack").dataset.expanded).toBe("false");
       // The camera returns to where the visitor left it.
       expect(transform.current).toEqual(changedViewport);
+    });
+
+    it("ignores the tap's replayed click landing on the Close pill as it appears", () => {
+      render(<Canvas initialItems={[stack()]} />);
+      fireEvent.click(screen.getByText("stack"));
+      fireEvent.click(screen.getByText("Close"));
+      expect(screen.getByTestId("stack").dataset.expanded).toBe("true");
     });
 
     it("keeps cards from being dragged so swipes always pan", () => {
