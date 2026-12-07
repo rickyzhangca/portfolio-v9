@@ -29,20 +29,24 @@ const EDGE_MARGIN_PX = 16;
 const SIDE_FLIP_THRESHOLD_PX = 220;
 
 /**
- * Clearer glass than the kit's card (85% white, 3px frost), which read as a
- * flat white bubble over the plain desk: a light tint and frost, and a
- * deeper, livelier rim so the bend shows over the stickers behind.
+ * The kit's card with a little less tint (85% white) and a lit rim, so the
+ * stickers behind show and bend at the edges without competing with the
+ * text. Keep the frost light: bending a heavily frosted (8px) picture smeared
+ * it into stripes near the ends. The rim mirrors nothing: the kit retakes
+ * that picture of the surroundings only once everything is still, so a
+ * tooltip that follows the pointer showed where it had been and then jumped
+ * when it stopped. (The kit's own card is unlit, and unlit glass mirrors
+ * nothing.)
  */
-const TIP_TINT = 0.4;
-const TIP_BLUR = 1.5;
+const TIP_TINT = 0.82;
+const TIP_BLUR = 3;
 const TIP_OPTICS: GlassOptics = {
-  bendCurve: 4,
-  bendDepth: 1,
   borderAlpha: 0.55,
   borderColor: "#ffffff",
-  dispersion: 0.2,
+  dispersion: 0.1,
   light: 0.9,
-  refraction: 1.6,
+  mirror: 0,
+  refraction: 1,
 };
 
 const POP_TRANSITION = {

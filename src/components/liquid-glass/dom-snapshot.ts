@@ -694,7 +694,9 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
         let rect: DOMRect | undefined
         if (childStyle.position !== 'fixed' && childStyle.position !== 'sticky' && childStyle.display !== 'contents') {
           rect = node.getBoundingClientRect()
-          if (isEmpty(rect) || !intersects(rect)) continue
+          // LOCAL CHANGE (portfolio-v9, see AGENTS.md): a box that does not clip may hold content
+          // outside it (a pannable canvas's 0x0 positioning wrappers), so only a clipping box is left out.
+          if ((isEmpty(rect) || !intersects(rect)) && childStyle.overflow !== 'visible') continue
         }
         const [layer, z] = layerOf(childStyle, inFlexOrGrid)
         children.push({ node, childStyle, layer, z, rect })
@@ -717,7 +719,12 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
     const rect = measured ?? element.getBoundingClientRect()
     // Screen-reader-only text (a 1 px square) and empty boxes are not painted, a hairline is;
     // nothing outside the region is visited.
-    if (isEmpty(rect) || !intersects(rect)) return
+    if (isEmpty(rect) || !intersects(rect)) {
+      // LOCAL CHANGE (portfolio-v9, see AGENTS.md): its own box is not painted, but what it holds
+      // may reach the region when it does not clip.
+      if (style.overflow === 'visible' && !(element instanceof HTMLImageElement || element instanceof HTMLCanvasElement || element instanceof SVGSVGElement || element instanceof HTMLVideoElement)) drawChildren()
+      return
+    }
     if (found) {
       if (isDeferred) found.touched = true
       else if (!found.loose) {
