@@ -130,6 +130,7 @@ export const LitBadge = ({
           width,
         }),
       element,
+      holdsEntrance: true,
       label: "Badge lighting",
       onReady: () => onReadyRef.current(),
       overhang: SHADOW_MARGIN,

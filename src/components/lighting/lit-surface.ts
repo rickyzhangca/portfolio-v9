@@ -7,6 +7,7 @@ import {
   getNocturneMix,
   getStudioRig,
   isLampCatchingUp,
+  isLampSceneHidden,
   type LampPosition,
   subscribeLamp,
   wakeLamp,
@@ -16,6 +17,7 @@ import {
   type LocalShadowProxy,
   queryReceiverProxies,
 } from "./desk-proxies";
+import { holdFolderReadiness } from "./folder-readiness";
 import { withGpuFrame } from "./gpu-frame";
 import { screenBounds, screenLinear } from "./lamp-shadows";
 import {
@@ -57,6 +59,13 @@ interface LitSurfaceOptions<Surface extends { destroy: () => void }> {
   draw: (surface: Surface, view: SurfaceView) => void;
   /** The element the surface covers; its box and transforms are measured. */
   element: HTMLElement;
+  /**
+   * Keeps the canvas's first view waiting (within its cap), as lit folders
+   * do, until this surface has drawn its first frame or failed. Otherwise a
+   * surface ready only once the scene had risen faded from its plain DOM
+   * look to its lit one in view, which at night read as it dimming.
+   */
+  holdsEntrance?: boolean;
   /** Names the surface in the console when WebGPU fails. */
   label: string;
   /**
@@ -439,7 +448,8 @@ const measure = (
   receiverTopZ: number | undefined,
   allowOffscreen: boolean
 ): {
-  isOffscreen: boolean;
+  /** Off screen, or the whole scene still hidden before its first view. */
+  isUnseen: boolean;
   origin: { x: number; y: number };
   rigSignature: string;
   screenScale: number;
@@ -520,16 +530,20 @@ const measure = (
           1.6 + nocturne * 2.2
         );
   const origin = { x: rect.left, y: rect.top };
+  const isUnseen = isOffscreen || isLampSceneHidden();
   return {
-    isOffscreen,
+    isUnseen,
     origin,
     rigSignature: screenRigSignature(screenRig),
     screenScale,
     shadowKey: shadowQuery.key,
     view: {
       height,
-      // No one sees an off-screen surface warm up, so it draws fully lit.
-      intensity: isOffscreen
+      // No one sees an off-screen surface warm up, nor one drawn while the
+      // scene waits hidden for its first view, so it draws fully lit. Fading
+      // in from the plain DOM look after the scene had risen read as the
+      // MacBook and ID-9 dimming in front of you at night.
+      intensity: isUnseen
         ? 1
         : easeOutCubic(
             Math.min(1, (performance.now() - fadeStart) / FADE_IN_MS)
@@ -567,6 +581,7 @@ export const runLitSurface = <Surface extends { destroy: () => void }>({
   canvases = 1,
   draw,
   element,
+  holdsEntrance = false,
   label,
   maxPixelScale = Number.POSITIVE_INFINITY,
   motionScale = 1,
@@ -584,8 +599,12 @@ export const runLitSurface = <Surface extends { destroy: () => void }>({
   const owner = {};
   const resize = new ResizeObserver(wakeLamp);
   resize.observe(element);
+  const releaseEntrance = holdsEntrance
+    ? holdFolderReadiness()
+    : () => undefined;
 
   const fail = (error: unknown) => {
+    releaseEntrance();
     if (!abort.signal.aborted) {
       console.warn(`${label} unavailable`, error);
       onFail?.(error);
@@ -637,14 +656,8 @@ export const runLitSurface = <Surface extends { destroy: () => void }>({
         pending.delete(owner);
         return;
       }
-      const {
-        isOffscreen,
-        origin,
-        rigSignature,
-        screenScale,
-        shadowKey,
-        view,
-      } = measured;
+      const { isUnseen, origin, rigSignature, screenScale, shadowKey, view } =
+        measured;
       const motionKey = own.map((value) => value.toFixed(4)).join();
       if (
         motionKey !== previousOwn ||
@@ -734,12 +747,13 @@ export const runLitSurface = <Surface extends { destroy: () => void }>({
           drawnRigSignature = rigSignature;
           drawnOwn = ownKey;
           drawnShadows = shadowKey;
-          if (isOffscreen) {
+          if (isUnseen) {
             // Drawn fully lit already, so showing later must not fade it down.
             fadeStart = Number.NEGATIVE_INFINITY;
           }
           if (!announced) {
             announced = true;
+            releaseEntrance();
             onReady();
           }
         },
@@ -757,6 +771,7 @@ export const runLitSurface = <Surface extends { destroy: () => void }>({
 
   return () => {
     abort.abort();
+    releaseEntrance();
     resize.disconnect();
     pending.delete(owner);
     unsubscribe?.();

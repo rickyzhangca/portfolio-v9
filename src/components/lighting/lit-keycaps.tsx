@@ -197,7 +197,6 @@ export const LitKeycaps = ({
     }
     const materials = caps.map((cap) => ({
       far: hexToRgb(cap.body[0]),
-      grain: cap.grain ?? 0,
       near: hexToRgb(cap.body[1]),
     }));
     const liftAt = (index: number) => -(liftsRef.current.get(index)?.y ?? 0);

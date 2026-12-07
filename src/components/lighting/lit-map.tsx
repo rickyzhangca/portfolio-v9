@@ -60,6 +60,7 @@ const LitMap = () => {
           width,
         }),
       element,
+      holdsEntrance: true,
       label: "Streetmap lighting",
       // The cover's 2x image needs no more.
       maxPixelScale: 2,

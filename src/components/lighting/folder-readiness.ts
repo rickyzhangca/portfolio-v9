@@ -1,9 +1,12 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * Lit folders still building their WebGPU surface. The first view waits for
- * them (within the entrance's cap): a folder that turned from its CSS look to
- * frosted glass after the cards had risen read as a flash.
+ * Lit folders still building their WebGPU surface, plus the other lit
+ * surfaces that ask to hold the first view (`holdsEntrance` on
+ * `runLitSurface`: the MacBook, ID-9, the car, the street map; the swag bag
+ * holds it itself). The first view waits for them (within the entrance's
+ * cap): a folder that turned from its CSS look to frosted glass after the
+ * cards had risen read as a flash, and the night's objects dimmed in view.
  */
 let pending = 0;
 const listeners = new Set<() => void>();

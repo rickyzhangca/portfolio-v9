@@ -14,6 +14,7 @@ import {
 import chassisImage from "@/assets/id1/id1-chassis.webp";
 import keysImage from "@/assets/id1/id1-keys.webp";
 import type { Id1CardContent } from "@/cards/registry";
+import { HoldFirstView } from "@/components/lighting/hold-first-view";
 import { deskLampAtom } from "@/context/atoms";
 import { AnalyticsEvents, track } from "@/lib/analytics";
 import {
@@ -298,7 +299,7 @@ const Id1CardComponent = ({ content, size }: Id1CardProps) => {
         }}
       >
         {isLampOn ? (
-          <Suspense fallback={null}>
+          <Suspense fallback={<HoldFirstView />}>
             <LitId1
               active={active}
               onReady={handleLitReady}

@@ -137,6 +137,7 @@ export const LitId1 = ({ active, onReady, pressed }: LitId1Props) => {
           width,
         }),
       element,
+      holdsEntrance: true,
       label: "ID-1 lighting",
       onReady: () => onReadyRef.current(),
       overhang: SHADOW_MARGIN,
@@ -208,6 +209,8 @@ export const LitId1 = ({ active, onReady, pressed }: LitId1Props) => {
           isDeskShadowPlaneReady() ? 1 : 0,
         ];
       },
+      // Lit before it scrolls into view, rather than dimming once on screen.
+      warmOffscreen: true,
     });
 
     return () => {

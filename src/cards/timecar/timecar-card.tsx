@@ -13,6 +13,7 @@ import {
 } from "react";
 import type { TimecarCardContent } from "@/cards/registry";
 import { createCarGlow } from "@/components/lighting/car-glow";
+import { HoldFirstView } from "@/components/lighting/hold-first-view";
 import { warmTimeMachine } from "@/components/time-machine/load-time-machine";
 import { deskLampAtom } from "@/context/atoms";
 import { useCanvasSession } from "@/context/canvas-session";
@@ -219,7 +220,7 @@ export const TimecarCard = ({
           width={WIDTH}
         />
         {isLampOn ? (
-          <Suspense fallback={null}>
+          <Suspense fallback={<HoldFirstView />}>
             <LitCar
               glow={glow}
               maps={maps}

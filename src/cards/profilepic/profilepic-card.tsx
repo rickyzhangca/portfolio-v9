@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import type { ProfilePicCardContent } from "@/cards/registry";
+import { HoldFirstView } from "@/components/lighting/hold-first-view";
 import { deskLampAtom } from "@/context/atoms";
 import { tw } from "@/lib/utils";
 
@@ -109,7 +110,7 @@ const ProfilePicCardComponent = ({ content }: ProfilePicCardProps) => {
           </div>
         </motion.div>
         {isLampOn ? (
-          <Suspense fallback={null}>
+          <Suspense fallback={<HoldFirstView />}>
             <LitBadge
               indexRef={indexRef}
               onReady={handleLitReady}

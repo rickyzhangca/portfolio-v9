@@ -46,6 +46,7 @@ vi.mock("./desk-lamp", () => ({
       viewportWidth: window.innerWidth || 1440,
     }),
   isLampCatchingUp: () => lamp.catchingUp,
+  isLampSceneHidden: () => false,
   subscribeLamp: (
     listener: (position: LampPosition, time: number, elapsed: number) => void
   ) => {

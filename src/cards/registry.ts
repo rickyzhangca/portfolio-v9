@@ -207,8 +207,6 @@ export interface FunProjectKeycap {
   body: readonly [far: string, near: string];
   /** The print on the cap's top: a square image the size of the top face. */
   glyph: string;
-  /** Speckle moulded into the plastic, from 0 (none) to 1. */
-  grain?: number;
 }
 
 export interface FunProjectItem {

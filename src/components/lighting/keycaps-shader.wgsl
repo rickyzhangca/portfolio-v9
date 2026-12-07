@@ -16,7 +16,7 @@ struct Cap {
   // Where the cap's top edge is drawn at rest, and its footprint's size.
   top: vec4f,
   // x: the underside's height above the desk (the cap's lift), y: the cap's
-  // thickness, z: speckle in the plastic, w: how far it has popped in, which
+  // thickness, z: unused, w: how far it has popped in, which
   // scales its rounded edges (its box comes scaled); 0 leaves it undrawn.
   shape: vec4f,
   // The plastic's colour (sRGB) at the cap's far edge and at its foot;
@@ -490,20 +490,13 @@ fn texelsPerPx(i: i32) -> f32 {
   return f32(textureDimensions(glyphs).x) / scene.caps[i].top.z;
 }
 
-// The plastic of cap i at footprint point q, drawn at screen y `drawnY`: a
-// gradient down the cap as it is seen, speckled in glyph texels so the grain
-// stays put as the cap moves.
-fn plastic(i: i32, q: vec2f, drawnY: f32) -> vec3f {
+// The plastic of cap i drawn at screen y `drawnY`: a
+// gradient down the cap as it is seen.
+fn plastic(i: i32, drawnY: f32) -> vec3f {
   let cap = scene.caps[i];
   let drawnTop = cap.top.y - cap.shape.x;
   let t = clamp((drawnY - drawnTop) / (cap.top.w + cap.shape.y), 0.0, 1.0);
-  var color = mix(cap.far.rgb, cap.near.rgb, t);
-  let grain = cap.shape.z;
-  if (grain > 0.0) {
-    let texel = floor((q - footprint(i).xy) * texelsPerPx(i));
-    color *= 1.0 + (hash(texel) - 0.5) * 0.16 * grain;
-  }
-  return color;
+  return mix(cap.far.rgb, cap.near.rgb, t);
 }
 
 // Cap i's print at footprint point q, premultiplied.
@@ -560,7 +553,7 @@ fn shadeCap(p: vec3f, i: i32, pixel: f32, drawnY: f32) -> vec3f {
   let resting = 1.0 - smoothstep(0.0, 6.0, max(capBottom(i), 0.0));
   let footAo = mix(0.7, 0.58, capPress(i) * resting);
   let occlusion = mix(1.0, mix(footAo, 1.0, smoothstep(0.0, roll, p.z)), resting);
-  var albedo = plastic(i, p.xy, drawnY);
+  var albedo = plastic(i, drawnY);
   var glyphAlpha = 0.0;
   if (p.z > top - roll) {
     let glyph = glyphAt(i, p.xy, pixel);

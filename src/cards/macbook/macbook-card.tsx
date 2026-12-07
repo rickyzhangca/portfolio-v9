@@ -11,6 +11,7 @@ import {
 } from "react";
 import macbookImage from "@/assets/macbook/macbook.webp";
 import type { MacbookCardContent } from "@/cards/registry";
+import { HoldFirstView } from "@/components/lighting/hold-first-view";
 import { deskLampAtom } from "@/context/atoms";
 import {
   APPLE_LOGO_CENTER,
@@ -332,7 +333,7 @@ const MacbookCardComponent = ({
         <div className={NIGHT_VEIL_CLASS} style={NIGHT_VEIL_STYLE} />
       ) : null}
       {isLampOn ? (
-        <Suspense fallback={null}>
+        <Suspense fallback={<HoldFirstView />}>
           <LitMacbook
             hoveredSticker={isFocused ? (tooltip?.stickerSrc ?? null) : null}
             isFocused={isFocused}

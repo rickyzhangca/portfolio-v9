@@ -26,9 +26,7 @@ Craft shows how much the people behind a product cared about making it. Look and
 
 ## How I like to work
 
-- **Ship things**: I love shipping to the public, and I still make fancy internal announcement graphics sometimes just as a ritual.
-- **Iterate in small steps**: Consistent small wins beat draining our momentum in endless back-and-forth.
+- **Iterate in small steps**: Consistent small wins beat draining our momentum in endless back-and-forth. Keep shipping.
 - **Own the problem**: I like being the DRI on a problem area and seeing it through end to end.
 - **Build tools for others**: Some of my favorite work is building systems and tools that make other people faster.
-- **Work in the open**: I believe in the free flow of information, so I share my work and write publicly as much as I can.
-- **Remote-first, non-corporate teams**: Life is short. Energy spent commuting is better spent building things we're proud of with ambitious people who still have some idealism.
+- **Remote-first, non-corporate teams**: Life is short. Energy spent commuting is better spent building things we're proud of with ambitious people.

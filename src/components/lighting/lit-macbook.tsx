@@ -198,6 +198,7 @@ export const LitMacbook = ({
         });
       },
       element: container,
+      holdsEntrance: true,
       label: "MacBook lighting",
       onFail: fail,
       onReady: () => callbacksRef.current.onReady?.(),

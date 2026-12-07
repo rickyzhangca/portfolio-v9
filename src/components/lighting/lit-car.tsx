@@ -132,6 +132,7 @@ export const LitCar = ({
         });
       },
       element,
+      holdsEntrance: true,
       label: "Time machine lighting",
       onFail: fail,
       onReady: () => callbacksRef.current.onReady(),
