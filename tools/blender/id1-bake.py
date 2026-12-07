@@ -2,13 +2,14 @@
 Bakes ID-1, the desk's comms unit (`src/lib/id1.ts`), in Cycles through a
 true 90° top-down orthographic plan view matching the rest of the portfolio
 desk, built on a strict 11px modular Swiss grid (394 x 86, 11.5px concentric
-outer corners, bold 2.2px 45° CNC perimeter bevel):
+outer corners, crisp 1.55px 45° TX-6 CNC perimeter chamfer):
   - Left column: recessed OLED display inside a 1.4px 45° diamond-cut chamfer
     cradling 2.5D curved-edge cover glass (2.6px perimeter meniscus), a flush
     ringless 8.5px matte grey LED diffuser, and a 22px concave copy button in
     a 0.65px hairline bore;
-  - Middle column: TX-6-style 40.4px circular warm-putty matte polymer mail
-    button rising slightly proud inside a 42px CNC circular bore;
+  - Middle column: proud TX-6 41.1px circular cool-silver CNC aluminium mail
+    button rising +2.6px proud out of a 42px CNC circular bore (0.45px seam,
+    1.4px 45° machined button chamfer);
   - Right column: three equal-width 39px bottom-flush TP-7 hinged aluminium
     paddles with an 8px top cylindrical specular roll and 1px dark slits.
 
@@ -33,8 +34,8 @@ Writes to --out:
                     movers': R, G = desk normal x, y (x right, y down the
                     screen) * 0.5 + 0.5; B = sRGB albedo, which also names
                     the finish (0.85 satin metal, 0.97 polished chamfer,
-                    0.52 warm putty polymer, 0.20 matte LED diffuser,
-                    0.09 dark interior, 0.045 2.5D cover glass);
+                    0.20 matte LED diffuser, 0.09 dark interior,
+                    0.045 2.5D cover glass);
                     A = coverage. RGB is dilated past the silhouette.
   id1-prt.webp      3216 x 752 grey, 4 x 4 tiles of 804 x 188: rows 0-1
                     the chassis, rows 2-3 the movers. Tiles 0-5: a sun at 30°
@@ -71,7 +72,7 @@ def opt(flag, default):
 
 
 OUT_DIR = opt("--out", "src/assets/id1")
-TMP_DIR = opt("--tmp", os.path.join(OUT_DIR, ".bake-tmp"))
+TMP_DIR = opt("--tmp", tempfile.mkdtemp(prefix="id1-bake-"))
 SAMPLES = int(opt("--samples", "64"))
 USE_CPU = "--cpu" in ARGS
 CWEBP = shutil.which("cwebp") or "/opt/homebrew/bin/cwebp"
