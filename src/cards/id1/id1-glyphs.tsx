@@ -23,9 +23,14 @@ const LEGEND_STYLE = {
   ].join(" "),
 } as const;
 
-/** Printed marks that carry no light (the wordmark) dim with the room. */
-const INK_FILTER = {
-  filter: "brightness(calc(1 - 0.35 * var(--night-surface, 0)))",
+/**
+ * Printed marks that carry no light (the wordmark): charcoal by day; at night
+ * the etch lifts to a soft grey so it still reads on the dimmed aluminium,
+ * well below the backlit legends.
+ */
+const INK_STYLE = {
+  color:
+    "color-mix(in srgb, #353840, #8c929d calc(var(--night-surface, 0) * 100%))",
 } as const;
 
 /**
@@ -105,9 +110,9 @@ export const Id1Wordmark = () => (
   <svg
     aria-hidden="true"
     className="block"
-    fill="#353840"
+    fill="currentColor"
     height="11"
-    style={INK_FILTER}
+    style={INK_STYLE}
     viewBox="0 0 24.36 10"
     width="26.8"
   >
