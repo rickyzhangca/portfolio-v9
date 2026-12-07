@@ -106,44 +106,58 @@ test("night scheme glass shows the lit folder while the desk is still moving", a
     localStorage.setItem("color-scheme", '"dark"')
   );
   const scheme = await openSchemeControl(page);
-  await expect(scheme.getByRole("radio", { name: "Dark" })).toBeChecked();
+  const dark = scheme.getByRole("radio", { name: "Dark" });
+  await expect(dark).toBeChecked();
   const folder = page.locator('[data-card-stack-id="mintlify-stack"]');
   await expect(folder.locator("canvas[data-folder-lighting]")).toHaveCSS(
     "opacity",
     "1"
   );
   const glass = await scheme.boundingBox();
-  if (!glass) {
-    throw new Error("Missing scheme control bounds");
+  const selected = await dark.boundingBox();
+  if (!(glass && selected)) {
+    throw new Error("Missing scheme control or selected option bounds");
   }
   const x = Math.round(glass.x + 7);
-  const y = Math.round(glass.y + 40);
+  const trackY = Math.round(glass.y + 40);
+  const pillY = Math.round(selected.y + selected.height / 2);
 
   // Move the green WebGPU cover under the toolbar. Sample what the browser
   // composites, both under the glass and just outside it, before releasing.
   await page.mouse.move(480, 160);
   await page.mouse.down();
   await page.mouse.move(1210, 650, { steps: 24 });
-  const clip = { height: 1, width: 42, x, y };
+  const clip = { height: pillY - trackY + 1, width: 42, x, y: trackY };
   const screenshot = await page.screenshot({ clip, scale: "css" });
   await page.mouse.up();
-  const [throughGlass, exposed] = await page.evaluate(async (png) => {
+  const [track, exposed, pill, abovePill] = await page.evaluate(async (png) => {
     const image = await createImageBitmap(
       await (await fetch(`data:image/png;base64,${png}`)).blob()
     );
     const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
     const ctx = canvas.getContext("2d");
     if (!ctx) {
       throw new Error("Missing screenshot decoding context");
     }
     ctx.drawImage(image, 0, 0);
-    return [0, image.width - 1].map((position) => {
-      const [red, green] = ctx.getImageData(position, 0, 1, 1).data;
-      return green - red;
-    });
+    const pixel = (left: number, top: number) => {
+      const [red, green] = ctx.getImageData(left, top, 1, 1).data;
+      return { green, hue: green - red };
+    };
+    const bottom = image.height - 1;
+    return [
+      pixel(0, 0),
+      pixel(image.width - 1, 0),
+      pixel(1, bottom),
+      pixel(1, bottom - 20),
+    ];
   }, screenshot.toString("base64"));
-  expect(exposed).toBeGreaterThan(24);
-  expect(throughGlass).toBeGreaterThan(exposed * 0.32);
+  expect(exposed.hue).toBeGreaterThan(24);
+  expect(track.hue).toBeGreaterThan(exposed.hue * 0.32);
+  expect(pill.hue).toBeGreaterThan(4);
+  expect(pill.green).toBeGreaterThan(abovePill.green + 15);
 });
 
 test("a diagonal scheme drag follows the pointer between stops and commits only on release", async ({

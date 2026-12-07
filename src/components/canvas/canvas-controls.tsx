@@ -49,17 +49,17 @@ const ICON_BUTTON =
  * sets off the white lens. At the kit's 16px the sun (its disc ringed by
  * thin rays) and the 13px "A" read smaller than the moon and the playground
  * icon beside them, so they are drawn at 17px and 15px. At night the well
- * is fainter (3% white, not 8%): on the black glass the grey lens reads
- * without it, and at 8% the control looked lighter than the button below.
+ * is fainter (3% white, not 8%): the translucent selection has enough
+ * contrast without making the whole control lighter than the button below.
  */
 const SCHEME_TABS =
-  "relative isolate inline-flex touch-none! flex-col items-center gap-1 rounded-full bg-black/[0.05] p-1 dark:bg-white/[0.03]";
+  "relative isolate inline-flex touch-none! flex-col items-center gap-1 rounded-full bg-black/[0.05] p-1 [--scheme-highlight:rgb(255_255_255/0.75)] dark:bg-white/[0.03] dark:[--scheme-highlight:rgb(105_105_105/0.62)]";
 // The glass snapshots computed icon colours. A CSS colour transition here
 // would bake its first (old theme) frame into the whole landing animation.
 const SCHEME_OPTION =
   "relative inline-flex size-8 cursor-pointer select-none items-center justify-center rounded-full text-[15px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[#3291ff] pointer-coarse:size-9";
 const RESTING_PILL =
-  "pointer-events-none absolute inset-0 rounded-full bg-white dark:bg-neutral-700 [[data-glass-moving]_&]:opacity-0";
+  "pointer-events-none absolute inset-0 rounded-full bg-(--scheme-highlight) [[data-glass-moving]_&]:opacity-0";
 const DRAG_GLASS: GlassOptics = {
   magnify: 0.12,
   refraction: 0.8,
@@ -93,10 +93,10 @@ const TOOLBAR =
 const LAUNCH_HIDE =
   "[&:not([data-glass-moving])_[data-glass-highlight]]:opacity-0";
 const LAUNCH_FROM: Record<ColorScheme, string> = {
-  auto: "[&:not([data-glass-moving])_[aria-label=Auto]]:bg-white [&:not([data-glass-moving])_[aria-label=Auto]]:transition-none dark:[&:not([data-glass-moving])_[aria-label=Auto]]:bg-neutral-700",
-  dark: "[&:not([data-glass-moving])_[aria-label=Dark]]:bg-white [&:not([data-glass-moving])_[aria-label=Dark]]:transition-none dark:[&:not([data-glass-moving])_[aria-label=Dark]]:bg-neutral-700",
+  auto: "[&:not([data-glass-moving])_[aria-label=Auto]]:bg-(--scheme-highlight) [&:not([data-glass-moving])_[aria-label=Auto]]:transition-none",
+  dark: "[&:not([data-glass-moving])_[aria-label=Dark]]:bg-(--scheme-highlight) [&:not([data-glass-moving])_[aria-label=Dark]]:transition-none",
   light:
-    "[&:not([data-glass-moving])_[aria-label=Light]]:bg-white [&:not([data-glass-moving])_[aria-label=Light]]:transition-none dark:[&:not([data-glass-moving])_[aria-label=Light]]:bg-neutral-700",
+    "[&:not([data-glass-moving])_[aria-label=Light]]:bg-(--scheme-highlight) [&:not([data-glass-moving])_[aria-label=Light]]:transition-none",
 };
 /** How far a press moves up or down before it drags the lens, as the kit's sideways drag. */
 const DRAG_THRESHOLD_PX = 4;
