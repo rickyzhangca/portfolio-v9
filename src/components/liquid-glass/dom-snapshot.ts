@@ -643,6 +643,20 @@ function clipShape(value: string, box: Box): Path2D | null {
 /** Screen-reader-only text (a 1 px square) and empty boxes: never painted. */
 const isEmpty = (rect: DOMRect) => rect.width <= 0 || rect.height <= 0 || (rect.width <= 1 && rect.height <= 1)
 
+/**
+ * LOCAL CHANGE (portfolio-v9, see AGENTS.md): a box that may hold content outside itself, walked
+ * into even when it is empty or lies outside the region. Only inside a box marked
+ * `data-glass-overflow` (a pannable canvas's scene, one screen in size, which moves away as it
+ * pans), and only boxes that do not clip: the marked one, and empty ones that merely place what
+ * they hold (the canvas's 0x0 wrappers). Everything else is left out as in the kit: walking every
+ * non-clipping box took ~3ms a picture (a tooltip that follows the pointer takes one every frame),
+ * and walking empty boxes elsewhere painted hidden parts of the kit's own controls into its lens.
+ */
+const reaches = (element: Element, style: CSSStyleDeclaration, rect: DOMRect) =>
+  style.overflow === 'visible' &&
+  (element.hasAttribute('data-glass-overflow') || (isEmpty(rect) && element.closest('[data-glass-overflow]') !== null)) &&
+  !(element instanceof HTMLImageElement || element instanceof HTMLCanvasElement || element instanceof SVGSVGElement || element instanceof HTMLVideoElement)
+
 let locale: { of: string; is: string | undefined } | undefined
 /** The page's language as a locale, worked out once for each value of `lang`. */
 function localeOf(lang: string) {
@@ -694,9 +708,10 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
         let rect: DOMRect | undefined
         if (childStyle.position !== 'fixed' && childStyle.position !== 'sticky' && childStyle.display !== 'contents') {
           rect = node.getBoundingClientRect()
-          // LOCAL CHANGE (portfolio-v9, see AGENTS.md): a box that does not clip may hold content
-          // outside it (a pannable canvas's 0x0 positioning wrappers), so only a clipping box is left out.
-          if ((isEmpty(rect) || !intersects(rect)) && childStyle.overflow !== 'visible') continue
+          // LOCAL CHANGE (portfolio-v9, see AGENTS.md): an empty box that does not clip (a pannable
+          // canvas's 0x0 positioning wrappers), or one marked `data-glass-overflow`, may hold content
+          // outside it, so it is walked into (see `reaches`).
+          if ((isEmpty(rect) || !intersects(rect)) && !reaches(node, childStyle, rect)) continue
         }
         const [layer, z] = layerOf(childStyle, inFlexOrGrid)
         children.push({ node, childStyle, layer, z, rect })
@@ -721,8 +736,8 @@ export function drawDom(ctx: CanvasRenderingContext2D, root: Element, options: D
     // nothing outside the region is visited.
     if (isEmpty(rect) || !intersects(rect)) {
       // LOCAL CHANGE (portfolio-v9, see AGENTS.md): its own box is not painted, but what it holds
-      // may reach the region when it does not clip.
-      if (style.overflow === 'visible' && !(element instanceof HTMLImageElement || element instanceof HTMLCanvasElement || element instanceof SVGSVGElement || element instanceof HTMLVideoElement)) drawChildren()
+      // may reach the region.
+      if (reaches(element, style, rect)) drawChildren()
       return
     }
     if (found) {

@@ -3,6 +3,7 @@ import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
 import { useAtomValue } from "jotai";
 import {
   type ComponentType,
+  type HTMLAttributes,
   lazy,
   Suspense,
   useCallback,
@@ -75,6 +76,14 @@ interface CanvasProps {
 }
 
 const ZERO_OFFSET = { x: 0, y: 0 } as const;
+/**
+ * The scene is one screen in size and moves away as the camera pans, while
+ * its items lie anywhere: Liquid Glass's picture of the page walks into it
+ * even when its box is off the glass (the local change in `dom-snapshot.ts`).
+ */
+const GLASS_OVERFLOW_PROPS = {
+  "data-glass-overflow": "",
+} as HTMLAttributes<HTMLDivElement>;
 /** Subtle dark peripheral lens vignetting only (zero milky frosted-glass tint). */
 const DOF_VIGNETTE_LIT =
   "radial-gradient(ellipse 70% 70% at 50% 50%, rgba(0, 0, 0, 0) 40%, rgba(10, 14, 24, 0.2) 100%)";
@@ -560,6 +569,7 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
             <>
               <TransformComponent
                 contentClass="relative !w-full !h-full"
+                contentProps={GLASS_OVERFLOW_PROPS}
                 wrapperClass="relative z-10 !w-full !h-full !overflow-clip touch-none [&_img]:[-webkit-touch-callout:none]"
               >
                 {Array.from(state.items.values()).map((item, itemIndex) => (
