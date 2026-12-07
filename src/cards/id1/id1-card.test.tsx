@@ -72,9 +72,9 @@ describe("Id1Card", () => {
 
   it.each([
     ["Send email", "SEND MAIL ↗"],
-    ["LinkedIn", "LINKEDIN ↗"],
-    ["Twitter", "TWITTER ↗"],
-    ["GitHub", "GITHUB ↗"],
+    ["LinkedIn", "/in/ricky-zhang ↗"],
+    ["Twitter", "@rickyrickyriri ↗"],
+    ["GitHub", "@rickyzhangca ↗"],
   ])("reads what the %s paddle does while it is hovered", (name, text) => {
     render(<Id1Card content={CONTENT} />);
     const paddle = screen.getByRole("link", { name });
@@ -91,14 +91,14 @@ describe("Id1Card", () => {
     fireEvent.pointerEnter(linkedin);
     fireEvent.pointerEnter(github);
     fireEvent.pointerLeave(linkedin);
-    expect(readout()).toBe("GITHUB ↗");
+    expect(readout()).toBe("@rickyzhangca ↗");
   });
 
   it("offers the copy while the copy button is hovered, the address over the display", () => {
     render(<Id1Card content={CONTENT} />);
     const copy = screen.getByRole("button", { name: "Copy email address" });
     fireEvent.pointerEnter(copy);
-    expect(readout()).toBe("COPY ADDRESS");
+    expect(readout()).toBe("COPY EMAIL");
     fireEvent.pointerLeave(copy);
     fireEvent.pointerEnter(
       screen.getByRole("button", { name: `Copy ${EMAIL}` })
@@ -151,5 +151,21 @@ describe("Id1Card", () => {
     expect(Number.parseFloat(copy?.style.top ?? "0")).toBeLessThan(
       Number.parseFloat(mail?.style.top ?? "0")
     );
+  });
+  it("backlights its legends from the room's night", () => {
+    render(<Id1Card content={CONTENT} />);
+    const root = document.querySelector<HTMLElement>("[data-id1]");
+    expect(root?.style.getPropertyValue("--id1-backlight")).toBe(
+      "var(--night-surface, 0)"
+    );
+    const legend = () =>
+      screen
+        .getByRole("link", { name: "LinkedIn" })
+        .querySelector<HTMLElement>("[data-id1-legend]");
+    expect(legend()?.style.getPropertyValue("--id1-key")).toBe("0.000");
+    fireEvent.pointerDown(screen.getByRole("link", { name: "LinkedIn" }), {
+      button: 0,
+    });
+    expect(legend()?.style.getPropertyValue("--id1-key")).toBe("1.000");
   });
 });

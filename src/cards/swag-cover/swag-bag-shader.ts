@@ -68,6 +68,13 @@ uniform float uFoldScale;
 uniform vec3 uKeyPos;
 uniform vec3 uKeyColor;
 uniform vec3 uEnvTint;
+uniform vec3 uAmbient;
+// The dark studio's horizon tube (studio-rig-wgsl.ts), in local px:
+// xyz its two ends, w of A the night mix, w of B the glow.
+uniform vec4 uStripA;
+uniform vec4 uStripB;
+// Screen px per local px, for the tube's falloff.
+uniform float uRigScale;
 uniform float uEnv;
 
 uniform float uFill;
@@ -121,6 +128,18 @@ const float LIP_LIFT = 2.4;
  * whatever the lamp does; the lamp itself is the key.
  */
 const vec3 SOFTBOX = vec3(-0.29, -0.38, 0.878);
+/** The horizon tube's ends, cool to warm, and its 3-point quadrature. */
+/** Night: the tube's sheen on the dome, the edge hairline and its halo. */
+const float NIGHT_SHEEN = 1.4;
+const float NIGHT_RIM = 5.0;
+const float NIGHT_HALO = 0.6;
+const float NIGHT_HALO_WIDTH = 8.0;
+const float NIGHT_HALO_REACH = 36.0;
+const float NIGHT_WINDOW_RIM = 1.6;
+const vec3 STRIP_COOL = vec3(0.88, 0.94, 1.0);
+const vec3 STRIP_WARM = vec3(1.0, 0.90, 0.78);
+const float STRIP_T[3] = float[3](0.11270167, 0.5, 0.88729833);
+const float STRIP_W[3] = float[3](0.27777778, 0.44444444, 0.27777778);
 
 // ---------------------------------------------------------------- shapes
 
@@ -489,6 +508,58 @@ float shoulder(float x) {
   return x < 0.8 ? x : 0.8 + 0.2 * (1.0 - exp(-(x - 0.8) / 0.2));
 }
 
+// ---------------------------------------------------------------- night
+
+float night() {
+  return clamp(uStripA.w, 0.0, 1.0);
+}
+
+float stripFalloff(float distance) {
+  return 1.0 / (1.0 + pow(distance * uRigScale / 1350.0, 1.5));
+}
+
+/**
+ * The grazing horizon tube on the dome (\`rigStripDiffuseTap\` without its
+ * top-face gradient): slopes turned toward it catch a broad sheen and the
+ * flat face stays dark, as the folders' and ID-9's bodies do. With the
+ * gradient the whole face lifted to a flat mid grey.
+ */
+vec3 stripSheen(vec3 pos, vec3 n) {
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < 3; i++) {
+    vec3 tap = mix(uStripA.xyz, uStripB.xyz, STRIP_T[i]);
+    vec3 lv = tap - pos;
+    float distance = length(lv);
+    vec3 ld = lv / max(distance, 1e-4);
+    float graze = 0.26 + 1.45 * pow(max(dot(n.xy, ld.xy), 0.0), 1.25);
+    sum += mix(STRIP_COOL, STRIP_WARM, STRIP_T[i]) * STRIP_W[i] *
+      max(dot(n, ld), 0.0) * graze * stripFalloff(distance);
+  }
+  return sum;
+}
+
+/**
+ * A cut edge catching the tube (\`evalDirectionalCutRim\`): bright where the
+ * edge faces it, nothing on the far side, so the back edges melt into the
+ * dark like the folders' and ID-9's.
+ */
+vec3 stripRim(vec2 edgeN, vec3 pos) {
+  float len = length(edgeN);
+  if (len < 1e-4) {
+    return vec3(0.0);
+  }
+  vec2 e = edgeN / len;
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < 3; i++) {
+    vec3 tap = mix(uStripA.xyz, uStripB.xyz, STRIP_T[i]);
+    vec2 to = tap.xy - pos.xy;
+    float facing = max(dot(e, to / max(length(to), 1e-4)), 0.0);
+    sum += mix(STRIP_COOL, STRIP_WARM, STRIP_T[i]) * STRIP_W[i] * facing * facing *
+      stripFalloff(length(tap - pos));
+  }
+  return sum * 0.48 * (0.65 + 0.35 * clamp(uStripB.w, 0.0, 2.0));
+}
+
 // ---------------------------------------------------------------- inside
 
 /**
@@ -584,7 +655,7 @@ void main() {
   vec3 n = normalize(vec3(-grad, 1.0));
 
   vec3 l = normalize(uKeyPos - vec3(p, h));
-  vec3 ambient = uEnv * uEnvTint * 0.34;
+  vec3 ambient = uAmbient;
   float inWindow = clamp(0.5 - windowSdf(m) * uPixel, 0.0, 1.0);
 
   // Satin foil under a matte lacquer. The emboss is shaded at four
@@ -612,6 +683,12 @@ void main() {
   foil *= 0.25;
   // The lacquer: a thin diffuse layer that lifts the shadows a little.
   foil += 0.06 * (uKeyColor * max(dot(n, l), 0.0) * 0.8 + ambient);
+  float nightMix = night();
+  vec3 sheen = vec3(0.0);
+  if (nightMix > 0.001) {
+    sheen = stripSheen(vec3(p, h), n);
+    foil += FOIL_F0 * sheen * NIGHT_SHEEN * nightMix;
+  }
 
   // Print: dead-matte black ink, laid over the emboss.
   vec4 print = texture(uPrint, m / uSize);
@@ -636,8 +713,17 @@ void main() {
     color = mix(foil, clear, inWindow);
   }
   // The metallisation ends in a fine dark line around the window.
-  float line = 1.0 - smoothstep(0.0, 0.9, abs(windowSdf(m)));
+  float ws = windowSdf(m);
+  float line = 1.0 - smoothstep(0.0, 0.9, abs(ws));
   color *= 1.0 - 0.22 * line;
+  if (nightMix > 0.001 && abs(ws) < 2.5) {
+    // The foil's cut edge around the window: it faces into the window.
+    vec2 wg = vec2(
+      windowSdf(m + vec2(0.5, 0.0)) - windowSdf(m - vec2(0.5, 0.0)),
+      windowSdf(m + vec2(0.0, 0.5)) - windowSdf(m - vec2(0.0, 0.5)));
+    float edge = 1.0 - smoothstep(0.35, 1.25, abs(ws - 0.5));
+    color += edge * stripRim(-wg, vec3(p, h)) * NIGHT_WINDOW_RIM * nightMix;
+  }
 
   // The slit of a parted zip shows the inside of the bag.
   if (drop > 0.05) {
@@ -651,7 +737,18 @@ void main() {
 
   // The die-cut edge catches a thin line of light.
   float rim = 1.0 - smoothstep(0.0, 1.3, -sdf);
-  color += rim * 0.1 * (ambient + uKeyColor * max(l.z, 0.0) * 0.4);
+  color += rim * 0.1 * (ambient + uKeyColor * max(l.z, 0.0) * 0.4) * (1.0 - 0.7 * nightMix);
+  if (nightMix > 0.001 && sdf > -NIGHT_HALO_REACH) {
+    vec2 sg = vec2(
+      bagSdf(p + vec2(0.5, 0.0)) - bagSdf(p - vec2(0.5, 0.0)),
+      bagSdf(p + vec2(0.0, 0.5)) - bagSdf(p - vec2(0.0, 0.5)));
+    vec3 catchLight = stripRim(sg, vec3(p, h));
+    // A crisp hairline on the die-cut edge, and the light it pipes a few px
+    // into the seal, as the folders' rims glow.
+    float hairline = 1.0 - smoothstep(0.2, 1.0, -sdf);
+    float halo = exp(sdf / NIGHT_HALO_WIDTH);
+    color += catchLight * (hairline * NIGHT_RIM + halo * NIGHT_HALO) * nightMix;
+  }
 
   color = vec3(shoulder(color.r), shoulder(color.g), shoulder(color.b));
   color = pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2));

@@ -23,6 +23,24 @@ import { SWAG_BAG_FRAGMENT, SWAG_BAG_VERTEX } from "./swag-bag-shader";
 
 /** One frame's light, in the bag's local px and linear colour. */
 export interface BagLight {
+  /**
+   * Diffuse fill on the stickers, ink and the bag's inside. Kept apart from
+   * `env`: at night the foil mirrors a dim room, but the stickers still get
+   * the studio's overhead fill like every other lit surface.
+   */
+  ambient: readonly [number, number, number];
+  /**
+   * The night's horizon tube in local px (`z` its height), how far into the
+   * night the room is (0..1) and the rig's glow.
+   */
+  strip: {
+    a: { x: number; y: number; z: number };
+    b: { x: number; y: number; z: number };
+    glow: number;
+    night: number;
+    /** Screen px per local px. */
+    scale: number;
+  };
   /** Ambient strength of the studio room, 1 by day. */
   env: number;
   envTint: readonly [number, number, number];
@@ -303,6 +321,10 @@ export const createSwagBagRenderer = (
   gl.uniform1f(uniform("uFoldCell"), folds.cell);
   gl.uniform1f(uniform("uFoldScale"), folds.levels);
   const locations = {
+    ambient: uniform("uAmbient"),
+    rigScale: uniform("uRigScale"),
+    stripA: uniform("uStripA"),
+    stripB: uniform("uStripB"),
     envTint: uniform("uEnvTint"),
     env: uniform("uEnv"),
     fill: uniform("uFill"),
@@ -500,6 +522,23 @@ export const createSwagBagRenderer = (
         frame.finger.amount
       );
       gl.uniform1fv(locations.zipProfile, frame.zipProfile);
+      gl.uniform3f(locations.ambient, ...light.ambient);
+      const { strip } = light;
+      gl.uniform4f(
+        locations.stripA,
+        strip.a.x,
+        strip.a.y,
+        strip.a.z,
+        strip.night
+      );
+      gl.uniform4f(
+        locations.stripB,
+        strip.b.x,
+        strip.b.y,
+        strip.b.z,
+        strip.glow
+      );
+      gl.uniform1f(locations.rigScale, strip.scale);
       gl.uniform1f(locations.env, light.env);
       gl.uniform3f(locations.envTint, ...light.envTint);
       gl.uniform3f(locations.keyColor, ...light.keyColor);

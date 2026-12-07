@@ -178,7 +178,7 @@ const CLOSE_TUCK_PX = STEP_BUTTON_PX + 8;
  * than dimming, and every press gives under the finger.
  */
 const STEP_BUTTON_CLASS =
-  "pointer-events-auto flex size-14 cursor-pointer items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-accent active:scale-90 disabled:pointer-events-none disabled:scale-50 disabled:opacity-0 data-[away]:pointer-events-none data-[away]:scale-50 data-[away]:opacity-0";
+  "pointer-events-auto flex size-14 cursor-pointer items-center justify-center rounded-full bg-white/15 text-white outline-none hover:bg-white/25 active:scale-90 disabled:pointer-events-none disabled:scale-50 disabled:opacity-0 data-[away]:pointer-events-none data-[away]:scale-50 data-[away]:opacity-0";
 /** A little overshoot as a button comes back or is let go. */
 const BUTTON_SPRING = springCss(620, 26);
 const STEP_BUTTON_STYLE = {

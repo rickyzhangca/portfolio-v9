@@ -25,12 +25,28 @@ const STATIC_KEY = { x: -260, y: -340, z: 900 } as const;
 const DAY_KEY_COLOR = [1, 0.99, 0.97] as const;
 const LAMP_KEY_COLOR = [1.06, 1, 0.92] as const;
 const NOCTURNE_KEY_COLOR = [0.95, 0.98, 1.08] as const;
+/** Diffuse fill by day, as the shader had it built in. */
+const DAY_AMBIENT = [0.34, 0.34, 0.34] as const;
 /**
  * The room at night. The foil is a mirror: lit by so little it went as dark
  * as the ink on it, so the bag keeps a little more of the room.
  */
-const NOCTURNE_ENV = 0.2;
-const NOCTURNE_TINT = [0.78, 0.86, 1] as const;
+const NOCTURNE_ENV = 0.24;
+const NOCTURNE_TINT = [0.86, 0.91, 1] as const;
+/**
+ * The stickers' fill at night. The same stickers leave the bag as DOM images
+ * dimmed only to 84% (`swag-image.tsx`), so the window keeps them near that
+ * (about 80% in sRGB through the film): at the studio rig's fill they sat at
+ * half the brightness of the ones outside and jumped as they came out.
+ */
+const NOCTURNE_AMBIENT = [0.49, 0.495, 0.5] as const;
+const NO_STRIP = {
+  a: { x: 0, y: 0, z: 1 },
+  b: { x: 1, y: 0, z: 1 },
+  glow: 0,
+  night: 0,
+  scale: 1,
+} as const;
 const MAX_PIXEL_SCALE = 3;
 /** As baked by `tools/blender/swag-bag-wrinkles.py`. */
 const FOLD_CELL = 1.5;
@@ -158,10 +174,12 @@ export const startSwagBag = async ({
     const intensity = isLampOn ? getLampIntensity() : 0;
     if (intensity <= 0) {
       return {
+        ambient: DAY_AMBIENT,
         env: 1,
         envTint: [1, 1, 1],
         keyColor: DAY_KEY_COLOR,
         keyPosition: STATIC_KEY,
+        strip: NO_STRIP,
       };
     }
     const night = getNocturneMix();
@@ -186,6 +204,7 @@ export const startSwagBag = async ({
       (channel) => channel * (0.6 + 0.4 * nocturneGlow)
     ) as unknown as readonly [number, number, number];
     return {
+      ambient: mix3(DAY_AMBIENT, NOCTURNE_AMBIENT, night),
       env: mix(1, NOCTURNE_ENV, night),
       envTint: mix3([1, 1, 1], NOCTURNE_TINT, night),
       keyColor: mix3(
@@ -197,6 +216,21 @@ export const startSwagBag = async ({
         x: mix(STATIC_KEY.x, lit.x, intensity),
         y: mix(STATIC_KEY.y, lit.y, intensity),
         z: mix(STATIC_KEY.z, lit.z, intensity),
+      },
+      strip: {
+        a: {
+          x: (horizon.ax - rect.left) / scale,
+          y: (horizon.ay - rect.top) / scale,
+          z: horizon.z / scale,
+        },
+        b: {
+          x: (horizon.bx - rect.left) / scale,
+          y: (horizon.by - rect.top) / scale,
+          z: horizon.z / scale,
+        },
+        glow: nocturneGlow,
+        night: night * intensity,
+        scale,
       },
     };
   };

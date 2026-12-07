@@ -74,7 +74,9 @@ test("the lamp sleeps, wakes for interaction and sleeps with a reader open", asy
   // their targets, so a hovered or flashed unit stops asking for frames.
   const linkedin = page.getByRole("link", { exact: true, name: "LinkedIn" });
   await linkedin.hover();
-  await expect(page.locator("[data-id1-readout]")).toHaveText("LINKEDIN ↗");
+  await expect(page.locator("[data-id1-readout]")).toHaveText(
+    "/in/ricky-zhang ↗"
+  );
   await expectSleeping(page);
   await page
     .getByRole("button", { exact: true, name: "Copy email address" })

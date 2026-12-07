@@ -99,7 +99,11 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
+  }
+  /* No focus outline anywhere: the orange ring read as a stray highlight. */
+  :focus-visible {
+    outline: none;
   }
   /*
    * At least a screen tall. `min-height: 100%` resolved to nothing on

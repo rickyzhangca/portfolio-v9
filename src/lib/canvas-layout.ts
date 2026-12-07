@@ -36,8 +36,8 @@ export const DESKTOP_CANVAS_LAYOUT: CanvasLayout = {
   swag: {
     columns: 6,
     expandedScale: 1.05,
-    imageHeight: 120,
-    itemSize: 180,
+    imageHeight: 111,
+    itemSize: 166,
   },
 };
 

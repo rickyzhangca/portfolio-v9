@@ -234,8 +234,57 @@ export const setDeskShadowPlaneReady = (ready: boolean) => {
 
 export const isDeskShadowPlaneReady = () => planeReady;
 
-export const setDeskProxies = (proxies: DeskProxy[]) => {
+export interface DeskProxiesCamera {
+  left: number;
+  scale: number;
+  top: number;
+}
+
+let measuredProxies: DeskProxy[] = [];
+let measuredCamera: DeskProxiesCamera = { left: 0, scale: 1, top: 0 };
+let followedCamera = measuredCamera;
+
+/** Publishes the frame's proxies, measured under `camera` (screen px). */
+export const setDeskProxies = (
+  proxies: DeskProxy[],
+  camera: DeskProxiesCamera = measuredCamera
+) => {
+  measuredProxies = proxies;
+  measuredCamera = camera;
+  followedCamera = camera;
   currentProxies = proxies;
+};
+
+/**
+ * While the entrance holds the proxies, the user may already pan or zoom.
+ * Proxies are in screen px, and the shadow plane and receivers draw in
+ * screen space, so carry the held proxies with the camera instead of
+ * leaving their shadows where the cards were.
+ */
+export const followDeskProxiesCamera = (camera: DeskProxiesCamera) => {
+  if (
+    camera.left === followedCamera.left &&
+    camera.top === followedCamera.top &&
+    camera.scale === followedCamera.scale
+  ) {
+    return;
+  }
+  followedCamera = camera;
+  if (!(measuredCamera.scale > 0 && camera.scale > 0)) {
+    return;
+  }
+  const zoom = camera.scale / measuredCamera.scale;
+  currentProxies = measuredProxies.map((proxy) => ({
+    ...proxy,
+    bottomZ: proxy.bottomZ * zoom,
+    cx: camera.left + (proxy.cx - measuredCamera.left) * zoom,
+    cy: camera.top + (proxy.cy - measuredCamera.top) * zoom,
+    extraLift: proxy.extraLift * zoom,
+    halfH: proxy.halfH * zoom,
+    halfW: proxy.halfW * zoom,
+    radius: proxy.radius * zoom,
+    topZ: proxy.topZ * zoom,
+  }));
 };
 
 export const getDeskProxies = (): readonly DeskProxy[] => currentProxies;

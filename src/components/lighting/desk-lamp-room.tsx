@@ -34,7 +34,9 @@ import {
 import {
   DEFAULT_GLASS_CAUSTIC,
   type DeskCasterKind,
+  type DeskProxiesCamera,
   type DeskProxy,
+  followDeskProxiesCamera,
   getRegisteredDeskCasters,
   isDeskShadowPlaneReady,
   LAMP_CAUSTIC_ATTRIBUTE,
@@ -388,9 +390,36 @@ const startLampShadows = (
     element.style.willChange = state.willChange;
   };
 
+  const readCamera = () => {
+    const cache = getFrameTransformCache();
+    if (!cachedCamera?.isConnected) {
+      cachedCamera = document.querySelector(CAMERA_SELECTOR);
+    }
+    const cameraElement = cachedCamera;
+    const cameraLinear = screenLinear(cameraElement, cache);
+    const cameraScale = Math.sqrt(
+      Math.abs(
+        cameraLinear.a * cameraLinear.d - cameraLinear.b * cameraLinear.c
+      )
+    );
+    const cameraOrigin = cameraElement
+      ? screenBounds(cameraElement, cache)
+      : { left: 0, top: 0 };
+    const camera: DeskProxiesCamera = {
+      left: cameraOrigin.left,
+      scale: cameraScale || 1,
+      top: cameraOrigin.top,
+    };
+    onCameraTransform(camera.scale, { left: camera.left, top: camera.top });
+    return { camera, cameraOrigin, cameraScale };
+  };
+
   const unsubscribe = subscribeLamp((lamp, _time, frameElapsed) => {
     if (areLampShadowsHeld()) {
       held = true;
+      // The proxies stay as they were, but their shadows are drawn in
+      // screen space: they still follow a pan mid-wave.
+      followDeskProxiesCamera(readCamera().camera);
       return;
     }
     const now = performance.now();
@@ -470,23 +499,7 @@ const startLampShadows = (
     }
 
     const cache = getFrameTransformCache();
-    if (!cachedCamera?.isConnected) {
-      cachedCamera = document.querySelector(CAMERA_SELECTOR);
-    }
-    const camera = cachedCamera;
-    const cameraLinear = screenLinear(camera, cache);
-    const cameraScale = Math.sqrt(
-      Math.abs(
-        cameraLinear.a * cameraLinear.d - cameraLinear.b * cameraLinear.c
-      )
-    );
-    const cameraOrigin = camera
-      ? screenBounds(camera, cache)
-      : { left: 0, top: 0 };
-    onCameraTransform(cameraScale || 1, {
-      left: cameraOrigin.left,
-      top: cameraOrigin.top,
-    });
+    const { camera, cameraOrigin, cameraScale } = readCamera();
     const heightPx = getEffectiveLampHeight();
     const nocturneMix = getNocturneMix();
     const intensity = getLampIntensity();
@@ -889,7 +902,7 @@ const startLampShadows = (
       });
     }
 
-    setDeskProxies(proxies);
+    setDeskProxies(proxies, camera);
 
     return () => {
       for (const [element, state] of removed) {

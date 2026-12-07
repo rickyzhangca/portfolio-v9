@@ -406,7 +406,7 @@ fn shadeMetal(
 }
 
 // Analytical TX-6 1.55px 45° CNC outer perimeter chamfer: luminous silver-white
-// facet (+28..36 sRGB levels above the faceplate) along top & left studio-lit
+// facet (near white where the key faces it) along top & left studio-lit
 // edges (plus live additive glint wherever the mouse DeskLamp approaches),
 // smooth metallic wrap around the 11.5px concentric corners, and a razor-thin
 // ~0.65px cool gunmetal cut ONLY on the opposite shadow-facing edges.
@@ -457,11 +457,11 @@ fn applyOuterChamfer(
   let litArc = smoothstep(-0.08, 0.76, facing) * keyMag + overheadHalo;
   let shadowArc = smoothstep(-0.02, 0.80, -facing) * keyMag;
 
-  let litBand = smoothstep(0.04, 0.30, dIn) * (1.0 - smoothstep(OUTER_CHAMFER_W - 0.24, OUTER_CHAMFER_W + 0.16, dIn));
+  let litBand = smoothstep(0.0, 0.20, dIn) * (1.0 - smoothstep(OUTER_CHAMFER_W - 0.10, OUTER_CHAMFER_W + 0.30, dIn));
   let dayGain = mix(0.68, 1.0, falloff);
-  let litStrength = litArc * 0.96 * litBand;
-  res.emit = toLinear(ALUMINUM_TINT) * (0.50 * litStrength * mix(dayGain, 0.26, nocturne));
-  res.postHighlight = clamp(litStrength * mix(0.50 * dayGain, 0.16, nocturne), 0.0, 0.66);
+  let litStrength = litArc * litBand;
+  res.emit = toLinear(ALUMINUM_TINT) * (1.6 * litStrength * mix(dayGain, 0.36, nocturne));
+  res.postHighlight = clamp(litStrength * mix(0.92 * dayGain, 0.26, nocturne), 0.0, 0.9);
 
   // Delicate inner machining crease + razor-thin ~0.65px cool gunmetal cut on shadow edges only.
   let innerCrease = smoothstep(OUTER_CHAMFER_W - 0.30, OUTER_CHAMFER_W, dIn)

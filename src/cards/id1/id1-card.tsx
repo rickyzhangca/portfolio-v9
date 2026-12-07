@@ -1,5 +1,6 @@
 import { useAtomValue } from "jotai";
 import {
+  type CSSProperties,
   type FocusEvent,
   lazy,
   memo,
@@ -78,6 +79,18 @@ const GLASS_OVERLAY_STYLE = {
   opacity: "calc(1 - 0.58 * var(--night-surface, 0))",
 } as const;
 
+/**
+ * The keys' backlight follows the room: off by day, fading in with
+ * `--night-surface` as Nocturne falls, like a MacBook's ambient light sensor.
+ */
+const ROOT_STYLE = {
+  "--id1-backlight": "var(--night-surface, 0)",
+} as CSSProperties;
+
+/** How far a control is pressed toward its light guide, 0..1, for its legend. */
+const keyStyle = (travel: number, full: number) =>
+  ({ "--id1-key": Math.min(1, travel / full).toFixed(3) }) as CSSProperties;
+
 const PADDLE_LABELS: Record<Id1Paddle, string> = {
   github: "GitHub",
   linkedin: "LinkedIn",
@@ -102,9 +115,8 @@ const keysAt = (x: number, y: number) => ({
   backgroundPosition: `${ID1_BAKE_FRAME.x - x}px ${ID1_BAKE_FRAME.y - y}px`,
 });
 
-/** A focus ring that reads on silver by day and at night. */
-const FOCUS_RING =
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF521B]";
+/** No focus ring: the site shows none. */
+const FOCUS_RING = "outline-none";
 
 const isFocusVisible = (event: FocusEvent<HTMLElement>) => {
   try {
@@ -276,7 +288,7 @@ const Id1CardComponent = ({ content, size }: Id1CardProps) => {
   }
 
   return (
-    <div className="relative h-full w-full" data-id1>
+    <div className="relative h-full w-full" data-id1 style={ROOT_STYLE}>
       <div
         className="absolute top-0 left-0 origin-top-left"
         style={{
@@ -454,6 +466,7 @@ const Id1CardComponent = ({ content, size }: Id1CardProps) => {
             )}
             data-id1-copy-icon
             style={{
+              ...keyStyle(copyDip, ID1_TRAVEL.copyPressed),
               transform:
                 !isDomHidden && copyDip > 0
                   ? `translateY(${(copyDip * 0.25).toFixed(2)}px)`
@@ -508,6 +521,7 @@ const Id1CardComponent = ({ content, size }: Id1CardProps) => {
             )}
             data-id1-mail-icon
             style={{
+              ...keyStyle(mailDip, ID1_TRAVEL.mailPressed),
               transform:
                 !isDomHidden && mailDip > 0
                   ? `translateY(${(mailDip * 0.25).toFixed(2)}px)`
@@ -586,6 +600,7 @@ const Id1CardComponent = ({ content, size }: Id1CardProps) => {
                 )}
                 data-id1-legend
                 style={{
+                  ...keyStyle(drop, ID1_TRAVEL.paddlePressed),
                   height: 20,
                   marginTop: ID1_PADDLES.height * ID1_PADDLES.legendAt - 10,
                   translate: isDomHidden

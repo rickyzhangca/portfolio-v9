@@ -90,7 +90,7 @@ export function StackArticleLink({
   return (
     <a
       aria-label={`Read ${article?.translations[locale]?.title ?? "article"}`}
-      className="group no-pan focus-visible:ring-accent block rounded-[3px] outline-none focus-visible:ring-3 data-suppress-focus-ring:focus-visible:ring-0"
+      className="group no-pan block rounded-[3px] outline-none"
       href={getArticlePath(card.content.slug, locale)}
       id={card.id}
       onBlur={clearSuppressedFocusRing}

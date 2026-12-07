@@ -20,17 +20,24 @@ import {
   ID1_WORDMARK_Y,
 } from "./id1";
 
-const SOURCE = { email: "ricky.zhang@queensu.ca" };
+const SOURCE = {
+  email: "ricky.zhang@queensu.ca",
+  links: {
+    github: "https://github.com/rickyzhangca",
+    linkedin: "https://www.linkedin.com/in/ricky-zhang/",
+    twitter: "https://x.com/rickyrickyriri",
+  },
+};
 
 describe("getId1Readout", () => {
   it.each([
     [null, "ricky.zhang@queensu.ca"],
     ["screen", "ricky.zhang@queensu.ca"],
-    ["copy", "COPY ADDRESS"],
+    ["copy", "COPY EMAIL"],
     ["mail", "SEND MAIL ↗"],
-    ["linkedin", "LINKEDIN ↗"],
-    ["twitter", "TWITTER ↗"],
-    ["github", "GITHUB ↗"],
+    ["linkedin", "/in/ricky-zhang ↗"],
+    ["twitter", "@rickyrickyriri ↗"],
+    ["github", "@rickyzhangca ↗"],
   ] as const)("reads %s as %s", (control, text) => {
     expect(getId1Readout(control, null, SOURCE)).toBe(text);
   });
