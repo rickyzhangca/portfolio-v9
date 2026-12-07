@@ -59,7 +59,7 @@ const SCHEME_TABS =
 const SCHEME_OPTION =
   "relative inline-flex size-8 cursor-pointer select-none items-center justify-center rounded-full text-[15px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[#3291ff] pointer-coarse:size-9";
 const RESTING_PILL =
-  "pointer-events-none absolute inset-0 rounded-full bg-(--scheme-highlight) [[data-glass-moving]_&]:opacity-0";
+  "pointer-events-none absolute inset-0 rounded-full bg-(--scheme-highlight) [[data-glass-traveling]_&]:opacity-0";
 const DRAG_GLASS: GlassOptics = {
   magnify: 0.12,
   refraction: 0.8,

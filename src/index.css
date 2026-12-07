@@ -231,6 +231,22 @@ html,
   }
 }
 
+@keyframes scheme-lens-handoff {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The landed lens stays opaque while its glow decays. Fade it over the
+     translucent pill instead of waiting for the kit to remove it in one frame. */
+  [data-scheme-surface]
+    > [data-glass-moving]:not([data-glass-traveling])
+    > canvas {
+    animation: scheme-lens-handoff 200ms ease-out 120ms forwards;
+  }
+}
+
 /* An opacity fade on an ancestor would stop its children sampling the desk. */
 [data-entrance="waiting"] .canvas-entrance-item,
 [data-entrance="waiting"] .canvas-control-face,

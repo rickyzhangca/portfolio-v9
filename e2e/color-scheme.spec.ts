@@ -26,9 +26,9 @@ const openSchemeControl = async (page: Page) => {
   return page.getByRole("radiogroup", { name: "Color scheme" });
 };
 
-// Sample the painted lens, not the DOM icon underneath it. On the last
-// opaque frame the glyph must already contrast with the pill it lands on.
-const landingContrast = (radio: Locator) =>
+// Sample the painted lens, not the DOM icon underneath it. Check the icon
+// contrast and that the lens fades over the already visible resting pill.
+const sampleLanding = (radio: Locator) =>
   radio.evaluate(async (item) => {
     const track = item.closest("[role=radiogroup]");
     const icon = item.querySelector("svg");
@@ -38,6 +38,8 @@ const landingContrast = (radio: Locator) =>
     const box = icon.getBoundingClientRect();
     const sign = document.documentElement.classList.contains("dark") ? 1 : -1;
     let last: number | undefined;
+    let fadedOverPill = false;
+    let finishedBeforeHandoff = false;
     await new Promise<void>((resolve, reject) => {
       const deadline = performance.now() + 5000;
       const sample = () => {
@@ -62,6 +64,12 @@ const landingContrast = (radio: Locator) =>
             for (let i = 0; i < pixels.length; i += 4) {
               contrast = Math.max(contrast, sign * (pixels[i] - pill[0]));
             }
+            const highlight = item.querySelector("[data-glass-highlight]");
+            if (highlight && getComputedStyle(highlight).opacity === "1") {
+              const opacity = Number(getComputedStyle(canvas).opacity);
+              fadedOverPill ||= opacity > 0.05 && opacity < 0.95;
+              finishedBeforeHandoff ||= opacity === 0;
+            }
             last = contrast;
           }
         } else if (
@@ -79,7 +87,7 @@ const landingContrast = (radio: Locator) =>
       };
       sample();
     });
-    return last;
+    return { contrast: last, fadedOverPill, finishedBeforeHandoff };
   });
 
 test("the glass lands with the new scheme's icon before handing it back to the page", async ({
@@ -92,10 +100,13 @@ test("the glass lands with the new scheme's icon before handing it back to the p
   await expect(light).toBeChecked();
   await dark.click();
   await expect(page.locator("html")).toContainClass("dark");
-  expect(await landingContrast(dark)).toBeGreaterThan(140);
+  const nightLanding = await sampleLanding(dark);
+  expect(nightLanding.contrast).toBeGreaterThan(140);
+  expect(nightLanding.fadedOverPill).toBe(true);
+  expect(nightLanding.finishedBeforeHandoff).toBe(true);
   await light.click();
   await expect(page.locator("html")).not.toContainClass("dark");
-  expect(await landingContrast(light)).toBeGreaterThan(140);
+  expect((await sampleLanding(light)).contrast).toBeGreaterThan(140);
 });
 
 test("night scheme glass shows the lit folder while the desk is still moving", async ({
