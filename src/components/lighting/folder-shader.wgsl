@@ -590,6 +590,11 @@ const FROST_LIFT_MAX = 1.15;
 const FROST_FACE_GAIN = 1.16;
 /** Share of the contents the frost lets straight through, on top of the dye. */
 const FROST_SHOW = 0.12;
+/**
+ * The same share at night: the dim face otherwise sits near its floor and
+ * hides the pocket, so the papers pass through whole (0.26 still hid them).
+ */
+const FROST_SHOW_NIGHT = 0.6;
 /** How much of the contents' own hue tints the sleeve, and its cap. */
 const FROST_CONTENT_HUE = 1.0;
 const FROST_HUE_MAX = 2.2;
@@ -800,7 +805,7 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     // What the frost lets straight through, filtered by the dye's hue: on a
     // dark sleeve this is most of what shows of the papers.
     // A darker dye passes less: a black sleeve stays smoked, not grey.
-    let passK = FROST_SHOW * mix(0.45, 1.0, sqrt(maxComponent(dyeLin)));
+    let passK = mix(FROST_SHOW, FROST_SHOW_NIGHT, nocturne) * mix(0.45, 1.0, sqrt(maxComponent(dyeLin)));
     let seen = rho * mix(vec3f(1.0), dyeLin / max(maxComponent(dyeLin), 0.02), 0.6) * passK;
     let layered = dyeLin * shade * mix(vec3f(1.0), contentHue, hueAmount) + seen;
     var rgb = toSrgb(layered);
