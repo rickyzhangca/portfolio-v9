@@ -15,7 +15,7 @@ const StreetmapSheet = lazy(() =>
 );
 
 /** How long the folded sheet fades out over the lit cover once shut. */
-const SHEET_RETIRE_MS = 280;
+const SHEET_RETIRE_MS = 160;
 
 /**
  * The rest of the folded sheet peeking out under the cover, in px and deg:
@@ -95,7 +95,7 @@ export const StreetmapCard = ({
     );
   }, [content, layout.compact]);
   const handleReady = useCallback(() => setSheetReady(true), []);
-  // Folded shut, the sheet fades out over the lit cover now shown under it:
+  // Landing (or shut), the sheet fades out over the lit cover now under it:
   // swapped in one frame, the cover's lamp light and shadow popped in.
   const handleClosed = useCallback(() => {
     setSheetReady(false);
@@ -197,6 +197,7 @@ export const StreetmapCard = ({
               content={content}
               lampOn={isLampOn}
               onClosed={handleClosed}
+              onClosing={handleClosed}
               onReady={handleReady}
               open={isFocused}
               tilt={tilt}

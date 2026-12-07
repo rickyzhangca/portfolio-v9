@@ -69,6 +69,12 @@ const PANELS = Array.from({ length: FOLD_ROWS * FOLD_COLUMNS }, (_, i) => ({
  * under it tinted the cover's edge.
  */
 const BLEED = 1;
+/**
+ * How long before the close lands the lit cover starts to fade in under the
+ * sheet: the booklet has dropped onto the desk and only settles by a few
+ * percent of its size, so starting at the very end left the fade visible.
+ */
+const CLOSE_HANDOFF_LEAD_S = 0.06;
 const COVER_BLEED = 2;
 /** Room around the open sheet for its shadow, in stage px. */
 const SHADOW_PAD = 220;
@@ -274,6 +280,8 @@ interface StreetmapSheetProps {
   content: StreetmapCardContent;
   lampOn: boolean;
   onClosed: () => void;
+  /** `CLOSE_HANDOFF_LEAD_S` before the close lands, to hand over to the cover. */
+  onClosing: () => void;
   onReady: () => void;
   open: boolean;
   /** How the booklet lies on the desk (deg). */
@@ -290,6 +298,7 @@ export const StreetmapSheet = ({
   content,
   lampOn,
   onClosed,
+  onClosing,
   onReady,
   open,
   tilt,
@@ -311,8 +320,8 @@ export const StreetmapSheet = ({
     setLamp: (on: boolean) => void;
     setOpen: (open: boolean) => void;
   } | null>(null);
-  const callbacksRef = useRef({ onClosed, onReady });
-  callbacksRef.current = { onClosed, onReady };
+  const callbacksRef = useRef({ onClosed, onClosing, onReady });
+  callbacksRef.current = { onClosed, onClosing, onReady };
   const initialRef = useRef({ compact, content, lampOn, open, tilt });
 
   useLayoutEffect(() => {
@@ -523,6 +532,8 @@ export const StreetmapSheet = ({
     let motion: {
       direction: "open" | "close";
       from: FoldPose;
+      /** The cover has been told to take over (closing only). */
+      handedOff: boolean;
       start: number;
     } | null = null;
     let frame = 0;
@@ -737,6 +748,14 @@ export const StreetmapSheet = ({
             return;
           }
         } else {
+          if (
+            motion.direction === "close" &&
+            !motion.handedOff &&
+            duration - t <= CLOSE_HANDOFF_LEAD_S
+          ) {
+            motion.handedOff = true;
+            callbacksRef.current.onClosing();
+          }
           pose =
             motion.direction === "open"
               ? getOpenPose(t, motion.from)
@@ -789,7 +808,12 @@ export const StreetmapSheet = ({
     }
 
     const startMotion = (direction: "open" | "close") => {
-      motion = { direction, from: pose, start: performance.now() };
+      motion = {
+        direction,
+        from: pose,
+        handedOff: false,
+        start: performance.now(),
+      };
       fling = null;
       zoom = null;
       schedule();
