@@ -181,7 +181,7 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     let wash = exp(-edgeDistance / EDGE_WASH_REACH) * rShadow.x;
     let glow = exp(-edgeDistance / EDGE_GLOW_REACH) * rShadow.x;
     // Grey paper under the rig, as a luminance multiplier over the print.
-    let paperLin = studio.diffuse * 0.26 + RIG_STRIP_MID * (wash * 0.10 + glow * 0.26);
+    let paperLin = studio.diffuse * 0.42 + RIG_STRIP_MID * (wash * 0.10 + glow * 0.26);
     let baseSrgb = rigToneMapLinearToSrgb(paperLin);
     nocturneTone = clamp(dot(baseSrgb, vec3f(0.2126, 0.7152, 0.0722)), 0.22, 0.80);
 

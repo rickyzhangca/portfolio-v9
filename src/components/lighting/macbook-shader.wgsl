@@ -370,7 +370,7 @@ fn lidColor(p: vec2f, base: vec4f) -> vec3f {
     // The horizon light rakes in over the lid's tube-facing edges and fades
     // across it, as on the folder covers: a dark room, a lit side.
     let edgeLight = lidEdgeLight(p) * rShadow.x;
-    let bodyHdr = bodyLin * 0.13 * (studioBody.ambient * (1.0 - rShadow.y) + studioBody.directDiffuse)
+    let bodyHdr = bodyLin * 0.22 * (studioBody.ambient * (1.0 - rShadow.y) + studioBody.directDiffuse)
       + bodyLin * RIG_STRIP_MID * (edgeLight.x * 0.075 + edgeLight.y * 0.20)
       + lidF0 * RIG_STRIP_MID * (edgeLight.y * edgeLight.y * 0.05)
       + lidF0 * (0.004 * (1.0 - rShadow.y))

@@ -95,6 +95,30 @@ const ZOOM_RATE = 14;
 const CREASE_AO_RGB = "26,22,16";
 const CREASE_BOUNCE_RGB = "255,241,214";
 const ZERO_ALPHA = /,0(?:\.0+)?\)$/u;
+/**
+ * The room's dimming at night, under the facet shading: printed in full
+ * colour the open sheet glowed against the dark desk. Its colour sits on the
+ * shade layers, whose gradients only ever set `background-image`.
+ */
+const getNightVeil = (amount: number) =>
+  `rgb(6 8 12 / calc(var(--night, 0) * ${amount}))`;
+/** The map inside: lighter, to sit with the frosted folders. */
+const NIGHT_VEIL_FRONT = getNightVeil(0.3);
+/**
+ * The outside (cover and back print) matches the lamp-lit cover on the desk,
+ * which replaces it as the map folds shut: lighter, it read as the cover
+ * brightening as it opened and dimming once closed.
+ */
+const NIGHT_VEIL_BACK = getNightVeil(0.49);
+/**
+ * The shade layers reach over their face's bleed, or the veil left the
+ * canvas's bled edges lit as bright seams along every crease.
+ */
+const getShadeStyle = (bleed: number, veil: string) =>
+  ({ backgroundColor: veil, inset: -bleed }) as const;
+const FRONT_SHADE_STYLE = getShadeStyle(BLEED, NIGHT_VEIL_FRONT);
+const BACK_SHADE_STYLE = getShadeStyle(BLEED, NIGHT_VEIL_BACK);
+const COVER_BACK_SHADE_STYLE = getShadeStyle(COVER_BLEED, NIGHT_VEIL_BACK);
 
 type CreaseDirection = "to right" | "to left" | "to bottom" | "to top";
 
@@ -676,7 +700,7 @@ export const StreetmapSheet = ({
         const shade = frontUp ? elements.frontShade : elements.backShade;
         if (shade) {
           const panelCrease = creaseShading[i];
-          shade.style.background = buildFaceShadeBackground(
+          shade.style.backgroundImage = buildFaceShadeBackground(
             stops,
             frontUp ? panelCrease.front : panelCrease.back,
             frontUp,
@@ -1177,8 +1201,9 @@ export const StreetmapSheet = ({
                 />
               </div>
               <div
-                className="absolute inset-0 [backface-visibility:hidden]"
+                className="absolute [backface-visibility:hidden]"
                 ref={panelRefs[i].frontShade}
+                style={FRONT_SHADE_STYLE}
               />
               <div className="absolute inset-0 [transform:rotateY(180deg)] [backface-visibility:hidden]">
                 <canvas
@@ -1187,8 +1212,9 @@ export const StreetmapSheet = ({
                 />
               </div>
               <div
-                className="absolute inset-0 [transform:rotateY(180deg)] [backface-visibility:hidden]"
+                className="absolute [transform:rotateY(180deg)] [backface-visibility:hidden]"
                 ref={panelRefs[i].backShade}
+                style={i === 0 ? COVER_BACK_SHADE_STYLE : BACK_SHADE_STYLE}
               />
             </div>
           ))}

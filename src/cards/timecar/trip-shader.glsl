@@ -976,13 +976,6 @@ vec4 plasmaFront(vec2 d, float strength, float squeeze) {
     }
   }
 
-  // Sparks thrown off it: points that pop for a frame or two.
-  vec2 cell = floor(d / 5.0);
-  float pop = step(0.988, hash(cell + floor(t * 30.0) * 1.37));
-  vec2 inCell = fract(d / 5.0) - 0.5;
-  float sparkle = pop * exp(-dot(inCell, inCell) * 22.0) * smoothstep(7.0, 2.0, r) * smoothstep(1.0, 1.8, r) * grown * free;
-  color = over(vec4(vec3(sparkle), sparkle), color);
-
   // The heart: white-hot and overexposed, its edge roiling fast, with a
   // hard cyan rim where it gives way to its light.
   float roil = fbm3(s * 1.7 + vec2(t * 9.0, -t * 6.5));
