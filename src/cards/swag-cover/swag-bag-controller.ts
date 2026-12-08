@@ -47,6 +47,7 @@ const NO_STRIP = {
   night: 0,
   scale: 1,
 } as const;
+const NO_LOOK = [1, 1, 1, 0] as const;
 const MAX_PIXEL_SCALE = 3;
 /** As baked by `tools/blender/swag-bag-wrinkles.py`. */
 const FOLD_CELL = 1.5;
@@ -179,12 +180,13 @@ export const startSwagBag = async ({
         envTint: [1, 1, 1],
         keyColor: DAY_KEY_COLOR,
         keyPosition: STATIC_KEY,
+        look: NO_LOOK,
         strip: NO_STRIP,
       };
     }
     const night = getNocturneMix();
     const lamp = getLampPointer();
-    const { horizon, nocturneGlow } = getStudioRig();
+    const { horizon, nocturneGlow, renderPass, stripTint } = getStudioRig();
     const lampKey = {
       x: (lamp.x - rect.left) / scale,
       y: (lamp.y - rect.top) / scale,
@@ -200,8 +202,10 @@ export const startSwagBag = async ({
       y: mix(lampKey.y, stripKey.y, night),
       z: mix(lampKey.z, stripKey.z, night),
     };
+    const tint = [stripTint.x, stripTint.y, stripTint.z];
     const nightColor = NOCTURNE_KEY_COLOR.map(
-      (channel) => channel * (0.6 + 0.4 * nocturneGlow)
+      (channel, index) =>
+        channel * (tint[index] ?? 1) * (0.6 + 0.4 * nocturneGlow)
     ) as unknown as readonly [number, number, number];
     return {
       ambient: mix3(DAY_AMBIENT, NOCTURNE_AMBIENT, night),
@@ -212,6 +216,7 @@ export const startSwagBag = async ({
         mix3(LAMP_KEY_COLOR, nightColor, night),
         intensity
       ),
+      look: [stripTint.x, stripTint.y, stripTint.z, renderPass],
       keyPosition: {
         x: mix(STATIC_KEY.x, lit.x, intensity),
         y: mix(STATIC_KEY.y, lit.y, intensity),

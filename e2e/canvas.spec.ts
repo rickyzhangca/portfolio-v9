@@ -229,9 +229,15 @@ test("repeated open-close cycles stay synchronized across resizes", async ({
     name: "Open playground",
     exact: true,
   });
-  // The phone layout has no controls to keep in view.
+  // The phone layout has no controls to keep in view, and the playground is
+  // a console for the desk lamp, which e2e browsers never switch on.
+  const isLit = await page.evaluate(() =>
+    ["lamp", "nocturne"].includes(
+      document.documentElement.dataset.lighting ?? ""
+    )
+  );
   const hasControls =
-    (page.viewportSize()?.width ?? Number.POSITIVE_INFINITY) >= 640;
+    isLit && (page.viewportSize()?.width ?? Number.POSITIVE_INFINITY) >= 640;
   const viewports = [
     { width: 1440, height: 1000 },
     { width: 1024, height: 768 },

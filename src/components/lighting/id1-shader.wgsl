@@ -932,6 +932,15 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     moving.coverage *= outerClip;
   }
 
+  // Normals pass: the baked surface normals of both layers, no desk shadow.
+  if (rigIsNormalsPass(id1.rig)) {
+    let chassisA = chassis.coverage * (1.0 - moving.coverage);
+    let movingA = moving.coverage;
+    return vec4f(
+      rigNormalColor(chassis.n) * chassisA + rigNormalColor(moving.n) * movingA,
+      chassisA + movingA,
+    );
+  }
   if (chassis.coverage > 0.002 && moving.coverage < 0.998) {
     let a = chassis.coverage;
     out = vec4f(shadeChassis(s, chassis, footprint) * a, a) + out * (1.0 - a);

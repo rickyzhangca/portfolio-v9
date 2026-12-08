@@ -22,6 +22,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@number-flow/react": "^0.6.2",
     "@phosphor-icons/react": "^2.1.10",
     "@shikijs/langs": "4.6.0",
     "@shikijs/themes": "4.6.0",

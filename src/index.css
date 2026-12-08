@@ -211,7 +211,8 @@ html,
   .canvas-control {
     transition: opacity 300ms ease-out;
   }
-  .canvas-control-face {
+  .canvas-control-face,
+  .playground-popover {
     --canvas-control-fill: linear-gradient(
       155deg,
       rgb(255 255 255 / 0.86) 0%,
@@ -235,7 +236,8 @@ html,
     --canvas-control-backdrop: blur(6px) saturate(1.9) brightness(1.04);
     position: relative;
   }
-  .dark .canvas-control-face {
+  .dark .canvas-control-face,
+  .dark .playground-popover {
     --canvas-control-fill: linear-gradient(
       155deg,
       rgb(18 20 24 / 0.5) 0%,
@@ -284,6 +286,42 @@ html,
   }
   .canvas-control-face:not([data-glass-morphing]) > canvas {
     visibility: hidden;
+  }
+  /* The playground popover in frost: the kit's surface bends a picture of
+     the page taken when it opens, so the desk behind it stood still while
+     its own sliders relit it. Its canvas is hidden and the list, which the
+     kit already cuts to the glass's shape through every frame of the morph,
+     carries the toolbar's native frosted face instead, bled to the popover's
+     edges so the cut is the whole surface. */
+  .playground-popover > canvas[aria-hidden] {
+    visibility: hidden;
+  }
+  .playground-popover [data-glass-list] {
+    position: relative;
+    margin: -0.75rem;
+    padding: 0.75rem;
+    border-radius: 26px;
+    background: var(--canvas-control-fill);
+    box-shadow: var(--canvas-control-shadow);
+    -webkit-backdrop-filter: blur(18px) saturate(1.8) brightness(1.04);
+    backdrop-filter: blur(18px) saturate(1.8) brightness(1.04);
+  }
+  .playground-popover [data-glass-list]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    background: var(--canvas-control-rim-gradient);
+    pointer-events: none;
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask-composite: exclude;
   }
   .canvas-control-button {
     transition:
@@ -528,4 +566,22 @@ html,
   .article-prose pre code {
     @apply bg-transparent p-0;
   }
+}
+
+/*
+ * The playground's Normals pass: the lit surfaces draw their shading normals
+ * as colour and the shadow plane paints the flat desk. The dimmed room and
+ * the lamp's DOM shadows are lighting, not geometry, so they go; pictures
+ * the lamp does not relight (stickers, screenshots) have no normals to show,
+ * so they recede to grey.
+ */
+:root[data-render-pass="normals"] [data-lamp-room] {
+  visibility: hidden;
+}
+:root[data-render-pass="normals"] [data-lamp-shadow] {
+  filter: none !important;
+  box-shadow: none !important;
+}
+:root[data-render-pass="normals"] .canvas-entrance-item :is(img, video) {
+  filter: grayscale(1) opacity(0.35);
 }

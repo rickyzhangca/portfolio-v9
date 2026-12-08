@@ -47,6 +47,11 @@ export interface BagLight {
   keyColor: readonly [number, number, number];
   /** The key light's position; z is its height above the desk. */
   keyPosition: { x: number; y: number; z: number };
+  /**
+   * The studio rig's `look`: the horizon strip's colour-temperature tint
+   * (rgb) and the render pass (w, 1 draws the film's normals as colour).
+   */
+  look: readonly [number, number, number, number];
 }
 
 export interface BagFrame {
@@ -331,6 +336,7 @@ export const createSwagBagRenderer = (
     finger: uniform("uFinger"),
     keyColor: uniform("uKeyColor"),
     keyPosition: uniform("uKeyPos"),
+    look: uniform("uLook"),
     layer: uniform("uLayer"),
     pixel: uniform("uPixel"),
     zipProfile: uniform("uZipProfile"),
@@ -539,6 +545,7 @@ export const createSwagBagRenderer = (
         strip.glow
       );
       gl.uniform1f(locations.rigScale, strip.scale);
+      gl.uniform4f(locations.look, ...light.look);
       gl.uniform1f(locations.env, light.env);
       gl.uniform3f(locations.envTint, ...light.envTint);
       gl.uniform3f(locations.keyColor, ...light.keyColor);

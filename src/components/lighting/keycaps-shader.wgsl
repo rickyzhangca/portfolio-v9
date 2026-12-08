@@ -447,7 +447,7 @@ fn lit(
     let chroma = max(albedo.r, max(albedo.g, albedo.b)) - min(albedo.r, min(albedo.g, albedo.b));
     let chromaWeight = 0.24 + 0.76 * smoothstep(0.05, 0.45, chroma);
     let sssTint = albedoLin * (vec3f(0.18) + 1.15 * albedoLin)
-      * mix(RIG_STRIP_COOL, RIG_STRIP_WARM, 0.5);
+      * (mix(RIG_STRIP_COOL, RIG_STRIP_WARM, 0.5) * rigStripTint(scene.rig));
     let litSkirt = (sideFacing * 0.85 + backWrap * 0.22) * thinness * rimEdge;
     let sssLinear = sssTint * litSkirt * chromaWeight * stripAtten * (0.34 * nocturneGlow)
       * (0.25 + 0.75 * shadow);
@@ -457,7 +457,7 @@ fn lit(
     let fromCenter = p.xy - capCenter;
     let outRadial = fromCenter / max(length(fromCenter), 1e-4);
     let dishFacing = max(dot(outRadial, toStrip.xy), 0.0);
-    let dishCatch = mix(RIG_STRIP_COOL, RIG_STRIP_WARM, 0.5)
+    let dishCatch = (mix(RIG_STRIP_COOL, RIG_STRIP_WARM, 0.5) * rigStripTint(scene.rig))
       * mix(vec3f(1.0), albedoLin, 0.28)
       * dishRimMask
       * (0.06 + 0.20 * dishFacing)
@@ -561,6 +561,9 @@ fn shadeCap(p: vec3f, i: i32, pixel: f32, drawnY: f32) -> vec3f {
     glyphAlpha = glyph.a;
   }
   thinness *= 1.0 - glyphAlpha * 0.75;
+  if (rigIsNormalsPass(scene.rig)) {
+    return rigNormalColor(n);
+  }
   return lit(p, n, albedo, i, occlusion, thinness, dishRimMask);
 }
 
@@ -606,6 +609,10 @@ fn deskShadow(p: vec3f) -> f32 {
 // Premultiplied colour at screen point s, for what the ray there meets.
 fn shade(s: vec2f, hit: Hit, pixel: f32) -> vec4f {
   if (hit.index < 0) {
+    // Normals pass: shadows are lighting, not geometry.
+    if (rigIsNormalsPass(scene.rig)) {
+      return vec4f(0.0);
+    }
     let nocturne = clamp(scene.rig.stripA.w, 0.0, 1.0);
     let shadowTint = mix(SHADOW_TINT, NOCTURNE_SHADOW_TINT, nocturne);
     let shadow = min(deskShadow(vec3f(s, 0.0)) * SHADOW_DEPTH, 1.0);

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_LAMP_CONFIG } from "./lamp-config";
+import {
+  getKelvinScaleStops,
+  getKelvinTint,
+  kelvinToRgb,
+} from "./color-temperature";
 import { getRoomGradient, getRoomGradientStops } from "./room-gradient";
 
 describe("getRoomGradient", () => {
@@ -63,5 +68,50 @@ describe("getRoomGradientStops", () => {
     expect(
       getRoomGradientStops({ poolRadiusPx: 400, roomDim: 10 }).at(-1)
     ).toEqual({ color: "rgba(0, 0, 0, 1.000)", offset: 1 });
+  });
+});
+
+describe("colour temperature", () => {
+  it("follows the black body from warm to cool", () => {
+    const [warmRed, , warmBlue] = kelvinToRgb(2700);
+    const [coolRed, , coolBlue] = kelvinToRgb(9000);
+    expect(warmRed).toBe(255);
+    expect(warmBlue).toBeLessThan(120);
+    expect(coolBlue).toBe(255);
+    expect(coolRed).toBeLessThan(255);
+  });
+
+  it("leaves the designed tone alone at the neutral temperature", () => {
+    expect(
+      getKelvinTint(DEFAULT_LAMP_CONFIG.kelvin, DEFAULT_LAMP_CONFIG.kelvin)
+    ).toEqual([1, 1, 1]);
+    expect(
+      getRoomGradientStops({ ...DEFAULT_LAMP_CONFIG, kelvin: undefined })
+    ).toEqual(getRoomGradientStops(DEFAULT_LAMP_CONFIG));
+  });
+
+  it("warms the pool most under the lamp", () => {
+    const neutral = getRoomGradientStops(DEFAULT_LAMP_CONFIG);
+    const warm = getRoomGradientStops({ ...DEFAULT_LAMP_CONFIG, kelvin: 2700 });
+    expect(warm[0]?.color).not.toBe(neutral[0]?.color);
+    const [red, , blue] = getKelvinTint(2700, DEFAULT_LAMP_CONFIG.kelvin);
+    expect(red).toBe(1);
+    expect(blue).toBeLessThan(0.6);
+  });
+});
+
+const DIGITS = /\d+/gu;
+
+describe("getKelvinScaleStops", () => {
+  it("runs amber to cream at the neutral temperature to blue", () => {
+    const stops = getKelvinScaleStops(2700, 10_000, 6500);
+    expect(stops[0]).toEqual({ color: "rgb(255, 172, 56)", offset: 0 });
+    expect(stops.at(-1)).toEqual({ color: "rgb(104, 156, 255)", offset: 1 });
+    // 6500K sits just past the middle of 2700-10000K: the middle stop is
+    // warmer than cream, never blue.
+    const middle = stops[4]?.color ?? "";
+    const [red, , blue] = middle.match(DIGITS)?.map(Number) ?? [];
+    expect(red).toBe(255);
+    expect(blue).toBeLessThan(220);
   });
 });

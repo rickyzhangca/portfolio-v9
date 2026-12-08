@@ -164,7 +164,7 @@ export const runDeskShadowPlane = (
         nocturneMix > 0.001
           ? `${Math.round(cameraOrigin.left * 2)},${Math.round(cameraOrigin.top * 2)}|${Math.round(studioRig.horizon.z * 2)}`
           : "";
-      let sig = `${pixelWidth}x${pixelHeight}|${Math.round(lamp.x * 2)},${Math.round(lamp.y * 2)},${Math.round(heightPx * 2)}|${Math.round(intensity * 100)}|${Math.round(nocturneMix * 1000)},${Math.round(nocturneGlow * 100)},${Math.round(nocturneAngleDeg * 10)}|${originSig}|`;
+      let sig = `${pixelWidth}x${pixelHeight}|${Math.round(lamp.x * 2)},${Math.round(lamp.y * 2)},${Math.round(heightPx * 2)}|${Math.round(intensity * 100)}|${Math.round(nocturneMix * 1000)},${Math.round(nocturneGlow * 100)},${Math.round(nocturneAngleDeg * 10)}|${originSig}|${studioRig.renderPass}|${studioRig.stripTint.x.toFixed(3)},${studioRig.stripTint.y.toFixed(3)},${studioRig.stripTint.z.toFixed(3)}|`;
 
       const writeCaster = (
         proxy: DeskProxy,
@@ -251,15 +251,15 @@ export const runDeskShadowPlane = (
       data[8] = nocturneMix;
       data[9] = nocturneGlow;
       data[10] = studioRig.horizon.angleRad;
-      data[11] = 0;
+      data[11] = studioRig.renderPass;
       data[12] = cameraOrigin.left;
       data[13] = cameraOrigin.top;
-      data[14] = 0;
-      data[15] = 0;
+      data[14] = studioRig.stripTint.x;
+      data[15] = studioRig.stripTint.y;
       data[16] = studioRig.horizon.ax;
       data[17] = studioRig.horizon.ay;
       data[18] = studioRig.horizon.z;
-      data[19] = 0;
+      data[19] = studioRig.stripTint.z;
       data[20] = studioRig.horizon.bx;
       data[21] = studioRig.horizon.by;
       data[22] = studioRig.horizon.z;

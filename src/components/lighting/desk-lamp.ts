@@ -6,6 +6,7 @@ import {
   type LampConfig,
   type LightingMode,
 } from "@/lib/lamp-config";
+import { RENDER_PASS_INDEX, type RenderPass } from "@/lib/render-pass";
 import { createTransformCache } from "./lamp-shadows";
 import { computeScreenStudioRig, type ScreenStudioRig } from "./lighting-rig";
 
@@ -32,6 +33,7 @@ let lightingMode: LightingMode = "lamp";
 let nocturneMix = 0;
 let writtenNight = -1;
 let effectiveHeightPx = DEFAULT_LAMP_CONFIG.heightPx;
+let renderPass: RenderPass = "final";
 
 /** Smoothly glides between Desk Lamp and Nocturne in ~450ms. */
 const NOCTURNE_TRANSITION_RATE = 7;
@@ -61,6 +63,18 @@ let studioRig: ScreenStudioRig = computeScreenStudioRig({
 
 /** The lamp's tunable settings; listeners read them every frame. */
 export const getLampConfig = () => config;
+
+/** What the lit surfaces draw: the picture, or their normals as colour. */
+export const getRenderPass = (): RenderPass => renderPass;
+
+export const setRenderPass = (next: RenderPass) => {
+  if (next === renderPass) {
+    return;
+  }
+  renderPass = next;
+  updateStudioRig();
+  wakeLamp();
+};
 
 export const setLampConfig = (next: LampConfig) => {
   config = next;
@@ -210,6 +224,7 @@ const updateStudioRig = () => {
     config,
     lamp: { x: pointX, y: pointY },
     nocturne: nocturneMix,
+    renderPass: RENDER_PASS_INDEX[renderPass],
     viewportHeight: vh,
     viewportWidth: vw,
   });

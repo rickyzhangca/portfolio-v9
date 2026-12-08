@@ -27,11 +27,14 @@ struct Globals {
   viewport: vec4f,
   // xyz: primary light position in screen px (z = effectiveHeightPx), w: cameraScale.
   light: vec4f,
-  // x: nocturneMix (0..1), y: nocturneGlow (0..2), z: horizon azimuth radians, w: unused.
+  // x: nocturneMix (0..1), y: nocturneGlow (0..2), z: horizon azimuth radians,
+  // w: render pass (0 = final picture, 1 = shading normals as colour).
   nocturne: vec4f,
-  // xy: camera origin in screen px (world-locks desk micro-grain), zw: unused.
+  // xy: camera origin in screen px (world-locks desk micro-grain),
+  // zw: horizon strip colour-temperature tint (red, green).
   desk: vec4f,
-  // xyz: horizon strip endpoint A in screen px (z = nocturneElevationPx), w: unused.
+  // xyz: horizon strip endpoint A in screen px (z = nocturneElevationPx),
+  // w: horizon strip colour-temperature tint (blue).
   stripA: vec4f,
   // xyz: horizon strip endpoint B in screen px (z = nocturneElevationPx), w: unused.
   stripB: vec4f,
@@ -186,7 +189,7 @@ fn deskStripTap(
   let a2 = 0.36 * 0.36;
   let dDenom = ndh * ndh * (a2 - 1.0) + 1.0;
   let ggx = a2 / max(RIG_PI * dDenom * dDenom, 0.0001);
-  let tint = mix(RIG_STRIP_COOL, RIG_STRIP_WARM, t);
+  let tint = mix(RIG_STRIP_COOL, RIG_STRIP_WARM, t) * vec3f(g.desk.zw, g.stripA.w);
   return tint * (weight * atten * (ndl * 0.048 + ggx * ndl * 0.015));
 }
 
@@ -198,6 +201,11 @@ fn ignDither(fragCoord: vec2f) -> f32 {
 
 @fragment
 fn fs(in: VertexOut) -> @location(0) vec4f {
+  // Normals pass: the desk is one flat plane facing straight up, and shadows
+  // are lighting, not geometry, so none are drawn.
+  if (g.nocturne.w > 0.5) {
+    return vec4f(rigNormalColor(vec3f(0.0, 0.0, 1.0)), 1.0);
+  }
   let p = in.screen;
   let scale = max(g.light.w, 0.01);
   // Compute world-locked desk coordinates and Nyquist filter width in uniform

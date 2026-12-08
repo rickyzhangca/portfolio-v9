@@ -73,6 +73,8 @@ uniform vec3 uAmbient;
 // xyz its two ends, w of A the night mix, w of B the glow.
 uniform vec4 uStripA;
 uniform vec4 uStripB;
+// rgb: the strip's colour-temperature tint, w: render pass (1 = normals).
+uniform vec4 uLook;
 // Screen px per local px, for the tube's falloff.
 uniform float uRigScale;
 uniform float uEnv;
@@ -535,7 +537,7 @@ vec3 stripSheen(vec3 pos, vec3 n) {
     sum += mix(STRIP_COOL, STRIP_WARM, STRIP_T[i]) * STRIP_W[i] *
       max(dot(n, ld), 0.0) * graze * stripFalloff(distance);
   }
-  return sum;
+  return sum * uLook.rgb;
 }
 
 /**
@@ -557,7 +559,7 @@ vec3 stripRim(vec2 edgeN, vec3 pos) {
     sum += mix(STRIP_COOL, STRIP_WARM, STRIP_T[i]) * STRIP_W[i] * facing * facing *
       stripFalloff(length(tap - pos));
   }
-  return sum * 0.48 * (0.65 + 0.35 * clamp(uStripB.w, 0.0, 2.0));
+  return sum * uLook.rgb * 0.48 * (0.65 + 0.35 * clamp(uStripB.w, 0.0, 2.0));
 }
 
 // ---------------------------------------------------------------- inside
@@ -653,6 +655,12 @@ void main() {
     macroHeight(p + vec2(e, 0.0)) - macroHeight(p - vec2(e, 0.0)),
     macroHeight(p + vec2(0.0, e)) - macroHeight(p - vec2(0.0, e))) / (2.0 * e);
   vec3 n = normalize(vec3(-grad, 1.0));
+  // Normals pass: the film's dome and folds as colour, as the WebGPU
+  // surfaces draw theirs.
+  if (uLook.w > 0.5) {
+    outColor = vec4((n * 0.5 + 0.5) * coverage, coverage);
+    return;
+  }
 
   vec3 l = normalize(uKeyPos - vec3(p, h));
   vec3 ambient = uAmbient;

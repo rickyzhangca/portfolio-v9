@@ -129,6 +129,10 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   let pulp = pulpSlope(p, footprint);
   let n = normalize(vec3f(nxy - pulp, max(nz, 0.08)));
   let v = vec3f(0.0, 0.0, 1.0);
+  // Normals pass: the sheet's own surface, opaque over the printed map.
+  if (rigIsNormalsPass(map.rig)) {
+    return vec4f(rigNormalColor(n) * coverage, coverage);
+  }
 
   let lamp = map.light.xyz;
   let toLight = lamp - vec3f(p, 0.0);
@@ -181,7 +185,7 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     let wash = exp(-edgeDistance / EDGE_WASH_REACH) * rShadow.x;
     let glow = exp(-edgeDistance / EDGE_GLOW_REACH) * rShadow.x;
     // Grey paper under the rig, as a luminance multiplier over the print.
-    let paperLin = studio.diffuse * 0.42 + RIG_STRIP_MID * (wash * 0.10 + glow * 0.26);
+    let paperLin = studio.diffuse * 0.42 + (RIG_STRIP_MID * rigStripTint(map.rig)) * (wash * 0.10 + glow * 0.26);
     let baseSrgb = rigToneMapLinearToSrgb(paperLin);
     nocturneTone = clamp(dot(baseSrgb, vec3f(0.2126, 0.7152, 0.0722)), 0.22, 0.80);
 
@@ -189,7 +193,7 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     let edgeBand = smoothstep(-1.15, -0.10, sd) * coverage;
     var cutRimHdr = vec3f(0.0);
     if (edgeBand > 0.001) {
-      let farLine = RIG_STRIP_MID * 0.018 * (0.4 + 0.6 * rShadow.x);
+      let farLine = (RIG_STRIP_MID * rigStripTint(map.rig)) * 0.018 * (0.4 + 0.6 * rShadow.x);
       cutRimHdr = (evalDirectionalCutRim(edgeGrad, p, map.light.w, map.rig, rShadow.x) * 1.5 + farLine)
         * edgeBand
         * rigSrgbToLinear(CUT_EDGE_WARM);

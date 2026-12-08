@@ -289,6 +289,9 @@ fn lidColor(p: vec2f, base: vec4f) -> vec3f {
   let grain = baked.a - 0.5;
 
   let n = normalize(vec3f(normalSlope, 1.0));
+  if (rigIsNormalsPass(g.rig)) {
+    return rigNormalColor(n);
+  }
   let nFlat = vec3f(0.0, 0.0, 1.0);
   let toLight = lamp - vec3f(p, 0.0);
   let dist = length(toLight);
@@ -371,8 +374,8 @@ fn lidColor(p: vec2f, base: vec4f) -> vec3f {
     // across it, as on the folder covers: a dark room, a lit side.
     let edgeLight = lidEdgeLight(p) * rShadow.x;
     let bodyHdr = bodyLin * 0.22 * (studioBody.ambient * (1.0 - rShadow.y) + studioBody.directDiffuse)
-      + bodyLin * RIG_STRIP_MID * (edgeLight.x * 0.075 + edgeLight.y * 0.20)
-      + lidF0 * RIG_STRIP_MID * (edgeLight.y * edgeLight.y * 0.05)
+      + bodyLin * (RIG_STRIP_MID * rigStripTint(g.rig)) * (edgeLight.x * 0.075 + edgeLight.y * 0.20)
+      + lidF0 * (RIG_STRIP_MID * rigStripTint(g.rig)) * (edgeLight.y * edgeLight.y * 0.05)
       + lidF0 * (0.004 * (1.0 - rShadow.y))
       // The softbox's sheen is flat across a flat lid: kept low, it reads
       // as a dim room rather than a grey film over the whole lid.
@@ -427,7 +430,7 @@ fn lidColor(p: vec2f, base: vec4f) -> vec3f {
         vec3f(0.92, 0.95, 1.0),
         rShadow.x,
       );
-      let farLine = RIG_STRIP_MID * 0.022 * (0.4 + 0.6 * rShadow.x);
+      let farLine = (RIG_STRIP_MID * rigStripTint(g.rig)) * 0.022 * (0.4 + 0.6 * rShadow.x);
       chamferHdr = cutCatch * 4.0
         + (chamferStudio.directDiffuse * 0.45 + chamferStudio.specular * 0.65 + farLine) * rimMag;
     }
@@ -450,6 +453,9 @@ fn stickerColor(p: vec2f, base: vec4f, rShadow: vec2f) -> vec3f {
     tapLevel0(p + vec2f(0.0, r)).a - tapLevel0(p - vec2f(0.0, r)).a,
   );
   let n = normalize(vec3f(-edge * 0.6, 1.0));
+  if (rigIsNormalsPass(g.rig)) {
+    return rigNormalColor(n);
+  }
   let v = vec3f(0.0, 0.0, 1.0);
 
   // Desk Lamp path (preserved for nocturne == 0).
@@ -496,7 +502,7 @@ fn stickerColor(p: vec2f, base: vec4f, rShadow: vec2f) -> vec3f {
     // The lid's side light, gentler: printed vinyl stays legible far from it.
     let wash = lidEdgeLight(p).x * rShadow.x;
     let hdr = stickerLin * (studio.ambient * (1.0 - rShadow.y) * 0.48 + studio.directDiffuse)
-      + stickerLin * RIG_STRIP_MID * (wash * 0.14)
+      + stickerLin * (RIG_STRIP_MID * rigStripTint(g.rig)) * (wash * 0.14)
       + studio.specular * 0.85
       + cutRim * 0.5;
     nocturneSticker = rigToneMapLinearToSrgb(hdr);
@@ -511,6 +517,15 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   let texel = tap(p);
   let base = vec4f(texel.rgb / max(texel.a, 0.0001), texel.a);
   let isSticker = q.kind > 0.5;
+  // Normals pass: only the lid's and stickers' own surfaces, no shadows.
+  if (rigIsNormalsPass(g.rig)) {
+    let normalRgb = select(
+      lidColor(p, base),
+      stickerColor(p, base, vec2f(1.0, 0.0)),
+      isSticker,
+    );
+    return vec4f(normalRgb * base.a, base.a);
+  }
   let nocturne = clamp(g.rig.stripA.w, 0.0, 1.0);
   let shadowTint = mix(SHADOW_TINT, NOCTURNE_SHADOW_TINT, nocturne);
   // A laptop lifted toward the camera casts a wider, softer, fainter shadow on

@@ -171,6 +171,24 @@ struct StudioRig {
   stripB: vec4f,
   // xyz: local softbox unit dir, w: screenScale
   softbox: vec4f,
+  // xyz: linear tint of the horizon strip for its colour temperature,
+  // w: render pass (0 = final picture, 1 = shading normals as colour)
+  look: vec4f,
+}
+
+// The horizon strip's colour-temperature tint (1, 1, 1 at its designed tone).
+fn rigStripTint(rig: StudioRig) -> vec3f {
+  return rig.look.xyz;
+}
+
+// Whether the playground's Render tab asks for the normals pass.
+fn rigIsNormalsPass(rig: StudioRig) -> bool {
+  return rig.look.w > 0.5;
+}
+
+// A shading normal as colour, the usual N * 0.5 + 0.5 (flat up is lilac).
+fn rigNormalColor(n: vec3f) -> vec3f {
+  return normalize(n) * 0.5 + vec3f(0.5);
 }
 
 struct StudioLighting {
@@ -376,7 +394,7 @@ fn evalNocturneIrradiance(
     rigStripDiffuseTap(pos, nn, tap0, 0.11270167, 0.27777778, screenScale) +
     rigStripDiffuseTap(pos, nn, tap1, 0.5, 0.44444444, screenScale) +
     rigStripDiffuseTap(pos, nn, tap2, 0.88729833, 0.27777778, screenScale);
-  let directDiffuse = rawDirect * vis;
+  let directDiffuse = rawDirect * vis * rigStripTint(rig);
 
   // 3. Karis linear-tube GGX specular along [stripA, stripB].
   let l0 = sA - pos;
@@ -416,7 +434,7 @@ fn evalNocturneIrradiance(
     let fresnel = f0 + (vec3f(1.0) - f0) * rigPow5(1.0 - vdh);
     let specAtten = 1.0 / (1.0 + rigSafePow(distScreen / 1350.0, 1.5));
     let specTint = mix(RIG_STRIP_COOL, RIG_STRIP_WARM, tSpec);
-    stripSpec = dGgx * vSmith * fresnel * ndlSpec * specTint * (2.6 * specAtten * vis);
+    stripSpec = dGgx * vSmith * fresnel * ndlSpec * specTint * rigStripTint(rig) * (2.6 * specAtten * vis);
   }
 
   // 4. 45° overhead rectangular studio softbox pure specular (0% diffuse).
@@ -519,6 +537,6 @@ fn evalDirectionalCutRim(
     rigCutRimTap(edgeN, p, zr, tap1, 0.5, 0.44444444, screenScale) +
     rigCutRimTap(edgeN, p, zr, tap2, 0.88729833, 0.27777778, screenScale);
   let glowGain = 0.65 + 0.35 * clamp(rig.stripB.w, 0.0, 2.0);
-  return accum * (0.48 * glowGain * vis);
+  return accum * rigStripTint(rig) * (0.48 * glowGain * vis);
 }
 `;

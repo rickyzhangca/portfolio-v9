@@ -510,32 +510,35 @@ export const CanvasControls = () => {
     >
       {showLampToggle ? <LampDebugToggle /> : null}
       {isLit ? <ColorSchemeControl /> : null}
-      {/* The playground sits at the foot of the column and opens upward. */}
-      <GlassPopover from="top" onOpenChange={preloadPanel} tempo="quick">
-        <GlassPopoverTrigger
-          aria-label="Open playground"
-          className={ICON_BUTTON}
-          onFocus={preloadPanel}
-          onPointerEnter={preloadPanel}
-        >
-          <SlidersHorizontalIcon size={16} weight="bold" />
-        </GlassPopoverTrigger>
-        <GlassPopoverContent
-          align="end"
-          aria-label="Playground"
-          className="!w-[18.5rem] !p-3"
-          over="edge"
-          side="top"
-        >
-          {ControlPanel ? (
-            <ControlPanel />
-          ) : (
-            <div className="px-1 py-2 text-sm" role="status">
-              Loading playground...
-            </div>
-          )}
-        </GlassPopoverContent>
-      </GlassPopover>
+      {/* The playground sits at the foot of the column and opens upward.
+          It is a console for the lamp, so it exists only under the lamp. */}
+      {isLit ? (
+        <GlassPopover from="top" onOpenChange={preloadPanel} tempo="quick">
+          <GlassPopoverTrigger
+            aria-label="Open playground"
+            className={ICON_BUTTON}
+            onFocus={preloadPanel}
+            onPointerEnter={preloadPanel}
+          >
+            <SlidersHorizontalIcon size={16} weight="bold" />
+          </GlassPopoverTrigger>
+          <GlassPopoverContent
+            align="end"
+            aria-label="Playground"
+            className="playground-popover !w-[18.5rem] !p-3"
+            over="edge"
+            side="top"
+          >
+            {ControlPanel ? (
+              <ControlPanel />
+            ) : (
+              <div className="px-1 py-2 text-sm" role="status">
+                Loading playground...
+              </div>
+            )}
+          </GlassPopoverContent>
+        </GlassPopover>
+      ) : null}
     </div>
   );
 };

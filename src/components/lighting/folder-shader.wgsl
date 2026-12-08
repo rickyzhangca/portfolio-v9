@@ -718,6 +718,9 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
       structNxy - staticSlope * 0.45,
       max(structNz, 0.16),
     )), phi);
+    if (rigIsNormalsPass(folder.rig)) {
+      return vec4f(rigNormalColor(n) * coverCov, coverCov);
+    }
 
     let rShadow = evalReceiverShadowNocturne(p, zrCover, primaryLight, folder.casters, nocturne);
 
@@ -1115,6 +1118,9 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     structNxy * folioNormalWeight - (staticSlope + bulgeSlope * bulgeWeight),
     max(structNz, 0.18),
   ));
+  if (rigIsNormalsPass(folder.rig)) {
+    return vec4f(rigNormalColor(n) * coverCov, coverCov);
+  }
 
   let mark = logoAt(p, 0.0);
   let hasLogoBevel = abs(folder.logoFinish.x) > 0.001

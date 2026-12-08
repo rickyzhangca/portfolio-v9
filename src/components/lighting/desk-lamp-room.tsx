@@ -7,7 +7,11 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { lampConfigAtom, lightingModeAtom } from "@/context/atoms";
+import {
+  lampConfigAtom,
+  lightingModeAtom,
+  renderPassAtom,
+} from "@/context/atoms";
 import type { LampConfig } from "@/lib/lamp-config";
 import {
   contactBoxShadow,
@@ -27,6 +31,7 @@ import {
   getNocturneMix,
   isLampSceneHidden,
   setLampConfig,
+  setRenderPass,
   setLightingMode,
   subscribeLamp,
   wakeLamp,
@@ -950,7 +955,7 @@ const startLampShadows = (
  */
 const drawRoomCanvas = (
   canvas: HTMLCanvasElement,
-  config: Pick<LampConfig, "poolRadiusPx" | "roomDim">
+  config: Pick<LampConfig, "kelvin" | "poolRadiusPx" | "roomDim">
 ) => {
   const size = Math.ceil(
     Math.max(window.innerWidth, window.innerHeight) * 2 +
@@ -1017,6 +1022,7 @@ export const DeskLampRoom = ({
   );
   const config = useAtomValue(lampConfigAtom);
   const lightingMode = useAtomValue(lightingModeAtom);
+  const renderPass = useAtomValue(renderPassAtom);
   const onShadowsCastRef = useRef(onShadowsCast);
 
   useEffect(() => {
@@ -1042,6 +1048,27 @@ export const DeskLampRoom = ({
       root.classList.remove("dark");
       root.dataset.lighting = "off";
       setLightingMode("off");
+    },
+    []
+  );
+
+  // The playground's Render tab: the lit surfaces read the pass from the rig,
+  // and the root's attribute lets the stylesheet hide the room and grey the
+  // DOM-only pictures, which have no normals to show.
+  useLayoutEffect(() => {
+    setRenderPass(renderPass);
+    const root = document.documentElement;
+    if (renderPass === "final") {
+      delete root.dataset.renderPass;
+    } else {
+      root.dataset.renderPass = renderPass;
+    }
+  }, [renderPass]);
+
+  useEffect(
+    () => () => {
+      setRenderPass("final");
+      delete document.documentElement.dataset.renderPass;
     },
     []
   );
@@ -1203,6 +1230,7 @@ export const DeskLampRoom = ({
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-40 overflow-hidden opacity-0 transition-opacity"
         data-glass-skip=""
+        data-lamp-room=""
         ref={ref}
         style={{ transitionDuration: `${ROOM_FADE_MS}ms` }}
       >

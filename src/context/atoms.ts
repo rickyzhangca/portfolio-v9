@@ -11,6 +11,7 @@ import {
   type LampConfig,
   type LightingMode,
 } from "@/lib/lamp-config";
+import type { RenderPass } from "@/lib/render-pass";
 import {
   DEFAULT_REPULSION_CONFIG,
   type RepulsionConfig,
@@ -60,3 +61,6 @@ export const deskLampAtom = atom(
 export const lampConfigAtom = atom<LampConfig>({
   ...DEFAULT_LAMP_CONFIG,
 });
+
+/** What the lit desk draws, from the playground's Render tab. */
+export const renderPassAtom = atom<RenderPass>("final");

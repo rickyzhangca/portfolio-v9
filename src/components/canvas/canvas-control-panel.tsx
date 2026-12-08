@@ -1,25 +1,93 @@
+import type { Format } from "@number-flow/react";
 import { useAtom, useAtomValue } from "jotai";
-import { type ReactNode, useCallback, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
-import { deskLampAtom, repulsionConfigAtom } from "@/context/atoms";
-import { DEFAULT_REPULSION_CONFIG } from "@/lib/repulsion";
+import {
+  lampConfigAtom,
+  lightingModeAtom,
+  renderPassAtom,
+} from "@/context/atoms";
+import {
+  getKelvinScaleStops,
+  type KelvinScaleStop,
+} from "@/lib/color-temperature";
+import {
+  copyLampSettings,
+  DAY_LAMP_SETTINGS,
+  DEFAULT_LAMP_CONFIG,
+  type LampConfig,
+  NEUTRAL_LAMP_KELVIN,
+  NEUTRAL_NOCTURNE_KELVIN,
+  NIGHT_LAMP_SETTINGS,
+} from "@/lib/lamp-config";
+import type { RenderPass } from "@/lib/render-pass";
 import { tw } from "@/lib/utils";
 import { CanvasControlActions } from "./canvas-control-actions";
-import { CanvasControlLightPanel } from "./canvas-control-light-panel";
+import { LightDirectionDial } from "./canvas-control-light-dial";
 import { CanvasControlSlider } from "./canvas-control-slider";
 
-type PlaygroundTab = "light" | "repulsion";
+type PlaygroundTab = "lighting" | "render";
 
-const formatPx = (value: number) => `${value}px`;
 /** The playground's controls speak at medium weight, the kit's tabs included. */
 const PANEL_TABS = "[&_[role=radio]]:!font-medium";
-/**
- * The previews sit in the popover's own tone, bleeding through its padding
- * nearly to its edges: they stop 1.5px short, so the glass's own hairline
- * rim runs unbroken past them.
- */
-const PREVIEW_WELL =
-  "relative -mx-[calc(0.75rem_-_1.5px)] h-48 overflow-hidden bg-current/[0.06]";
+
+const TAB_OPTIONS = [
+  { label: "Lighting", value: "lighting" },
+  { label: "Render", value: "render" },
+] as const satisfies readonly { label: string; value: PlaygroundTab }[];
+
+const PASS_OPTIONS = [
+  { label: "Final", value: "final" },
+  { label: "Normals", value: "normals" },
+] as const satisfies readonly { label: string; value: RenderPass }[];
+
+const PASS_NOTES: Record<RenderPass, string> = {
+  final: "The finished picture: every lit surface, shadow and the room.",
+  normals:
+    "Each lit surface's shading normal as colour, computed live: lift a card, press a key or open the zip and watch it change.",
+};
+
+type LampSetting = keyof LampConfig;
+
+interface LightSliderProps {
+  format?: Format;
+  label: string;
+  max: number;
+  min: number;
+  onChange: (setting: LampSetting, value: number) => void;
+  setting: LampSetting;
+  step: number;
+  suffix?: string;
+  trackStops?: readonly KelvinScaleStop[];
+  value: number;
+}
+
+const LightSlider = ({ onChange, setting, ...props }: LightSliderProps) => {
+  const handleChange = useCallback(
+    (next: number) => onChange(setting, next),
+    [onChange, setting]
+  );
+  return <CanvasControlSlider onChange={handleChange} {...props} />;
+};
+
+/** Plain integers: `10000K`, not `10,000K`. */
+const PLAIN: Format = { useGrouping: false };
+const PERCENT: Format = { maximumFractionDigits: 0, style: "percent" };
+
+const DAY_KELVIN = { max: 6500, min: 2700 } as const;
+const NIGHT_KELVIN = { max: 10_000, min: 2700 } as const;
+
+/** Each colour temperature track, cream at its light's designed temperature. */
+const DAY_KELVIN_SCALE = getKelvinScaleStops(
+  DAY_KELVIN.min,
+  DAY_KELVIN.max,
+  NEUTRAL_LAMP_KELVIN
+);
+const NIGHT_KELVIN_SCALE = getKelvinScaleStops(
+  NIGHT_KELVIN.min,
+  NIGHT_KELVIN.max,
+  NEUTRAL_NOCTURNE_KELVIN
+);
 
 interface TabPanelProps {
   children: ReactNode;
@@ -43,122 +111,185 @@ const TabPanel = ({ children, isActive }: TabPanelProps) => (
   </div>
 );
 
+/** The active rig's light: the desk lamp by day, the horizon strip at night. */
+const LightingPanel = () => {
+  const [config, setConfig] = useAtom(lampConfigAtom);
+  const isNocturne = useAtomValue(lightingModeAtom) === "nocturne";
+  const rigSettings = isNocturne ? NIGHT_LAMP_SETTINGS : DAY_LAMP_SETTINGS;
+
+  const handleChange = useCallback(
+    (setting: LampSetting, value: number) =>
+      setConfig((current) => ({ ...current, [setting]: value })),
+    [setConfig]
+  );
+  const handleReset = useCallback(
+    () =>
+      setConfig((current) =>
+        copyLampSettings(current, DEFAULT_LAMP_CONFIG, rigSettings)
+      ),
+    [rigSettings, setConfig]
+  );
+  const isModified = rigSettings.some(
+    (setting) => config[setting] !== DEFAULT_LAMP_CONFIG[setting]
+  );
+
+  return (
+    <>
+      {isNocturne ? <LightDirectionDial /> : null}
+      <div className="flex flex-col gap-4 px-1">
+        {isNocturne ? (
+          <>
+            <LightSlider
+              format={PLAIN}
+              label="Height"
+              max={180}
+              min={36}
+              onChange={handleChange}
+              setting="nocturneElevationPx"
+              step={6}
+              suffix="px"
+              value={config.nocturneElevationPx}
+            />
+            <LightSlider
+              format={PLAIN}
+              label="Colour temperature"
+              max={NIGHT_KELVIN.max}
+              min={NIGHT_KELVIN.min}
+              onChange={handleChange}
+              setting="nocturneKelvin"
+              step={100}
+              suffix="K"
+              trackStops={NIGHT_KELVIN_SCALE}
+              value={config.nocturneKelvin}
+            />
+            <LightSlider
+              format={PERCENT}
+              label="Backlight glow"
+              max={2}
+              min={0}
+              onChange={handleChange}
+              setting="nocturneGlow"
+              step={0.05}
+              value={config.nocturneGlow}
+            />
+          </>
+        ) : (
+          <>
+            <LightSlider
+              format={PLAIN}
+              label="Height"
+              max={480}
+              min={120}
+              onChange={handleChange}
+              setting="heightPx"
+              step={20}
+              suffix="px"
+              value={config.heightPx}
+            />
+            <LightSlider
+              format={PLAIN}
+              label="Pool size"
+              max={1600}
+              min={400}
+              onChange={handleChange}
+              setting="poolRadiusPx"
+              step={50}
+              suffix="px"
+              value={config.poolRadiusPx}
+            />
+            <LightSlider
+              format={PLAIN}
+              label="Colour temperature"
+              max={DAY_KELVIN.max}
+              min={DAY_KELVIN.min}
+              onChange={handleChange}
+              setting="kelvin"
+              step={100}
+              suffix="K"
+              trackStops={DAY_KELVIN_SCALE}
+              value={config.kelvin}
+            />
+            <LightSlider
+              format={PERCENT}
+              label="Room dim"
+              max={2.5}
+              min={0}
+              onChange={handleChange}
+              setting="roomDim"
+              step={0.1}
+              value={config.roomDim}
+            />
+          </>
+        )}
+      </div>
+      <CanvasControlActions
+        isResetDisabled={!isModified}
+        onReset={handleReset}
+      />
+    </>
+  );
+};
+
+/** What the lit desk draws: the picture, or the geometry the lamp lights. */
+const RenderPanel = () => {
+  const [pass, setPass] = useAtom(renderPassAtom);
+  const handleReset = useCallback(() => setPass("final"), [setPass]);
+  return (
+    <>
+      <div className="flex justify-center">
+        <GlassTabs
+          aria-label="Render pass"
+          className={PANEL_TABS}
+          onValueChange={setPass}
+          options={PASS_OPTIONS}
+          size="sm"
+          value={pass}
+        />
+      </div>
+      <p className="px-1 text-[13px] leading-snug opacity-65">
+        {PASS_NOTES[pass]}
+      </p>
+      <CanvasControlActions
+        isResetDisabled={pass === "final"}
+        onReset={handleReset}
+      />
+    </>
+  );
+};
+
+/**
+ * The playground: a small studio console for the desk behind it. Every
+ * control changes the real scene at once, so there is no preview of its own.
+ * Lighting tunes the active rig; Render switches what the lit surfaces draw.
+ * It exists only under the lamp; the toolbar hides it otherwise.
+ */
 export const CanvasControlPanel = () => {
-  const [config, setConfig] = useAtom(repulsionConfigAtom);
-  const isLampOn = useAtomValue(deskLampAtom);
-  const [selectedTab, setSelectedTab] = useState<PlaygroundTab>(
-    isLampOn ? "light" : "repulsion"
-  );
-  // The Light tab exists only under the lamp.
-  const activeTab =
-    !isLampOn && selectedTab === "light" ? "repulsion" : selectedTab;
-  const tabOptions = useMemo(
-    () => [
-      ...(isLampOn ? [{ label: "Light", value: "light" as const }] : []),
-      { label: "Repulsion", value: "repulsion" as const },
-    ],
-    [isLampOn]
-  );
+  const lightingMode = useAtomValue(lightingModeAtom);
+  const [tab, setTab] = useState<PlaygroundTab>("lighting");
 
-  const isRepulsionModified =
-    config.radiusPx !== DEFAULT_REPULSION_CONFIG.radiusPx ||
-    config.strengthPx !== DEFAULT_REPULSION_CONFIG.strengthPx;
-
-  const handleRadiusChange = useCallback(
-    (value: number) =>
-      setConfig((current) => ({
-        ...current,
-        radiusPx: value,
-      })),
-    [setConfig]
-  );
-  const handleStrengthChange = useCallback(
-    (value: number) =>
-      setConfig((current) => ({
-        ...current,
-        strengthPx: value,
-      })),
-    [setConfig]
-  );
-  const handleResetRepulsion = () => {
-    setConfig({ ...DEFAULT_REPULSION_CONFIG });
-  };
+  if (lightingMode === "off") {
+    return null;
+  }
 
   return (
     // The popover's glass draws the panel's surface and shadow.
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <div className="flex justify-center">
         <GlassTabs
           aria-label="Playground"
           className={PANEL_TABS}
-          onValueChange={setSelectedTab}
-          options={tabOptions}
+          onValueChange={setTab}
+          options={TAB_OPTIONS}
           size="sm"
-          value={activeTab}
+          value={tab}
         />
       </div>
-
       <div className="grid">
-        {isLampOn ? (
-          <TabPanel isActive={activeTab === "light"}>
-            <CanvasControlLightPanel />
-          </TabPanel>
-        ) : null}
-
-        <TabPanel isActive={activeTab === "repulsion"}>
-          <div className={PREVIEW_WELL}>
-            <div
-              className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full outline outline-current/40"
-              style={{
-                width: config.radiusPx / 13,
-                height: config.radiusPx / 13,
-                minWidth: 36,
-                minHeight: 36,
-              }}
-            />
-            <div
-              className="absolute top-1/2 left-1/2 size-6 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[repeating-linear-gradient(315deg,var(--pattern-fg)_0,var(--pattern-fg)_1px,transparent_0,transparent_50%)] bg-size-[8px_8px] bg-fixed opacity-20 [--pattern-fg:currentColor]"
-              style={{
-                width: config.radiusPx / 13,
-                height: config.radiusPx / 13,
-                minWidth: 36,
-                minHeight: 36,
-              }}
-            />
-            <div className="outline-accent absolute top-1/2 left-1/2 size-6 -translate-x-1/2 -translate-y-1/2 rounded-full outline" />
-            <div
-              className="bg-accent absolute top-1/2 left-1/2 size-6 -translate-x-1/2 -translate-y-1/2 rounded-full"
-              style={{
-                opacity: config.strengthPx / 5 / 100,
-              }}
-            />
-          </div>
-
-          <div className="flex flex-col gap-4 px-1">
-            <CanvasControlSlider
-              format={formatPx}
-              label="Radius"
-              max={2000}
-              min={200}
-              onChange={handleRadiusChange}
-              step={100}
-              value={config.radiusPx}
-            />
-            <CanvasControlSlider
-              format={formatPx}
-              label="Strength"
-              max={500}
-              min={0}
-              onChange={handleStrengthChange}
-              step={50}
-              value={config.strengthPx}
-            />
-          </div>
-
-          <CanvasControlActions
-            isResetDisabled={!isRepulsionModified}
-            onReset={handleResetRepulsion}
-          />
+        <TabPanel isActive={tab === "lighting"}>
+          <LightingPanel />
+        </TabPanel>
+        <TabPanel isActive={tab === "render"}>
+          <RenderPanel />
         </TabPanel>
       </div>
     </div>

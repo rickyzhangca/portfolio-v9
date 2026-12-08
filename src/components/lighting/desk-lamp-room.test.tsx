@@ -39,6 +39,7 @@ vi.mock("./desk-lamp", () => ({
   getNocturneMix: () => lamp.nocturneMix,
   isLampSceneHidden: () => false,
   setLampConfig: vi.fn(),
+  setRenderPass: vi.fn(),
   setLightingMode: lamp.setLightingMode,
   subscribeLamp: (
     listener: LampListener,

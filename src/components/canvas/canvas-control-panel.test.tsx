@@ -4,24 +4,32 @@ import {
   fireEvent,
   render,
   screen,
-  waitFor,
 } from "@testing-library/react";
 import { createStore, Provider } from "jotai";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
-  deskLampAtom,
-  lampConfigAtom,
-  lightingModeAtom,
-  repulsionConfigAtom,
-} from "@/context/atoms";
-import {
   GlassPopover,
   GlassPopoverContent,
 } from "@/components/liquid-glass/glass-popover";
+import {
+  lampConfigAtom,
+  lightingModeAtom,
+  renderPassAtom,
+} from "@/context/atoms";
 import { DEFAULT_LAMP_CONFIG } from "@/lib/lamp-config";
-import { DEFAULT_REPULSION_CONFIG } from "@/lib/repulsion";
 import { CanvasControlPanel } from "./canvas-control-panel";
+
+// happy-dom never upgrades NumberFlow's custom element, which React then
+// calls into; the digits' motion is the browser's to check.
+vi.mock("@number-flow/react", () => ({
+  default: ({ suffix, value }: { suffix?: string; value: number }) => (
+    <span>
+      {value}
+      {suffix}
+    </span>
+  ),
+}));
 
 /** The panel lives in the playground popover, which its close button needs. */
 const InPopover = ({ children }: { children: ReactNode }) => (
@@ -32,9 +40,28 @@ const InPopover = ({ children }: { children: ReactNode }) => (
   </GlassPopover>
 );
 
+const renderPanel = (mode: "lamp" | "nocturne") => {
+  const store = createStore();
+  store.set(lightingModeAtom, mode);
+  render(
+    <Provider store={store}>
+      <InPopover>
+        <CanvasControlPanel />
+      </InPopover>
+    </Provider>
+  );
+  return store;
+};
+
+/** The visible tab's Reset; the hidden tab's sits inert beside it. */
+const resetButton = () =>
+  screen
+    .getAllByRole("button", { name: "Reset" })
+    .find((button) => !button.closest("[inert]"));
+
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
-    () => new DOMRect(0, 0, 200, 20)
+    () => new DOMRect(0, 0, 200, 200)
   );
 });
 afterEach(() => {
@@ -42,83 +69,46 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("updates real config atoms through named keyboard sliders and resets them", async () => {
-  const store = createStore();
-  render(
-    <Provider store={store}>
-      <InPopover>
-        <CanvasControlPanel />
-      </InPopover>
-    </Provider>
-  );
-  fireEvent.click(screen.getByRole("radio", { name: "Repulsion" }));
-  fireEvent.keyDown(await screen.findByRole("slider", { name: "Radius" }), {
-    key: "ArrowRight",
-  });
-  fireEvent.keyDown(await screen.findByRole("slider", { name: "Strength" }), {
-    key: "ArrowLeft",
-  });
-  expect(store.get(repulsionConfigAtom).radiusPx).toBe(
-    DEFAULT_REPULSION_CONFIG.radiusPx + 100
-  );
-  expect(store.get(repulsionConfigAtom).strengthPx).toBe(
-    DEFAULT_REPULSION_CONFIG.strengthPx - 50
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Reset" }));
-  expect(store.get(repulsionConfigAtom)).toEqual(DEFAULT_REPULSION_CONFIG);
-  expect(screen.queryByRole("radio", { name: "Fan" })).toBeNull();
+it("switches between the Lighting and Render tabs, with no presets", () => {
+  renderPanel("lamp");
+  const tabs = screen
+    .getAllByRole("radio")
+    .filter((tab) => !tab.closest("[inert]"))
+    .map((tab) => tab.textContent);
+  expect(tabs).toEqual(["Lighting", "Render"]);
+  expect(screen.queryByRole("radio", { name: "Golden hour" })).toBeNull();
+  expect(screen.queryByRole("radio", { name: "Orbit" })).toBeNull();
+  expect(screen.queryByRole("slider", { name: "Lamp position" })).toBeNull();
 });
 
-it("shows the Light tab first only under the desk lamp", async () => {
-  const store = createStore();
-  store.set(deskLampAtom, true);
-  render(
-    <Provider store={store}>
-      <InPopover>
-        <CanvasControlPanel />
-      </InPopover>
-    </Provider>
-  );
-  const tabs = screen.getAllByRole("radio").map((tab) => tab.textContent);
-  expect(tabs).toEqual(["Light", "Repulsion"]);
-  expect(
-    screen.getByRole("radio", { checked: true, name: "Light" })
-  ).toBeDefined();
-
-  for (const label of ["Height", "Pool size", "Room dim"]) {
+it("tunes the daytime lamp through its sliders and resets it", async () => {
+  const store = renderPanel("lamp");
+  for (const label of [
+    "Height",
+    "Pool size",
+    "Colour temperature",
+    "Room dim",
+  ]) {
     // biome-ignore lint/performance/noAwaitInLoops: each slider is looked up after the previous change settles
     fireEvent.keyDown(await screen.findByRole("slider", { name: label }), {
       key: "ArrowRight",
     });
   }
   const config = store.get(lampConfigAtom);
-  // The preview repaints with the new settings: a 950 px pool at its scale.
-  const room = screen.getByTestId("light-preview").firstElementChild;
-  await waitFor(() =>
-    expect((room as HTMLElement).style.background).toContain("circle 114px")
-  );
   expect(config.heightPx).toBe(DEFAULT_LAMP_CONFIG.heightPx + 20);
   expect(config.poolRadiusPx).toBe(DEFAULT_LAMP_CONFIG.poolRadiusPx + 50);
+  expect(config.kelvin).toBe(DEFAULT_LAMP_CONFIG.kelvin + 100);
   expect(config.roomDim).toBeCloseTo(DEFAULT_LAMP_CONFIG.roomDim + 0.1);
 
-  fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+  const reset = resetButton();
+  if (!reset) {
+    throw new Error("No visible Reset");
+  }
+  fireEvent.click(reset);
   expect(store.get(lampConfigAtom)).toEqual(DEFAULT_LAMP_CONFIG);
-
-  // Both panels stay laid out in one cell, so the popover keeps its height;
-  // the hidden one is out of reach.
-  const repulsionPanel = screen
-    .getByText("Radius", { exact: false })
-    .closest("[inert]");
-  expect(repulsionPanel?.getAttribute("aria-hidden")).toBe("true");
-
-  act(() => store.set(deskLampAtom, false));
-  expect(screen.queryByRole("radio", { name: "Light" })).toBeNull();
-  expect(
-    screen.getByRole("radio", { checked: true, name: "Repulsion" })
-  ).toBeDefined();
 });
 
-it("follows the toolbar into Nocturne and updates Nocturne settings", async () => {
+it("gives the night strip its own height and colour temperature", () => {
   const store = createStore();
   store.set(lightingModeAtom, "lamp");
   render(
@@ -128,31 +118,58 @@ it("follows the toolbar into Nocturne and updates Nocturne settings", async () =
       </InPopover>
     </Provider>
   );
-  expect(screen.getByRole("slider", { name: "Height" })).toBeDefined();
-  // Day and night live in the toolbar; the Light tab follows the mode.
-  expect(screen.queryByRole("slider", { name: "Day to night" })).toBeNull();
+  expect(screen.queryByRole("slider", { name: "Light direction" })).toBeNull();
 
   act(() => store.set(lightingModeAtom, "nocturne"));
-  expect(screen.queryByRole("slider", { name: "Height" })).toBeNull();
-
-  for (const label of ["Light angle", "Grazing height", "Backlight glow"]) {
-    // biome-ignore lint/performance/noAwaitInLoops: each slider is looked up after the previous change settles
-    fireEvent.keyDown(await screen.findByRole("slider", { name: label }), {
+  expect(screen.queryByRole("slider", { name: "Room dim" })).toBeNull();
+  for (const label of ["Height", "Colour temperature", "Backlight glow"]) {
+    fireEvent.keyDown(screen.getByRole("slider", { name: label }), {
       key: "ArrowRight",
     });
   }
-
-  const config = store.get(lampConfigAtom);
-  expect(config.nocturneAngleDeg).toBe(
-    DEFAULT_LAMP_CONFIG.nocturneAngleDeg + 5
-  );
+  let config = store.get(lampConfigAtom);
   expect(config.nocturneElevationPx).toBe(
     DEFAULT_LAMP_CONFIG.nocturneElevationPx + 6
   );
+  expect(config.nocturneKelvin).toBe(DEFAULT_LAMP_CONFIG.nocturneKelvin + 100);
   expect(config.nocturneGlow).toBeCloseTo(
     DEFAULT_LAMP_CONFIG.nocturneGlow + 0.05
   );
 
-  fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+  // The dial sets only the direction: the mocked dial is 200px across,
+  // centred at (100, 100), so pressing straight below the middle points the
+  // light up the screen from the bottom edge.
+  const dial = screen.getByRole("slider", { name: "Light direction" });
+  fireEvent.pointerDown(dial, { button: 0, clientX: 100, clientY: 180 });
+  config = store.get(lampConfigAtom);
+  expect(config.nocturneAngleDeg).toBe(90);
+  expect(config.nocturneElevationPx).toBe(
+    DEFAULT_LAMP_CONFIG.nocturneElevationPx + 6
+  );
+  fireEvent.keyDown(dial, { key: "ArrowRight" });
+  expect(store.get(lampConfigAtom).nocturneAngleDeg).toBe(95);
+
+  const reset = resetButton();
+  if (!reset) {
+    throw new Error("No visible Reset");
+  }
+  fireEvent.click(reset);
   expect(store.get(lampConfigAtom)).toEqual(DEFAULT_LAMP_CONFIG);
+});
+
+it("switches the render pass and resets it to the final picture", () => {
+  const store = renderPanel("lamp");
+  fireEvent.click(screen.getByRole("radio", { name: "Render" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Normals" }));
+  expect(store.get(renderPassAtom)).toBe("normals");
+  expect(
+    screen.getByText("shading normal as colour", { exact: false })
+  ).toBeDefined();
+
+  const reset = resetButton();
+  if (!reset) {
+    throw new Error("No visible Reset");
+  }
+  fireEvent.click(reset);
+  expect(store.get(renderPassAtom)).toBe("final");
 });

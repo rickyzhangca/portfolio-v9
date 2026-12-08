@@ -343,6 +343,9 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     // mode, evaluates StudioRig Linear-HDR + 45° softbox reflection + understated
     // optical cut-edge glint on the horizon-facing photo border.
     let n = normalize(vec3f(-curl.yz, 1.0));
+    if (rigIsNormalsPass(paper.rig)) {
+      return vec4f(rigNormalColor(n) * coverage, coverage);
+    }
     // At night the curl's tilt is left out of the studio light: a lifted
     // corner turned toward the softbox and horizon and glowed as a broad
     // patch on dark stock. Its lift still reads through its desk shadow.
@@ -394,6 +397,9 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   let fibreCover = relief.z * MAX_FIBRE_COVER;
   let slope = curl.yz + texture * paper.relief;
   let n = normalize(vec3f(-slope, 1.0));
+  if (rigIsNormalsPass(paper.rig)) {
+    return vec4f(rigNormalColor(n) * coverage, coverage);
+  }
   // Nocturne lights the fibres but not the curl's tilt (see the print branch).
   let nightN = normalize(vec3f(-texture * paper.relief, 1.0));
 

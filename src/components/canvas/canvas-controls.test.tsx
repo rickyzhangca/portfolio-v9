@@ -17,7 +17,7 @@ vi.mock("@/lib/dev-host", () => ({
 }));
 
 vi.mock("./canvas-control-panel", () => ({
-  CanvasControlPanel: () => <div>Repulsion</div>,
+  CanvasControlPanel: () => <div>Studio</div>,
 }));
 
 import { CanvasControls } from "./canvas-controls";
@@ -71,50 +71,59 @@ describe("CanvasControls", () => {
   });
 
   it("toggles panel open when playground button is clicked", async () => {
-    render(<CanvasControls />);
+    renderLit("lamp");
 
     const playgroundButton = screen.getByRole("button", {
       name: "Open playground",
     });
     fireEvent.click(playgroundButton);
 
-    expect(await screen.findByText("Repulsion")).toBeDefined();
+    expect(await screen.findByText("Studio")).toBeDefined();
   });
 
   it("closes panel when playground button is clicked again", async () => {
-    render(<CanvasControls />);
+    renderLit("lamp");
 
     const playgroundButton = screen.getByRole("button", {
       name: "Open playground",
     });
     fireEvent.click(playgroundButton);
 
-    expect(await screen.findByText("Repulsion")).toBeDefined();
+    expect(await screen.findByText("Studio")).toBeDefined();
     expect(playgroundButton.getAttribute("aria-expanded")).toBe("true");
 
     fireEvent.click(playgroundButton);
 
     // The panel stays mounted while the glass folds back into the button.
     expect(playgroundButton.getAttribute("aria-expanded")).toBe("false");
-    await waitFor(() => expect(screen.queryByText("Repulsion")).toBeNull(), {
+    await waitFor(() => expect(screen.queryByText("Studio")).toBeNull(), {
       timeout: 3000,
     });
   });
 
   it("closes the panel with Escape and returns focus to its button", async () => {
-    render(<CanvasControls />);
+    renderLit("lamp");
 
     const playgroundButton = screen.getByRole("button", {
       name: "Open playground",
     });
     fireEvent.click(playgroundButton);
-    await screen.findByText("Repulsion");
+    await screen.findByText("Studio");
     const panel = screen.getByRole("dialog");
 
     fireEvent.keyDown(panel, { key: "Escape" });
 
     expect(playgroundButton.getAttribute("aria-expanded")).toBe("false");
     expect(document.activeElement).toBe(playgroundButton);
+  });
+
+  it("hides the playground while the lamp is off", () => {
+    // The playground tunes the lamp; without it there is nothing to tune.
+    renderLit("off");
+
+    expect(
+      screen.queryByRole("button", { name: "Open playground" })
+    ).toBeNull();
   });
 
   it("hides the color scheme while the lamp is off", () => {

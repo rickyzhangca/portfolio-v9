@@ -307,7 +307,7 @@ fn carPrtStripTap(
   let horizAlign = max(dot(n.xy, lDir.xy), 0.0);
   let grazeBoost = 0.26 + 1.45 * rigSafePow(horizAlign, 1.25);
   let topGrad = nlElev * prtElevNorm * 0.22 * max(n.z, 0.0);
-  let tint = mix(RIG_STRIP_COOL, RIG_STRIP_WARM, t);
+  let tint = (mix(RIG_STRIP_COOL, RIG_STRIP_WARM, t) * rigStripTint(g.rig));
   return tint * (weight * (prtNorm * nl * grazeBoost + topGrad) * atten);
 }
 
@@ -375,6 +375,9 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   let n = normalize(mix(nFine, nSmooth, panelSmooth * 0.94));
   let t = brushTangent(n);
   let b = cross(n, t);
+  if (rigIsNormalsPass(g.rig)) {
+    return vec4f(rigNormalColor(n) * a, a);
+  }
 
   let lamp = g.light.xyz;
   let nocturne = clamp(g.rig.stripA.w, 0.0, 1.0);
@@ -477,7 +480,7 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
         let sheenAniso = brushedSheen(n, t, b, hSpec);
         let fresnelSpec = f0Lin + (vec3f(1.0) - f0Lin) * rigPow5(1.0 - lhSpec);
         let specAtten = 1.0 / (1.0 + rigSafePow(distScreen / 1350.0, 1.5));
-        let specTint = mix(RIG_STRIP_COOL, RIG_STRIP_WARM, tSpec);
+        let specTint = (mix(RIG_STRIP_COOL, RIG_STRIP_WARM, tSpec) * rigStripTint(g.rig));
         let anisoGlint = min(dAniso / (4.0 * max(lhSpec * lhSpec, 0.12)) * nlSpec, 18.0)
           * mix(0.42, 0.70, glass);
         let anisoSheen = sheenAniso * nlSpec * steel * 0.48;
@@ -506,8 +509,8 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
       + max(glow - vec3f(1.0), vec3f(0.0)) * 1.4;
     let stripDir = rigStripDir2D(p, g.rig);
     let edgeLit = exp(-carEdgeLitDistance(p, stripDir) / CAR_EDGE_REACH) * rShadow.x;
-    let sideLight = baseLin * diffWeight * RIG_STRIP_MID * (edgeLit * 0.22 + edgeLit * edgeLit * 0.20) * aoNorm
-      + f0Lin * RIG_STRIP_MID * (edgeLit * edgeLit * edgeLit * 0.10 * steel);
+    let sideLight = baseLin * diffWeight * (RIG_STRIP_MID * rigStripTint(g.rig)) * (edgeLit * 0.22 + edgeLit * edgeLit * 0.20) * aoNorm
+      + f0Lin * (RIG_STRIP_MID * rigStripTint(g.rig)) * (edgeLit * edgeLit * edgeLit * 0.10 * steel);
 
     // A hairline where the silhouette faces the tube.
     let er = 1.25;

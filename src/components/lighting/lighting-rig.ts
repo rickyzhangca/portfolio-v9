@@ -2,8 +2,10 @@ import {
   DEFAULT_LAMP_CONFIG,
   getNocturneHorizonAnchor,
   type LampConfig,
+  NEUTRAL_NOCTURNE_KELVIN,
   NOCTURNE_STRIP_HALF_LENGTH_SCALE,
 } from "@/lib/lamp-config";
+import { getKelvinLightTint } from "@/lib/color-temperature";
 import type { Linear2D } from "@/lib/lamp-shadow";
 
 export interface Vec2 {
@@ -39,8 +41,12 @@ export interface ScreenStudioRig {
   nocturne: number;
   /** Backlight / subsurface intensity multiplier (0..2). */
   nocturneGlow: number;
+  /** `RENDER_PASS_INDEX` of what the lit surfaces draw (0 = final picture). */
+  renderPass: number;
   /** Unit 3D studio softbox direction in screen space. */
   softboxDir: Vec3;
+  /** Linear multiplier on the horizon strip's light for its colour temperature. */
+  stripTint: Vec3;
 }
 
 /** World-consistent StudioRig transformed into a surface's local CSS px. */
@@ -51,6 +57,8 @@ export interface LocalStudioRig {
   nocturne: number;
   /** Handheld point lamp in surface-local CSS px (always tracks pointer/resting lamp even during transition). */
   pointLamp: Vec3;
+  /** `RENDER_PASS_INDEX` of what the lit surfaces draw (0 = final picture). */
+  renderPass: number;
   /** Camera scale (`screenScale`) for scale-invariant physical bevels and distance falloff. */
   scale: number;
   /** Unit 3D studio softbox direction rotated into surface-local space. */
@@ -59,10 +67,12 @@ export interface LocalStudioRig {
   stripA: Vec3;
   /** Horizon tube endpoint B in surface-local CSS px. */
   stripB: Vec3;
+  /** Linear multiplier on the horizon strip's light for its colour temperature. */
+  stripTint: Vec3;
 }
 
-/** Each packed `StudioRig` occupies 3 × `vec4f` (12 floats, 48 bytes). */
-export const STUDIO_RIG_FLOATS = 12;
+/** Each packed `StudioRig` occupies 4 × `vec4f` (16 floats, 64 bytes). */
+export const STUDIO_RIG_FLOATS = 16;
 
 /** Raw upper-left 45° overhead architectural softbox direction before normalization. */
 const RAW_SOFTBOX_X = -0.34;
@@ -99,6 +109,8 @@ const normalize3 = (x: number, y: number, z: number): Vec3 => {
 
 export interface ComputeScreenStudioRigInput {
   config: Partial<LampConfig>;
+  /** `RENDER_PASS_INDEX` of what the lit surfaces draw; 0 when omitted. */
+  renderPass?: number;
   lamp: Vec2;
   nocturne: number;
   viewportHeight: number;
@@ -114,6 +126,7 @@ export const computeScreenStudioRig = ({
   config,
   lamp,
   nocturne,
+  renderPass = 0,
   viewportHeight,
   viewportWidth,
 }: ComputeScreenStudioRigInput): ScreenStudioRig => {
@@ -127,6 +140,10 @@ export const computeScreenStudioRig = ({
   const nocturneGlow = Math.max(
     config.nocturneGlow ?? DEFAULT_LAMP_CONFIG.nocturneGlow,
     0
+  );
+  const [tintR, tintG, tintB] = getKelvinLightTint(
+    config.nocturneKelvin ?? NEUTRAL_NOCTURNE_KELVIN,
+    NEUTRAL_NOCTURNE_KELVIN
   );
   const angleRad = (angleDeg * Math.PI) / 180;
   const { x: cx, y: cy } = getNocturneHorizonAnchor(angleDeg, vw, vh);
@@ -152,7 +169,9 @@ export const computeScreenStudioRig = ({
     },
     nocturne: clamp(nocturne, 0, 1),
     nocturneGlow,
+    renderPass,
     softboxDir: { ...STUDIO_SOFTBOX_DIR },
+    stripTint: { x: tintR, y: tintG, z: tintB },
   };
 };
 
@@ -204,18 +223,21 @@ export const projectStudioRigToLocal = ({
     glow: rig.nocturneGlow,
     nocturne: rig.nocturne,
     pointLamp: projectPoint(rig.lamp.x, rig.lamp.y, rig.lamp.z),
+    renderPass: rig.renderPass,
     scale,
     softboxDir: normalize3(sbX, sbY, sbZ),
     stripA: projectPoint(rig.horizon.ax, rig.horizon.ay, rig.horizon.z),
     stripB: projectPoint(rig.horizon.bx, rig.horizon.by, rig.horizon.z),
+    stripTint: { ...rig.stripTint },
   };
 };
 
 /**
- * Packs a `LocalStudioRig` into 12 floats (`3 × vec4f`, 16-byte WGSL aligned):
- * - `[offset + 0..3]`:  `stripA`  `(ax, ay, az, nocturne)`
- * - `[offset + 4..7]`:  `stripB`  `(bx, by, bz, glow)`
- * - `[offset + 8..11]`: `softbox` `(sx, sy, sz, scale)`
+ * Packs a `LocalStudioRig` into 16 floats (`4 × vec4f`, 16-byte WGSL aligned):
+ * - `[offset + 0..3]`:   `stripA`  `(ax, ay, az, nocturne)`
+ * - `[offset + 4..7]`:   `stripB`  `(bx, by, bz, glow)`
+ * - `[offset + 8..11]`:  `softbox` `(sx, sy, sz, scale)`
+ * - `[offset + 12..15]`: `look`    `(stripTint.rgb, renderPass)`
  */
 export const packStudioRig = (
   rig: LocalStudioRig,
@@ -234,4 +256,8 @@ export const packStudioRig = (
   out[offset + 9] = rig.softboxDir.y;
   out[offset + 10] = rig.softboxDir.z;
   out[offset + 11] = rig.scale;
+  out[offset + 12] = rig.stripTint.x;
+  out[offset + 13] = rig.stripTint.y;
+  out[offset + 14] = rig.stripTint.z;
+  out[offset + 15] = rig.renderPass;
 };

@@ -126,16 +126,17 @@ describe("StudioRig screen computation & local affine projection", () => {
     expect(local.softboxDir.z).toBeCloseTo(STUDIO_SOFTBOX_DIR.z, 6);
   });
 
-  it("packs LocalStudioRig into 12 floats (3 x vec4f) at any offset with exact WGSL layout", () => {
+  it("packs LocalStudioRig into 16 floats (4 x vec4f) at any offset with exact WGSL layout", () => {
     const rig = projectStudioRigToLocal({
       height: 120,
       linear: IDENTITY,
       rectCenterX: 400,
       rectCenterY: 300,
       rig: computeScreenStudioRig({
-        config: DEFAULT_LAMP_CONFIG,
+        config: { ...DEFAULT_LAMP_CONFIG, nocturneKelvin: 3000 },
         lamp: { x: 400, y: 300 },
         nocturne: 0.75,
+        renderPass: 1,
         viewportHeight: 900,
         viewportWidth: 1440,
       }),
@@ -145,7 +146,7 @@ describe("StudioRig screen computation & local affine projection", () => {
     const out = new Float32Array(4 + STUDIO_RIG_FLOATS);
     packStudioRig(rig, out, 4);
 
-    expect(STUDIO_RIG_FLOATS).toBe(12);
+    expect(STUDIO_RIG_FLOATS).toBe(16);
     expect(out[4]).toBeCloseTo(rig.stripA.x, 3);
     expect(out[5]).toBeCloseTo(rig.stripA.y, 3);
     expect(out[6]).toBeCloseTo(rig.stripA.z, 3);
@@ -158,6 +159,24 @@ describe("StudioRig screen computation & local affine projection", () => {
     expect(out[13]).toBeCloseTo(rig.softboxDir.y, 5);
     expect(out[14]).toBeCloseTo(rig.softboxDir.z, 5);
     expect(out[15]).toBeCloseTo(rig.scale, 5);
+    // A 3000K strip is warmer than its designed 6500K: more red than blue.
+    expect(out[16]).toBeGreaterThan(out[18] ?? 1);
+    expect(out[16]).toBeCloseTo(rig.stripTint.x, 5);
+    expect(out[17]).toBeCloseTo(rig.stripTint.y, 5);
+    expect(out[18]).toBeCloseTo(rig.stripTint.z, 5);
+    expect(out[19]).toBe(1);
+  });
+
+  it("leaves the strip untinted at its designed colour temperature", () => {
+    const rig = computeScreenStudioRig({
+      config: DEFAULT_LAMP_CONFIG,
+      lamp: { x: 0, y: 0 },
+      nocturne: 1,
+      viewportHeight: 900,
+      viewportWidth: 1440,
+    });
+    expect(rig.stripTint).toEqual({ x: 1, y: 1, z: 1 });
+    expect(rig.renderPass).toBe(0);
   });
 });
 

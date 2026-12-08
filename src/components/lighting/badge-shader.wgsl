@@ -196,6 +196,9 @@ fn falloffAt(p: vec3f) -> f32 {
 fn shade(world: vec3f, eye: vec3f, footprint: f32) -> vec3f {
   let local = toLocal(world);
   let n = toWorld(normalAt(local));
+  if (rigIsNormalsPass(badge.rig)) {
+    return rigNormalColor(n);
+  }
   let lamp = lampAt();
   let nocturne = clamp(badge.rig.stripA.w, 0.0, 1.0);
   let nocturneGlow = max(badge.rig.stripB.w, 0.0);
@@ -359,7 +362,7 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   // The desk lies below the badge; where the view reaches it, the badge may
   // hide the lamp (only while flipping or when DeskShadowPlane is inactive).
   var shadow = 0.0;
-  if (coverage < 1.0 && badge.shadowFlags.x > 0.5) {
+  if (coverage < 1.0 && badge.shadowFlags.x > 0.5 && !rigIsNormalsPass(badge.rig)) {
     let deskZ = -badge.params.x;
     let desk = eye + direction * ((deskZ - eye.z) / direction.z);
     shadow = shadowAt(desk) * badge.intensity;

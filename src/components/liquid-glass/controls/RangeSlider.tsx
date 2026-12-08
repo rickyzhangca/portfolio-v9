@@ -184,7 +184,7 @@ export function RangeSlider({
   return (
     <Field data-theme={theme} className="flex w-full max-w-md flex-col gap-0.5">
       {(label || showValue) && (
-        <div className="flex items-center justify-between px-1 text-[13px] font-medium">
+        <div className="flex items-center justify-between text-[13px] font-medium">
           <FieldLabel className="text-neutral-900 dark:text-white">{label}</FieldLabel>
           {showValue && <span className="text-neutral-500 tabular-nums">{Math.round(current)}</span>}
         </div>
