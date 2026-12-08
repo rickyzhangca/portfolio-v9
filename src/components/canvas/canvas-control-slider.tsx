@@ -143,6 +143,7 @@ export const CanvasControlSlider = ({
       <span
         aria-hidden="true"
         className="text-foreground1/50 absolute top-0 right-1 text-[13px] font-medium tabular-nums"
+        data-snapshot-text={`${new Intl.NumberFormat(undefined, format).format(value)}${suffix ?? ""}`}
       >
         <NumberFlow
           format={format}

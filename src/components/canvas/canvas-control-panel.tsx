@@ -29,7 +29,17 @@ import { CanvasControlSlider } from "./canvas-control-slider";
 type PlaygroundTab = "lighting" | "render";
 
 /** The playground's controls speak at medium weight, the kit's tabs included. */
-const PANEL_TABS = "[&_[role=radio]]:!font-medium";
+const PANEL_TABS = "[&_[role=radio]]:!font-medium dark:!bg-black/50";
+/**
+ * The selected tab. At night the kit's neutral-700 pill on its 8% white
+ * well all but vanished into the dark glass: the well sinks to 30% black and
+ * the pill is translucent white with a top hairline, so it takes on the
+ * glass's colour over any desk, as the well does. By day it is the kit's
+ * white pill. The lens lands on the pill as it shows over the well (a local
+ * change in `glass-lens.tsx`).
+ */
+const PANEL_TAB_HIGHLIGHT =
+  "bg-white dark:bg-white/[0.16] dark:shadow-[0_1px_3px_rgb(0_0_0/0.3),inset_0_0.5px_0_rgb(255_255_255/0.22)]";
 
 const TAB_OPTIONS = [
   { label: "Lighting", value: "lighting" },
@@ -91,6 +101,7 @@ const NIGHT_KELVIN_SCALE = getKelvinScaleStops(
 
 interface TabPanelProps {
   children: ReactNode;
+  className?: string;
   isActive: boolean;
 }
 
@@ -98,12 +109,13 @@ interface TabPanelProps {
  * Every tab's panel shares one grid cell, the hidden ones invisible and
  * inert, so the popover keeps the tallest panel's height on every tab.
  */
-const TabPanel = ({ children, isActive }: TabPanelProps) => (
+const TabPanel = ({ children, isActive, className }: TabPanelProps) => (
   <div
     aria-hidden={isActive ? undefined : true}
     className={tw(
       "col-start-1 row-start-1 flex flex-col gap-3 [&>:last-child]:mt-auto",
-      !isActive && "invisible"
+      !isActive && "invisible",
+      className
     )}
     inert={!isActive}
   >
@@ -136,7 +148,12 @@ const LightingPanel = () => {
   return (
     <>
       {isNocturne ? <LightDirectionDial /> : null}
-      <div className="flex flex-col gap-4 px-1">
+      {/* Each rig has its own controls: switching rigs mounts them afresh,
+          so their values do not roll over from the other rig's. */}
+      <div
+        className="flex flex-col gap-4 px-1"
+        key={isNocturne ? "night" : "day"}
+      >
         {isNocturne ? (
           <>
             <LightSlider
@@ -175,17 +192,19 @@ const LightingPanel = () => {
           </>
         ) : (
           <>
-            <LightSlider
-              format={PLAIN}
-              label="Height"
-              max={480}
-              min={120}
-              onChange={handleChange}
-              setting="heightPx"
-              step={20}
-              suffix="px"
-              value={config.heightPx}
-            />
+            <div className="pt-1">
+              <LightSlider
+                format={PLAIN}
+                label="Height"
+                max={480}
+                min={120}
+                onChange={handleChange}
+                setting="heightPx"
+                step={20}
+                suffix="px"
+                value={config.heightPx}
+              />
+            </div>
             <LightSlider
               format={PLAIN}
               label="Pool size"
@@ -240,6 +259,7 @@ const RenderPanel = () => {
         <GlassTabs
           aria-label="Render pass"
           className={PANEL_TABS}
+          highlightClassName={PANEL_TAB_HIGHLIGHT}
           onValueChange={setPass}
           options={PASS_OPTIONS}
           size="sm"
@@ -273,11 +293,12 @@ export const CanvasControlPanel = () => {
 
   return (
     // The popover's glass draws the panel's surface and shadow.
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       <div className="flex justify-center">
         <GlassTabs
           aria-label="Playground"
           className={PANEL_TABS}
+          highlightClassName={PANEL_TAB_HIGHLIGHT}
           onValueChange={setTab}
           options={TAB_OPTIONS}
           size="sm"

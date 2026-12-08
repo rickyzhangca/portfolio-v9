@@ -28,6 +28,7 @@ import { GlassLens } from "@/components/liquid-glass/glass-lens";
 import {
   GlassPopover,
   GlassPopoverContent,
+  type GlassPopoverProps,
   GlassPopoverTrigger,
 } from "@/components/liquid-glass/glass-popover";
 import { colorSchemeAtom, lightingModeAtom } from "@/context/atoms";
@@ -36,6 +37,7 @@ import type { ColorScheme } from "@/lib/color-scheme";
 import { isLocalDevHost } from "@/lib/dev-host";
 import { tw } from "@/lib/utils";
 import { setGlassNight } from "./playground-glass";
+import { sweepPlayground } from "./playground-sweep";
 
 const loadControlPanel = () =>
   import("./canvas-control-panel").then((module) => module.CanvasControlPanel);
@@ -102,6 +104,12 @@ const LAUNCH_FROM: Record<ColorScheme, string> = {
 const DRAG_THRESHOLD_PX = 4;
 /** Longest wait for the lens; it jumps instead with reduced motion or off screen. */
 const LAUNCH_TIMEOUT_MS = 250;
+
+const SCHEME_LABELS: Record<ColorScheme, string> = {
+  auto: "Auto",
+  dark: "Dark",
+  light: "Light",
+};
 
 const SCHEME_OPTIONS = [
   { "aria-label": "Auto", label: "A", value: "auto" },
@@ -218,8 +226,17 @@ const ColorSchemeControl = () => {
       if (next === null) {
         return;
       }
-      setScheme(next);
-      setLightingMode(resolveLightingMode(next));
+      // With the playground open, it turns in place behind a wave that opens
+      // from the option pressed.
+      sweepPlayground(
+        () => {
+          setScheme(next);
+          setLightingMode(resolveLightingMode(next));
+        },
+        document.querySelector(
+          `[aria-label="Color scheme"] [role="radio"][aria-label="${SCHEME_LABELS[next]}"]`
+        )
+      );
     },
     [setLightingMode, setScheme]
   );
@@ -499,6 +516,31 @@ export const CanvasControls = () => {
   const preloadPanel = useCallback(() => {
     loadControlPanel().then((panel) => setControlPanel(() => panel));
   }, []);
+  // The playground stays open while the column's other controls are used:
+  // switching the scheme changes what it tunes (day or night rig), so it
+  // updates in place rather than closing under the press. Pressing its own
+  // button still closes it ("trigger-press", not an outside press).
+  const handlePlaygroundOpenChange = useCallback<
+    NonNullable<GlassPopoverProps["onOpenChange"]>
+  >(
+    (open, details) => {
+      preloadPanel();
+      if (open) {
+        return;
+      }
+      const toolbar = toolbarRef.current;
+      let target: EventTarget | null | undefined = null;
+      if (details.reason === "focus-out") {
+        target = (details.event as FocusEvent | undefined)?.relatedTarget;
+      } else if (details.reason === "outside-press") {
+        target = details.event?.target;
+      }
+      if (toolbar && target instanceof Node && toolbar.contains(target)) {
+        details.cancel();
+      }
+    },
+    [preloadPanel]
+  );
 
   return (
     <div
@@ -511,7 +553,11 @@ export const CanvasControls = () => {
       {/* The playground heads the column and opens upward, over the desk.
           It is a console for the lamp, so it exists only under the lamp. */}
       {isLit ? (
-        <GlassPopover from="top" onOpenChange={preloadPanel} tempo="quick">
+        <GlassPopover
+          from="top"
+          onOpenChange={handlePlaygroundOpenChange}
+          tempo="quick"
+        >
           <GlassPopoverTrigger
             aria-label="Open playground"
             className={ICON_BUTTON}

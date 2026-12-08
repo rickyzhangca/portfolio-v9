@@ -297,14 +297,38 @@ html,
      rounded corners, so a list bled to the edges never fit, sat at 96%
      inside a ring of the kit's shadow for the whole opening and jumped to
      full size when the spring settled. */
-  .playground-popover > canvas[aria-hidden] {
+  .playground-popover > canvas[aria-hidden]:not(.playground-wave) {
     visibility: hidden;
   }
+  /* The frost's tint is three registered colours and a stop, not the
+     toolbar's gradient: a gradient does not interpolate, and the popover can
+     stay open while the scheme changes, so its glass glides between the rigs
+     with the desk (~450ms) instead of snapping. Its shadow glides too. */
   .playground-popover:not([data-glass-off]) > [data-glass-card-shadow] {
-    background: var(--canvas-control-fill);
+    --playground-fill-a: rgb(255 255 255 / 0.86);
+    --playground-fill-b: rgb(255 255 255 / 0.68);
+    --playground-fill-c: rgb(255 255 255 / 0.78);
+    --playground-fill-at: 52%;
+    background: linear-gradient(
+      155deg,
+      var(--playground-fill-a) 0%,
+      var(--playground-fill-b) var(--playground-fill-at),
+      var(--playground-fill-c) 100%
+    );
+    transition-property:
+      --playground-fill-a, --playground-fill-b, --playground-fill-c,
+      --playground-fill-at, box-shadow;
+    transition-duration: 450ms;
+    transition-timing-function: ease-out;
     box-shadow: var(--canvas-control-shadow);
     -webkit-backdrop-filter: blur(18px) saturate(1.8) brightness(1.04);
     backdrop-filter: blur(18px) saturate(1.8) brightness(1.04);
+  }
+  .dark .playground-popover:not([data-glass-off]) > [data-glass-card-shadow] {
+    --playground-fill-a: rgb(18 20 24 / 0.5);
+    --playground-fill-b: rgb(13 15 19 / 0.58);
+    --playground-fill-c: rgb(9 11 14 / 0.66);
+    --playground-fill-at: 24%;
   }
   .playground-popover:not([data-glass-off]) > [data-glass-card-shadow]::after {
     content: "";
@@ -322,6 +346,17 @@ html,
       linear-gradient(#000 0 0) content-box,
       linear-gradient(#000 0 0);
     mask-composite: exclude;
+  }
+  /* The playground's turn between day and night (`sweepPlayground`): the
+     wave's canvas lies over the popover's controls, inside its glass. */
+  .playground-wave {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    width: 100%;
+    height: 100%;
+    border-radius: 26px;
+    pointer-events: none;
   }
   .canvas-control-button {
     transition:
@@ -584,4 +619,27 @@ html,
 }
 :root[data-render-pass="normals"] .canvas-entrance-item :is(img, video) {
   filter: grayscale(1) opacity(0.35);
+}
+
+/* The playground glass's tint (`.playground-popover` above), registered so
+   it interpolates. */
+@property --playground-fill-a {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+@property --playground-fill-b {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+@property --playground-fill-c {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+@property --playground-fill-at {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 50%;
 }

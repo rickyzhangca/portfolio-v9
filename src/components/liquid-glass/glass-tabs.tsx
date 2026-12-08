@@ -60,7 +60,7 @@ export function GlassTabs<T extends string>({
       }}
       name={name}
       data-glass-host=""
-      className={`relative isolate inline-flex items-center gap-1 rounded-full bg-black/[0.05] p-1 dark:bg-white/[0.08] ${className}`}
+      className={`relative isolate inline-flex items-center gap-1 rounded-full bg-black/5 p-1 dark:bg-white/10 ${className}`}
     >
       <GlassLens value={value} />
       {options.map((o) => {

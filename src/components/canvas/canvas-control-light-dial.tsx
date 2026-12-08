@@ -1,3 +1,4 @@
+import NumberFlow from "@number-flow/react";
 import { useAtom } from "jotai";
 import {
   type KeyboardEvent,
@@ -13,9 +14,20 @@ import { lampConfigAtom } from "@/context/atoms";
  */
 const WELL =
   "relative -mx-[calc(0.75rem_-_1.5px)] flex h-40 touch-none items-center justify-center overflow-hidden bg-current/[0.06] select-none";
+/**
+ * The angle reads as the sliders' values do (`CanvasControlSlider`), in
+ * their type and grey, at the well's right middle and on their right edge:
+ * the well bleeds 10.5px past the panel's content, whose sliders sit 4px in
+ * (`px-1`) with their value 4px in again (`right-1`).
+ */
 const CAPTION =
-  "pointer-events-none absolute bottom-1.5 left-0 w-full text-center text-[11px] font-medium tabular-nums opacity-50";
+  "pointer-events-none absolute top-1/2 right-[18.5px] -translate-y-1/2 text-[13px] font-medium text-neutral-500 tabular-nums";
 const DIAL_SIZE = 124;
+/** The sliders' digit roll (`CanvasControlSlider`). */
+const SPIN_TIMING = {
+  duration: 380,
+  easing: "cubic-bezier(0.2, 0, 0, 1)",
+} as const satisfies EffectTiming;
 const ANGLE_STEP = 5;
 const ANGLE_STEP_LARGE = 15;
 
@@ -113,6 +125,7 @@ export const LightDirectionDial = () => {
         {/* The light's path across the desk, from the strip to the middle. */}
         <div
           className="pointer-events-none absolute top-1/2 left-1/2 h-px origin-left bg-linear-to-l from-current/30 to-transparent"
+          data-light-beam
           style={{
             transform: `rotate(${nocturneAngleDeg}deg)`,
             width: radius,
@@ -129,7 +142,17 @@ export const LightDirectionDial = () => {
           <div className="h-[3px] w-8 rounded-full bg-[#eef5ff] shadow-[0_0_0_1px_rgb(0_0_0/0.3)]" />
         </div>
       </div>
-      <span className={CAPTION}>{nocturneAngleDeg}°</span>
+      <span
+        aria-hidden="true"
+        className={CAPTION}
+        data-snapshot-text={`${new Intl.NumberFormat().format(nocturneAngleDeg)}°`}
+      >
+        <NumberFlow
+          spinTiming={SPIN_TIMING}
+          suffix="°"
+          value={nocturneAngleDeg}
+        />
+      </span>
     </div>
   );
 };
