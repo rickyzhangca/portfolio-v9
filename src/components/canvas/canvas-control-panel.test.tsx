@@ -15,9 +15,11 @@ import {
 import {
   lampConfigAtom,
   lightingModeAtom,
+  renderOverlaysAtom,
   renderPassAtom,
 } from "@/context/atoms";
 import { DEFAULT_LAMP_CONFIG } from "@/lib/lamp-config";
+import { NO_RENDER_OVERLAYS } from "@/lib/render-pass";
 import { CanvasControlPanel } from "./canvas-control-panel";
 
 // happy-dom never upgrades NumberFlow's custom element, which React then
@@ -157,14 +159,30 @@ it("gives the night strip its own height and colour temperature", () => {
   expect(store.get(lampConfigAtom)).toEqual(DEFAULT_LAMP_CONFIG);
 });
 
-it("switches the render pass and resets it to the final picture", () => {
+it("picks one shading pass, toggles overlays and resets both", () => {
   const store = renderPanel("lamp");
   fireEvent.click(screen.getByRole("radio", { name: "Render" }));
-  fireEvent.click(screen.getByRole("radio", { name: "Normals" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Normals" }));
   expect(store.get(renderPassAtom)).toBe("normals");
+
+  // Passes are exclusive: the next replaces it, and the active one stays.
+  fireEvent.click(screen.getByRole("checkbox", { name: "Clay" }));
+  expect(store.get(renderPassAtom)).toBe("clay");
+  fireEvent.click(screen.getByRole("checkbox", { name: "Clay" }));
+  expect(store.get(renderPassAtom)).toBe("clay");
   expect(
-    screen.getByText("shading normal as colour", { exact: false })
-  ).toBeDefined();
+    screen.getByRole("checkbox", { name: "Clay" }).getAttribute("aria-checked")
+  ).toBe("true");
+
+  // Overlays combine with each other and with the pass.
+  fireEvent.click(screen.getByRole("switch", { name: "Shadow proxies" }));
+  fireEvent.click(screen.getByRole("switch", { name: "Redraws" }));
+  expect(store.get(renderOverlaysAtom)).toEqual({
+    proxies: true,
+    redraws: true,
+    resolution: false,
+    rig: false,
+  });
 
   const reset = resetButton();
   if (!reset) {
@@ -172,4 +190,5 @@ it("switches the render pass and resets it to the final picture", () => {
   }
   fireEvent.click(reset);
   expect(store.get(renderPassAtom)).toBe("final");
+  expect(store.get(renderOverlaysAtom)).toEqual(NO_RENDER_OVERLAYS);
 });

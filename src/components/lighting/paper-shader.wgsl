@@ -290,6 +290,16 @@ fn fsBake(in: VertexOut) -> @location(0) vec4f {
   );
 }
 
+// Albedo, occlusion, height. The page under this canvas is the sheet's
+// albedo (this shader only lights it), so the albedo pass draws nothing.
+fn paperDebug(rShadow: vec2f, height: f32, coverage: f32) -> vec4f {
+  if (rigPassIs(paper.rig, 3.0)) {
+    return vec4f(0.0);
+  }
+  let debug = rigDebugColor(paper.rig, vec3f(1.0), 1.0 - rShadow.y, height);
+  return vec4f(debug * coverage, coverage);
+}
+
 @fragment
 fn fs(in: VertexOut) -> @location(0) vec4f {
   let p = in.local;
@@ -346,6 +356,12 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     if (rigIsNormalsPass(paper.rig)) {
       return vec4f(rigNormalColor(n) * coverage, coverage);
     }
+    if (rigIsClayPass(paper.rig)) {
+      return vec4f(rigClayColor(paper.rig, n, vec3f(p, 0.0), lamp) * coverage, coverage);
+    }
+    if (rigIsDebugPass(paper.rig)) {
+      return paperDebug(rShadow, paper.texture.w + curl.x, coverage);
+    }
     // At night the curl's tilt is left out of the studio light: a lifted
     // corner turned toward the softbox and horizon and glowed as a broad
     // patch on dark stock. Its lift still reads through its desk shadow.
@@ -399,6 +415,12 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   let n = normalize(vec3f(-slope, 1.0));
   if (rigIsNormalsPass(paper.rig)) {
     return vec4f(rigNormalColor(n) * coverage, coverage);
+  }
+  if (rigIsClayPass(paper.rig)) {
+    return vec4f(rigClayColor(paper.rig, n, vec3f(p, 0.0), lamp) * coverage, coverage);
+  }
+  if (rigIsDebugPass(paper.rig)) {
+    return paperDebug(rShadow, paper.texture.w + curl.x, coverage);
   }
   // Nocturne lights the fibres but not the curl's tilt (see the print branch).
   let nightN = normalize(vec3f(-texture * paper.relief, 1.0));

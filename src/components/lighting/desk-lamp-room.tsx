@@ -10,9 +10,11 @@ import { createPortal } from "react-dom";
 import {
   lampConfigAtom,
   lightingModeAtom,
+  renderOverlaysAtom,
   renderPassAtom,
 } from "@/context/atoms";
 import type { LampConfig } from "@/lib/lamp-config";
+import { hasRenderOverlay } from "@/lib/render-pass";
 import {
   contactBoxShadow,
   type LampShadow,
@@ -67,6 +69,7 @@ import {
   screenLinear,
 } from "./lamp-shadows";
 import { getLampShadowClaim, setClaimedLampShadow } from "./lit-shadow";
+import { RenderOverlay } from "./render-overlay";
 
 /** How long the room takes to dim when the lamp switches on. */
 const ROOM_FADE_MS = 700;
@@ -1023,6 +1026,7 @@ export const DeskLampRoom = ({
   const config = useAtomValue(lampConfigAtom);
   const lightingMode = useAtomValue(lightingModeAtom);
   const renderPass = useAtomValue(renderPassAtom);
+  const renderOverlays = useAtomValue(renderOverlaysAtom);
   const onShadowsCastRef = useRef(onShadowsCast);
 
   useEffect(() => {
@@ -1054,7 +1058,7 @@ export const DeskLampRoom = ({
 
   // The playground's Render tab: the lit surfaces read the pass from the rig,
   // and the root's attribute lets the stylesheet hide the room and grey the
-  // DOM-only pictures, which have no normals to show.
+  // DOM-only pictures, which have no normals or clay to show.
   useLayoutEffect(() => {
     setRenderPass(renderPass);
     const root = document.documentElement;
@@ -1242,6 +1246,9 @@ export const DeskLampRoom = ({
           width={ROOM_CANVAS_SIZE}
         />
       </div>
+      {hasRenderOverlay(renderOverlays) ? (
+        <RenderOverlay overlays={renderOverlays} />
+      ) : null}
     </>
   );
 };

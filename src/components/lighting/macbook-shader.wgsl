@@ -292,6 +292,9 @@ fn lidColor(p: vec2f, base: vec4f) -> vec3f {
   if (rigIsNormalsPass(g.rig)) {
     return rigNormalColor(n);
   }
+  if (rigIsClayPass(g.rig)) {
+    return rigClayColor(g.rig, n, vec3f(p, 0.0), lamp);
+  }
   let nFlat = vec3f(0.0, 0.0, 1.0);
   let toLight = lamp - vec3f(p, 0.0);
   let dist = length(toLight);
@@ -456,6 +459,9 @@ fn stickerColor(p: vec2f, base: vec4f, rShadow: vec2f) -> vec3f {
   if (rigIsNormalsPass(g.rig)) {
     return rigNormalColor(n);
   }
+  if (rigIsClayPass(g.rig)) {
+    return rigClayColor(g.rig, n, vec3f(p, 0.0), lamp);
+  }
   let v = vec3f(0.0, 0.0, 1.0);
 
   // Desk Lamp path (preserved for nocturne == 0).
@@ -527,6 +533,14 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     return vec4f(normalRgb * base.a, base.a);
   }
   let nocturne = clamp(g.rig.stripA.w, 0.0, 1.0);
+  // Albedo, occlusion, height: the lid's and stickers' own picture, the
+  // neighbours' shadow on them and how high they stand.
+  if (rigIsDebugPass(g.rig)) {
+    let height = g.shadowParams.x + q.lift * base.a;
+    let rShadow = evalReceiverShadowNocturne(p, height, g.light.xyz, g.casters, nocturne);
+    let debug = rigDebugColor(g.rig, base.rgb, 1.0 - rShadow.y, height);
+    return vec4f(debug * base.a, base.a);
+  }
   let shadowTint = mix(SHADOW_TINT, NOCTURNE_SHADOW_TINT, nocturne);
   // A laptop lifted toward the camera casts a wider, softer, fainter shadow on
   // the distant desk below. When DeskShadowPlane owns the z = 0 shadow, skip

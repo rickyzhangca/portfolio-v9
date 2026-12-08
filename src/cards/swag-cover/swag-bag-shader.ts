@@ -512,6 +512,27 @@ float shoulder(float x) {
 
 // ---------------------------------------------------------------- night
 
+// \`rigHeightColor\` (studio-rig-wgsl.ts): Turbo over 0..40px with a faint
+// contour every 2px and a firmer one every 10px.
+vec3 heightColor(float z) {
+  float x = clamp(max(z, 0.0) / 40.0, 0.0, 1.0);
+  vec4 v4 = vec4(1.0, x, x * x, x * x * x);
+  vec2 v2 = v4.zw * v4.z;
+  vec3 c = clamp(vec3(
+    dot(v4, vec4(0.13572138, 4.61539260, -42.66032258, 132.13108234)) +
+      dot(v2, vec2(-152.94239396, 59.28637943)),
+    dot(v4, vec4(0.09140261, 2.19418839, 4.84296658, -14.18503333)) +
+      dot(v2, vec2(4.27729857, 2.82956604)),
+    dot(v4, vec4(0.10667330, 12.64194608, -60.58204836, 110.36276771)) +
+      dot(v2, vec2(-89.90310912, 27.34824973))), 0.0, 1.0);
+  float h = max(z, 0.0);
+  float fine = abs(fract(h * 0.5 + 0.5) - 0.5);
+  float coarse = abs(fract(h * 0.1 + 0.5) - 0.5);
+  float line = max((1.0 - smoothstep(0.0, 0.07, fine)) * 0.14,
+    (1.0 - smoothstep(0.0, 0.015, coarse)) * 0.32);
+  return c * (1.0 - line);
+}
+
 float night() {
   return clamp(uStripA.w, 0.0, 1.0);
 }
@@ -657,14 +678,48 @@ void main() {
   vec3 n = normalize(vec3(-grad, 1.0));
   // Normals pass: the film's dome and folds as colour, as the WebGPU
   // surfaces draw theirs.
-  if (uLook.w > 0.5) {
+  if (uLook.w > 0.5 && uLook.w < 1.5) {
     outColor = vec4((n * 0.5 + 0.5) * coverage, coverage);
     return;
   }
 
   vec3 l = normalize(uKeyPos - vec3(p, h));
+  // Clay pass: the dome and folds in the matte clay the WebGPU surfaces use
+  // (\`rigClayColor\`), lit by the same key.
+  if (abs(uLook.w - 2.0) < 0.5) {
+    float clayNight = night();
+    float sky = 0.55 + 0.45 * n.z;
+    vec3 hv = normalize(l + VIEW);
+    float key = mix(0.5, 0.9, clayNight);
+    float sheen = pow(max(dot(n, hv), 0.0), 40.0) * 0.12 * key;
+    vec3 clay = vec3(0.9, 0.885, 0.86) *
+      (mix(0.52, 0.3, clayNight) * sky + key * max(dot(n, l), 0.0)) + sheen;
+    outColor = vec4(clamp(clay, 0.0, 1.0) * coverage, coverage);
+    return;
+  }
   vec3 ambient = uAmbient;
   float inWindow = clamp(0.5 - windowSdf(m) * uPixel, 0.0, 1.0);
+  // Albedo, occlusion, height (\`rigDebugColor\` in the WebGPU surfaces):
+  // the foil's silver, its ink and the pile seen through the window; the
+  // film has no baked AO, so occlusion is open; and the film's height field,
+  // so a press or the sealed air's dome reads as contours.
+  if (uLook.w > 2.5) {
+    vec3 debug;
+    if (abs(uLook.w - 3.0) < 0.5) {
+      vec3 albedo = vec3(0.80, 0.81, 0.83);
+      vec4 ink = texture(uPrint, m / uSize);
+      albedo = mix(albedo, ink.a > 1e-3 ? unpremultiply(ink) : albedo, ink.a);
+      vec4 pile = texture(uContents, p / uSize);
+      vec3 under = mix(vec3(0.80, 0.81, 0.83), pile.a > 1e-3 ? pile.rgb / pile.a : vec3(0.0), pile.a);
+      debug = mix(albedo, under, inWindow);
+    } else if (abs(uLook.w - 4.0) < 0.5) {
+      debug = vec3(1.0);
+    } else {
+      debug = heightColor(h);
+    }
+    outColor = vec4(debug * coverage, coverage);
+    return;
+  }
 
   // Satin foil under a matte lacquer. The emboss is shaded at four
   // rotated-grid points in the pixel and averaged, so its diamonds stay

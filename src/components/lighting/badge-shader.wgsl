@@ -200,6 +200,9 @@ fn shade(world: vec3f, eye: vec3f, footprint: f32) -> vec3f {
     return rigNormalColor(n);
   }
   let lamp = lampAt();
+  if (rigIsClayPass(badge.rig)) {
+    return rigClayColor(badge.rig, n, world, lamp);
+  }
   let nocturne = clamp(badge.rig.stripA.w, 0.0, 1.0);
   let nocturneGlow = max(badge.rig.stripB.w, 0.0);
   let l = normalize(lamp - world);
@@ -209,6 +212,9 @@ fn shade(world: vec3f, eye: vec3f, footprint: f32) -> vec3f {
   let cardZ = max(badge.params.x + world.z, 0.0);
   let rShadow = evalReceiverShadowNocturne(cardPoint, cardZ, badge.light.xyz, badge.casters, nocturne);
   let baseAlbedo = albedo(local, footprint);
+  if (rigIsDebugPass(badge.rig)) {
+    return rigDebugColor(badge.rig, baseAlbedo, 1.0 - rShadow.y, cardZ);
+  }
 
   // Desk Lamp path (preserved for nocturne == 0).
   var lampLit = baseAlbedo;

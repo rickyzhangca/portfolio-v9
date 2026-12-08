@@ -7,6 +7,7 @@ import {
   useRef,
 } from "react";
 import { lampConfigAtom } from "@/context/atoms";
+import { SNAPSHOT_TWIN } from "./canvas-control-slider";
 
 /**
  * The dial's well bleeds through the popover's padding, stopping 1.5px short
@@ -142,16 +143,15 @@ export const LightDirectionDial = () => {
           <div className="h-[3px] w-8 rounded-full bg-[#eef5ff] shadow-[0_0_0_1px_rgb(0_0_0/0.3)]" />
         </div>
       </div>
-      <span
-        aria-hidden="true"
-        className={CAPTION}
-        data-snapshot-text={`${new Intl.NumberFormat().format(nocturneAngleDeg)}°`}
-      >
+      <span aria-hidden="true" className={CAPTION}>
         <NumberFlow
           spinTiming={SPIN_TIMING}
           suffix="°"
           value={nocturneAngleDeg}
         />
+        <span className={SNAPSHOT_TWIN} data-snapshot-text="">
+          {`${new Intl.NumberFormat().format(nocturneAngleDeg)}°`}
+        </span>
       </span>
     </div>
   );

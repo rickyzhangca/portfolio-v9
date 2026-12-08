@@ -37,7 +37,7 @@ import type { ColorScheme } from "@/lib/color-scheme";
 import { isLocalDevHost } from "@/lib/dev-host";
 import { tw } from "@/lib/utils";
 import { setGlassNight } from "./playground-glass";
-import { sweepPlayground } from "./playground-sweep";
+import { prepareTabularFigures, sweepPlayground } from "./playground-sweep";
 
 const loadControlPanel = () =>
   import("./canvas-control-panel").then((module) => module.CanvasControlPanel);
@@ -515,6 +515,7 @@ export const CanvasControls = () => {
   const [ControlPanel, setControlPanel] = useState<ComponentType | null>(null);
   const preloadPanel = useCallback(() => {
     loadControlPanel().then((panel) => setControlPanel(() => panel));
+    prepareTabularFigures();
   }, []);
   // The playground stays open while the column's other controls are used:
   // switching the scheme changes what it tunes (day or night rig), so it

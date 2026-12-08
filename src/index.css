@@ -604,21 +604,42 @@ html,
 }
 
 /*
- * The playground's Normals pass: the lit surfaces draw their shading normals
- * as colour and the shadow plane paints the flat desk. The dimmed room and
- * the lamp's DOM shadows are lighting, not geometry, so they go; pictures
- * the lamp does not relight (stickers, screenshots) have no normals to show,
- * so they recede to grey.
+ * The playground's render passes, for what the lit surfaces cannot draw.
+ * Normals, albedo, occlusion and height are not lit, so the dimmed room
+ * goes; normals, albedo and height are not shadows either, so the lamp's DOM
+ * shadows go (clay and occlusion keep them: shadows are what occlusion
+ * shows). Pictures the lamp does not relight (stickers, screenshots) have no
+ * normals or height to show and recede to grey; under clay and occlusion
+ * they turn pale and flat to sit with the white surfaces; albedo keeps them,
+ * as they are their own albedo.
  */
-:root[data-render-pass="normals"] [data-lamp-room] {
+:root:is(
+    [data-render-pass="normals"],
+    [data-render-pass="albedo"],
+    [data-render-pass="occlusion"],
+    [data-render-pass="height"]
+  )
+  [data-lamp-room] {
   visibility: hidden;
 }
-:root[data-render-pass="normals"] [data-lamp-shadow] {
+:root:is(
+    [data-render-pass="normals"],
+    [data-render-pass="albedo"],
+    [data-render-pass="height"]
+  )
+  [data-lamp-shadow] {
   filter: none !important;
   box-shadow: none !important;
 }
-:root[data-render-pass="normals"] .canvas-entrance-item :is(img, video) {
+:root:is([data-render-pass="normals"], [data-render-pass="height"])
+  .canvas-entrance-item
+  :is(img, video) {
   filter: grayscale(1) opacity(0.35);
+}
+:root:is([data-render-pass="clay"], [data-render-pass="occlusion"])
+  .canvas-entrance-item
+  :is(img, video) {
+  filter: grayscale(1) contrast(0.35) brightness(1.45);
 }
 
 /* The playground glass's tint (`.playground-popover` above), registered so

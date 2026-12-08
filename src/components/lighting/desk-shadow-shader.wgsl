@@ -203,8 +203,16 @@ fn ignDither(fragCoord: vec2f) -> f32 {
 fn fs(in: VertexOut) -> @location(0) vec4f {
   // Normals pass: the desk is one flat plane facing straight up, and shadows
   // are lighting, not geometry, so none are drawn.
-  if (g.nocturne.w > 0.5) {
+  if (abs(g.nocturne.w - 1.0) < 0.5) {
     return vec4f(rigNormalColor(vec3f(0.0, 0.0, 1.0)), 1.0);
+  }
+  // Albedo: no light, so no shadows. Height: the desk is z = 0. Occlusion
+  // keeps the shadows, which are what it shows (below).
+  if (abs(g.nocturne.w - 3.0) < 0.5) {
+    return vec4f(0.0);
+  }
+  if (abs(g.nocturne.w - 5.0) < 0.5) {
+    return vec4f(rigHeightColor(0.0), 1.0);
   }
   let p = in.screen;
   let scale = max(g.light.w, 0.01);
@@ -292,6 +300,11 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     lampTint = mix(baseShadowTint, GLASS_SHADOW_TINT, tintMix);
   }
   let lampOut = vec4f(lampTint * tinted, tinted);
+  // Occlusion: a white desk under its shadows in grey, day or night (the
+  // dark Nocturne desk hid them).
+  if (abs(g.nocturne.w - 4.0) < 0.5) {
+    return vec4f(vec3f(1.0 - min(shadow * SHADOW_DEPTH, 1.0)), 1.0);
+  }
   if (nocturne <= 0.001) {
     return lampOut;
   }

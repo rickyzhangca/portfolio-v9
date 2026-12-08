@@ -378,6 +378,9 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   if (rigIsNormalsPass(g.rig)) {
     return vec4f(rigNormalColor(n) * a, a);
   }
+  if (rigIsClayPass(g.rig)) {
+    return vec4f(rigClayColor(g.rig, n, vec3f(p, 0.0), g.light.xyz) * a, a);
+  }
 
   let lamp = g.light.xyz;
   let nocturne = clamp(g.rig.stripA.w, 0.0, 1.0);
@@ -385,6 +388,12 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   let ao = prt1.w;
   let aoNorm = clamp(ao / PRT_CLAY_ALBEDO, 0.0, 1.15);
   let rShadow = evalReceiverShadowNocturne(p, g.surfaceHeight, lamp, g.casters, nocturne);
+  // The car is a top-down bake: its albedo and Cycles AO are real, but it
+  // carries no height field, so the height pass shows the plane it rests at.
+  if (rigIsDebugPass(g.rig)) {
+    let debug = rigDebugColor(g.rig, base, min(aoNorm, 1.0) * (1.0 - rShadow.y), g.surfaceHeight);
+    return vec4f(debug * a, a);
+  }
   let glow = glowAt(g.glowA, g.glowAColor.rgb, p, n, t, b, base, metal, roughness, glass, prt0, prt1)
     + glowAt(g.glowB, g.glowBColor.rgb, p, n, t, b, base, metal, roughness, glass, prt0, prt1);
 

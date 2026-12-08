@@ -133,6 +133,9 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   if (rigIsNormalsPass(map.rig)) {
     return vec4f(rigNormalColor(n) * coverage, coverage);
   }
+  if (rigIsClayPass(map.rig)) {
+    return vec4f(rigClayColor(map.rig, n, vec3f(p, 0.0), map.light.xyz) * coverage, coverage);
+  }
 
   let lamp = map.light.xyz;
   let toLight = lamp - vec3f(p, 0.0);
@@ -142,6 +145,15 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   let falloffSpan = mix(lamp.z * 1.9, max(lamp.z * 6.4, 900.0), nocturne);
   let falloff = 1.0 / (1.0 + pow(dist / max(falloffSpan, 1.0), 2.0));
   let rShadow = evalReceiverShadowNocturne(p, map.light.w, lamp, map.casters, nocturne);
+  // The printed map under this canvas is the sheet's albedo, so the albedo
+  // pass draws nothing over it.
+  if (rigIsDebugPass(map.rig)) {
+    if (rigPassIs(map.rig, 3.0)) {
+      return vec4f(0.0);
+    }
+    let debug = rigDebugColor(map.rig, vec3f(1.0), 1.0 - rShadow.y, map.light.w);
+    return vec4f(debug * coverage, coverage);
+  }
 
   // Desk Lamp path (preserved for nocturne == 0).
   var lampTone = 1.0;

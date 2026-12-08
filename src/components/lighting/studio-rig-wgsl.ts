@@ -172,7 +172,9 @@ struct StudioRig {
   // xyz: local softbox unit dir, w: screenScale
   softbox: vec4f,
   // xyz: linear tint of the horizon strip for its colour temperature,
-  // w: render pass (0 = final picture, 1 = shading normals as colour)
+  // w: render pass (0 = final picture, 1 = shading normals as colour,
+  // 2 = clay: one matte white material under the same lights, 3 = albedo,
+  // 4 = occlusion, 5 = height; see \`RENDER_PASS_INDEX\`)
   look: vec4f,
 }
 
@@ -183,7 +185,93 @@ fn rigStripTint(rig: StudioRig) -> vec3f {
 
 // Whether the playground's Render tab asks for the normals pass.
 fn rigIsNormalsPass(rig: StudioRig) -> bool {
-  return rig.look.w > 0.5;
+  return rigPassIs(rig, 1.0);
+}
+
+fn rigPassIs(rig: StudioRig, index: f32) -> bool {
+  return abs(rig.look.w - index) < 0.5;
+}
+
+// Whether the playground's Render tab asks for the clay pass.
+fn rigIsClayPass(rig: StudioRig) -> bool {
+  return rigPassIs(rig, 2.0);
+}
+
+// Albedo, occlusion or height: each surface hands \`rigDebugColor\` what it
+// already knows and returns its answer unlit.
+fn rigIsDebugPass(rig: StudioRig) -> bool {
+  return rig.look.w > 2.5;
+}
+
+// The height pass's scale: 0 at the desk, \`RIG_HEIGHT_MAX\` local px and up
+// at the top of the colour map.
+const RIG_HEIGHT_MAX = 40.0;
+
+// Turbo (Mikhailov, Google) as a polynomial: blue low, through green and
+// yellow, to red high.
+fn rigTurbo(t: f32) -> vec3f {
+  let x = clamp(t, 0.0, 1.0);
+  let v4 = vec4f(1.0, x, x * x, x * x * x);
+  let v2 = v4.zw * v4.z;
+  return clamp(vec3f(
+    dot(v4, vec4f(0.13572138, 4.61539260, -42.66032258, 132.13108234))
+      + dot(v2, vec2f(-152.94239396, 59.28637943)),
+    dot(v4, vec4f(0.09140261, 2.19418839, 4.84296658, -14.18503333))
+      + dot(v2, vec2f(4.27729857, 2.82956604)),
+    dot(v4, vec4f(0.10667330, 12.64194608, -60.58204836, 110.36276771))
+      + dot(v2, vec2f(-89.90310912, 27.34824973)),
+  ), vec3f(0.0), vec3f(1.0));
+}
+
+// Height above the desk as colour, with a faint contour every 2px and a
+// firmer one every 10px, so small lifts (a pressed key, a curling corner)
+// read as moving lines. No derivatives: callers branch on the pass.
+fn rigHeightColor(z: f32) -> vec3f {
+  let h = max(z, 0.0);
+  let fine = abs(fract(h * 0.5 + 0.5) - 0.5);
+  let coarse = abs(fract(h * 0.1 + 0.5) - 0.5);
+  let line = max(
+    (1.0 - smoothstep(0.0, 0.07, fine)) * 0.14,
+    (1.0 - smoothstep(0.0, 0.015, coarse)) * 0.32,
+  );
+  return rigTurbo(h / RIG_HEIGHT_MAX) * (1.0 - line);
+}
+
+// What the albedo, occlusion and height passes draw for a surface: its
+// unlit base colour; how much of the room reaches it (1 open, 0 buried:
+// baked AO, contact shadow and neighbours' shadow, not the lamp's falloff);
+// or its height above the desk in local px.
+fn rigDebugColor(rig: StudioRig, albedo: vec3f, visibility: f32, height: f32) -> vec3f {
+  if (rigPassIs(rig, 3.0)) {
+    return clamp(albedo, vec3f(0.0), vec3f(1.0));
+  }
+  if (rigPassIs(rig, 4.0)) {
+    return vec3f(clamp(visibility, 0.0, 1.0));
+  }
+  return rigHeightColor(height);
+}
+
+// Clay: every lit surface in one matte off-white, lit by the light that
+// lights it now (the lamp by day, the nearest point of the horizon strip at
+// night) over a soft sky, with a faint sheen. Only the geometry is left to
+// read. \`p\` and \`lamp\` are in the surface's local px, as the strip is.
+fn rigClayColor(rig: StudioRig, normal: vec3f, p: vec3f, lamp: vec3f) -> vec3f {
+  let n = normalize(normal);
+  let night = clamp(rig.stripA.w, 0.0, 1.0);
+  let lDay = normalize(lamp - p + vec3f(0.0, 0.0, 1e-3));
+  let a = rig.stripA.xyz;
+  let ab = rig.stripB.xyz - a;
+  let t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-3), 0.0, 1.0);
+  let lNight = normalize(a + ab * t - p + vec3f(0.0, 0.0, 1e-3));
+  let l = normalize(mix(lDay, lNight, night) + vec3f(0.0, 0.0, 1e-4));
+  let ndl = max(dot(n, l), 0.0);
+  let sky = 0.55 + 0.45 * n.z;
+  let h = normalize(l + vec3f(0.0, 0.0, 1.0));
+  let sheen = pow(max(dot(n, h), 0.0), 40.0) * 0.12;
+  let key = mix(0.5, 0.9, night);
+  let fill = mix(0.52, 0.3, night);
+  let albedo = vec3f(0.9, 0.885, 0.86);
+  return clamp(albedo * (fill * sky + key * ndl) + vec3f(sheen * key), vec3f(0.0), vec3f(1.0));
 }
 
 // A shading normal as colour, the usual N * 0.5 + 0.5 (flat up is lilac).

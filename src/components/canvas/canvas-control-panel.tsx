@@ -1,10 +1,13 @@
 import type { Format } from "@number-flow/react";
 import { useAtom, useAtomValue } from "jotai";
 import { type ReactNode, useCallback, useState } from "react";
+import { Checkbox } from "@/components/liquid-glass/controls/Checkbox";
+import { Switch } from "@/components/liquid-glass/controls/Switch";
 import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
 import {
   lampConfigAtom,
   lightingModeAtom,
+  renderOverlaysAtom,
   renderPassAtom,
 } from "@/context/atoms";
 import {
@@ -20,7 +23,12 @@ import {
   NEUTRAL_NOCTURNE_KELVIN,
   NIGHT_LAMP_SETTINGS,
 } from "@/lib/lamp-config";
-import type { RenderPass } from "@/lib/render-pass";
+import {
+  hasRenderOverlay,
+  NO_RENDER_OVERLAYS,
+  type RenderOverlay,
+  type RenderPass,
+} from "@/lib/render-pass";
 import { tw } from "@/lib/utils";
 import { CanvasControlActions } from "./canvas-control-actions";
 import { LightDirectionDial } from "./canvas-control-light-dial";
@@ -48,14 +56,25 @@ const TAB_OPTIONS = [
 
 const PASS_OPTIONS = [
   { label: "Final", value: "final" },
+  { label: "Clay", value: "clay" },
   { label: "Normals", value: "normals" },
+  { label: "Albedo", value: "albedo" },
+  { label: "Occlusion", value: "occlusion" },
+  { label: "Height", value: "height" },
 ] as const satisfies readonly { label: string; value: RenderPass }[];
 
-const PASS_NOTES: Record<RenderPass, string> = {
-  final: "The finished picture: every lit surface, shadow and the room.",
-  normals:
-    "Each lit surface's shading normal as colour, computed live: lift a card, press a key or open the zip and watch it change.",
-};
+const OVERLAY_OPTIONS = [
+  { label: "Shadow proxies", value: "proxies" },
+  { label: "Light rig", value: "rig" },
+  { label: "Redraws", value: "redraws" },
+  { label: "Resolution", value: "resolution" },
+] as const satisfies readonly { label: string; value: RenderOverlay }[];
+
+/** Each group of the Render panel, without the browser's fieldset frame. */
+const FIELDSET = "m-0 min-w-0 border-0 p-0";
+
+/** A small heading over each group of the Render panel. */
+const SECTION_LABEL = "mb-2.5 px-1 text-[13px] font-medium opacity-50";
 
 type LampSetting = keyof LampConfig;
 
@@ -249,28 +268,127 @@ const LightingPanel = () => {
   );
 };
 
-/** What the lit desk draws: the picture, or the geometry the lamp lights. */
+interface ShadingOptionProps {
+  isActive: boolean;
+  label: string;
+  onSelect: (value: RenderPass) => void;
+  value: RenderPass;
+}
+
+/**
+ * One shading pass as a round glass checkbox. The passes are exclusive, so
+ * the list behaves as radios: checking one selects it, and unchecking the
+ * active one is refused. The kit's checkbox keeps its own state, so a
+ * refused press remounts it (`key`) to show it checked again.
+ */
+const ShadingOption = ({
+  isActive,
+  label,
+  onSelect,
+  value,
+}: ShadingOptionProps) => {
+  const [refusals, setRefusals] = useState(0);
+  const handleChange = useCallback(
+    (checked: boolean) => {
+      if (checked) {
+        onSelect(value);
+      } else {
+        setRefusals((count) => count + 1);
+      }
+    },
+    [onSelect, value]
+  );
+  return (
+    <Checkbox
+      checked={isActive}
+      key={refusals}
+      label={label}
+      onChange={handleChange}
+      shape="circle"
+      size="sm"
+    />
+  );
+};
+
+interface OverlayOptionProps {
+  isOn: boolean;
+  label: string;
+  onToggle: (overlay: RenderOverlay, isOn: boolean) => void;
+  value: RenderOverlay;
+}
+
+const OverlayOption = ({
+  isOn,
+  label,
+  onToggle,
+  value,
+}: OverlayOptionProps) => {
+  const handleChange = useCallback(
+    (checked: boolean) => onToggle(value, checked),
+    [onToggle, value]
+  );
+  return (
+    // The kit's switch is inline: stretch it so labels and tracks line up.
+    <div className="flex px-1 [&>div]:w-full [&>div]:justify-between">
+      <Switch
+        checked={isOn}
+        label={label}
+        labelSide="left"
+        onChange={handleChange}
+        size="sm"
+      />
+    </div>
+  );
+};
+
+/**
+ * What the lit desk draws: one shading pass (the picture, or the geometry,
+ * colour, occlusion or height the lamp lights), and any overlays over it.
+ */
 const RenderPanel = () => {
   const [pass, setPass] = useAtom(renderPassAtom);
-  const handleReset = useCallback(() => setPass("final"), [setPass]);
+  const [overlays, setOverlays] = useAtom(renderOverlaysAtom);
+  const handleToggle = useCallback(
+    (overlay: RenderOverlay, isOn: boolean) =>
+      setOverlays((current) => ({ ...current, [overlay]: isOn })),
+    [setOverlays]
+  );
+  const handleReset = useCallback(() => {
+    setPass("final");
+    setOverlays(NO_RENDER_OVERLAYS);
+  }, [setOverlays, setPass]);
   return (
     <>
-      <div className="flex justify-center">
-        <GlassTabs
-          aria-label="Render pass"
-          className={PANEL_TABS}
-          highlightClassName={PANEL_TAB_HIGHLIGHT}
-          onValueChange={setPass}
-          options={PASS_OPTIONS}
-          size="sm"
-          value={pass}
-        />
-      </div>
-      <p className="px-1 text-[13px] leading-snug opacity-65">
-        {PASS_NOTES[pass]}
-      </p>
+      <fieldset className={FIELDSET}>
+        <legend className={SECTION_LABEL}>Shading</legend>
+        <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 px-1">
+          {PASS_OPTIONS.map((option) => (
+            <ShadingOption
+              isActive={pass === option.value}
+              key={option.value}
+              label={option.label}
+              onSelect={setPass}
+              value={option.value}
+            />
+          ))}
+        </div>
+      </fieldset>
+      <fieldset className={FIELDSET}>
+        <legend className={SECTION_LABEL}>Overlays</legend>
+        <div className="flex flex-col gap-2.5">
+          {OVERLAY_OPTIONS.map((option) => (
+            <OverlayOption
+              isOn={overlays[option.value]}
+              key={option.value}
+              label={option.label}
+              onToggle={handleToggle}
+              value={option.value}
+            />
+          ))}
+        </div>
+      </fieldset>
       <CanvasControlActions
-        isResetDisabled={pass === "final"}
+        isResetDisabled={pass === "final" && !hasRenderOverlay(overlays)}
         onReset={handleReset}
       />
     </>

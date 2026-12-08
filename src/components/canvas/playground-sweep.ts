@@ -152,33 +152,100 @@ const supportsWave = () =>
   !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
+ * Inter with its tabular figures on, for the values in pictures: a canvas
+ * cannot set `font-variant-numeric`, and Inter's tabular figures are their
+ * own glyphs (the tabular 1 has a foot), so canvas text drew a different 1
+ * that changed as the live controls came back. A face's `featureSettings`
+ * does reach canvas text. It is the page's own Inter (Latin subset, the
+ * same file the stylesheet links), loaded once the playground is wanted.
+ */
+const TABULAR_FAMILY = "Playground Tabular Figures";
+const UPRIGHT = /font-style:\s*normal/u;
+const FONT_URL = /url\(([^)]+)\)/u;
+const FONT_WEIGHT = /font-weight:\s*([^;]+);/u;
+let tabularFigures: Promise<void> | null = null;
+let hasTabularFigures = false;
+
+export const prepareTabularFigures = () => {
+  if (tabularFigures || typeof FontFace === "undefined") {
+    return;
+  }
+  const stylesheet = document.querySelector<HTMLLinkElement>(
+    'link[rel="stylesheet"][href*="fonts.googleapis.com"]'
+  );
+  if (!stylesheet) {
+    return;
+  }
+  tabularFigures = fetch(stylesheet.href)
+    .then((response) => response.text())
+    .then(async (css) => {
+      const face = css
+        .split("@font-face")
+        .find(
+          (block) =>
+            block.includes("'Inter'") &&
+            UPRIGHT.test(block) &&
+            block.includes("U+0000-00FF")
+        );
+      const url = face && FONT_URL.exec(face)?.[1];
+      if (!url) {
+        return;
+      }
+      const weight = FONT_WEIGHT.exec(face)?.[1] ?? "400 700";
+      const loaded = await new FontFace(TABULAR_FAMILY, `url(${url})`, {
+        featureSettings: '"tnum" 1',
+        weight,
+      }).load();
+      document.fonts.add(loaded);
+      hasTabularFigures = true;
+    })
+    .catch(() => undefined);
+};
+
+/**
  * The values' rolling digits (NumberFlow) live in a shadow root, which
- * `drawDom` does not enter: each value's wrapper carries its text in
- * `data-snapshot-text`, painted here where the digits stand.
+ * `drawDom` does not enter, and a canvas cannot set tabular figures: each
+ * value has an invisible twin in plain text (`SNAPSHOT_TWIN`), laid out as
+ * the digits are, and its characters are painted one by one where the twin
+ * places them, so the picture's widths match the live value's.
  */
 const paintRolledNumbers = (
   context: CanvasRenderingContext2D,
   list: HTMLElement,
   box: DOMRect
 ) => {
+  const range = document.createRange();
   for (const element of list.querySelectorAll<HTMLElement>(
     "[data-snapshot-text]"
   )) {
-    const text = element.dataset.snapshotText;
-    const rect = element.getBoundingClientRect();
-    if (!(text && rect.width > 0)) {
+    const text = element.firstChild;
+    if (!(text instanceof Text)) {
       continue;
     }
     const style = getComputedStyle(element);
-    context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const family = hasTabularFigures
+      ? `"${TABULAR_FAMILY}", ${style.fontFamily}`
+      : style.fontFamily;
+    context.font = `${style.fontWeight} ${style.fontSize} ${family}`;
+    // The visible colour is the twin's parent's: the twin is `invisible`.
     context.fillStyle = style.color;
-    context.textAlign = "right";
-    context.textBaseline = "middle";
-    context.fillText(
-      text,
-      rect.right - box.left,
-      rect.top - box.top + rect.height / 2
-    );
+    context.textAlign = "left";
+    context.textBaseline = "alphabetic";
+    const ascent = context.measureText(text.data).fontBoundingBoxAscent;
+    let offset = 0;
+    for (const character of text.data) {
+      range.setStart(text, offset);
+      offset += character.length;
+      range.setEnd(text, offset);
+      const at = range.getBoundingClientRect();
+      if (at.width > 0) {
+        context.fillText(
+          character,
+          at.left - box.left,
+          at.top - box.top + ascent
+        );
+      }
+    }
   }
 };
 

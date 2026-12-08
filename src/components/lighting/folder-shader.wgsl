@@ -721,8 +721,21 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
     if (rigIsNormalsPass(folder.rig)) {
       return vec4f(rigNormalColor(n) * coverCov, coverCov);
     }
+    if (rigIsClayPass(folder.rig)) {
+      return vec4f(rigClayColor(folder.rig, n, vec3f(p, 0.0), lamp) * coverCov, coverCov);
+    }
 
     let rShadow = evalReceiverShadowNocturne(p, zrCover, primaryLight, folder.casters, nocturne);
+    // Albedo: the sleeve's dye with its printed mark. Occlusion: the
+    // neighbours' shadow (the sleeve has no baked AO). Height: the sheet
+    // over its air gap, rising as it opens.
+    if (rigIsDebugPass(folder.rig)) {
+      let mark = logoAt(p, 0.0);
+      let markRgb = mark.rgb / max(mark.a, 0.0001);
+      let albedo = mix(folder.opticTint.rgb, markRgb, mark.a * folder.logoFinish.w);
+      let debug = rigDebugColor(folder.rig, albedo, 1.0 - rShadow.y, zrCover);
+      return vec4f(debug * coverCov, coverCov);
+    }
 
     let toLamp = lamp - vec3f(p, h);
     let lampDist = length(toLamp);
@@ -1121,6 +1134,9 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   if (rigIsNormalsPass(folder.rig)) {
     return vec4f(rigNormalColor(n) * coverCov, coverCov);
   }
+  if (rigIsClayPass(folder.rig)) {
+    return vec4f(rigClayColor(folder.rig, n, vec3f(p, 0.0), lamp) * coverCov, coverCov);
+  }
 
   let mark = logoAt(p, 0.0);
   let hasLogoBevel = abs(folder.logoFinish.x) > 0.001
@@ -1141,6 +1157,16 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
   let flatLight = normalize(lamp - vec3f(p, 0.0));
   let lampFalloff = 1.0 / (1.0 + pow(lampDist / max(lamp.z * 1.9, 1.0), 2.0));
   let rShadow = evalReceiverShadowNocturne(p, zrFolio, primaryLight, folder.casters, nocturne);
+  if (rigIsDebugPass(folder.rig)) {
+    let aoStrengthDebug = select(select(select(0.50, 0.86, isKraft), 0.92, isLeather), 0.96, isMetal);
+    let debug = rigDebugColor(
+      folder.rig,
+      folder.boardBase.rgb * mix(vec3f(1.0), markTint, mark.a),
+      mix(1.0, folioAoRaw, aoStrengthDebug) * (1.0 - rShadow.y),
+      zrFolio,
+    );
+    return vec4f(debug * coverCov, coverCov);
+  }
 
   let lRef = normalize(mix(lLamp, normalize(stripMid - vec3f(p, h)), nocturne));
   let lHorizLen = length(lRef.xy);

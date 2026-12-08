@@ -941,6 +941,53 @@ fn fs(in: VertexOut) -> @location(0) vec4f {
       chassisA + movingA,
     );
   }
+  // Albedo, occlusion, height: the bake's grey classes, its sky irradiance
+  // (Cycles AO) under the neighbours' shadow, and the faceplate's and each
+  // mover's height as it is pressed.
+  if (rigIsDebugPass(id1.rig)) {
+    let nocturne = clamp(id1.rig.stripA.w, 0.0, 1.0);
+    var debugOut = select(vec4f(0.0), out, rigPassIs(id1.rig, 4.0));
+    let top = thickness();
+    if (chassis.coverage > 0.002 && moving.coverage < 0.998) {
+      let a = chassis.coverage;
+      let rShadow = evalReceiverShadowNocturne(s, top, id1.light.xyz, id1.casters, nocturne);
+      let color = rigDebugColor(
+        id1.rig,
+        vec3f(chassis.albedo) * ALUMINUM_TINT,
+        clamp(chassis.ring1.w, 0.0, 1.0) * (1.0 - rShadow.y),
+        top,
+      );
+      debugOut = vec4f(color * a, a) + debugOut * (1.0 - a);
+    }
+    if (moving.coverage > 0.002) {
+      let a = moving.coverage;
+      let height = top + 2.5 - mover.drop;
+      let rShadow = evalReceiverShadowNocturne(s, height, id1.light.xyz, id1.casters, nocturne);
+      let color = rigDebugColor(
+        id1.rig,
+        vec3f(moving.albedo) * ALUMINUM_TINT,
+        clamp(moving.ring1.w, 0.0, 1.0) * (1.0 - rShadow.y),
+        height,
+      );
+      debugOut = vec4f(color * a, a) + debugOut * (1.0 - a);
+    }
+    return debugOut;
+  }
+  // Clay pass: both layers in matte clay over the desk shadow, the movers
+  // lifted to their proud height so the light reads their bevels.
+  if (rigIsClayPass(id1.rig)) {
+    let lamp = id1.light.xyz;
+    let top = thickness();
+    if (chassis.coverage > 0.002 && moving.coverage < 0.998) {
+      let a = chassis.coverage;
+      out = vec4f(rigClayColor(id1.rig, chassis.n, vec3f(s, top), lamp) * a, a) + out * (1.0 - a);
+    }
+    if (moving.coverage > 0.002) {
+      let a = moving.coverage;
+      out = vec4f(rigClayColor(id1.rig, moving.n, vec3f(s, top + 2.5), lamp) * a, a) + out * (1.0 - a);
+    }
+    return out;
+  }
   if (chassis.coverage > 0.002 && moving.coverage < 0.998) {
     let a = chassis.coverage;
     out = vec4f(shadeChassis(s, chassis, footprint) * a, a) + out * (1.0 - a);

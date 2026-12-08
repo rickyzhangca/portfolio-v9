@@ -14,28 +14,31 @@ export type GlassTokens = {
   well: string
 }
 
+// LOCAL CHANGE (portfolio-v9, see AGENTS.md): translucent tracks and wells (black by day, white at
+// night) and a clear surface (black: the lens shader treats it as nothing, see runtime.ts), instead
+// of solid greys that read dirty on the playground's frost.
 export const glassTokens: Record<GlassThemeName, GlassTokens> = {
   light: {
-    surface: '#dedfe2',
-    track: '#c6c5c9',
+    surface: '#000000',
+    track: 'rgba(0, 0, 0, 0.08)',
     accent: '#3291FF',
     accentDeep: '#02458f',
     frostCenter: '#f9fafc',
     frostEdge: '#e2e4e9',
     text: '#1d1d1f',
     textMuted: '#6e6e75',
-    well: 'rgba(0, 0, 0, 0.055)',
+    well: 'rgba(0, 0, 0, 0.08)',
   },
   dark: {
-    surface: '#17181c',
-    track: '#34353b',
+    surface: '#000000',
+    track: 'rgba(255, 255, 255, 0.12)',
     accent: '#3291FF',
     accentDeep: '#02458f',
     frostCenter: '#2a2c31',
     frostEdge: '#1c1d21',
     text: '#f5f5f7',
     textMuted: '#8d8d95',
-    well: 'rgba(255, 255, 255, 0.06)',
+    well: 'rgba(255, 255, 255, 0.1)',
   },
 }
 

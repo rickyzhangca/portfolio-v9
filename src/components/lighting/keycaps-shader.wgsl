@@ -564,6 +564,12 @@ fn shadeCap(p: vec3f, i: i32, pixel: f32, drawnY: f32) -> vec3f {
   if (rigIsNormalsPass(scene.rig)) {
     return rigNormalColor(n);
   }
+  if (rigIsClayPass(scene.rig)) {
+    return rigClayColor(scene.rig, n, p, scene.light.xyz);
+  }
+  if (rigIsDebugPass(scene.rig)) {
+    return rigDebugColor(scene.rig, albedo, occlusion, p.z);
+  }
   return lit(p, n, albedo, i, occlusion, thinness, dishRimMask);
 }
 
@@ -609,8 +615,12 @@ fn deskShadow(p: vec3f) -> f32 {
 // Premultiplied colour at screen point s, for what the ray there meets.
 fn shade(s: vec2f, hit: Hit, pixel: f32) -> vec4f {
   if (hit.index < 0) {
-    // Normals pass: shadows are lighting, not geometry.
-    if (rigIsNormalsPass(scene.rig)) {
+    // Normals, albedo and height: shadows are lighting, not geometry or
+    // colour. Occlusion keeps them.
+    if (
+      rigIsNormalsPass(scene.rig)
+      || (rigIsDebugPass(scene.rig) && !rigPassIs(scene.rig, 4.0))
+    ) {
       return vec4f(0.0);
     }
     let nocturne = clamp(scene.rig.stripA.w, 0.0, 1.0);

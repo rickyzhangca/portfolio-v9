@@ -44,6 +44,14 @@ const THUMB_SHADOW =
  */
 const TRACK_INSET_PX = 20;
 
+/**
+ * An invisible twin of a rolling value, laid out where it stands, right
+ * aligned and with the same tabular figures, so a picture can place each
+ * character where the live digits are (`playground-sweep.ts`).
+ */
+export const SNAPSHOT_TWIN =
+  "invisible absolute top-0 right-0 whitespace-nowrap";
+
 /** NumberFlow's digit roll, quicker than its default for a dragged value. */
 const SPIN_TIMING = {
   duration: 380,
@@ -143,7 +151,6 @@ export const CanvasControlSlider = ({
       <span
         aria-hidden="true"
         className="text-foreground1/50 absolute top-0 right-1 text-[13px] font-medium tabular-nums"
-        data-snapshot-text={`${new Intl.NumberFormat(undefined, format).format(value)}${suffix ?? ""}`}
       >
         <NumberFlow
           format={format}
@@ -151,6 +158,11 @@ export const CanvasControlSlider = ({
           suffix={suffix}
           value={value}
         />
+        {/* The value as plain text, for pictures of the panel: NumberFlow's
+            digits live in a shadow root (`sweepPlayground`). */}
+        <span className={SNAPSHOT_TWIN} data-snapshot-text="">
+          {`${new Intl.NumberFormat(undefined, format).format(value)}${suffix ?? ""}`}
+        </span>
       </span>
     </div>
   );
