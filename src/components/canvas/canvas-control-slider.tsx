@@ -1,10 +1,4 @@
-import {
-  type CSSProperties,
-  useCallback,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import NumberFlow, { type Format } from "@number-flow/react";
 import { RangeSlider } from "@/components/liquid-glass/controls/RangeSlider";
 import type { KelvinScaleStop } from "@/lib/color-temperature";
@@ -49,20 +43,6 @@ const THUMB_SHADOW =
  * canvas's left edge, and centres it 12.5px above the slider's foot.
  */
 const TRACK_INSET_PX = 20;
-
-/**
- * The track as a scale. The kit's `color` is the fill left of the thumb,
- * painted on its canvas with `fillStyle`, which takes a gradient as well as a
- * colour: given one spanning the whole track, the fill shows the scale up to
- * the thumb, and the glass bends it when held. Right of the thumb the kit
- * paints its grey track, which the same gradient in CSS covers, clipped to
- * start past the thumb (one canvas draws track and thumb, so no layer can lie
- * between them). `--scale-clear` is where it starts from the resting thumb's
- * left edge: its width less the pill's rounding where it crosses the 8px
- * track; held, the thumb swells into a larger lens and the scale steps aside.
- */
-const SCALE_OVERLAY =
-  "pointer-events-none absolute inset-x-0 bottom-[8.5px] h-2 rounded-full transition-[clip-path] duration-150 ease-out [--scale-clear:31px] group-active:[--scale-clear:40px]";
 
 /** NumberFlow's digit roll, quicker than its default for a dragged value. */
 const SPIN_TIMING = {
@@ -130,15 +110,6 @@ export const CanvasControlSlider = ({
         : undefined,
     [trackStops, trackWidth]
   );
-  const scaleBackground = useMemo(
-    () =>
-      trackStops
-        ? `linear-gradient(to right, ${trackStops
-            .map((stop) => `${stop.color} ${stop.offset * 100}%`)
-            .join(", ")})`
-        : undefined,
-    [trackStops]
-  );
   // Fractional steps (0.05, 0.5) land on float noise; keep the step's digits.
   const handleChange = useCallback(
     (next: number) => onChange(Number(next.toFixed(4))),
@@ -149,9 +120,11 @@ export const CanvasControlSlider = ({
   const thumbLeft = `clamp(0px, calc(${fraction * 100}% - ${THUMB_WIDTH_PX / 2}px), calc(100% - ${THUMB_WIDTH_PX}px))`;
   return (
     <div className="group relative" ref={measureRef}>
+      {/* The track as a scale, parted at the value: one gradient spanning
+          the whole track, in two pills a few px apart, so the held thumb's
+          glass shows the scale on both sides and the gap where the value
+          is. A gradient is a valid `fillStyle`; the kit only paints with it. */}
       <RangeSlider
-        // A gradient is a valid `fillStyle`; the kit only paints with it.
-        color={trackGradient as unknown as string | undefined}
         label={label}
         max={max}
         min={min}
@@ -159,20 +132,9 @@ export const CanvasControlSlider = ({
         showValue={false}
         size="sm"
         step={step}
+        trackColor={trackGradient}
         value={value}
       />
-      {scaleBackground ? (
-        <span
-          aria-hidden="true"
-          className={SCALE_OVERLAY}
-          style={
-            {
-              background: scaleBackground,
-              clipPath: `inset(0 0 0 calc(${thumbLeft} + var(--scale-clear)))`,
-            } satisfies CSSProperties
-          }
-        />
-      ) : null}
       <span
         aria-hidden="true"
         className={THUMB_SHADOW}

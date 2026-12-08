@@ -289,24 +289,24 @@ html,
   }
   /* The playground popover in frost: the kit's surface bends a picture of
      the page taken when it opens, so the desk behind it stood still while
-     its own sliders relit it. Its canvas is hidden and the list, which the
-     kit already cuts to the glass's shape through every frame of the morph,
-     carries the toolbar's native frosted face instead, bled to the popover's
-     edges so the cut is the whole surface. */
+     its own sliders relit it. Its canvas is hidden and the surface's CSS
+     shadow layer, which the kit keeps on the glass's exact shape (inset,
+     radius, fade) through every frame of the morph, carries the toolbar's
+     native frosted face instead. The list stays inside the popover's
+     padding: the kit shrinks a list until its square box fits the glass's
+     rounded corners, so a list bled to the edges never fit, sat at 96%
+     inside a ring of the kit's shadow for the whole opening and jumped to
+     full size when the spring settled. */
   .playground-popover > canvas[aria-hidden] {
     visibility: hidden;
   }
-  .playground-popover [data-glass-list] {
-    position: relative;
-    margin: -0.75rem;
-    padding: 0.75rem;
-    border-radius: 26px;
+  .playground-popover:not([data-glass-off]) > [data-glass-card-shadow] {
     background: var(--canvas-control-fill);
     box-shadow: var(--canvas-control-shadow);
     -webkit-backdrop-filter: blur(18px) saturate(1.8) brightness(1.04);
     backdrop-filter: blur(18px) saturate(1.8) brightness(1.04);
   }
-  .playground-popover [data-glass-list]::after {
+  .playground-popover:not([data-glass-off]) > [data-glass-card-shadow]::after {
     content: "";
     position: absolute;
     inset: 0;

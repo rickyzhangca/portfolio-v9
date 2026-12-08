@@ -8,7 +8,7 @@ import { Field, FieldLabel } from '@ui-sdk/react/field'
 import { Slider, SliderThumb, SliderTrack } from '@ui-sdk/react/slider'
 import { useRef, type PointerEvent } from 'react'
 
-import { drawTrack } from './glass/draw'
+import { drawTrack, roundRect } from './glass/draw'
 import { PRESS, pressedLens, sliderOptics, stepSpring, saturate, type Spring } from './glass/physics'
 import { useGlassCanvas } from './glass/useGlassCanvas'
 import { Icon, type IconName } from './Icon'
@@ -26,6 +26,13 @@ export type RangeSliderProps = {
   theme?: Theme
   /** Colour of the filled part of the track: a hex, rgb() or named colour, not a CSS variable. Defaults to the kit's blue. */
   color?: string
+  /**
+   * LOCAL CHANGE (portfolio-v9, see AGENTS.md): paints the track as a scale in this colour or
+   * canvas gradient, with no fill: two pills that part under the thumb's middle, a track's height apart, so
+   * the held thumb's lens (which bends this canvas) still shows where the value is. A scale laid
+   * over the track in CSS showed the theme's grey inside the lens right of its middle.
+   */
+  trackColor?: string | CanvasGradient
   size?: 'sm' | 'md' | 'lg' | 'xl'
   startIcon?: IconName | 'none'
   endIcon?: IconName | 'none'
@@ -50,6 +57,25 @@ const PRESS_LEAD = 22
 const MARGIN = { x: 80, top: 80, bottom: 220 }
 const trackHeights = { sm: 8, md: 12, lg: 18, xl: 26 }
 
+/**
+ * LOCAL CHANGE (portfolio-v9, see AGENTS.md): the track in one paint, as two rounded pills that
+ * part at `at` by the track's height. A side shorter than its own rounding is left out, so the
+ * track simply ends at the gap when the thumb sits at either end.
+ */
+function drawPartedTrack(ctx: CanvasRenderingContext2D, x: number, y: number, length: number, height: number, at: number, paint: string | CanvasGradient) {
+  const gap = height / 2
+  const end = x + length
+  ctx.fillStyle = paint
+  if (at - gap - x >= height) {
+    roundRect(ctx, x, y - height / 2, at - gap - x, height, height / 2)
+    ctx.fill()
+  }
+  if (end - (at + gap) >= height) {
+    roundRect(ctx, at + gap, y - height / 2, end - (at + gap), height, height / 2)
+    ctx.fill()
+  }
+}
+
 export function RangeSlider({
   value = 50,
   onChange,
@@ -60,6 +86,7 @@ export function RangeSlider({
   name,
   theme,
   color,
+  trackColor,
   size = 'md',
   startIcon = 'none',
   endIcon = 'none',
@@ -120,16 +147,22 @@ export function RangeSlider({
     },
     draw(bg, _fg, tokens) {
       const s = sim.current
-      drawTrack(bg, {
-        x: MARGIN.x * unit,
-        y: MARGIN.top * unit,
-        length: areaW,
-        height: TRACK * unit,
-        fillEnd: (MARGIN.x + s.value.x * length) * unit,
-        track: tokens.track,
-        accent: color ?? tokens.accent,
-      })
+      const fillEnd = (MARGIN.x + s.value.x * length) * unit
       const { lens, x } = glassCenter()
+      // LOCAL CHANGE (portfolio-v9, see AGENTS.md): a scale track parted under the thumb's middle
+      // (`trackColor`). Held, the thumb leads the value (PRESS_LEAD) and stops short of the ends, so
+      // the gap follows the glass, not the value.
+      if (trackColor) drawPartedTrack(bg, MARGIN.x * unit, MARGIN.top * unit, areaW, TRACK * unit, (MARGIN.x + x) * unit, trackColor)
+      else
+        drawTrack(bg, {
+          x: MARGIN.x * unit,
+          y: MARGIN.top * unit,
+          length: areaW,
+          height: TRACK * unit,
+          fillEnd,
+          track: tokens.track,
+          accent: color ?? tokens.accent,
+        })
       return {
         ...lens,
         x: MARGIN.x + x,
