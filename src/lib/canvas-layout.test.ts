@@ -22,8 +22,6 @@ describe("getCanvasLayout", () => {
     expect(layout.autoPanMargin).toBeLessThan(
       DESKTOP_CANVAS_LAYOUT.autoPanMargin
     );
-    // Description cards never outgrow the screen they are read on.
-    expect(layout.funContentWidth).toBe(390 - layout.autoPanMargin * 2);
   });
 
   it("fits two scaled swag columns and their gap between the margins", () => {

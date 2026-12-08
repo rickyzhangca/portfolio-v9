@@ -57,79 +57,55 @@ test("keyboard activation keeps an oversized collection at its reading anchor", 
     .toBeLessThan(1);
 });
 
-test("project videos stay unloaded offscreen and activate when panned into view", async ({
+test("a slide opens SV-1, which steps, ejects, reinserts and lays back down", async ({
   page,
-  browserName,
-  isMobile,
 }) => {
   test.skip(
-    browserName === "webkit" && isMobile,
-    "This pan scenario requires wheel input, which mobile WebKit does not support"
+    (page.viewportSize()?.width ?? 0) < 640,
+    "Phones list the projects instead of showing SV-1"
   );
-  await expect(page.locator("video")).toHaveCount(0);
-  const projects = page.getByRole("button", {
-    name: "Toggle fun projects",
-    exact: true,
-  });
-  await projects.focus();
-  await projects.press("Enter");
-  const video = page.locator("video").first();
-  await expect(video).toBeAttached();
-  await expect(page.locator('[data-fun-content-card-index="0"]')).toBeVisible();
-  let lastBounds = "";
-  await expect
-    .poll(async () => {
-      const bounds = await video.boundingBox();
-      const current = JSON.stringify(
-        bounds && {
-          x: Math.round(bounds.x),
-          y: Math.round(bounds.y),
-          width: Math.round(bounds.width),
-          height: Math.round(bounds.height),
-        }
-      );
-      const stable = current === lastBounds && bounds !== null;
-      lastBounds = current;
-      return stable;
-    })
-    .toBe(true);
-  const center = await video.evaluate((element) => {
-    const bounds = element.getBoundingClientRect();
-    return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
-  });
-  const viewport = page.viewportSize();
-  if (!viewport) {
-    throw new Error("Browser regression requires a fixed viewport");
-  }
-  await page.mouse.move(5, 5);
-  await page.mouse.wheel(
-    center.x - viewport.width / 2,
-    center.y - viewport.height / 2
+  const envelope = page.getByRole("button", { name: "View FPSR", exact: true });
+  await envelope.focus();
+  await envelope.press("Enter");
+  const viewer = page.locator("[data-sv1-viewer]");
+  await expect(viewer).toHaveAttribute("data-sv1-seated", "0");
+  await expect(viewer.getByRole("heading", { name: "FPSR" })).toBeVisible();
+  await expect(viewer.locator("[data-sv1-screen]")).toHaveAttribute(
+    "data-sv1-power",
+    "on"
   );
-  await expect
-    .poll(() =>
-      video.evaluate(
-        (element) =>
-          !!element.getAttribute("src") ||
-          !!element.querySelector("source[src]")
-      )
-    )
-    .toBe(true);
-  await page.mouse.wheel(0, 10_000);
-  await expect
-    .poll(() =>
-      video.evaluate(
-        (element) =>
-          !!element.getAttribute("src") ||
-          !!element.querySelector("source[src]")
-      )
-    )
-    .toBe(false);
-  await expect
-    .poll(() =>
-      video.evaluate((element) => (element as HTMLVideoElement).paused)
-    )
-    .toBe(true);
+
+  // Arrow keys (like the wheel) eject the slide and insert the next one.
+  await page.keyboard.press("ArrowRight");
+  await expect(viewer).toHaveAttribute("data-sv1-seated", "1");
+
+  // The eject button leaves the slot empty and lets the screen go dark.
+  await viewer.getByRole("button", { name: "Eject slide" }).click();
+  await expect(viewer).not.toHaveAttribute("data-sv1-seated", NONEMPTY_NAME);
+  await expect(viewer.locator("[data-sv1-screen]")).toHaveAttribute(
+    "data-sv1-power",
+    "off"
+  );
+
+  // Pressing a slide in the queue inserts it and wakes the screen.
+  await viewer.getByRole("button", { name: "Insert Fprints" }).click();
+  await expect(viewer).toHaveAttribute("data-sv1-seated", "1");
+  await expect(viewer.locator("[data-sv1-screen]")).toHaveAttribute(
+    "data-sv1-power",
+    "on"
+  );
+
+  const brightness = viewer.getByRole("slider", { name: "Brightness" });
+  await brightness.focus();
+  await brightness.press("End");
+  await expect(brightness).toHaveAttribute("aria-valuenow", "100");
+
+  await page.getByRole("button", { name: "Close slide viewer" }).click();
+  await expect(viewer).toHaveCount(0);
+  await expect(page.locator("[data-sv1-desk]")).not.toHaveAttribute(
+    "data-lifted",
+    ""
+  );
 });
 
 test("document dialogs contain focus, close with Escape and restore the opener", async ({

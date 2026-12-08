@@ -6,12 +6,6 @@ import type { CanvasStackItem } from "@/types/canvas";
 export const STACK_OFFSET_PX = 6;
 export const EXPAND_MAX_PER_ROW = DESKTOP_CANVAS_LAYOUT.stackColumns;
 export const COLLAPSED_VISIBLE_COUNT = 2;
-export const FUN_STACK_LAYOUT = {
-  contentGap: 24,
-  contentWidth: DESKTOP_CANVAS_LAYOUT.funContentWidth,
-  estimatedCardHeight: 120,
-  verticalGap: 16,
-} as const;
 export const SWAG_LAYOUT = DESKTOP_CANVAS_LAYOUT.swag;
 
 export const getFanTransform = (

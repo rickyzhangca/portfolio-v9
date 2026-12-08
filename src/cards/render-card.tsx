@@ -100,14 +100,7 @@ const RenderCardComponent = ({
       case "macbook":
         return <MacbookCard content={card.content} isFocused={isFocused} />;
       case "funproject":
-        return (
-          <FunProjectCard
-            content={card.content}
-            isExpanded={isExpanded}
-            isFocused={isFocused}
-            onMeasure={onMeasure}
-          />
-        );
+        return <FunProjectCard content={card.content} />;
       case "swagcover":
         return <SwagCoverCard content={card.content} />;
       case "streetmap":

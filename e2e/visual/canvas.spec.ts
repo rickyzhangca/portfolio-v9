@@ -2,7 +2,6 @@ import { expect } from "@playwright/test";
 import { test, waitForCanvasEntrance } from "../fixtures";
 import {
   expectVisualSnapshot,
-  freezeVisibleVideosAtStart,
   waitForPinnedFonts,
   waitForVisualStability,
 } from "./helpers";
@@ -54,18 +53,15 @@ test("captures the expanded GitHub stack", async ({ page }) => {
   await expectVisualSnapshot(page, "canvas-github-expanded.png");
 });
 
-test("captures expanded fun projects with stable media", async ({ page }) => {
-  const funProjects = page.getByRole("button", {
-    name: "Toggle fun projects",
-    exact: true,
+test("captures SV-1 lifted with its first slide inserted", async ({ page }) => {
+  const envelope = page.getByRole("button", { name: "View FPSR", exact: true });
+  await envelope.press("Enter");
+  const viewer = page.locator("[data-sv1-viewer]");
+  await expect(viewer).toHaveAttribute("data-sv1-seated", "0");
+  await page.locator(":focus").evaluate((element) => {
+    (element as HTMLElement).blur();
   });
-  await funProjects.press("Enter");
-  await funProjects.evaluate((element) => element.blur());
-  await expect(funProjects).toHaveAttribute("aria-expanded", "true");
-  const firstContentCard = page.locator('[data-fun-content-card-index="0"]');
-  await expect(firstContentCard).toBeVisible();
   await waitForVisualStability(page);
-  await freezeVisibleVideosAtStart(firstContentCard.locator("video"));
   await expectVisualSnapshot(page, "canvas-fun-expanded.png");
 });
 
