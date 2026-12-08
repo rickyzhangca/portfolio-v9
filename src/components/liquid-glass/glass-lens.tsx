@@ -551,6 +551,11 @@ export function GlassLens({ value, disabled = false }: GlassLensProps) {
       clearTimeout(graceTimer)
       // A new press ends glass that was on its way out.
       if (leaving) stop()
+      // LOCAL CHANGE (portfolio-v9, see AGENTS.md): the resting selection is read again before the
+      // press, as it is measured in screen space and only a resize reads it otherwise. Tabs that
+      // mount inside a morphing popover (scaled down while it grows) kept that small box, and the
+      // first click sent the lens flying in from it.
+      if (!active) target = measure() ?? target
       pressed = true
       finger = e.pointerId
       moved = false

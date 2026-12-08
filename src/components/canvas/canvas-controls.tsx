@@ -508,9 +508,7 @@ export const CanvasControls = () => {
       ref={toolbarRef}
       role="toolbar"
     >
-      {showLampToggle ? <LampDebugToggle /> : null}
-      {isLit ? <ColorSchemeControl /> : null}
-      {/* The playground sits at the foot of the column and opens upward.
+      {/* The playground heads the column and opens upward, over the desk.
           It is a console for the lamp, so it exists only under the lamp. */}
       {isLit ? (
         <GlassPopover from="top" onOpenChange={preloadPanel} tempo="quick">
@@ -539,6 +537,10 @@ export const CanvasControls = () => {
           </GlassPopoverContent>
         </GlassPopover>
       ) : null}
+      {isLit ? <ColorSchemeControl /> : null}
+      {/* The local lamp switch sits at the foot, so it stays put when it
+          turns the lamp off and the lamp's controls above it go. */}
+      {showLampToggle ? <LampDebugToggle /> : null}
     </div>
   );
 };

@@ -60,20 +60,26 @@ const trackHeights = { sm: 8, md: 12, lg: 18, xl: 26 }
 /**
  * LOCAL CHANGE (portfolio-v9, see AGENTS.md): the track in one paint, as two rounded pills that
  * part at `at` by the track's height. A side shorter than its own rounding is left out, so the
- * track simply ends at the gap when the thumb sits at either end.
+ * track simply ends at the gap when the thumb sits at either end. In light glass each pill
+ * carries a hairline rim (`rim`).
  */
-function drawPartedTrack(ctx: CanvasRenderingContext2D, x: number, y: number, length: number, height: number, at: number, paint: string | CanvasGradient) {
+function drawPartedTrack(ctx: CanvasRenderingContext2D, x: number, y: number, length: number, height: number, at: number, paint: string | CanvasGradient, rim?: string) {
   const gap = height / 2
   const end = x + length
-  ctx.fillStyle = paint
-  if (at - gap - x >= height) {
-    roundRect(ctx, x, y - height / 2, at - gap - x, height, height / 2)
+  // A pill, with a hairline inside its edge where `rim` is given: on light glass the scale's
+  // cream middle all but vanished, and the gap with it.
+  const pill = (left: number, width: number) => {
+    roundRect(ctx, left, y - height / 2, width, height, height / 2)
+    ctx.fillStyle = paint
     ctx.fill()
+    if (!rim) return
+    roundRect(ctx, left + 0.25, y - height / 2 + 0.25, width - 0.5, height - 0.5, height / 2 - 0.25)
+    ctx.lineWidth = 0.5
+    ctx.strokeStyle = rim
+    ctx.stroke()
   }
-  if (end - (at + gap) >= height) {
-    roundRect(ctx, at + gap, y - height / 2, end - (at + gap), height, height / 2)
-    ctx.fill()
-  }
+  if (at - gap - x >= height) pill(x, at - gap - x)
+  if (end - (at + gap) >= height) pill(at + gap, end - (at + gap))
 }
 
 export function RangeSlider({
@@ -145,14 +151,14 @@ export function RangeSlider({
       const pressing = stepSpring(s.press, pressTarget, Math.max(pressSpeed, 0.01), zeta, dt)
       return moving || pressing || Math.abs(s.stretch) > 1e-4
     },
-    draw(bg, _fg, tokens) {
+    draw(bg, _fg, tokens, theme) {
       const s = sim.current
       const fillEnd = (MARGIN.x + s.value.x * length) * unit
       const { lens, x } = glassCenter()
       // LOCAL CHANGE (portfolio-v9, see AGENTS.md): a scale track parted under the thumb's middle
       // (`trackColor`). Held, the thumb leads the value (PRESS_LEAD) and stops short of the ends, so
       // the gap follows the glass, not the value.
-      if (trackColor) drawPartedTrack(bg, MARGIN.x * unit, MARGIN.top * unit, areaW, TRACK * unit, (MARGIN.x + x) * unit, trackColor)
+      if (trackColor) drawPartedTrack(bg, MARGIN.x * unit, MARGIN.top * unit, areaW, TRACK * unit, (MARGIN.x + x) * unit, trackColor, theme === 'light' ? 'rgb(0 0 0 / 0.12)' : undefined)
       else
         drawTrack(bg, {
           x: MARGIN.x * unit,

@@ -59,12 +59,12 @@ const asLocalWebGpu = () => {
 };
 
 describe("CanvasControls", () => {
-  it("renders the playground at the foot of the controls, with no reset", () => {
+  it("renders the playground at the head of the controls, with no reset", () => {
     renderLit("lamp");
 
     const toolbar = screen.getByRole("toolbar", { name: "Canvas controls" });
     const playground = screen.getByRole("button", { name: "Open playground" });
-    expect(toolbar.lastElementChild?.contains(playground)).toBe(true);
+    expect(toolbar.firstElementChild?.contains(playground)).toBe(true);
     expect(screen.queryByRole("button", { name: "Reset canvas" })).toBeNull();
     // The time machine opens from the toy car on the desk, not from here.
     expect(screen.queryByRole("button", { name: "Time machine" })).toBeNull();
@@ -236,6 +236,11 @@ describe("CanvasControls", () => {
       const store = renderLit("nocturne");
       const toggle = screen.getByRole("button", { name: toggleName });
       expect(toggle.getAttribute("aria-pressed")).toBe("true");
+      // It sits at the foot of the column, under the lamp's own controls.
+      expect(
+        screen.getByRole("toolbar", { name: "Canvas controls" })
+          .lastElementChild
+      ).toBe(toggle);
 
       fireEvent.click(toggle);
       expect(store.get(lightingModeAtom)).toBe("off");
