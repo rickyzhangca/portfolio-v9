@@ -378,8 +378,8 @@ const ColorSchemeControl = () => {
               className={tw(
                 SCHEME_OPTION,
                 displayed === option.value && !scrubbing
-                  ? "text-neutral-900 dark:text-white [[data-glass-traveling]_&]:text-neutral-500 dark:[[data-glass-traveling]_&]:text-neutral-400"
-                  : "text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"
+                  ? "[[data-glass-traveling]_&]:text-foreground1/50 text-neutral-900 dark:text-white dark:[[data-glass-traveling]_&]:text-neutral-400"
+                  : "text-foreground1/50 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"
               )}
               key={option.value}
               value={option.value}

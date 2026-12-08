@@ -225,7 +225,7 @@ export function RangeSlider({
       {(label || showValue) && (
         <div className="flex items-center justify-between text-[13px] font-medium">
           <FieldLabel className="text-neutral-900 dark:text-white">{label}</FieldLabel>
-          {showValue && <span className="text-neutral-500 tabular-nums">{Math.round(current)}</span>}
+          {showValue && <span className="text-foreground1/50 tabular-nums">{Math.round(current)}</span>}
         </div>
       )}
       <Slider
@@ -236,7 +236,7 @@ export function RangeSlider({
         step={step}
         largeStep={(max - min) / 10}
         name={name}
-        className="flex items-center gap-4 text-neutral-500"
+        className="flex items-center gap-4 text-foreground1/50"
       >
         {startIcon !== 'none' && <Icon name={startIcon} size={Math.max(14, trackHeights[size] + 4)} className="relative z-10" />}
         <SliderTrack

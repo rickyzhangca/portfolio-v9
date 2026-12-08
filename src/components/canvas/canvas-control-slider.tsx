@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useRef, useState } from "react";
 import NumberFlow, { type Format } from "@number-flow/react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { RangeSlider } from "@/components/liquid-glass/controls/RangeSlider";
 import type { KelvinScaleStop } from "@/lib/color-temperature";
 
@@ -142,7 +142,7 @@ export const CanvasControlSlider = ({
       />
       <span
         aria-hidden="true"
-        className="absolute top-0 right-1 text-[13px] font-medium text-neutral-500 tabular-nums"
+        className="text-foreground1/50 absolute top-0 right-1 text-[13px] font-medium tabular-nums"
       >
         <NumberFlow
           format={format}
