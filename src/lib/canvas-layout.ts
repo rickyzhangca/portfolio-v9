@@ -21,6 +21,8 @@ export interface CanvasLayout {
   /** Space kept around content when the camera moves to reveal it. */
   autoPanMargin: number;
   compact: boolean;
+  /** Width of the fun-project description cards. */
+  funContentWidth: number;
   /** Cards per row when a folder opens. */
   stackColumns: number;
   swag: SwagLayout;
@@ -29,6 +31,7 @@ export interface CanvasLayout {
 export const DESKTOP_CANVAS_LAYOUT: CanvasLayout = {
   autoPanMargin: 40,
   compact: false,
+  funContentWidth: 680,
   stackColumns: 3,
   swag: {
     columns: 6,
@@ -67,6 +70,7 @@ export const getCanvasLayout = (viewportWidth: number): CanvasLayout => {
   return {
     autoPanMargin: COMPACT_MARGIN_PX,
     compact: true,
+    funContentWidth: Math.min(DESKTOP_CANVAS_LAYOUT.funContentWidth, available),
     stackColumns: 1,
     swag: {
       columns: COMPACT_SWAG_COLUMNS,

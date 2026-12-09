@@ -26,6 +26,7 @@ interface CanvasItemRendererProps {
   onActivate?: (id: string, cardId?: string, trigger?: HTMLElement) => void;
   onBringToFront: (id: string) => void;
   onCardHeightMeasured?: (id: string, cardId: string, height: number) => void;
+  onContentLayoutMeasured?: (id: string, height: number) => void;
   onDragEnd?: () => void;
   onDragStart?: (id: string) => void;
   onPageChange?: (id: string, page: number) => void;
@@ -53,6 +54,7 @@ const CanvasItemContent = ({
   onDragStart: startDrag,
   onDragEnd,
   onCardHeightMeasured: measureCard,
+  onContentLayoutMeasured: measureContent,
   onActivate: activate,
   onPageChange: changePage,
   page,
@@ -86,6 +88,10 @@ const CanvasItemContent = ({
   const onPageChange = useCallback(
     (nextPage: number) => changePage?.(item.id, nextPage),
     [changePage, item.id]
+  );
+  const onContentLayoutMeasured = useCallback(
+    (height: number) => measureContent?.(item.id, height),
+    [measureContent, item.id]
   );
   const onDragStart = useCallback(
     () => startDrag?.(item.id),
@@ -123,6 +129,8 @@ const CanvasItemContent = ({
         isExpanded={isExpanded}
         item={item}
         onBringToFront={onBringToFront}
+        onCardHeightMeasured={onCardHeightMeasured}
+        onContentLayoutMeasured={onContentLayoutMeasured}
         onDragEnd={onDragEnd}
         onDragStart={onDragStart}
         onPositionUpdate={onPositionUpdate}

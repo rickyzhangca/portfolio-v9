@@ -198,28 +198,38 @@ export interface MacbookCardContent {
   stickers: MacbookSticker[];
 }
 
-/** A fun project: one 35 mm slide, kept in a glassine envelope. */
+/** A fun-project icon as the plastic keycap the desk lamp draws. */
+export interface FunProjectKeycap {
+  /**
+   * The plastic's colour (hex) at the top face's far edge and at the front
+   * wall's foot; a cap of one colour gives the same twice.
+   */
+  body: readonly [far: string, near: string];
+  /** The print on the cap's top: a square image the size of the top face. */
+  glyph: string;
+}
+
 export interface FunProjectItem {
-  /** A small print of the picture, for the slide's film. */
-  film: string;
-  /** What SV-1 shows, and its size. */
-  image: { height: number; src: string; width: number };
+  description: string;
+  icon: string;
+  image?: string;
   link?: {
-    count?: number;
-    /** Where the link goes: "Figma", "GitHub" or "Site". */
-    type: "Figma" | "GitHub" | "Site";
     url: string;
+    type?: string;
+    count?: number;
   };
-  /** The project's mark, printed on its envelope. */
-  logo: string;
   status: "Active" | "Maintaining" | "Archived";
-  /** A few sentences for the glass card under SV-1. */
-  summary: string;
   title: string;
 }
 
 export interface FunProjectCardContent {
   items: FunProjectItem[];
+  /**
+   * Loads the icons' keycaps for the desk lamp, by item title, outside the
+   * first view's JS. Without a cap for every icon, the icons keep their
+   * pictures under the lamp.
+   */
+  loadKeycaps?: () => Promise<Readonly<Record<string, FunProjectKeycap>>>;
 }
 
 /** A toy time machine on the desk; it opens the time machine. */

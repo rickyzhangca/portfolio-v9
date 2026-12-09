@@ -73,6 +73,7 @@ describe("getCompactPanBounds", () => {
     expandedStackId: null,
     fanConfig: DEFAULT_FAN_CONFIG,
     focusedItemId: null,
+    funContentHeights: {},
     getFocusScale: () => 2,
     layout,
     stackPages: {},
@@ -128,11 +129,33 @@ describe("getCompactPanBounds", () => {
     expect(bounds?.y?.min).toBeLessThan(bounds?.y?.max ?? 0);
   });
 
-  it("scrolls the phone project list like the rest of the resting scene", () => {
+  it("scrolls an opened folder's last card clear of the Close button", () => {
     const fun = createMockFunStack("f", 16, 500);
-    fun.card = { ...fun.card, size: { height: 3000, width: 358 } };
-    const bounds = getCompactPanBounds({ ...base, items: toMap(fun) });
-    expect(bounds?.y?.min).toBe(664 - 48 - (500 + 3000));
+    const bounds = getCompactPanBounds({
+      ...base,
+      expandedStackId: "f",
+      funContentHeights: { f: 3000 },
+      items: toMap(fun),
+    });
+    // 88px: the pill's 16px offset, its height and some air.
+    expect(bounds?.y?.min).toBe(664 - 88 - (500 + 3000));
+  });
+
+  it("follows the measured height of the fun project list", () => {
+    const fun = createMockFunStack("f", 16, 500);
+    const estimated = getCompactPanBounds({
+      ...base,
+      expandedStackId: "f",
+      items: toMap(fun),
+    });
+    const measured = getCompactPanBounds({
+      ...base,
+      expandedStackId: "f",
+      funContentHeights: { f: 3000 },
+      items: toMap(fun),
+    });
+    expect(measured?.y?.min).toBe(664 - 88 - (500 + 3000));
+    expect(measured?.y?.min).toBeLessThan(estimated?.y?.min ?? 0);
   });
 
   it("limits an opened swag grid", () => {

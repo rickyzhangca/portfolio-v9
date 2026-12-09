@@ -144,12 +144,10 @@ export const createMockFunStack = (
       content: {
         items: [
           {
-            film: "test-film",
-            image: { height: 200, src: "test-image", width: 300 },
-            logo: "test-logo",
-            status: "Active",
-            summary: "A test fun project",
+            icon: "test-icon",
             title: "Test Project",
+            description: "A test fun project",
+            status: "Active",
           },
         ],
       },

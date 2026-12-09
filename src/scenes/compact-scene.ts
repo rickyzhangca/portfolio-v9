@@ -1,4 +1,3 @@
-import { getFunProjectListHeight } from "@/lib/fun-project-list";
 import type { CanvasItem } from "@/types/canvas";
 
 /** Reading order of the phone scene; ids not listed follow in scene order. */
@@ -23,7 +22,7 @@ const FUN_COVER_HEIGHT_ESTIMATE = 156;
 const DEFAULT_CARD_HEIGHT = 360;
 const DEFAULT_CARD_WIDTH = 240;
 const PROJECT_CARD_MAX_WIDTH = 350;
-const FUN_LIST_MAX_WIDTH = 360;
+const FUN_COVER_MAX_WIDTH = 360;
 const SIDE_MARGIN_PX = 16;
 const TOP_MARGIN_PX = 32;
 const ROW_GAP_PX = 40;
@@ -75,14 +74,16 @@ const adaptItem = (item: CanvasItem, viewportWidth: number): CanvasItem => {
     };
   }
   if (item.kind === "funstack") {
-    // Phones get no SV-1: the projects are a plain list of links.
     return {
       ...item,
       card: {
         ...item.card,
         size: {
-          height: getFunProjectListHeight(item.card.content.items.length),
-          width: fitToViewport(FUN_LIST_MAX_WIDTH, viewportWidth),
+          ...item.card.size,
+          width: fitToViewport(
+            item.card.size.width ?? FUN_COVER_MAX_WIDTH,
+            viewportWidth
+          ),
         },
       },
     };

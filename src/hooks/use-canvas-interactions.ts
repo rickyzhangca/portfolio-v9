@@ -4,7 +4,11 @@ import { useCanvasSession } from "@/context/canvas-session";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { useOutsideClick } from "@/hooks/use-outside-click";
 import { AnalyticsEvents, track } from "@/lib/analytics";
-import { getAutoPanTarget, getSwagStackAutoPanTarget } from "@/lib/auto-pan";
+import {
+  getAutoPanTarget,
+  getFunStackAutoPanTarget,
+  getSwagStackAutoPanTarget,
+} from "@/lib/auto-pan";
 import { getCanvasCard } from "@/lib/canvas-card";
 import { type CanvasLayout, DESKTOP_CANVAS_LAYOUT } from "@/lib/canvas-layout";
 import { getStackPage } from "@/lib/card-layout";
@@ -54,10 +58,15 @@ export const useCanvasInteractions = ({
   const elementsRef = useRef(new Map<string, HTMLDivElement>());
   const preStackViewportRef = useRef<ViewportState | null>(null);
   const preFocusViewportRef = useRef<ViewportState | null>(null);
+  const pendingLayoutRef = useRef<{
+    id: string;
+    viewport: ViewportState;
+  } | null>(null);
   const isLocked =
     activeDocument !== null || session.articleOpen || !session.canvasVisible;
 
   const cancelLayoutCorrection = useCallback(() => {
+    pendingLayoutRef.current = null;
     cancelPendingPan();
   }, [cancelPendingPan]);
 
@@ -137,6 +146,7 @@ export const useCanvasInteractions = ({
   );
 
   const closeStack = useCallback(() => {
+    pendingLayoutRef.current = null;
     const target = preStackViewportRef.current;
     preStackViewportRef.current = null;
     cancelFocusReturn();
@@ -246,6 +256,7 @@ export const useCanvasInteractions = ({
         return;
       }
       const policy = getInteractionPolicy(card.kind);
+      pendingLayoutRef.current = null;
       cancelFocusReturn();
       if (policy.activate === "open-modal") {
         const { kind } = card;
@@ -327,9 +338,15 @@ export const useCanvasInteractions = ({
               stackPages[id] ?? 0,
               layout
             );
-          // SV-1 lifts into its own viewer: the camera stays put.
           case "funstack":
-            return null;
+            return getFunStackAutoPanTarget(
+              item,
+              viewport,
+              width,
+              height,
+              undefined,
+              layout
+            );
           case "swagstack":
             return getSwagStackAutoPanTarget(
               item,
@@ -343,6 +360,19 @@ export const useCanvasInteractions = ({
             return null;
         }
       })();
+      pendingLayoutRef.current =
+        item.kind === "funstack"
+          ? {
+              id,
+              viewport: target
+                ? {
+                    positionX: target.x,
+                    positionY: target.y,
+                    scale: target.scale,
+                  }
+                : { ...viewport },
+            }
+          : null;
       bringItemToFront(id);
       setExpandedStack(id);
       if (target) {
@@ -402,6 +432,49 @@ export const useCanvasInteractions = ({
     [fanConfig, getViewport, isLocked, layout, panTo, state.items]
   );
 
+  const contentHeightsRef = useRef<Record<string, number>>({});
+  const getContentHeights = useCallback(() => contentHeightsRef.current, []);
+
+  const measureContentLayout = useCallback(
+    (id: string, height: number) => {
+      // Remembered even when no camera correction follows: it bounds scrolling.
+      contentHeightsRef.current[id] = height;
+      const pending = pendingLayoutRef.current;
+      if (pending?.id !== id || state.expandedStackId !== id) {
+        return;
+      }
+      pendingLayoutRef.current = null;
+      const item = state.items.get(id);
+      if (isLocked || item?.kind !== "funstack") {
+        return;
+      }
+      // Use the requested destination, not an intermediate animation frame.
+      const current = pending.viewport;
+      const target = getFunStackAutoPanTarget(
+        item,
+        current,
+        window.innerWidth,
+        window.innerHeight,
+        height,
+        layout
+      );
+      // Refine once per expansion, never continuously follow late media changes.
+      if (
+        target &&
+        (Math.abs(target.x - current.positionX) > 1 ||
+          Math.abs(target.y - current.positionY) > 1)
+      ) {
+        preStackViewportRef.current ??= { ...current };
+        panTo({
+          positionX: target.x,
+          positionY: target.y,
+          scale: target.scale,
+        });
+      }
+    },
+    [isLocked, layout, panTo, state.expandedStackId, state.items]
+  );
+
   /** Touch has no Escape key: closes whichever stack or focused card is open. */
   const closeActive = useCallback(() => {
     if (isLocked) {
@@ -425,6 +498,7 @@ export const useCanvasInteractions = ({
   ]);
 
   const clearReturnPositions = useCallback(() => {
+    pendingLayoutRef.current = null;
     preStackViewportRef.current = null;
     preFocusViewportRef.current = null;
     cancelFocusReturn();
@@ -442,8 +516,10 @@ export const useCanvasInteractions = ({
     clearReturnPositions,
     closeActive,
     closeDocument,
+    getContentHeights,
     getFocusViewport,
     isLocked,
+    measureContentLayout,
     registerElement,
     stackPages,
     toggleExpanded,

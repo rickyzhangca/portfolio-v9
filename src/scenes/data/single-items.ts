@@ -19,13 +19,12 @@ import { ABOUT_CARD_SIZE } from "@/cards/about/about-data";
 import { RESUME_CARD_SIZE, resumeData } from "@/cards/resume/resume-data";
 import { ID1_SIZE } from "@/lib/id1";
 import { PROFILE_LINKS } from "@/lib/site";
-import { getDeskFrame } from "@/lib/slide-layout";
 import type {
   CanvasFunStackItem,
   CanvasSingleItem,
   CanvasSwagStackItem,
 } from "@/types/canvas";
-import { funProjects } from "./fun-projects";
+import { funProjects, loadFunProjectKeycaps } from "./fun-projects";
 
 export const resumeItem: CanvasSingleItem = {
   id: "resume-item",
@@ -176,12 +175,10 @@ export const funProjectsItem: CanvasFunStackItem = {
   card: {
     id: "fun-projects-card",
     kind: "funproject",
-    size: {
-      width: getDeskFrame(funProjects.length).width,
-      height: getDeskFrame(funProjects.length).height,
-    },
+    size: { width: 360 },
     content: {
       items: funProjects,
+      loadKeycaps: loadFunProjectKeycaps,
     },
   },
 };

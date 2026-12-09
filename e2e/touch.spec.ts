@@ -57,6 +57,7 @@ test("the first screen is a single column that fits the phone", async ({
     "Toggle Wealthsimple",
     "Open resume",
     "Open about",
+    "Toggle fun projects",
     "Toggle swag collection",
   ]) {
     // biome-ignore lint/performance/noAwaitInLoops: each step depends on the browser state left by the previous one
@@ -69,13 +70,6 @@ test("the first screen is a single column that fits the phone", async ({
       viewport.width
     );
   }
-  // Phones list the fun projects instead of showing SV-1.
-  await expect(page.locator("[data-sv1]")).toHaveCount(0);
-  const projects = await page.locator("[data-fun-project-list]").boundingBox();
-  expect(projects?.x ?? -1).toBeGreaterThanOrEqual(0);
-  expect((projects?.x ?? 0) + (projects?.width ?? 0)).toBeLessThanOrEqual(
-    viewport.width
-  );
   // The folders start on the first screen, not behind a desktop-sized scene.
   const github = await page
     .getByRole("button", { name: "Toggle GitHub", exact: true })

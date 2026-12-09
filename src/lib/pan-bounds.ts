@@ -74,6 +74,7 @@ interface CompactPanBoundsOptions {
   expandedStackId: string | null;
   fanConfig: FanConfig;
   focusedItemId: string | null;
+  funContentHeights: Readonly<Record<string, number>>;
   getFocusScale: (item: CanvasSingleItem) => number;
   items: ReadonlyMap<string, CanvasItem>;
   layout: CanvasLayout;
@@ -92,6 +93,7 @@ export const getCompactPanBounds = ({
   expandedStackId,
   fanConfig,
   focusedItemId,
+  funContentHeights,
   getFocusScale,
   items,
   layout,
@@ -135,6 +137,7 @@ export const getCompactPanBounds = ({
   const box: BoundingBox | null = expanded
     ? getExpandedContentBox(expanded, {
         fanConfig,
+        funContentHeight: funContentHeights[expanded.id],
         layout,
         page: stackPages[expanded.id] ?? 0,
       })

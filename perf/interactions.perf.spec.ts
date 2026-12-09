@@ -36,7 +36,7 @@ const prepareCanvasForInteraction = async (page: Page): Promise<void> => {
     "Toggle Mintlify",
     "Toggle RBC",
     "Toggle Mosaic",
-    "View FPSR",
+    "Toggle fun projects",
     "Toggle swag collection",
   ].map((name) => page.getByRole("button", { name, exact: true }));
 
@@ -571,59 +571,161 @@ test("rapid open, close, and pan there and back", {
   await saveSamples(lab, [sample]);
 });
 
-test("SV-1 lift, slide insertion and stepping", {
-  annotation: { type: SAMPLE_COUNT_ANNOTATION, description: "2" },
-}, async ({ page, lab }) => {
-  await prepareCanvasForInteraction(page);
-  const envelope = page.getByRole("button", { name: "View FPSR", exact: true });
-  await panElementIntoView(page, envelope);
-  const samples: PerformanceSample[] = [];
-
-  const openToken = await lab.startCapture("sv1", "lift-and-insert");
-  await envelope.focus();
-  await envelope.press("Enter");
-  const viewer = page.locator("[data-sv1-viewer]");
-  await expect(viewer).toBeAttached();
-  const openFeedback = await measureInteractionFeedback(
-    lab,
-    openToken,
-    "The lifted viewer is mounted"
+const videoHasSource = async (video: Locator): Promise<boolean> =>
+  video.evaluate((element) =>
+    Boolean(element.getAttribute("src") || element.querySelector("source[src]"))
   );
-  await expect(viewer).toHaveAttribute("data-sv1-seated", "0");
-  const openReady = await measureCanvasReady(
+
+const waitForPlayableVideo = async (video: Locator): Promise<void> => {
+  await expect
+    .poll(() =>
+      video.evaluate(
+        (element: HTMLVideoElement) =>
+          element.readyState >= 2 &&
+          element.videoWidth > 0 &&
+          element.videoHeight > 0 &&
+          !element.paused
+      )
+    )
+    .toBe(true);
+};
+
+const centerVideoAndMeasure = async (
+  page: Page,
+  lab: PerformanceLab,
+  token: Awaited<ReturnType<PerformanceLab["startCapture"]>>,
+  video: Locator,
+  samples: PerformanceSample[]
+): Promise<void> => {
+  await panElementIntoView(page, video);
+  await expect.poll(() => videoHasSource(video)).toBe(true);
+  const feedback = await measureInteractionFeedback(
     lab,
-    openToken,
-    "The pressed slide is seated and its project card shown"
+    token,
+    "Visible project video receives a source"
+  );
+  await waitForPlayableVideo(video);
+  const ready = await measureCanvasReady(
+    lab,
+    token,
+    "Visible video has a decoded frame and is actively playing"
   );
   samples.push(
     await lab.finishCapture(
-      openToken,
-      "sv1",
-      "lift-and-insert",
-      openFeedback,
-      openReady,
-      { slides: 9, action: "lift SV-1, queue the envelopes, insert slide 1" }
+      token,
+      "visible-video",
+      "cold-visible",
+      feedback,
+      ready,
+      {
+        projectCardIndex: 6,
+        assetType: "local production WebM",
+        readyState: "HAVE_CURRENT_DATA or greater with decoded dimensions",
+        playbackActive: true,
+        cacheState: "first visible load",
+      }
     )
   );
+};
 
-  const stepToken = await lab.startCapture("sv1", "step");
-  await page.keyboard.press("ArrowRight");
-  await expect(viewer).not.toHaveAttribute("data-sv1-seated", "0");
-  const stepFeedback = await measureInteractionFeedback(
+test("cold and warm visible project video", {
+  annotation: { type: SAMPLE_COUNT_ANNOTATION, description: "2" },
+}, async ({ page, lab }) => {
+  await prepareCanvasForInteraction(page);
+  const funToggle = page.getByRole("button", {
+    name: "Toggle fun projects",
+    exact: true,
+  });
+  await panElementIntoView(page, funToggle);
+
+  const coldToken = await lab.startCapture("visible-video", "cold-visible");
+  await funToggle.click();
+  await expect(funToggle).toHaveAttribute("aria-expanded", "true");
+  const funStack = page.locator('[data-fun-stack-id="fun-projects-stack"]');
+  await expect(funStack).toHaveAttribute("data-expanded", "true");
+  await expect(funStack).toHaveAttribute("data-layout-ready", "true");
+
+  const videoCard = page.locator('[data-fun-content-card-index="6"]');
+  const video = videoCard.locator("video");
+  await expect(video).toHaveCount(1);
+  const samples: PerformanceSample[] = [];
+  await centerVideoAndMeasure(page, lab, coldToken, video, samples);
+
+  const offscreenAnchor = page.locator('[data-fun-content-card-index="0"]');
+  await panElementIntoView(page, offscreenAnchor);
+  await expect
+    .poll(() =>
+      video.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        return (
+          bounds.right <= 0 ||
+          bounds.bottom <= 0 ||
+          bounds.left >= window.innerWidth ||
+          bounds.top >= window.innerHeight
+        );
+      })
+    )
+    .toBe(true);
+  await expect.poll(() => videoHasSource(video)).toBe(false);
+  await expect
+    .poll(() => video.evaluate((element: HTMLVideoElement) => element.paused))
+    .toBe(true);
+  await expect(video).toHaveAttribute("preload", "none");
+  expect(
+    await video.evaluate((element: HTMLVideoElement) => element.autoplay)
+  ).toBe(false);
+
+  const warmToken = await lab.startCapture("visible-video", "warm-visible");
+  await panElementIntoView(page, video);
+  await expect.poll(() => videoHasSource(video)).toBe(true);
+  const warmFeedback = await measureInteractionFeedback(
     lab,
-    stepToken,
-    "The seated slide starts ejecting"
+    warmToken,
+    "Revisited visible video receives its source after offscreen unload"
   );
-  await expect(viewer).toHaveAttribute("data-sv1-seated", "1");
-  const stepReady = await measureCanvasReady(
+  await waitForPlayableVideo(video);
+  const warmMediaResource = await video.evaluate((element, startedAt) => {
+    const matchingEntries = (
+      performance.getEntriesByType("resource") as PerformanceResourceTiming[]
+    ).filter(
+      (entry) =>
+        entry.name === (element as HTMLVideoElement).currentSrc &&
+        entry.startTime >= startedAt
+    );
+    const latest = matchingEntries.at(-1);
+    return {
+      resourceTimingEntryCount: matchingEntries.length,
+      transferSizeBytes: latest?.transferSize ?? -1,
+      encodedBodyBytes: latest?.encodedBodySize ?? -1,
+      decodedBodyBytes: latest?.decodedBodySize ?? -1,
+    };
+  }, warmToken.startedAt);
+  const warmReady = await measureCanvasReady(
     lab,
-    stepToken,
-    "The next slide is seated"
+    warmToken,
+    "Warm visible video has a decoded frame and resumes playback"
   );
-  samples.push(
-    await lab.finishCapture(stepToken, "sv1", "step", stepFeedback, stepReady, {
-      action: "eject slide 1 to the queue, draw and insert slide 2",
-    })
+  const warmSample = await lab.finishCapture(
+    warmToken,
+    "visible-video",
+    "warm-visible",
+    warmFeedback,
+    warmReady,
+    {
+      projectCardIndex: 6,
+      assetType: "local production WebM",
+      readyState: "HAVE_CURRENT_DATA or greater with decoded dimensions",
+      playbackActive: true,
+      videoWasUnloadedOffscreen: true,
+      browserHttpCacheEnabled: true,
+      cacheState: "offscreen unload followed by revisit in the warmed context",
+      warmMediaResourceTimingEntries:
+        warmMediaResource.resourceTimingEntryCount,
+      warmMediaTransferSizeBytes: warmMediaResource.transferSizeBytes,
+      warmMediaEncodedBodyBytes: warmMediaResource.encodedBodyBytes,
+      warmMediaDecodedBodyBytes: warmMediaResource.decodedBodyBytes,
+    }
   );
+  samples.push(warmSample);
   await saveSamples(lab, samples);
 });

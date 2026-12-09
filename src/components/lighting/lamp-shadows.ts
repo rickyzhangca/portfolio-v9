@@ -78,11 +78,8 @@ export const LAMP_LIFT = {
   bag: 6,
   /** A folder's back panel lies on the desk under its papers. */
   folderBack: 2,
-  /**
-   * A glassine envelope on the heap: thin paper over a slide mount, its
-   * shadow cast onto whatever it lies on (SV-1, or the envelope below).
-   */
-  envelope: 2.5,
+  /** Fun-project icons are thick keycaps standing on the desk. */
+  keycap: 6,
   /**
    * A label stuck on a folder is a sheet of paper glued flat: a fraction of a
    * px. At 1.5, Nocturne's grazing light threw its shadow ~6px at 0.66 alpha

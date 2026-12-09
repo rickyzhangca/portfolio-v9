@@ -1,105 +1,179 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { createStore, Provider } from "jotai";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FunProjectCardContent } from "@/cards/registry";
 import { LAMP_LIFT } from "@/components/lighting/lamp-shadows";
 import { deskLampAtom } from "@/context/atoms";
-import { SV1_THICKNESS } from "@/lib/sv1";
 import { FunProjectCard } from "./fun-project-card";
+
+interface LitKeycapsProps {
+  lifts: ReadonlyMap<number, { y: number }>;
+  loadCaps: () => Promise<unknown>;
+  items: readonly { title: string }[];
+  onReady: () => void;
+}
+
+const litKeycaps = vi.hoisted(() => ({
+  props: null as LitKeycapsProps | null,
+}));
+
+// WebGPU is not available here; the stand-in reports its props instead.
+vi.mock("@/components/lighting/lit-keycaps", () => ({
+  LitKeycaps: (props: LitKeycapsProps) => {
+    litKeycaps.props = props;
+    return <canvas data-testid="lit-keycaps" />;
+  },
+}));
 
 const content: FunProjectCardContent = {
   items: [
     {
-      film: "first-film.webp",
-      image: { height: 200, src: "first.webp", width: 300 },
-      logo: "first-logo.webp",
+      description: "First",
+      icon: "first.webp",
       status: "Active",
-      summary: "First",
       title: "First project",
     },
     {
-      film: "second-film.webp",
-      image: { height: 200, src: "second.webp", width: 300 },
-      link: { type: "GitHub", url: "https://example.com" },
-      logo: "second-logo.webp",
+      description: "Second",
+      icon: "second.webp",
       status: "Archived",
-      summary: "Second",
       title: "Second project",
     },
   ],
 };
 
-const renderCard = (
-  props: Parameters<typeof FunProjectCard>[0],
-  lamp = false
-) => {
+const PX_VALUE = /px$/u;
+
+const keycapContent: FunProjectCardContent = {
+  ...content,
+  loadKeycaps: () =>
+    Promise.resolve(
+      Object.fromEntries(
+        content.items.map((item) => [
+          item.title,
+          { body: ["#f2f2f2", "#f2f2f2"], glyph: `${item.title}.webp` },
+        ])
+      )
+    ),
+};
+
+const renderCard = (isLampOn: boolean, cardContent = content) => {
   const store = createStore();
-  store.set(deskLampAtom, lamp);
+  store.set(deskLampAtom, isLampOn);
   return render(
     <Provider store={store}>
-      <FunProjectCard {...props} />
+      <FunProjectCard content={cardContent} />
     </Provider>
   );
 };
 
+// The icon's tile: the element that casts the lamp's shadow.
+const getTile = (title: string) =>
+  screen.getByAltText(title).parentElement?.parentElement as HTMLElement;
+
 describe("FunProjectCard", () => {
-  it("heaps one envelope per project on SV-1, each slide titled", () => {
-    const { container } = renderCard({ content, onOpen: vi.fn() });
-    expect(container.querySelector("[data-sv1]")).not.toBeNull();
-    expect(
-      screen.getByRole("button", { name: "View First project" })
-    ).toBeTruthy();
-    expect(
-      screen.getByRole("button", { name: "View Second project" })
-    ).toBeTruthy();
-    expect(
-      [...container.querySelectorAll("[data-slide-title]")].map(
-        (title) => title.textContent
-      )
-    ).toEqual(["First project", "Second project"]);
+  afterEach(() => {
+    vi.restoreAllMocks();
+    litKeycaps.props = null;
   });
 
-  it("puts the first project on top of the heap", () => {
-    const { container } = renderCard({ content, onOpen: vi.fn() });
-    const [first, second] = container.querySelectorAll<HTMLElement>(
-      "[data-sv1-envelope]"
+  it("keeps the fixed icon shadows and no lamp layers without the lamp", () => {
+    const { container } = renderCard(false);
+
+    expect(container.querySelector("[data-lamp-shadow]")).toBeNull();
+    expect(container.querySelector("[data-lamp-sheen]")).toBeNull();
+    expect(
+      screen.getByAltText("First project").parentElement?.style.filter
+    ).toContain("drop-shadow");
+  });
+
+  it("casts one lamp shadow per icon instead of the fixed one", () => {
+    const { container } = renderCard(true);
+
+    for (const title of ["First project", "Second project"]) {
+      expect(getTile(title).getAttribute("data-lamp-shadow")).toBe(
+        String(LAMP_LIFT.keycap)
+      );
+      expect(screen.getByAltText(title).parentElement?.style.filter).toBe("");
+    }
+    expect(container.querySelectorAll("[data-lamp-sheen]")).toHaveLength(2);
+  });
+
+  it("lifts icons where they are now, after the camera has moved them", async () => {
+    const { container } = renderCard(true);
+    // Mounted at the origin, then panned away, as the canvas camera does.
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(400, 400, 60, 60)
     );
-    expect(Number(first?.style.zIndex)).toBeGreaterThan(
-      Number(second?.style.zIndex)
+
+    fireEvent.pointerMove(container.firstElementChild as HTMLElement, {
+      clientX: 430,
+      clientY: 430,
+    });
+
+    await waitFor(() => {
+      expect(
+        Number(getTile("First project").getAttribute("data-lamp-shadow"))
+      ).toBeGreaterThan(LAMP_LIFT.keycap);
+    });
+  });
+
+  it("points each icon's glint at the lamp", async () => {
+    const { container } = renderCard(true);
+    const sheen = container.querySelector<HTMLElement>("[data-lamp-sheen]");
+
+    await waitFor(() => {
+      expect(sheen?.style.getPropertyValue("--sheen-x")).toMatch(PX_VALUE);
+    });
+    expect(sheen?.style.getPropertyValue("--sheen-y")).toMatch(PX_VALUE);
+    expect(Number(sheen?.style.getPropertyValue("--sheen"))).toBeGreaterThan(0);
+  });
+
+  it("keeps the pictures when the icons have no keycaps", async () => {
+    renderCard(true);
+
+    // The last icon has had time to pop onto the card.
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    expect(screen.queryByTestId("lit-keycaps")).toBeNull();
+  });
+
+  it("hands the icons to the lit keycaps once they have landed and drawn", async () => {
+    const { container } = renderCard(true, keycapContent);
+
+    await screen.findByTestId("lit-keycaps", undefined, { timeout: 3000 });
+    expect(litKeycaps.props?.items).toBe(keycapContent.items);
+    expect(litKeycaps.props?.loadCaps).toBe(keycapContent.loadKeycaps);
+    // Until the caps are drawn, the pictures and their shadows stay.
+    expect(container.querySelectorAll("[data-lamp-shadow]")).toHaveLength(2);
+
+    act(() => {
+      litKeycaps.props?.onReady();
+    });
+
+    expect(container.querySelector("[data-lamp-shadow]")).toBeNull();
+    expect(container.querySelector("[data-lamp-sheen]")).toBeNull();
+    expect(screen.getByAltText("First project").className).toContain(
+      "opacity-0"
     );
   });
 
-  it("opens a slide from the keyboard, leaving pointer presses to the canvas", () => {
-    const onOpen = vi.fn();
-    renderCard({ content, onOpen });
-    const second = screen.getByRole("button", { name: "View Second project" });
-    fireEvent.click(second, { detail: 1 });
-    expect(onOpen).not.toHaveBeenCalled();
-    fireEvent.click(second, { detail: 0 });
-    expect(onOpen).toHaveBeenCalledWith(1);
-  });
+  it("passes each icon's lift to the lit keycaps", async () => {
+    const { container } = renderCard(true, keycapContent);
+    await screen.findByTestId("lit-keycaps", undefined, { timeout: 3000 });
 
-  it("is a still picture without an open handler", () => {
-    renderCard({ content });
-    expect(screen.queryAllByRole("button")).toHaveLength(0);
-  });
+    fireEvent.pointerMove(container.firstElementChild as HTMLElement, {
+      clientX: 0,
+      clientY: 0,
+    });
 
-  it("casts lamp shadows from SV-1 and each envelope, unless lifted", () => {
-    const { container, unmount } = renderCard({ content }, true);
-    expect(
-      container.querySelector(`[data-lamp-shadow="${SV1_THICKNESS}"]`)
-    ).not.toBeNull();
-    expect(
-      container.querySelectorAll(`[data-lamp-shadow="${LAMP_LIFT.envelope}"]`)
-    ).toHaveLength(2);
-    unmount();
-
-    const lifted = renderCard({ content, lifted: true }, true);
-    expect(lifted.container.querySelector("[data-lamp-shadow]")).toBeNull();
-    expect(
-      lifted.container
-        .querySelector("[data-sv1-desk]")
-        ?.hasAttribute("data-lifted")
-    ).toBe(true);
+    await waitFor(() => {
+      expect(litKeycaps.props?.lifts.get(0)?.y).toBeLessThan(0);
+    });
   });
 });

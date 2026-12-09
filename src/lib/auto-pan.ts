@@ -1,4 +1,5 @@
 import {
+  FUN_STACK_LAYOUT,
   getExpandedStackLayout,
   getRotatedBoundingBox,
   getStackPage,
@@ -11,6 +12,7 @@ import {
 } from "@/lib/canvas-layout";
 import { DEFAULT_FAN_CONFIG, type FanConfig } from "@/lib/fan";
 import type {
+  CanvasFunStackItem,
   CanvasItem,
   CanvasStackItem,
   CanvasSwagStackItem,
@@ -20,6 +22,12 @@ import type {
 export const AUTO_PAN_MARGIN = 40;
 export const AUTO_PAN_DURATION_MS = 360;
 export const AUTO_PAN_EASING = "easeOutCubic";
+
+const {
+  contentGap: CONTENT_GAP,
+  estimatedCardHeight: FUN_STACK_CONTENT_CARD_HEIGHT,
+  verticalGap: FUN_STACK_VERTICAL_GAP,
+} = FUN_STACK_LAYOUT;
 
 export interface BoundingBox {
   maxX: number;
@@ -34,6 +42,33 @@ interface VisibleViewport {
   minX: number;
   minY: number;
 }
+
+/**
+ * Calculate the bounding box of expanded fun stack content.
+ * Includes the card + gap + content panel width.
+ */
+const getFunStackExpandedBoundingBox = (
+  cardWidth: number,
+  cardHeight: number,
+  itemsCount: number,
+  contentWidth: number,
+  measuredContentHeight?: number
+): BoundingBox => {
+  const listHeight =
+    measuredContentHeight ??
+    (itemsCount > 0
+      ? itemsCount * FUN_STACK_CONTENT_CARD_HEIGHT +
+        (itemsCount - 1) * FUN_STACK_VERTICAL_GAP
+      : 0);
+
+  return {
+    maxX: itemsCount > 0 ? cardWidth + CONTENT_GAP + contentWidth : cardWidth,
+    // Content cards fly out to the right and stack vertically starting at y=0.
+    maxY: Math.max(cardHeight, listHeight),
+    minX: 0,
+    minY: 0,
+  };
+};
 
 /**
  * Convert screen bounds to canvas coordinates.
@@ -242,6 +277,94 @@ export const getAutoPanTarget = (
 };
 
 /**
+ * Auto-pan helper for fun project stack.
+ * Similar to getAutoPanTarget but accounts for the card + right-side content panel.
+ */
+export const getFunStackAutoPanTarget = (
+  funStack: CanvasFunStackItem,
+  viewportState: ViewportState,
+  windowWidth: number,
+  windowHeight: number,
+  measuredContentHeight?: number,
+  layout: CanvasLayout = DESKTOP_CANVAS_LAYOUT
+): { x: number; y: number; scale: number } | null => {
+  const cardWidth = funStack.card.size.width ?? 240;
+  const cardHeight = funStack.card.size.height ?? 360;
+
+  // Calculate bounding box of expanded content (card + gap + content panel)
+  const expandedBbox = getFunStackExpandedBoundingBox(
+    cardWidth,
+    cardHeight,
+    funStack.card.content.items.length,
+    layout.funContentWidth,
+    measuredContentHeight
+  );
+  if (layout.compact && funStack.card.content.items.length > 0) {
+    return getCompactRevealTarget(
+      funStack.position,
+      { ...expandedBbox, minX: cardWidth + CONTENT_GAP },
+      viewportState.scale,
+      windowWidth,
+      layout.autoPanMargin
+    );
+  }
+
+  // Get current visible viewport in canvas coordinates
+  const visibleViewport = getVisibleViewport(
+    viewportState,
+    windowWidth,
+    windowHeight
+  );
+
+  if (
+    !doesExpandedContentOverflow(
+      funStack.position,
+      expandedBbox,
+      visibleViewport
+    )
+  ) {
+    return null; // Content fits, no pan needed
+  }
+
+  const canCenter = canCenterContent(
+    expandedBbox,
+    viewportState.scale,
+    windowWidth,
+    windowHeight,
+    AUTO_PAN_MARGIN
+  );
+
+  // Calculate both potential transforms
+  const marginTransform = calculateMarginTransform(
+    funStack.position,
+    viewportState.scale,
+    AUTO_PAN_MARGIN
+  );
+
+  const centeredTransform = calculateCenteredTransform(
+    funStack.position,
+    expandedBbox,
+    viewportState.scale,
+    windowWidth,
+    windowHeight
+  );
+
+  // If horizontal space is insufficient, prefer a stable "reading" layout:
+  // pin the expanded content to the top-left (with margin), even if it could be
+  // vertically centered.
+  const result = {
+    scale: viewportState.scale,
+    x: canCenter.horizontal ? centeredTransform.x : marginTransform.x,
+    y:
+      canCenter.horizontal && canCenter.vertical
+        ? centeredTransform.y
+        : marginTransform.y,
+  };
+
+  return result;
+};
+
+/**
  * Calculate bounding box for expanded swag stack content.
  * Includes the cover + gap + swag grid.
  */
@@ -361,6 +484,8 @@ export const getSwagStackAutoPanTarget = (
 
 interface ExpandedContentOptions {
   fanConfig: FanConfig;
+  /** Measured height of the fun-project description list, once known. */
+  funContentHeight?: number;
   layout: CanvasLayout;
   page?: number;
 }
@@ -371,7 +496,7 @@ interface ExpandedContentOptions {
  */
 export const getExpandedContentBox = (
   item: CanvasItem,
-  { fanConfig, layout, page = 0 }: ExpandedContentOptions
+  { fanConfig, funContentHeight, layout, page = 0 }: ExpandedContentOptions
 ): BoundingBox | null => {
   const offset = (box: BoundingBox): BoundingBox => ({
     maxX: item.position.x + box.maxX,
@@ -389,6 +514,17 @@ export const getExpandedContentBox = (
           layout.stackColumns
         ).contentBounds
       );
+    case "funstack": {
+      const cardWidth = item.card.size.width ?? 240;
+      const box = getFunStackExpandedBoundingBox(
+        cardWidth,
+        item.card.size.height ?? 360,
+        item.card.content.items.length,
+        layout.funContentWidth,
+        funContentHeight
+      );
+      return offset({ ...box, minX: cardWidth + CONTENT_GAP });
+    }
     case "swagstack":
       return offset(
         getSwagStackExpandedBoundingBox(item, fanConfig, layout.swag)

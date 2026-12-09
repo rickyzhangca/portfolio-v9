@@ -286,6 +286,7 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
       expandedStackId: state.expandedStackId,
       fanConfig,
       focusedItemId: state.focusedItemId,
+      funContentHeights: interaction.getContentHeights(),
       getFocusScale: (item) =>
         getInteractionPolicy(item.card.kind).focusScale ?? 1,
       items: state.items,
@@ -588,6 +589,7 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
                     onActivate={interaction.activate}
                     onBringToFront={actions.bringItemToFront}
                     onCardHeightMeasured={actions.updateCardHeight}
+                    onContentLayoutMeasured={interaction.measureContentLayout}
                     onDragEnd={onDragEnd}
                     onDragStart={onDragStart}
                     onPageChange={interaction.changePage}

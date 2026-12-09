@@ -1,7 +1,8 @@
+import { ArrowUpRightIcon } from "@phosphor-icons/react";
 import { motion } from "framer-motion";
+import { useAtomValue } from "jotai";
 import {
   lazy,
-  type PointerEvent,
   Suspense,
   useCallback,
   useEffect,
@@ -9,9 +10,10 @@ import {
   useRef,
   useState,
 } from "react";
-import { FunProjectCard } from "@/cards/fun-project/fun-project-card";
-import { FunProjectList } from "@/cards/fun-project/fun-project-list";
-import type { DeskFrame } from "@/cards/sv1/sv1-director";
+import { RenderCard } from "@/cards/render-card";
+import { LAMP_LIFT } from "@/components/lighting/lamp-shadows";
+import { LampSprite } from "@/components/lighting/lamp-sprite";
+import { deskLampAtom } from "@/context/atoms";
 import { useCanvasEnvironment } from "@/context/canvas-layout";
 import { useDraggable } from "@/hooks/use-draggable";
 import { useTogglePress } from "@/hooks/use-toggle-press";
@@ -20,15 +22,36 @@ import {
   SPRING_PRESETS,
   TRANSITIONS,
 } from "@/lib/animation";
-import { getDeskFrame } from "@/lib/slide-layout";
-import { SV1_SIZE } from "@/lib/sv1";
+import { FUN_STACK_LAYOUT } from "@/lib/card-layout";
 import { tw } from "@/lib/utils";
 import type { CanvasFunStackItem, Position } from "@/types/canvas";
 
-const loadViewer = () => import("@/cards/sv1/sv1-viewer");
-const Sv1Viewer = lazy(() =>
-  loadViewer().then((module) => ({ default: module.Sv1Viewer }))
+const CONTENT_GAP = FUN_STACK_LAYOUT.contentGap;
+const STAGGER_DELAY = 0.1;
+const VERTICAL_GAP = FUN_STACK_LAYOUT.verticalGap;
+const CONTENT_CARD_HEIGHT = FUN_STACK_LAYOUT.estimatedCardHeight;
+const MEASUREMENT_SETTLE_MS = 120;
+const COLD_MEASUREMENT_SETTLE_MS = 280;
+const MEASUREMENT_MAX_WAIT_MS = 1500;
+const loadMarkdownRenderer = () => import("../markdown-renderer");
+const MarkdownRenderer = lazy(() =>
+  loadMarkdownRenderer().then((module) => ({
+    default: module.MarkdownRenderer,
+  }))
 );
+
+const ProjectDescription = ({
+  content,
+  index,
+  onReady,
+}: {
+  content: string;
+  index: number;
+  onReady: (index: number) => void;
+}) => {
+  useEffect(() => onReady(index), [index, onReady]);
+  return <MarkdownRenderer content={content} />;
+};
 
 interface FunProjectGroupProps {
   item: CanvasFunStackItem;
@@ -41,14 +64,11 @@ interface FunProjectGroupProps {
   onPositionUpdate: (position: Position) => void;
   onDragStart?: () => void;
   onDragEnd?: () => void;
+  onCardHeightMeasured?: (cardId: string, height: number) => void;
+  onContentLayoutMeasured?: (height: number) => void;
   setRootRef?: (el: HTMLDivElement | null) => void;
 }
 
-/**
- * SV-1 and its slides on the desk. Pressing an envelope (or SV-1) expands
- * the item: the lazy viewer lifts a copy of SV-1 and the heap off the desk
- * into the viewport, and lays them back down when the item collapses.
- */
 export const FunProjectGroup = ({
   item,
   scale,
@@ -60,55 +80,49 @@ export const FunProjectGroup = ({
   onPositionUpdate,
   onDragStart,
   onDragEnd,
+  onCardHeightMeasured,
+  onContentLayoutMeasured,
   setRootRef,
 }: FunProjectGroupProps) => {
   const { layout } = useCanvasEnvironment();
-  const deskRef = useRef<HTMLDivElement | null>(null);
-  const pressedIndexRef = useRef<number | null>(null);
-  const [openIndex, setOpenIndex] = useState(0);
-  const [isViewerMounted, setViewerMounted] = useState(false);
-  const [isLifted, setLifted] = useState(false);
+  const isLampOn = useAtomValue(deskLampAtom);
+  const contentWidth = layout.funContentWidth;
+  const [measuredHeight, setMeasuredHeight] = useState<number | undefined>(
+    item.card.size.height
+  );
+  const [contentCardHeights, setContentCardHeights] = useState<
+    Record<number, number>
+  >({});
+  const [isContentLayoutReady, setIsContentLayoutReady] = useState(false);
+  const [hasCompletedFirstExpand, setHasCompletedFirstExpand] = useState(false);
+  const [readyDescriptions, setReadyDescriptions] = useState<Set<number>>(
+    () => new Set()
+  );
+  const contentCardElementsRef = useRef(new Map<number, HTMLDivElement>());
+  const contentCardRefCallbacksRef = useRef(
+    new Map<number, (el: HTMLDivElement | null) => void>()
+  );
+  const measurementSettleTimeoutRef = useRef<ReturnType<
+    typeof setTimeout
+  > | null>(null);
+  const measurementMaxWaitTimeoutRef = useRef<ReturnType<
+    typeof setTimeout
+  > | null>(null);
 
-  useEffect(() => {
-    if (isExpanded) {
-      setViewerMounted(true);
-    }
-  }, [isExpanded]);
+  const hasPrewarmedMarkdownRef = useRef(false);
 
-  const openAt = useCallback(
-    (index: number) => {
-      setOpenIndex(index);
-      if (!isExpanded) {
-        onToggleExpanded();
-      }
-    },
-    [isExpanded, onToggleExpanded]
+  const cardWithSize = useMemo(
+    () => ({
+      ...item.card,
+      size: {
+        ...item.card.size,
+        height: measuredHeight ?? item.card.size.height,
+      },
+    }),
+    [item.card, measuredHeight]
   );
 
-  const handleToggle = useCallback(() => {
-    if (isExpanded) {
-      onToggleExpanded();
-      return;
-    }
-    openAt(pressedIndexRef.current ?? 0);
-  }, [isExpanded, onToggleExpanded, openAt]);
-
-  const togglePress = useTogglePress(handleToggle);
-  const handlePointerDown = useCallback(
-    (event: PointerEvent<HTMLDivElement>) => {
-      const envelope = (event.target as Element).closest<HTMLElement>(
-        "[data-sv1-envelope]"
-      );
-      pressedIndexRef.current = envelope
-        ? Number(envelope.dataset.sv1Envelope)
-        : null;
-      // Preload the viewer as soon as a press might open it.
-      loadViewer();
-      togglePress.onPointerDown(event);
-    },
-    [togglePress]
-  );
-
+  const togglePress = useTogglePress(onToggleExpanded);
   const { isDragging, isDragged, handleMouseDown, currentPosition } =
     useDraggable({
       position: item.position,
@@ -124,36 +138,222 @@ export const FunProjectGroup = ({
       },
     });
 
-  const itemCount = item.card.content.items.length;
-  const frame = useMemo(() => getDeskFrame(itemCount), [itemCount]);
-  const getDesk = useCallback((): DeskFrame | null => {
-    const desk = deskRef.current;
-    if (!desk) {
-      return null;
-    }
-    const rect = desk.getBoundingClientRect();
-    if (rect.width <= 0) {
-      return null;
-    }
-    // The frame holds the heap too; the viewer starts from SV-1's top left.
-    const deskScale = rect.width / frame.width;
-    return {
-      origin: {
-        x: rect.left + frame.device.x * deskScale,
-        y: rect.top + frame.device.y * deskScale,
-      },
-      scale: deskScale,
-    };
-  }, [frame]);
+  const handleCardMeasure = useCallback(
+    (height: number) => {
+      if (measuredHeight !== height) {
+        setMeasuredHeight(height);
+        onCardHeightMeasured?.(item.card.id, height);
+      }
+    },
+    [measuredHeight, onCardHeightMeasured, item.card.id]
+  );
 
-  const handleShown = useCallback(() => setLifted(true), []);
-  const handleClosed = useCallback(() => {
-    setLifted(false);
-    setViewerMounted(false);
+  const handleContentCardMeasure = useCallback(
+    (index: number, height: number) => {
+      if (height <= 0) {
+        return;
+      }
+
+      setContentCardHeights((prev) => {
+        if (prev[index] === height) {
+          return prev; // Prevent unnecessary re-renders
+        }
+        return { ...prev, [index]: height };
+      });
+    },
+    []
+  );
+
+  const getContentCardRefCallback = useCallback(
+    (index: number) => {
+      let callback = contentCardRefCallbacksRef.current.get(index);
+      if (!callback) {
+        callback = (el: HTMLDivElement | null) => {
+          if (el) {
+            contentCardElementsRef.current.set(index, el);
+            // Layout pixels, unaffected by the entrance scale or canvas transform.
+            const initialHeight = el.offsetHeight;
+            handleContentCardMeasure(index, initialHeight);
+          } else {
+            contentCardElementsRef.current.delete(index);
+          }
+        };
+        contentCardRefCallbacksRef.current.set(index, callback);
+      }
+      return callback;
+    },
+    [handleContentCardMeasure]
+  );
+
+  const handleDescriptionReady = useCallback((index: number) => {
+    setReadyDescriptions((previous) =>
+      previous.has(index) ? previous : new Set([...previous, index])
+    );
   }, []);
-  const preload = useCallback(() => {
-    loadViewer();
+
+  const clearMeasurementTimeouts = useCallback(() => {
+    if (measurementSettleTimeoutRef.current) {
+      clearTimeout(measurementSettleTimeoutRef.current);
+      measurementSettleTimeoutRef.current = null;
+    }
+
+    if (measurementMaxWaitTimeoutRef.current) {
+      clearTimeout(measurementMaxWaitTimeoutRef.current);
+      measurementMaxWaitTimeoutRef.current = null;
+    }
   }, []);
+
+  const prewarmMarkdownRenderer = useCallback(() => {
+    // biome-ignore lint/suspicious/noUnnecessaryConditions: Biome narrows the ref's initial false, but loading flips it
+    if (hasPrewarmedMarkdownRef.current) {
+      return;
+    }
+    hasPrewarmedMarkdownRef.current = true;
+    loadMarkdownRenderer();
+  }, []);
+
+  useEffect(() => {
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+    let idleId: number | null = null;
+
+    if ("requestIdleCallback" in window) {
+      idleId = window.requestIdleCallback(() => {
+        prewarmMarkdownRenderer();
+      });
+    } else {
+      timeoutId = setTimeout(() => {
+        prewarmMarkdownRenderer();
+      }, 200);
+    }
+
+    return () => {
+      if (idleId !== null && "cancelIdleCallback" in window) {
+        window.cancelIdleCallback(idleId);
+      }
+      if (timeoutId !== null) {
+        clearTimeout(timeoutId);
+      }
+    };
+  }, [prewarmMarkdownRenderer]);
+
+  useEffect(() => {
+    if (!isExpanded) {
+      clearMeasurementTimeouts();
+      setIsContentLayoutReady(false);
+      return;
+    }
+
+    const observers = new Map<number, ResizeObserver>();
+    for (const [index, element] of contentCardElementsRef.current.entries()) {
+      const observer = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          const height =
+            entry.borderBoxSize && entry.borderBoxSize.length > 0
+              ? entry.borderBoxSize[0].blockSize
+              : element.offsetHeight;
+          handleContentCardMeasure(index, height);
+        }
+      });
+      observer.observe(element);
+      observers.set(index, observer);
+    }
+
+    return () => {
+      for (const observer of observers.values()) {
+        observer.disconnect();
+      }
+    };
+  }, [clearMeasurementTimeouts, isExpanded, handleContentCardMeasure]);
+
+  useEffect(() => {
+    if (!isExpanded) {
+      return;
+    }
+
+    setIsContentLayoutReady(false);
+    clearMeasurementTimeouts();
+    measurementMaxWaitTimeoutRef.current = setTimeout(() => {
+      setIsContentLayoutReady(true);
+    }, MEASUREMENT_MAX_WAIT_MS);
+
+    return clearMeasurementTimeouts;
+  }, [clearMeasurementTimeouts, isExpanded]);
+
+  const contentCardOffsets = useMemo(() => {
+    let offsetY = 0;
+    return item.card.content.items.map((_, index) => {
+      const currentOffset = offsetY;
+      const cardHeight = contentCardHeights[index] ?? CONTENT_CARD_HEIGHT;
+      offsetY += cardHeight + VERTICAL_GAP;
+      return currentOffset;
+    });
+  }, [item.card.content.items, contentCardHeights]);
+
+  const allContentCardsMeasured = useMemo(
+    () =>
+      item.card.content.items.every(
+        (_, index) =>
+          (contentCardHeights[index] ?? 0) > 0 && readyDescriptions.has(index)
+      ),
+    [item.card.content.items, contentCardHeights, readyDescriptions]
+  );
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Restart the settling window on every height change, even after all cards have a measurement.
+  useEffect(() => {
+    if (!isExpanded || isContentLayoutReady || !allContentCardsMeasured) {
+      return;
+    }
+
+    const settleDelay = hasCompletedFirstExpand
+      ? MEASUREMENT_SETTLE_MS
+      : COLD_MEASUREMENT_SETTLE_MS;
+
+    if (measurementSettleTimeoutRef.current) {
+      clearTimeout(measurementSettleTimeoutRef.current);
+    }
+    measurementSettleTimeoutRef.current = setTimeout(() => {
+      setIsContentLayoutReady(true);
+      if (!hasCompletedFirstExpand) {
+        setHasCompletedFirstExpand(true);
+      }
+    }, settleDelay);
+    return () => {
+      if (measurementSettleTimeoutRef.current !== null) {
+        clearTimeout(measurementSettleTimeoutRef.current);
+        measurementSettleTimeoutRef.current = null;
+      }
+    };
+  }, [
+    allContentCardsMeasured,
+    contentCardHeights,
+    hasCompletedFirstExpand,
+    isContentLayoutReady,
+    isExpanded,
+  ]);
+
+  useEffect(() => {
+    if (!(isExpanded && isContentLayoutReady && allContentCardsMeasured)) {
+      return;
+    }
+    const lastIndex = item.card.content.items.length - 1;
+    const height =
+      lastIndex < 0
+        ? 0
+        : contentCardOffsets[lastIndex] + contentCardHeights[lastIndex];
+    const timeout = setTimeout(
+      () => onContentLayoutMeasured?.(height),
+      MEASUREMENT_SETTLE_MS
+    );
+    return () => clearTimeout(timeout);
+  }, [
+    allContentCardsMeasured,
+    contentCardHeights,
+    contentCardOffsets,
+    isContentLayoutReady,
+    isExpanded,
+    item.card.content.items.length,
+    onContentLayoutMeasured,
+  ]);
 
   return (
     <motion.div
@@ -163,13 +363,14 @@ export const FunProjectGroup = ({
       }}
       className={tw(
         "absolute top-0 left-0 will-change-transform",
-        "select-none",
+        !isExpanded && "select-none",
         !dragDisabled && "cursor-grab",
         isDragging && "cursor-grabbing"
       )}
       data-expanded={isExpanded}
       data-fun-stack-id={item.id}
       data-lamp-dragging={isDragged ? "" : undefined}
+      data-layout-ready={isContentLayoutReady && allContentCardsMeasured}
       onMouseDown={handleMouseDown}
       onTouchStart={handleMouseDown}
       ref={setRootRef}
@@ -189,48 +390,146 @@ export const FunProjectGroup = ({
         initial={false}
         transition={isDragging ? TRANSITIONS.none : SPRING_PRESETS.quick}
       >
-        {layout.compact ? (
-          <FunProjectList
-            content={item.card.content}
-            width={item.card.size.width ?? SV1_SIZE.width}
+        {/* Main card with icons */}
+        <motion.div
+          aria-expanded={isExpanded}
+          aria-label="Toggle fun projects"
+          className="absolute top-0 left-0"
+          {...togglePress}
+          onPointerEnter={prewarmMarkdownRenderer}
+          role="button"
+          style={{
+            pointerEvents: "auto",
+            zIndex: item.card.content.items.length,
+          }}
+          tabIndex={0}
+        >
+          <RenderCard
+            card={cardWithSize}
+            isExpanded={isExpanded}
+            isFocused={isExpanded}
+            onMeasure={handleCardMeasure}
           />
-        ) : (
-          // Not a button itself: each envelope is one, for the keyboard.
-          <div
-            className="absolute top-0 left-0"
-            data-expanded={isExpanded}
-            onPointerCancel={togglePress.onPointerCancel}
-            onPointerDown={handlePointerDown}
-            onPointerEnter={preload}
-            onPointerUp={togglePress.onPointerUp}
-            ref={deskRef}
-            style={{
-              height: frame.height,
-              pointerEvents: "auto",
-              width: frame.width,
-            }}
-          >
-            <FunProjectCard
-              content={item.card.content}
-              lifted={isLifted}
-              onOpen={openAt}
-            />
-          </div>
-        )}
+        </motion.div>
+
+        {/* Content cards that fly out to the right */}
+        {isExpanded
+          ? item.card.content.items.map((funItem, index) => {
+              const cardWidth = cardWithSize.size.width ?? 240;
+              const offsetY = contentCardOffsets[index] ?? 0;
+              const offsetX = cardWidth + CONTENT_GAP;
+              const shouldAnimateContent = isExpanded && isContentLayoutReady;
+
+              return (
+                <motion.div
+                  animate={{
+                    opacity: shouldAnimateContent ? 1 : 0,
+                    scale: shouldAnimateContent ? 1 : 0.8,
+                    x: offsetX,
+                    y: offsetY,
+                  }}
+                  className="absolute top-0 left-0 origin-top-left will-change-transform"
+                  data-fun-content-card-index={index}
+                  // Under the lamp the details lie on the desk like cards.
+                  data-lamp-shadow={isLampOn ? LAMP_LIFT.card : undefined}
+                  initial={false}
+                  key={funItem.title}
+                  style={{
+                    zIndex: item.card.content.items.length - index - 1,
+                    pointerEvents: shouldAnimateContent ? "auto" : "none",
+                    visibility: shouldAnimateContent ? "visible" : "hidden",
+                  }}
+                  transition={
+                    shouldAnimateContent
+                      ? {
+                          ...SPRING_PRESETS.snappy,
+                          delay: index * STAGGER_DELAY,
+                          opacity: {
+                            ...SPRING_PRESETS.snappy,
+                            delay: index * STAGGER_DELAY * 1.2,
+                          },
+                        }
+                      : TRANSITIONS.none
+                  }
+                >
+                  <LampSprite outline="box" />
+                  <div
+                    className="bg-background2 outline-border flex flex-col gap-5 rounded-3xl p-6 outline"
+                    ref={getContentCardRefCallback(index)}
+                    style={{ width: contentWidth }}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-2">
+                        <img
+                          alt={funItem.title}
+                          height={36}
+                          src={funItem.icon}
+                          width={40}
+                        />
+                        <span className="text-xl font-semibold">
+                          {funItem.title}
+                        </span>
+                      </div>
+                      <span
+                        className={tw(
+                          "inline-block rounded-full px-2.5 py-1 text-xs font-medium outline",
+                          funItem.status === "Active" &&
+                            "bg-green-500/10 text-[color-mix(in_oklab,var(--color-green-700),var(--color-emerald-300)_var(--night-ink-amount))] outline-[color-mix(in_oklab,color-mix(in_oklab,var(--color-green-700)_30%,transparent),color-mix(in_oklab,var(--color-emerald-400)_30%,transparent)_var(--night-amount))]",
+                          funItem.status === "Maintaining" &&
+                            "bg-blue-500/10 text-[color-mix(in_oklab,var(--color-blue-700),var(--color-sky-300)_var(--night-ink-amount))] outline-[color-mix(in_oklab,color-mix(in_oklab,var(--color-blue-700)_30%,transparent),color-mix(in_oklab,var(--color-sky-400)_30%,transparent)_var(--night-amount))]",
+                          funItem.status === "Archived" &&
+                            "bg-gray-500/10 text-[color-mix(in_oklab,var(--color-gray-700),var(--color-slate-300)_var(--night-ink-amount))] outline-[color-mix(in_oklab,color-mix(in_oklab,var(--color-gray-700)_30%,transparent),color-mix(in_oklab,var(--color-slate-400)_30%,transparent)_var(--night-amount))]"
+                        )}
+                      >
+                        {funItem.status}
+                      </span>
+                    </div>
+
+                    {funItem.image ? (
+                      <img
+                        alt={funItem.title}
+                        className="outline-border w-full rounded-md outline"
+                        height={200}
+                        src={funItem.image}
+                        width={380}
+                      />
+                    ) : null}
+
+                    <div className="prose prose-sm text-foreground1/80 max-w-none">
+                      <Suspense fallback={null}>
+                        <ProjectDescription
+                          content={funItem.description}
+                          index={index}
+                          onReady={handleDescriptionReady}
+                        />
+                      </Suspense>
+                    </div>
+
+                    {funItem.link ? (
+                      <a
+                        className="from-background3 to-background4 text-foreground1 outline-border hover:from-background4 relative flex w-full items-center justify-center gap-3 rounded-full bg-linear-to-b px-6 py-3 text-center shadow outline transition hover:shadow-md"
+                        href={funItem.link.url}
+                        rel="noopener noreferrer"
+                        target="_blank"
+                      >
+                        View
+                        {funItem.link.type
+                          ? ` on ${funItem.link.type === "Figma" ? "Figma" : "GitHub"}`
+                          : ""}
+                        {funItem.link.count ? (
+                          <span className="text-foreground2 flex items-center gap-0.5">
+                            <ArrowUpRightIcon />
+                            {funItem.link.count}
+                          </span>
+                        ) : null}
+                      </a>
+                    ) : null}
+                  </div>
+                </motion.div>
+              );
+            })
+          : null}
       </motion.div>
-      {isViewerMounted ? (
-        <Suspense fallback={null}>
-          <Sv1Viewer
-            getDesk={getDesk}
-            initialIndex={openIndex}
-            items={item.card.content.items}
-            onClosed={handleClosed}
-            onRequestClose={onToggleExpanded}
-            onShown={handleShown}
-            open={isExpanded}
-          />
-        </Suspense>
-      ) : null}
     </motion.div>
   );
 };
