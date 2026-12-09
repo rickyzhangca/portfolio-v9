@@ -75,8 +75,8 @@ const MAX_CAPTURE_DPR = 1.5;
 const MAX_WAVE_DPR = 2;
 /** Distance behind the wave front (in wave points) where the canvas hands back to live pixels. */
 const LIVE_RELEASE_PT = 80;
-/** Playback speed multiplier so full-viewport travel feels crisp while rim/specks still linger. */
-const WAVE_SPEED = 1.55;
+/** Playback speed multiplier so full-viewport travel sweeps visibly while rim/specks linger. */
+const WAVE_SPEED = 1.18;
 /** Default source ring size in CSS px around the origin. */
 const DEFAULT_SOURCE_PX = 48;
 /** Small positive corner radius in CSS px so edgeSDF avoids a zero-radius corner singularity. */
@@ -84,23 +84,24 @@ const VIEWPORT_CORNER_PX = 10;
 /** Angular segments used to match `fieldAt`'s wavering `o.d = 0` front in CSS `clip-path`. */
 const CLIP_SEGMENTS = 72;
 
-/** Lush emerald-moss palette based on `PALETTES.green` for entering Moss World. */
+/** Rich botanical emerald palette for entering Moss World without blowing out light desks. */
 const MOSS_ENTER_PALETTE: Palette = {
-  ahead: [204, 255, 132],
-  behind: [10, 126, 62],
+  ahead: [38, 152, 78],
+  behind: [8, 84, 42],
   colors: [
-    ...PALETTES.green.colors.slice(0, 2),
-    [16, 185, 98],
-    PALETTES.green.colors[3] ?? [190, 250, 130],
-    [38, 156, 64],
-    [104, 224, 148],
-    [88, 212, 46],
+    [22, 148, 72],
+    [52, 184, 96],
+    [14, 118, 58],
+    [76, 198, 112],
+    [28, 138, 64],
+    [44, 172, 92],
+    [32, 156, 70],
   ],
 };
 
-/** Exit palettes echoing the desk's daylight cream-white and Nocturne indigo. */
+/** Exit palettes: Nocturne indigo at night, luminous seafoam-emerald by day. */
 const EXIT_NIGHT_COLORS = ["#26237a", "#4a4fe0", "#8fa6ff", "#dfe8ff"] as const;
-const EXIT_DAY_COLORS = ["#e4e2d8", "#ffffff", "#f7f6f0", "#ffffff"] as const;
+const EXIT_DAY_COLORS = ["#126b3f", "#38a86e", "#76ce9e", "#cbeee0"] as const;
 
 const clamp = (value: number, min = 0, max = 1): number =>
   Math.min(max, Math.max(min, value));
@@ -297,19 +298,18 @@ const buildWaveClipPath = (
     return `polygon(${pts.join(",")})`;
   }
 
-  let ringPath = "";
-  for (let i = 0; i < CLIP_SEGMENTS; i += 1) {
-    const a = (i / CLIP_SEGMENTS) * Math.PI * 2;
+  const ringPts: string[] = [];
+  for (let i = CLIP_SEGMENTS; i >= 0; i -= 1) {
+    const a = ((i % CLIP_SEGMENTS) / CLIP_SEGMENTS) * Math.PI * 2;
     const bend =
       0.62 * Math.sin(2 * a + front.time * 1.1) +
       0.38 * Math.sin(3 * a - front.time * 1.5 + 1.7);
     const r = Math.max(0, (front.radius - front.swell * bend) * k);
     const x = (cx + Math.cos(a) * r).toFixed(1);
     const y = (cy + Math.sin(a) * r).toFixed(1);
-    ringPath += i === 0 ? `M${x},${y}` : ` L${x},${y}`;
+    ringPts.push(`${x}px ${y}px`);
   }
-  ringPath += " Z";
-  return `path(evenodd, "M0,0 H${vw} V${vh} H0 Z ${ringPath}")`;
+  return `polygon(0px 0px, ${vw}px 0px, ${vw}px ${vh}px, 0px ${vh}px, 0px 0px, ${ringPts.join(", ")}, 0px 0px)`;
 };
 
 /**
@@ -327,7 +327,7 @@ const withDeskSnapshotFallbacks = <T>(run: () => T): T => {
     "[data-folder-css-surface][data-snapshot-bg]"
   )) {
     const bg = el.dataset.snapshotBg;
-    if (bg && el.style.background === "transparent") {
+    if (bg) {
       savedBg.push([el, el.style.background]);
       el.style.background = bg;
     }
@@ -387,7 +387,11 @@ export const captureDeskSnapshot = (
     drawDom(context, document.body, {
       origin: { left: 0, top: 0 },
       region: { bottom: vh, left: 0, right: vw, top: 0 },
-      skip: (element) => element.hasAttribute("data-glass-skip"),
+      skip: (element) =>
+        element.hasAttribute("data-glass-skip") ||
+        (element.hasAttribute("data-lamp-stack-card") &&
+          element.closest('[data-card-stack-id][data-expanded="false"]') !==
+            null),
     });
   });
 
@@ -461,11 +465,26 @@ export const playMossSweep = (options: MossSweepOptions): MossSweepHandle => {
   // Zero out global pull (`exp(-r/900)`) so `moved` and `own` stay strictly
   // zero outside the refractive wave crest (`floor: 0`), preserving 100% live
   // WebGPU pixels ahead of and behind the moving glass ring.
+  const dark = isNightTheme();
   style.pull = 0;
-  style.anticipation = 0.14;
-  style.strength = direction === "enter" ? 0.86 : 0.76;
-  style.lead = 90;
-  style.tail = 205;
+  style.anticipation = 0.08;
+  style.easeX1 = 0.34;
+  style.easeY1 = 0.86;
+  style.easeX2 = 0.28;
+  style.easeY2 = 1.0;
+  style.amplitude = 28;
+  style.aberration = 0.62;
+  style.strength = dark
+    ? direction === "enter"
+      ? 0.78
+      : 0.74
+    : direction === "enter"
+      ? 0.46
+      : 0.44;
+  style.rimStrength = dark ? 0.72 : 0.56;
+  style.hairlineWhite = dark ? 0.85 : 0.35;
+  style.lead = dark ? 76 : 42;
+  style.tail = dark ? 180 : 118;
   style.palette = paletteFor(direction);
   const totalSeconds = duration(style);
   const particles = makeParticles(style);

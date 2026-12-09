@@ -97,7 +97,7 @@ const BUF_UNIFORM_COPY = 0x48;
 const STAGE_FRAGMENT = 0x2;
 const STAGE_VF = 0x3;
 
-const EXPOSURE = 1.95;
+const EXPOSURE = 1.24;
 const SCREEN_BRIGHTNESS = 0.96;
 const SCREEN_GLOW = 0.18;
 const MAX_RENDER_DPR = 2;
@@ -653,84 +653,90 @@ export const createMossRenderer = async (
       }
     };
 
-    // 1. Instant preview (~5 ms) so the very first frame shows lush moss.
+    // 1. Decode preview + iPad mask before returning so Frame 0 already renders lush moss + masked glass.
     const previewUrl =
       assetUrl(floor.textures.preview) ?? assetUrl("floor-preview.webp");
-    if (previewUrl) {
-      decodeRaw(previewUrl, signal)
-        .then((bitmap) => {
-          if (destroyed) {
-            bitmap.close();
-            return;
-          }
-          const texture = own(
-            device.createTexture({
-              format: "rgba8unorm",
-              size: [bitmap.width, bitmap.height],
-              usage: TEX_MIP_RENDER,
+    const maskUrl = floor.ipad.mask ? assetUrl(floor.ipad.mask.file) : null;
+    await Promise.all([
+      previewUrl
+        ? decodeRaw(previewUrl, signal)
+            .then((bitmap) => {
+              if (destroyed || signal.aborted) {
+                bitmap.close();
+                return;
+              }
+              const texture = own(
+                device.createTexture({
+                  format: "rgba8unorm",
+                  size: [bitmap.width, bitmap.height],
+                  usage: TEX_MIP_RENDER,
+                })
+              );
+              device.queue.copyExternalImageToTexture(
+                { source: bitmap },
+                { premultipliedAlpha: false, texture },
+                [bitmap.width, bitmap.height]
+              );
+              bitmap.close();
+              previewTex = texture;
+              previewReady = 1;
             })
-          );
-          device.queue.copyExternalImageToTexture(
-            { source: bitmap },
-            { premultipliedAlpha: false, texture },
-            [bitmap.width, bitmap.height]
-          );
-          bitmap.close();
-          previewTex = texture;
-          previewReady = 1;
-          rebuildFloorBindGroup();
-          notify();
-        })
-        .catch(() => undefined);
-    }
+            .catch(() => undefined)
+        : Promise.resolve(),
+      maskUrl
+        ? decodeRaw(maskUrl, signal)
+            .then((bitmap) => {
+              if (destroyed || signal.aborted) {
+                bitmap.close();
+                return;
+              }
+              const texture = own(
+                device.createTexture({
+                  format: "r8unorm",
+                  size: [bitmap.width, bitmap.height],
+                  usage: TEX_MIP_RENDER,
+                })
+              );
+              device.queue.copyExternalImageToTexture(
+                { source: bitmap },
+                { premultipliedAlpha: false, texture },
+                [bitmap.width, bitmap.height]
+              );
+              bitmap.close();
+              maskTex = texture;
+              maskReady = 1;
+              screenDirty = true;
+            })
+            .catch(() => undefined)
+        : Promise.resolve(),
+    ]);
+    rebuildFloorBindGroup();
+    rebuildScreenBindGroup();
 
-    // 2. Full 6K dual-RGB shade + sun textures, uploaded + mipmapped ONCE.
+    // 2. Full 6K dual-RGB shade + sun textures, uploaded across 2 frames so no single frame spikes.
     const shadeUrl = assetUrl(floor.textures.shade);
     const sunUrl = assetUrl(floor.textures.sun);
     if (shadeUrl && sunUrl) {
       Promise.all([decodeRaw(shadeUrl, signal), decodeRaw(sunUrl, signal)])
-        .then(([shadeBitmap, sunBitmap]) => {
+        .then(async ([shadeBitmap, sunBitmap]) => {
           if (destroyed) {
             shadeBitmap.close();
             sunBitmap.close();
             return;
           }
           shadeTex = uploadMipmappedBitmap(shadeBitmap);
-          sunTex = uploadMipmappedBitmap(sunBitmap);
           shadeBitmap.close();
+          await new Promise<void>((resolve) => {
+            requestAnimationFrame(() => resolve());
+          });
+          if (destroyed) {
+            sunBitmap.close();
+            return;
+          }
+          sunTex = uploadMipmappedBitmap(sunBitmap);
           sunBitmap.close();
           texturesReady = 1;
           rebuildFloorBindGroup();
-          notify();
-        })
-        .catch(() => undefined);
-    }
-
-    // 3. Single iPad glass coverage mask (moss leaflet tips kissing bezel).
-    const maskUrl = floor.ipad.mask ? assetUrl(floor.ipad.mask.file) : null;
-    if (maskUrl) {
-      decodeRaw(maskUrl, signal)
-        .then((bitmap) => {
-          if (destroyed) {
-            bitmap.close();
-            return;
-          }
-          const texture = own(
-            device.createTexture({
-              format: "r8unorm",
-              size: [bitmap.width, bitmap.height],
-              usage: TEX_MIP_RENDER,
-            })
-          );
-          device.queue.copyExternalImageToTexture(
-            { source: bitmap },
-            { premultipliedAlpha: false, texture },
-            [bitmap.width, bitmap.height]
-          );
-          bitmap.close();
-          maskTex = texture;
-          maskReady = 1;
-          screenDirty = true;
           notify();
         })
         .catch(() => undefined);

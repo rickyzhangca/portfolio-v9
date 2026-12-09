@@ -63,7 +63,8 @@ FALLBACK_ZIP = os.path.expanduser("~/Downloads/ipad-pro-pre-2025.zip")
 PREVIEW = "--preview" in ARGS
 MACRO_CROP = "--crop" in ARGS
 USE_CPU = "--cpu" in ARGS
-SAMPLES = int(opt("--samples", "96" if PREVIEW else "512"))
+SAMPLES = int(opt("--samples", "96" if PREVIEW else "384"))
+ONLY_TILES = [int(t) for t in opt("--tiles", "").split(",") if t != ""]
 CWEBP = shutil.which("cwebp") or "/opt/homebrew/bin/cwebp"
 
 # ---------------------------------------------------------------------------
@@ -269,7 +270,9 @@ def configure_cycles(scene):
 
     scene.cycles.samples = SAMPLES
     scene.cycles.use_adaptive_sampling = True
-    scene.cycles.adaptive_threshold = 0.012 if PREVIEW else 0.005
+    scene.cycles.adaptive_threshold = 0.012 if PREVIEW else 0.010
+    scene.cycles.use_auto_tile = True
+    scene.cycles.tile_size = 1024
     scene.cycles.use_denoising = True
     scene.cycles.denoiser = "OPENIMAGEDENOISE"
     scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
@@ -282,11 +285,11 @@ def configure_cycles(scene):
     scene.cycles.pixel_filter_type = "BLACKMAN_HARRIS"
     scene.cycles.filter_width = 1.15
 
-    scene.cycles.max_bounces = 8
-    scene.cycles.diffuse_bounces = 4
-    scene.cycles.glossy_bounces = 4
-    scene.cycles.transmission_bounces = 6
-    scene.cycles.transparent_max_bounces = 32
+    scene.cycles.max_bounces = 6
+    scene.cycles.diffuse_bounces = 3
+    scene.cycles.glossy_bounces = 3
+    scene.cycles.transmission_bounces = 4
+    scene.cycles.transparent_max_bounces = 12
     scene.cycles.volume_bounces = 0
     scene.cycles.blur_glossy = 0.45
     scene.cycles.sample_clamp_direct = 24.0
@@ -1892,20 +1895,97 @@ def main():
             log(f"wrote diagnostic {cname}.png")
         return
 
-    frame_region(scene, cam, 0.0, 0.0, float(WORLD_W), float(WORLD_H), TEXELS_PER_PX)
-    tex_w = scene.render.resolution_x
-    tex_h = scene.render.resolution_y
+    # Render full world: single shot in --preview, or 4x2 tiles with 32px overscan at 6K
+    # (prevents 6K OIDN unified-memory OOM and logs per-tile progress while keeping zero seams).
+    tex_w = int(round(WORLD_W * TEXELS_PER_PX))
+    tex_h = int(round(WORLD_H * TEXELS_PER_PX))
+    if PREVIEW:
+        frame_region(scene, cam, 0.0, 0.0, float(WORLD_W), float(WORLD_H), TEXELS_PER_PX)
+        sun.hide_render = True
+        bg.inputs["Strength"].default_value = 1.0
+        shade = render_crisp_pass(scene, os.path.join(TMP_DIR, "shade.exr"), raw_out, raw_dir)
+        sun.hide_render = False
+        bg.inputs["Strength"].default_value = 0.0
+        sunl = render_crisp_pass(scene, os.path.join(TMP_DIR, "sun.exr"), raw_out, raw_dir)
+        bg.inputs["Strength"].default_value = 1.0
+    else:
+        cols, rows = 4, 2
+        tile_w_px = WORLD_W / cols  # 600 world px -> 1440 texels
+        tile_h_px = WORLD_H / rows  # 800 world px -> 1920 texels
+        tile_tw = tex_w // cols
+        tile_th = tex_h // rows
+        ov_tex = 32  # texels of overscan on each side for seamless OIDN
+        ov_px = ov_tex / TEXELS_PER_PX
+        tiles_dir = os.path.join(TMP_DIR, "tiles")
+        os.makedirs(tiles_dir, exist_ok=True)
 
-    # Pass 1: Shade
-    sun.hide_render = True
-    bg.inputs["Strength"].default_value = 1.0
-    shade = render_crisp_pass(scene, os.path.join(TMP_DIR, "shade.exr"), raw_out, raw_dir)
+        t_all = time.time()
+        total_tiles = cols * rows
+        target_tiles = set(ONLY_TILES) if ONLY_TILES else set(range(total_tiles))
+        for r in range(rows):
+            for c in range(cols):
+                t_idx = r * cols + c
+                if t_idx not in target_tiles:
+                    continue
+                sh_cache = os.path.join(tiles_dir, f"shade-t{t_idx}.npy")
+                su_cache = os.path.join(tiles_dir, f"sun-t{t_idx}.npy")
+                if os.path.isfile(sh_cache) and os.path.isfile(su_cache):
+                    log(f"tile {t_idx + 1}/{total_tiles} already cached; skipping")
+                    continue
+                x0, x1 = c * tile_w_px, (c + 1) * tile_w_px
+                y0, y1 = r * tile_h_px, (r + 1) * tile_h_px
+                frame_region(
+                    scene, cam, x0 - ov_px, y0 - ov_px, x1 + ov_px, y1 + ov_px, TEXELS_PER_PX
+                )
+                sun.hide_render = True
+                bg.inputs["Strength"].default_value = 1.0
+                sh_t = render_crisp_pass(
+                    scene, os.path.join(TMP_DIR, f"shade-t{t_idx}.exr"), raw_out, raw_dir
+                )
+                sun.hide_render = False
+                bg.inputs["Strength"].default_value = 0.0
+                su_t = render_crisp_pass(
+                    scene, os.path.join(TMP_DIR, f"sun-t{t_idx}.exr"), raw_out, raw_dir
+                )
+                bg.inputs["Strength"].default_value = 1.0
 
-    # Pass 2: Sun
-    sun.hide_render = False
-    bg.inputs["Strength"].default_value = 0.0
-    sunl = render_crisp_pass(scene, os.path.join(TMP_DIR, "sun.exr"), raw_out, raw_dir)
-    bg.inputs["Strength"].default_value = 1.0
+                crop = (slice(ov_tex, ov_tex + tile_th), slice(ov_tex, ov_tex + tile_tw))
+                np.save(sh_cache, sh_t[crop].astype(np.float16))
+                np.save(su_cache, su_t[crop].astype(np.float16))
+                for fn in (f"shade-t{t_idx}.exr", f"sun-t{t_idx}.exr"):
+                    fp = os.path.join(TMP_DIR, fn)
+                    if os.path.isfile(fp):
+                        os.remove(fp)
+                log(
+                    f"completed tile {t_idx + 1}/{total_tiles} (r={r}, c={c}) — "
+                    f"elapsed {(time.time() - t_all) / 60:.1f} min"
+                )
+
+        # Check whether all tiles exist on disk before assembling final 6K assets
+        missing = [
+            i
+            for i in range(total_tiles)
+            if not (
+                os.path.isfile(os.path.join(tiles_dir, f"shade-t{i}.npy"))
+                and os.path.isfile(os.path.join(tiles_dir, f"sun-t{i}.npy"))
+            )
+        ]
+        if missing:
+            log(f"partial tile batch finished; remaining tiles: {missing}")
+            return
+
+        shade = np.empty((tex_h, tex_w, 3), dtype=np.float32)
+        sunl = np.empty((tex_h, tex_w, 3), dtype=np.float32)
+        for r in range(rows):
+            for c in range(cols):
+                t_idx = r * cols + c
+                shade[r * tile_th : (r + 1) * tile_th, c * tile_tw : (c + 1) * tile_tw] = np.load(
+                    os.path.join(tiles_dir, f"shade-t{t_idx}.npy")
+                ).astype(np.float32)
+                sunl[r * tile_th : (r + 1) * tile_th, c * tile_tw : (c + 1) * tile_tw] = np.load(
+                    os.path.join(tiles_dir, f"sun-t{t_idx}.npy")
+                ).astype(np.float32)
+        log("assembled all 8 tiles into 5760x3840 full-res shade & sun arrays")
 
     shade_max_c = shade.max(axis=-1)
     sun_max_c = sunl.max(axis=-1)
@@ -1925,6 +2005,12 @@ def main():
     look_png = os.path.join(TMP_DIR, "look-preview.png")
     if tex_w > 1920:
         write_png(look_png, agx_tonemap_u8(area_downsample(beauty_lin, 960, 1440), exposure=0.85))
+        # Save 1:1 native 6K pixel crop around upper-left iPad CNC corner + emerald moss + wet stone
+        c_y0, c_x0 = int(420 * TEXELS_PER_PX), int(580 * TEXELS_PER_PX)
+        write_png(
+            os.path.join(TMP_DIR, "look-6k-crop.png"),
+            agx_tonemap_u8(beauty_lin[c_y0 : c_y0 + 760, c_x0 : c_x0 + 1080], exposure=0.85),
+        )
     else:
         write_png(look_png, agx_tonemap_u8(beauty_lin, exposure=0.85))
     write_png(

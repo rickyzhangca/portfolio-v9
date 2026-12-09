@@ -21,6 +21,8 @@ export interface MossHudProps {
   onSelectSlide: (slideIndex: number) => void;
   onStepProject: (delta: number) => void;
   projects: readonly MossProject[];
+  /** Hidden while the enter/exit Sweep wave crosses the viewport so text never smears. */
+  uiVisible?: boolean;
 }
 
 const STATUS_BADGE_CLASSES: Record<MossProjectStatus, string> = {
@@ -43,6 +45,7 @@ export const MossHud = ({
   onSelectSlide,
   onStepProject,
   projects,
+  uiVisible = true,
 }: MossHudProps) => {
   const project = projects[activeIndex] ?? projects[0];
   const stationCount = projects.length;
@@ -91,8 +94,9 @@ export const MossHud = ({
       <button
         aria-label="Back to desk"
         className={tw(
-          "absolute top-6 left-6 z-20 flex h-11 w-11 items-center justify-center rounded-full text-white/95 transition-[transform,color] duration-200 hover:scale-105 hover:text-white active:scale-95",
-          isFallback ? "moss-hud-fallback" : "bg-transparent"
+          "absolute top-6 left-6 z-20 flex h-11 w-11 items-center justify-center rounded-full text-white/95 transition-[transform,opacity,color] duration-220 ease-out hover:scale-105 hover:text-white active:scale-95",
+          isFallback ? "moss-hud-fallback" : "bg-transparent",
+          !uiVisible && "pointer-events-none opacity-0"
         )}
         data-moss-back=""
         onClick={handleBackClick}
@@ -105,8 +109,9 @@ export const MossHud = ({
       <aside
         aria-label="Project details"
         className={tw(
-          "absolute right-6 bottom-6 z-20 w-[min(396px,calc(100vw-32px))] rounded-[28px] p-5 text-white select-none",
-          isFallback ? "moss-hud-fallback" : "bg-transparent"
+          "absolute right-6 bottom-6 z-20 w-[min(396px,calc(100vw-32px))] rounded-[28px] px-5 pt-4.5 pb-6 text-white transition-opacity duration-220 ease-out select-none",
+          isFallback ? "moss-hud-fallback" : "bg-transparent",
+          !uiVisible && "pointer-events-none opacity-0"
         )}
         data-moss-hud=""
         ref={hudCardRef}
@@ -210,7 +215,7 @@ export const MossHud = ({
         {/* Action footer */}
         <div className="mt-3.5 flex items-center gap-2">
           <a
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-white/95 px-4 py-2.5 text-[13.5px] font-semibold text-neutral-950 shadow-sm transition-[transform,background-color] duration-150 hover:bg-white active:scale-[0.98]"
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-white/92 px-4 py-2.5 text-[13.5px] font-semibold text-neutral-950 shadow-sm ring-1 ring-white/50 transition-[transform,background-color] duration-150 hover:bg-white active:scale-[0.98]"
             href={project.primaryLink.url}
             rel="noopener noreferrer"
             target="_blank"
@@ -240,7 +245,7 @@ export const MossHud = ({
         {/* 9-project mini app icon dock */}
         <nav
           aria-label="Fun projects dock"
-          className="mt-3.5 border-t border-white/12 pt-3"
+          className="mt-3 border-t border-white/12 pt-2.5"
         >
           <div className="grid grid-cols-9 gap-1.5">
             {projects.map((item, index) => {
@@ -253,7 +258,7 @@ export const MossHud = ({
                     "group relative flex flex-col items-center focus-visible:outline-none",
                     isActive
                       ? "opacity-100"
-                      : "opacity-65 transition-opacity duration-150 hover:opacity-100"
+                      : "opacity-80 transition-opacity duration-150 hover:opacity-100"
                   )}
                   data-moss-dock-item={index}
                   data-project-index={index}

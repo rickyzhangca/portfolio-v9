@@ -195,6 +195,9 @@ export default function Root() {
   const timeMachineTriggerRef = useRef<HTMLElement | null>(null);
   const mossTriggerRef = useRef<HTMLElement | null>(null);
   const mossSweepRef = useRef<MossSweepHandle | null>(null);
+  const mossPendingLaunchRef = useRef<
+    ((firstBitmap: ImageBitmap | null) => void) | null
+  >(null);
   const mossOpeningRef = useRef<boolean>(false);
   const mossOwnedBitmapsRef = useRef<ImageBitmap[]>([]);
   const escapeFocusTriggerRef = useRef<HTMLElement | null>(null);
@@ -335,6 +338,7 @@ export default function Root() {
             dissolveKeycapRect: keycapRect,
           });
           mossSweepRef.current?.cancel();
+          mossPendingLaunchRef.current = null;
           releaseMossBitmaps();
           flushSync(() => {
             setMossWorld(() => worldModule.MossWorld);
@@ -347,27 +351,42 @@ export default function Root() {
           if (overlay) {
             overlay.style.clipPath = "circle(0px at 0px 0px)";
           }
-          mossSweepRef.current = sweepModule.playMossSweep({
-            beforeScreen,
-            direction: "enter",
-            maskElement: overlay,
-            maskMode: "inside",
-            onDone: () => {
-              mossSweepRef.current = null;
-              releaseMossBitmaps();
-            },
-            onRevealLive: () => {
-              setMossWorldState((prev) =>
-                prev && prev.phase === "entering"
-                  ? { ...prev, phase: "open" }
-                  : prev
-              );
-            },
-            origin,
-            sourceSize: keycapRect
-              ? { height: keycapRect.height, width: keycapRect.width }
-              : undefined,
-          });
+          let started = false;
+          const launchSweep = (firstBitmap: ImageBitmap | null) => {
+            if (started) {
+              return;
+            }
+            started = true;
+            window.clearTimeout(fallbackTimer);
+            mossPendingLaunchRef.current = null;
+            if (firstBitmap) {
+              mossOwnedBitmapsRef.current.push(firstBitmap);
+            }
+            mossSweepRef.current = sweepModule.playMossSweep({
+              afterScreen: firstBitmap,
+              beforeScreen,
+              direction: "enter",
+              maskElement: overlay,
+              maskMode: "inside",
+              onDone: () => {
+                mossSweepRef.current = null;
+                releaseMossBitmaps();
+              },
+              onRevealLive: () => {
+                setMossWorldState((prev) =>
+                  prev && prev.phase === "entering"
+                    ? { ...prev, phase: "open" }
+                    : prev
+                );
+              },
+              origin,
+              sourceSize: keycapRect
+                ? { height: keycapRect.height, width: keycapRect.width }
+                : undefined,
+            });
+          };
+          mossPendingLaunchRef.current = launchSweep;
+          const fallbackTimer = window.setTimeout(() => launchSweep(null), 95);
         })
         .catch(() => {
           mossOpeningRef.current = false;
@@ -377,6 +396,11 @@ export default function Root() {
   );
 
   const handleMossFirstFrame = useCallback((bitmap: ImageBitmap) => {
+    const pendingLaunch = mossPendingLaunchRef.current;
+    if (pendingLaunch) {
+      pendingLaunch(bitmap);
+      return;
+    }
     const sweep = mossSweepRef.current;
     if (!sweep) {
       bitmap.close();

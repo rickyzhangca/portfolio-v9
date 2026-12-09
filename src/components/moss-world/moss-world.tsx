@@ -178,6 +178,8 @@ export const MossWorld = ({
   const mountedAtRef = useRef(performance.now());
   const firstFrameSentRef = useRef<boolean>(false);
   const closingRef = useRef<boolean>(false);
+  const deskHiddenRef = useRef<boolean>(deskHidden);
+  deskHiddenRef.current = deskHidden;
 
   // Pointer drag / multi-touch pinch tracking.
   const activePointersRef = useRef<Map<number, { x: number; y: number }>>(
@@ -295,15 +297,15 @@ export const MossWorld = ({
     };
 
     glassLensesRef.current = [
-      toLens(hudEl, HUD_CARD_RADIUS_PX, 26, 30),
-      toLens(backEl, BACK_BUTTON_RADIUS_PX, 14, 18),
+      toLens(hudEl, HUD_CARD_RADIUS_PX, 32, 46),
+      toLens(backEl, BACK_BUTTON_RADIUS_PX, 16, 28),
     ];
   }, []);
 
   const getFrameState = useCallback(
-    (): MossRenderFrameState => ({
+    (includeLenses = deskHiddenRef.current): MossRenderFrameState => ({
       camera: currentCameraRef.current,
-      glassLenses: glassLensesRef.current,
+      glassLenses: includeLenses ? glassLensesRef.current : [null, null],
       pointerX: pointerCurrentRef.current.x,
       pointerY: pointerCurrentRef.current.y,
       slideDir: slideDirRef.current,
@@ -348,23 +350,22 @@ export const MossWorld = ({
     return anyPlaying;
   }, []);
 
-  // Forward a fresh captured bitmap to the entering Sweep wave (if still in flight).
+  // Forward a fresh captured bitmap to the entering Sweep wave (only while still in flight).
   const captureForSweep = useCallback(() => {
     const renderer = rendererRef.current;
     const notify = onFirstFrameRef.current;
-    if (!(renderer && notify)) {
+    if (!(renderer && notify) || deskHiddenRef.current) {
       return;
     }
-    measureGlassLenses();
     renderer
-      .captureFrameBitmap(getFrameState())
+      .captureFrameBitmap(getFrameState(false))
       .then((bitmap) => {
         if (bitmap) {
           onFirstFrameRef.current?.(bitmap);
         }
       })
       .catch(() => undefined);
-  }, [getFrameState, measureGlassLenses]);
+  }, [getFrameState]);
 
   const captureForSweepRef = useRef(captureForSweep);
   captureForSweepRef.current = captureForSweep;
@@ -377,6 +378,13 @@ export const MossWorld = ({
     }
     rafIdRef.current = requestAnimationFrame((now) => tickRef.current(now));
   }, []);
+
+  useEffect(() => {
+    if (deskHidden) {
+      measureGlassLenses();
+    }
+    wakeLoop();
+  }, [deskHidden, measureGlassLenses, wakeLoop]);
 
   tickRef.current = (now: number) => {
     rafIdRef.current = null;
@@ -901,9 +909,8 @@ export const MossWorld = ({
       const closeOrigin = resolveOrigin();
       const renderer = rendererRef.current;
       if (renderer) {
-        measureGlassLenses();
         renderer
-          .captureFrameBitmap(getFrameState())
+          .captureFrameBitmap(getFrameState(false))
           .then((bitmap) => {
             onRequestCloseRef.current(
               bitmap ?? captureDeskSnapshot(),
@@ -918,7 +925,7 @@ export const MossWorld = ({
 
       onRequestCloseRef.current(captureDeskSnapshot(), closeOrigin);
     },
-    [getFrameState, measureGlassLenses]
+    [getFrameState]
   );
 
   // Global keyboard shortcuts: Escape closes, arrows step, 1-9 jump, +/- zoom, 0 resets.
@@ -1350,6 +1357,7 @@ export const MossWorld = ({
         onSelectSlide={handleHudSelectSlide}
         onStepProject={handleStepProject}
         projects={mossProjects}
+        uiVisible={deskHidden || isFallback}
       />
     </div>
   );

@@ -218,7 +218,7 @@ fn canopyTransmittance(world: vec2f, t: f32) -> f32 {
     vnoise((q + upperDrift) / 560.0 + vec2f(13.7, 3.2))
   ) * 145.0;
   let upperField = fbm2((q + upperDrift + uWarp) / 480.0 + vec2f(1.4, 3.8));
-  let upperOpen = smoothstep(0.24, 0.72, upperField);
+  let upperOpen = smoothstep(0.32, 0.70, upperField);
 
   // Layer 2: Understory maple/fern foliage (~1.8 m high, penumbra ~16 mm = 40 world px).
   let breezeWarp = vec2f(
@@ -233,11 +233,11 @@ fn canopyTransmittance(world: vec2f, t: f32) -> f32 {
   // Slender swaying fern fronds & branch filaments across the clearing.
   let twigNoise = fbm2(qLeaf / 135.0 + vec2f(8.4, 2.7));
   let twigRidge = 1.0 - abs(twigNoise * 2.0 - 1.0);
-  let branchOcc = smoothstep(0.76, 0.94, twigRidge) * 0.56;
+  let branchOcc = smoothstep(0.74, 0.93, twigRidge) * 0.64;
 
-  let understoryTrans = clamp(1.0 - max(leafOcc * 0.82, branchOcc), 0.10, 1.0);
-  // Thin-leaf chlorophyll transmission keeps shadowed moss softly alive.
-  return mix(0.09, 1.0, upperOpen * understoryTrans);
+  let understoryTrans = clamp(1.0 - max(leafOcc * 0.86, branchOcc), 0.06, 1.0);
+  // Deep woodland shade contrasted with crisp dappled sun pools.
+  return mix(0.035, 1.0, upperOpen * understoryTrans);
 }
 
 fn motes(world: vec2f, t: f32, parallax: f32, cell: f32, seed: f32) -> f32 {
@@ -308,19 +308,67 @@ fn fs_main(in: VOut) -> @location(0) vec4f {
   let shadeRgb = mix(shadeLo, shadeHi, frame.texturesReady);
   let sunRgb = mix(sunLo, sunHi, frame.texturesReady);
 
-  let light = canopyTransmittance(world, t);
-  var color = shadeRgb + sunRgb * light;
-
-  // Subtle iPad screen edge bounce pooling into moss tufts hugging the bezel.
   let rel = world - frame.ipadCenter;
   let local = vec2f(
     rel.x * frame.ipadCos + rel.y * frame.ipadSin,
     -rel.x * frame.ipadSin + rel.y * frame.ipadCos
   );
   let dGlass = sdRoundBox(local, frame.glassHalf, frame.cornerParams.y);
-  let outsidePx = max(dGlass, 0.0);
-  let edgeBounce = frame.glowStrength * exp(-outsidePx / 65.0) * smoothstep(0.0, 3.0, dGlass);
-  color += (shadeRgb + vec3f(0.035)) * frame.glowColor * edgeBounce * 2.4;
+  let bodyHalf = frame.glassHalf + vec2f(3.48);
+  let bodyCorner = frame.cornerParams.y + 3.48;
+  let dBody = sdRoundBox(local, bodyHalf, bodyCorner);
+
+  let light = canopyTransmittance(world, t);
+
+  // Separate neutral/achromatic rock & metal from chlorophyll moss cushions.
+  let rawLum = max(luminance(shadeRgb), 0.008);
+  let greenExcess = (shadeRgb.g - max(shadeRgb.r, shadeRgb.b) * 0.90) / rawLum;
+  let isStone = 1.0 - smoothstep(0.03, 0.19, greenExcess);
+  let outsideBody = smoothstep(-0.4, 2.2, dBody);
+
+  // Sub-millimeter crystalline basalt porosity, fracture veins & dampness for macro 2.1x zoom.
+  let poreCoarse = fbm2(world * 0.55 + vec2f(4.2, 9.1));
+  let poreFine = vnoise(world * 2.35 + vec2f(17.3, 5.8));
+  let poreMicro = vnoise(world * 6.40 + vec2f(3.7, 29.4));
+  let mineralGrain = mix(0.78, 1.20, 0.45 * poreFine + 0.35 * poreMicro + 0.20 * poreCoarse);
+  let veinField = 1.0 - abs(fbm2(world / 42.0 + vec2f(11.4, 2.6)) * 2.0 - 1.0);
+  let wetCrevice = smoothstep(0.68, 0.95, veinField);
+  let dampMask = clamp(0.45 + 0.40 * (1.0 - poreCoarse) + 0.35 * wetCrevice, 0.0, 1.0);
+
+  // Dark wet stream basalt vs fresh cool woodland emerald moss.
+  let stoneShade = shadeRgb * vec3f(0.21, 0.25, 0.31) * mineralGrain * mix(1.0, 0.68, wetCrevice);
+  let stoneSun = sunRgb * vec3f(0.25, 0.29, 0.34) * mineralGrain;
+  let mossShade = shadeRgb * vec3f(0.84, 1.05, 0.94);
+  let mossSun = sunRgb * vec3f(0.75, 1.06, 0.90);
+
+  let rockWeight = isStone * outsideBody;
+  let litShade = mix(mossShade, stoneShade, rockWeight);
+  let litSun = mix(mossSun, stoneSun, rockWeight);
+  var color = litShade + litSun * light;
+
+  // Wet water-film specular micro-glints on sunlit basalt facets.
+  let crystalCell = hash1(floor(world * 3.1));
+  let wetGlint = smoothstep(0.82, 0.99, poreMicro * 0.62 + crystalCell * 0.38) * dampMask * light;
+  let broadWetSheen = pow(max(0.0, 1.0 - abs(poreCoarse - 0.42) * 3.0), 2.0) * dampMask * light * 0.045;
+  color += vec3f(0.86, 0.94, 1.0) * (wetGlint * 0.16 + broadWetSheen) * rockWeight;
+
+  // Precision Space Gray anodized CNC aluminum iPad Pro rim + directional 45-deg diamond chamfer.
+  let inRimBand = smoothstep(-1.2, -0.1, dGlass) * (1.0 - smoothstep(0.0, 1.1, dBody)) * isStone;
+  if (inRimBand > 0.001) {
+    let nRim = sdRoundBoxNormal(local, bodyHalf, bodyCorner, 0.8);
+    let keySpec = pow(max(0.0, dot(nRim, -frame.sunDir)), 3.0);
+    let skyFill = 0.35 + 0.65 * max(0.0, dot(nRim, normalize(vec2f(-0.35, -0.94))));
+    let envLum = clamp(rawLum * 2.2, 0.35, 1.25);
+    let spaceGrayBase = vec3f(0.020, 0.023, 0.028) * envLum * skyFill;
+    let chamferLine = exp(-abs(dGlass - 0.85) / 0.62);
+    let diamondGlint = vec3f(0.52, 0.58, 0.65) * chamferLine * (0.08 + 0.68 * keySpec * (0.35 + 0.65 * light));
+    color = mix(color, spaceGrayBase + diamondGlint, inRimBand);
+  }
+
+  // Subtle iPad screen edge bounce pooling into moss tufts hugging the bezel.
+  let outsidePx = max(dBody, 0.0);
+  let edgeBounce = frame.glowStrength * exp(-outsidePx / 65.0) * smoothstep(0.0, 3.0, dBody);
+  color += (litShade + vec3f(0.024)) * frame.glowColor * edgeBounce * 2.2;
 
   // Subtle sun-lit woodland spores drifting above the moss floor.
   let animWeight = 1.0 - frame.reducedMotion;
@@ -442,12 +490,11 @@ fn fs_main(in: VOut) -> @location(0) vec4f {
   let canopyRefl = diagSweep * skyStreak;
   surface += canopyRefl * vec3f(0.008, 0.015, 0.018);
 
-  // Delicate 1.2 px 2.5D curved cover-glass meniscus right at the aluminum chamfer.
+  // Delicate directional 2.5D curved cover-glass meniscus at the Space Gray chamfer.
   let nEdge = sdRoundBoxNormal(local, frame.glassHalf, frame.cornerParams.y, 1.0);
-  let keySpec = pow(max(0.0, dot(nEdge, -frame.sunDir)), 2.2);
-  let bounceSpec = pow(max(0.0, dot(nEdge, frame.sunDir)), 2.6);
-  let meniscus = exp(-abs(dGlass + 0.95) / 0.85) * (0.045 + 0.16 * keySpec + 0.055 * bounceSpec);
-  surface += vec3f(0.84, 0.94, 0.96) * meniscus;
+  let keySpec = pow(max(0.0, dot(nEdge, -frame.sunDir)), 3.2);
+  let meniscus = exp(-abs(dGlass + 0.62) / 0.46) * (0.010 + 0.13 * keySpec);
+  surface += vec3f(0.76, 0.86, 0.92) * meniscus;
 
   let cov = inGlass * maskCov;
   return vec4f(clamp(surface, vec3f(0.0), vec3f(1.0)) * cov, cov);
@@ -629,30 +676,30 @@ fn applyGlassLens(
   let grad = sdRoundBoxNormal(p, halfSize, radius, 0.75);
 
   let tEdge = clamp(1.0 - inset / bevelWidth, 0.0, 1.0);
-  let edgeFactor = pow(tEdge, 3.2);
+  let edgeFactor = pow(tEdge, 2.0);
 
-  // Subtle interior dome magnification + strong curved-bevel Snell radial pull.
-  let domePull = -p * 0.016;
+  // Interior dome magnification + broad curved-bevel Snell radial pull.
+  let domePull = -p * 0.026;
   let bevelPull = -grad * (edgeFactor * refractStrength);
   let refractedUv = clamp(uv + (bevelPull + domePull) / viewportCss, vec2f(0.001), vec2f(0.999));
 
-  // Subtle RGB chromatic prism dispersion along the curved glass rim (+/-1.8 CSS px).
-  let disp = grad * (pow(tEdge, 2.4) * 1.8) / viewportCss;
-  let frostedRgb = sampleChromatic(frostedTex, refractedUv, disp);
+  // RGB chromatic prism dispersion along the curved glass lip (+/-3.4 CSS px).
+  let disp = grad * (pow(tEdge, 1.85) * 3.4) / viewportCss;
+  let frostedRgb = sampleChromatic(frostedTex, refractedUv, disp * 0.45);
   let sharpRgb = sampleChromatic(sceneTex, refractedUv, disp * 1.15);
 
-  // Clear optical crystal lip bending sharp moss/boulders vs frosted legible interior.
-  let sharpMix = pow(edgeFactor, 1.8) * 0.65;
+  // Crystal-clear optical lip bending sharp moss/boulders vs frosted legible interior.
+  let sharpMix = pow(edgeFactor, 1.28) * 0.92;
   var glassCol = mix(frostedRgb, sharpRgb, sharpMix);
 
-  // 1.55x chroma saturation boost so emerald moss & sunlit stone glow through.
+  // 1.65x chroma saturation boost so emerald moss & sunlit stone glow through.
   let luma = dot(glassCol, vec3f(0.2126, 0.7152, 0.0722));
-  glassCol = clamp(vec3f(luma) + (glassCol - vec3f(luma)) * 1.55, vec3f(0.0), vec3f(1.0));
+  glassCol = clamp(vec3f(luma) + (glassCol - vec3f(luma)) * 1.65, vec3f(0.0), vec3f(1.0));
 
-  // Restrained translucent dark-crystal tint (~0.34 alpha) keeping WCAG AA+ legibility.
+  // Translucent dark-crystal tint (~0.28 alpha) keeping crisp legibility while showing refraction.
   let verticalFrac = clamp(p.y / max(halfSize.y, 1.0) * 0.5 + 0.5, 0.0, 1.0);
-  let tintAlpha = mix(0.31, 0.37, verticalFrac);
-  let crystalTint = vec3f(12.0 / 255.0, 18.0 / 255.0, 15.0 / 255.0);
+  let tintAlpha = mix(0.24, 0.33, verticalFrac) * (1.0 - 0.38 * sharpMix);
+  let crystalTint = vec3f(10.0 / 255.0, 16.0 / 255.0, 13.0 / 255.0);
   glassCol = mix(glassCol, crystalTint, tintAlpha);
 
   // Directional Fresnel specular rim (sunlit upper-left white-emerald -> mid -> lower-right bounce).
