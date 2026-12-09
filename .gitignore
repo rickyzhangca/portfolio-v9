@@ -32,3 +32,6 @@ test-results
 .playwright-work/
 
 .opencode
+
+# Blender bake scratch
+tools/blender/.moss-floor-tmp/

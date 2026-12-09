@@ -15,6 +15,7 @@ import {
   stepStationIndex,
   wrapSlideIndex,
 } from "@/lib/moss-project";
+import { getMossStationScrollStep } from "@/lib/moss-floor";
 import { tw } from "@/lib/utils";
 import { mossProjects } from "@/scenes/data/moss-projects";
 import { MossHud } from "./moss-hud";
@@ -37,8 +38,8 @@ export interface MossWorldProps {
   ) => void;
 }
 
-/** Vertical scroll distance (CSS px) per station along the mossy ridge. */
-const STEP_SCROLL_PX = 520;
+/** Window after mount during which a landing floor tile refreshes the sweep texture. */
+const ASSET_CAPTURE_WINDOW_MS = 2500;
 /** Critically-damped spring parameters for silky camera travel. */
 const SPRING_STIFFNESS = 280;
 const SPRING_DAMPING = 34;
@@ -120,6 +121,13 @@ export const MossWorld = ({
   const [viewportHeight, setViewportHeight] = useState(() =>
     typeof window === "undefined" ? 900 : window.innerHeight
   );
+  // Scroll distance between stations, so the moss moves 1:1 with a scroll.
+  const [scrollStep, setScrollStep] = useState(() =>
+    typeof window === "undefined"
+      ? 1000
+      : getMossStationScrollStep(window.innerWidth, window.innerHeight)
+  );
+  const scrollStepRef = useRef(scrollStep);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -283,6 +291,9 @@ export const MossWorld = ({
       .catch(() => undefined);
   }, [getFrameState]);
 
+  const captureForSweepRef = useRef(captureForSweep);
+  captureForSweepRef.current = captureForSweep;
+
   const tickRef = useRef<(now: number) => void>(() => undefined);
 
   const wakeLoop = useCallback(() => {
@@ -389,7 +400,9 @@ export const MossWorld = ({
       Math.abs(pointerTargetRef.current.y - pointerCurrentRef.current.y) <
         SETTLE_EPSILON &&
       slideAnimStartRef.current === null &&
-      !videoPlaying;
+      !videoPlaying &&
+      // The canopy sways and spores drift for as long as the floor is shown.
+      !(renderer?.animated ?? false);
 
     if (isSettled) {
       lastFrameMsRef.current = null;
@@ -407,7 +420,7 @@ export const MossWorld = ({
     if (!scroller) {
       return;
     }
-    const top = safeInitialIndex * STEP_SCROLL_PX;
+    const top = safeInitialIndex * scrollStepRef.current;
     writtenScrollTopRef.current = top;
     scroller.scrollTop = top;
     currentProgressRef.current = safeInitialIndex;
@@ -430,12 +443,35 @@ export const MossWorld = ({
       const vw = Math.max(1, window.innerWidth);
       const vh = Math.max(1, window.innerHeight);
       setViewportHeight(vh);
+      const step = getMossStationScrollStep(vw, vh);
+      if (step !== scrollStepRef.current) {
+        scrollStepRef.current = step;
+        setScrollStep(step);
+        const scroller = scrollerRef.current;
+        if (scroller) {
+          const top = targetProgressRef.current * step;
+          writtenScrollTopRef.current = top;
+          scroller.scrollTop = top;
+        }
+      }
       const dpr = Math.min(MAX_STAGE_DPR, window.devicePixelRatio || 1);
       rendererRef.current?.resize(vw, vh, dpr);
       wakeLoop();
     };
 
-    createMossRenderer(canvas, abortController.signal)
+    createMossRenderer(canvas, abortController.signal, {
+      initialStation: Math.round(targetProgressRef.current),
+      onAssetReady: () => {
+        wakeLoop();
+        if (
+          performance.now() - mountedAtRef.current <
+          ASSET_CAPTURE_WINDOW_MS
+        ) {
+          captureForSweepRef.current();
+        }
+      },
+      reducedMotion: prefersReducedMotion(),
+    })
       .then((renderer) => {
         if (destroyed || abortController.signal.aborted) {
           renderer?.destroy();
@@ -613,7 +649,7 @@ export const MossWorld = ({
 
       const scroller = scrollerRef.current;
       if (scroller) {
-        const top = clamped * STEP_SCROLL_PX;
+        const top = clamped * scrollStepRef.current;
         writtenScrollTopRef.current = top;
         scroller.scrollTop = top;
       }
@@ -707,7 +743,11 @@ export const MossWorld = ({
         return;
       }
       writtenScrollTopRef.current = null;
-      const progress = clamp(top / STEP_SCROLL_PX, 0, MOSS_STATION_COUNT - 1);
+      const progress = clamp(
+        top / scrollStepRef.current,
+        0,
+        MOSS_STATION_COUNT - 1
+      );
       targetProgressRef.current = progress;
       if (prefersReducedMotion()) {
         currentProgressRef.current = progress;
@@ -1011,7 +1051,7 @@ export const MossWorld = ({
         <div
           aria-hidden="true"
           style={{
-            height: viewportHeight + (MOSS_STATION_COUNT - 1) * STEP_SCROLL_PX,
+            height: viewportHeight + (MOSS_STATION_COUNT - 1) * scrollStep,
             width: "100%",
           }}
         />
