@@ -199,7 +199,7 @@ export const getId1Handle = (paddle: Id1Paddle, url: string): string => {
   } catch {
     path = url;
   }
-  const trimmed = path.replace(/\/+$/, "");
+  const trimmed = path.replace(/\/+$/u, "");
   if (paddle === "linkedin") {
     return trimmed;
   }

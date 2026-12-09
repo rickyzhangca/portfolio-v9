@@ -34,7 +34,16 @@ interface FunProjectCardProps {
   isExpanded?: boolean;
   isFocused?: boolean;
   onMeasure?: (height: number) => void;
+  onSelectProject?: (
+    index: number,
+    origin: { x: number; y: number },
+    keycapRect: DOMRect,
+    trigger: HTMLElement
+  ) => void;
+  onWarmProjects?: () => void;
 }
+
+const KEYCAP_CLICK_MOVE_THRESHOLD_PX = 6;
 
 const SHADOW_BASE_OPACITY = 0.08;
 const SHADOW_BASE_BLUR = 8;
@@ -79,6 +88,8 @@ export const FunProjectCard = ({
   isExpanded: _isExpanded = false,
   isFocused: _isFocused = false,
   onMeasure,
+  onSelectProject,
+  onWarmProjects,
   ref,
 }: FunProjectCardProps & { ref?: Ref<HTMLDivElement> }) => {
   const cardRef = useRef<HTMLDivElement>(null);
@@ -90,6 +101,11 @@ export const FunProjectCard = ({
     new Map()
   );
   const [pressedIndex, setPressedIndex] = useState<number | null>(null);
+  const pressStartRef = useRef<{
+    index: number;
+    x: number;
+    y: number;
+  } | null>(null);
 
   const rafRef = useRef<number | null>(null);
   const pendingPointerRef = useRef<{ x: number; y: number } | null>(null);
@@ -166,7 +182,10 @@ export const FunProjectCard = ({
     if (pressedIndex === null) {
       return;
     }
-    const clear = () => setPressedIndex(null);
+    const clear = () => {
+      pressStartRef.current = null;
+      setPressedIndex(null);
+    };
     window.addEventListener("pointerup", clear, { passive: true });
     window.addEventListener("pointercancel", clear, { passive: true });
     window.addEventListener("blur", clear);
@@ -184,19 +203,60 @@ export const FunProjectCard = ({
       }
       const index = Number(event.currentTarget.dataset.keycapIndex);
       if (!Number.isNaN(index)) {
+        pressStartRef.current = {
+          index,
+          x: event.clientX,
+          y: event.clientY,
+        };
         setPressedIndex(index);
       }
     },
     []
   );
 
+  const handleTilePointerUp = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      const start = pressStartRef.current;
+      pressStartRef.current = null;
+      setPressedIndex(null);
+      if (!(start && onSelectProject)) {
+        return;
+      }
+      const index = Number(event.currentTarget.dataset.keycapIndex);
+      if (Number.isNaN(index) || start.index !== index) {
+        return;
+      }
+      const moved = Math.hypot(
+        event.clientX - start.x,
+        event.clientY - start.y
+      );
+      if (moved < KEYCAP_CLICK_MOVE_THRESHOLD_PX) {
+        const rect = event.currentTarget.getBoundingClientRect();
+        onSelectProject(
+          index,
+          {
+            x: rect.left + rect.width / 2,
+            y: rect.top + rect.height / 2,
+          },
+          rect,
+          event.currentTarget
+        );
+      }
+    },
+    [onSelectProject]
+  );
+
   const clearPressed = useCallback(() => {
+    pressStartRef.current = null;
     setPressedIndex(null);
   }, []);
 
   const handleTilePointerLeave = useCallback(
     (event: PointerEvent<HTMLDivElement>) => {
       const index = Number(event.currentTarget.dataset.keycapIndex);
+      if (pressStartRef.current?.index === index) {
+        pressStartRef.current = null;
+      }
       setPressedIndex((current) => (current === index ? null : current));
     },
     []
@@ -209,6 +269,7 @@ export const FunProjectCard = ({
       rafRef.current = null;
     }
     pendingPointerRef.current = null;
+    pressStartRef.current = null;
     setLiftEffects(new Map());
     setPressedIndex(null);
   }, []);
@@ -243,6 +304,7 @@ export const FunProjectCard = ({
   return (
     <div
       className="relative grid grid-cols-5 gap-2"
+      onPointerEnter={onWarmProjects}
       onPointerLeave={handlePointerLeave}
       onPointerMove={handlePointerMove}
       ref={setCardRef}
@@ -268,7 +330,7 @@ export const FunProjectCard = ({
             onPointerCancel={clearPressed}
             onPointerDown={handleTilePointerDown}
             onPointerLeave={handleTilePointerLeave}
-            onPointerUp={clearPressed}
+            onPointerUp={handleTilePointerUp}
             ref={getIconRef(index)}
             transition={{
               ...SPRING_PRESETS.quick,

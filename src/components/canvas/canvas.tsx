@@ -27,6 +27,7 @@ import {
   syncLampTransform,
   wakeLamp,
 } from "@/components/lighting/desk-lamp";
+import { usePendingLitFolders } from "@/components/lighting/folder-readiness";
 import { watchLampScene } from "@/components/lighting/lamp-scene";
 import {
   deskLampAtom,
@@ -39,7 +40,6 @@ import {
   useCanvasEnvironment,
 } from "@/context/canvas-layout";
 import { useCanvasSession } from "@/context/canvas-session";
-import { usePendingLitFolders } from "@/components/lighting/folder-readiness";
 import { whenPageIdle } from "@/hooks/page-idle";
 import { useCanvasEntrance } from "@/hooks/use-canvas-entrance";
 import {
@@ -385,7 +385,7 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
   let toolbarHideReason: typeof toolbarHiddenBy = null;
   if (isMapUnfolded) {
     toolbarHideReason = "map";
-  } else if (session.timeMachineOpen) {
+  } else if (session.timeMachineOpen || session.mossWorldOpen) {
     toolbarHideReason = "time-machine";
   } else if (isContentOpen) {
     toolbarHideReason = "content";
@@ -676,7 +676,8 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
                   className={tw(
                     "canvas-entrance-chrome relative z-50",
                     isContentOpen && "pointer-events-none",
-                    session.timeMachineOpen && "invisible"
+                    (session.timeMachineOpen || session.mossWorldOpen) &&
+                      "invisible"
                   )}
                   data-controls-hidden={isContentOpen ? "" : undefined}
                   data-controls-map-return={
@@ -685,7 +686,8 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
                   inert={
                     entrance === "waiting" ||
                     isContentOpen ||
-                    session.timeMachineOpen
+                    session.timeMachineOpen ||
+                    session.mossWorldOpen
                   }
                 >
                   <Suspense fallback={null}>

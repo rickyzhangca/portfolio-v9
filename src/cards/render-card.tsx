@@ -25,6 +25,13 @@ interface RenderCardProps {
   isFocused?: boolean;
   obscured?: boolean;
   onMeasure?: (height: number) => void;
+  onSelectProject?: (
+    index: number,
+    origin: { x: number; y: number },
+    keycapRect: DOMRect,
+    trigger: HTMLElement
+  ) => void;
+  onWarmProjects?: () => void;
   priority?: boolean;
 }
 
@@ -41,6 +48,8 @@ const RenderCardComponent = ({
   isFocused = false,
   obscured = false,
   onMeasure,
+  onSelectProject,
+  onWarmProjects,
   priority,
 }: RenderCardProps) => {
   const ref = useRef<HTMLDivElement>(null);
@@ -106,6 +115,8 @@ const RenderCardComponent = ({
             isExpanded={isExpanded}
             isFocused={isFocused}
             onMeasure={onMeasure}
+            onSelectProject={onSelectProject}
+            onWarmProjects={onWarmProjects}
           />
         );
       case "swagcover":

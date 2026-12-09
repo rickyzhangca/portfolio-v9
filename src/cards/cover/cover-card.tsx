@@ -34,6 +34,7 @@ const CoverCardComponent = ({ content }: CoverCardProps) => {
         aria-hidden="true"
         className="absolute inset-0"
         data-folder-css-surface=""
+        data-snapshot-bg={content.board.background}
         style={{
           background: suppressCssSurface
             ? "transparent"
@@ -51,6 +52,7 @@ const CoverCardComponent = ({ content }: CoverCardProps) => {
       <img
         alt={content.company}
         className={tw("absolute", suppressCssSurface && "opacity-0")}
+        data-snapshot-hidden={suppressCssSurface ? "" : undefined}
         decoding="async"
         height={logo.height}
         src={content.logo}

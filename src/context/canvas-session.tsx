@@ -7,20 +7,32 @@ export interface CanvasSession {
   articleSource: ArticleSource | null;
   canvasVisible: boolean;
   hasCanvas: boolean;
-  /**
-   * An item a link such as /toronto asked the canvas to open once it has
-   * risen; `onItemOpened` clears it so a reload or Back does not reopen it.
-   */
-  openItemId?: string | null;
-  onItemOpened?: () => void;
+  /** True while Moss World is covering the desk. */
+  mossWorldOpen?: boolean;
   /**
    * Called when the canvas starts its entrance, so the shell can fade out the
    * loading placeholder it has shown since the first paint.
    */
   onCanvasEntrance?: () => void;
+  onItemOpened?: () => void;
   openArticle?: (
     slug: string,
     source: ArticleSource,
+    trigger: HTMLElement
+  ) => void;
+  /**
+   * An item a link such as /toronto asked the canvas to open once it has
+   * risen; `onItemOpened` clears it so a reload or Back does not reopen it.
+   */
+  openItemId?: string | null;
+  /**
+   * Opens Moss World from a pressed fun-project keycap (or the card itself),
+   * sweeping from `origin` and returning focus to `trigger` on exit.
+   */
+  openMossWorld?: (
+    projectIndex: number,
+    origin: { x: number; y: number },
+    keycapRect: DOMRect | null,
     trigger: HTMLElement
   ) => void;
   /**
@@ -29,10 +41,10 @@ export interface CanvasSession {
    */
   openTimeMachine?: (trigger: HTMLElement) => void;
   restoreArticleFocus?: () => void;
-  /** True while the time machine shows the canvas as a scaled window. */
-  timeMachineOpen?: boolean;
   /** Marks the open trigger so Escape can return focus without the card ring. */
   suppressArticleFocusRing?: () => void;
+  /** True while the time machine shows the canvas as a scaled window. */
+  timeMachineOpen?: boolean;
 }
 
 export const CanvasSessionContext = createContext<CanvasSession>({

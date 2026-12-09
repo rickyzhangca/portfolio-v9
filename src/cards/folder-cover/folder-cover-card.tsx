@@ -22,6 +22,7 @@ export function FolderCoverCard({
         aria-hidden="true"
         className="absolute inset-0"
         data-folder-css-surface=""
+        data-snapshot-bg="#cc8638"
         style={{
           background: suppressCssSurface ? "transparent" : "#cc8638",
           filter:
@@ -37,6 +38,7 @@ export function FolderCoverCard({
               "absolute inset-0 h-full w-full object-cover",
               suppressCssSurface && "opacity-0"
             )}
+            data-snapshot-hidden={suppressCssSurface ? "" : undefined}
             height={1020}
             width={720}
             {...getResponsiveImageSources(content.image)}

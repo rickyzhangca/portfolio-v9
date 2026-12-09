@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import {
   isRouteErrorResponse,
   Links,
@@ -21,11 +22,15 @@ import {
   useRouteError,
 } from "react-router";
 import {
+  loadMossSweep,
+  loadMossWorld,
+} from "@/components/moss-world/load-moss-world";
+import { loadTimeMachine } from "@/components/time-machine/load-time-machine";
+import {
   CanvasSessionContext,
   getArticleSource,
   getOpenItem,
 } from "@/context/canvas-session";
-import { loadTimeMachine } from "@/components/time-machine/load-time-machine";
 import {
   articles,
   getArticle,
@@ -58,6 +63,12 @@ const CanvasApp = lazy(() =>
 type TimeMachineComponent = Awaited<
   ReturnType<typeof loadTimeMachine>
 >["TimeMachine"];
+type MossWorldComponent = Awaited<
+  ReturnType<typeof loadMossWorld>
+>["MossWorld"];
+type MossSweepHandle = ReturnType<
+  Awaited<ReturnType<typeof loadMossSweep>>["playMossSweep"]
+>;
 
 const CSS_LAYER_ORDER = "@layer theme, base, components, utilities;";
 
@@ -174,8 +185,18 @@ export default function Root() {
   const [TimeMachine, setTimeMachine] = useState<TimeMachineComponent | null>(
     null
   );
+  const [mossWorldState, setMossWorldState] = useState<{
+    initialIndex: number;
+    phase: "entering" | "open" | "exiting";
+  } | null>(null);
+  const [MossWorld, setMossWorld] = useState<MossWorldComponent | null>(null);
   const canvasWindowRef = useRef<HTMLDivElement>(null);
+  const mossOverlayRef = useRef<HTMLDivElement>(null);
   const timeMachineTriggerRef = useRef<HTMLElement | null>(null);
+  const mossTriggerRef = useRef<HTMLElement | null>(null);
+  const mossSweepRef = useRef<MossSweepHandle | null>(null);
+  const mossOpeningRef = useRef<boolean>(false);
+  const mossOwnedBitmapsRef = useRef<ImageBitmap[]>([]);
   const escapeFocusTriggerRef = useRef<HTMLElement | null>(null);
   const source = useMemo(
     () => getArticleSource(location.state),
@@ -288,6 +309,149 @@ export default function Root() {
     []
   );
 
+  const releaseMossBitmaps = useCallback(() => {
+    for (const bitmap of mossOwnedBitmapsRef.current) {
+      bitmap.close();
+    }
+    mossOwnedBitmapsRef.current = [];
+  }, []);
+
+  const openMossWorld = useCallback(
+    (
+      projectIndex: number,
+      origin: { x: number; y: number },
+      keycapRect: DOMRect | null,
+      trigger: HTMLElement
+    ) => {
+      if (mossOpeningRef.current) {
+        return;
+      }
+      mossOpeningRef.current = true;
+      Promise.all([loadMossWorld(), loadMossSweep()])
+        .then(([worldModule, sweepModule]) => {
+          mossOpeningRef.current = false;
+          mossTriggerRef.current = trigger;
+          const beforeScreen = sweepModule.captureDeskSnapshot({
+            dissolveKeycapRect: keycapRect,
+          });
+          mossSweepRef.current?.cancel();
+          releaseMossBitmaps();
+          flushSync(() => {
+            setMossWorld(() => worldModule.MossWorld);
+            setMossWorldState({
+              initialIndex: projectIndex,
+              phase: "entering",
+            });
+          });
+          const overlay = mossOverlayRef.current;
+          if (overlay) {
+            overlay.style.clipPath = "circle(0px at 0px 0px)";
+          }
+          mossSweepRef.current = sweepModule.playMossSweep({
+            beforeScreen,
+            direction: "enter",
+            maskElement: overlay,
+            maskMode: "inside",
+            onDone: () => {
+              mossSweepRef.current = null;
+              releaseMossBitmaps();
+            },
+            onRevealLive: () => {
+              setMossWorldState((prev) =>
+                prev && prev.phase === "entering"
+                  ? { ...prev, phase: "open" }
+                  : prev
+              );
+            },
+            origin,
+            sourceSize: keycapRect
+              ? { height: keycapRect.height, width: keycapRect.width }
+              : undefined,
+          });
+        })
+        .catch(() => {
+          mossOpeningRef.current = false;
+        });
+    },
+    [releaseMossBitmaps]
+  );
+
+  const handleMossFirstFrame = useCallback((bitmap: ImageBitmap) => {
+    const sweep = mossSweepRef.current;
+    if (!sweep) {
+      bitmap.close();
+      return;
+    }
+    mossOwnedBitmapsRef.current.push(bitmap);
+    sweep.updateAfterScreen(bitmap);
+  }, []);
+
+  const handleMossRequestClose = useCallback(
+    (beforeScreen: TexImageSource | null, origin: { x: number; y: number }) => {
+      mossSweepRef.current?.cancel();
+      mossSweepRef.current = null;
+      releaseMossBitmaps();
+      if (
+        typeof ImageBitmap !== "undefined" &&
+        beforeScreen instanceof ImageBitmap
+      ) {
+        mossOwnedBitmapsRef.current.push(beforeScreen);
+      }
+      loadMossSweep()
+        .then((sweepModule) => {
+          if (!beforeScreen) {
+            setMossWorldState(null);
+            releaseMossBitmaps();
+            return;
+          }
+          // Unhide the real WebGPU desk underneath MossWorld while keeping
+          // MossWorld fully visible (`clipPath = ""`) until the exit hole opens.
+          flushSync(() => {
+            setMossWorldState((prev) =>
+              prev ? { ...prev, phase: "exiting" } : null
+            );
+          });
+          const overlay = mossOverlayRef.current;
+          if (overlay) {
+            overlay.style.clipPath = "";
+          }
+          const afterScreen = sweepModule.captureDeskSnapshot();
+          mossSweepRef.current = sweepModule.playMossSweep({
+            afterScreen,
+            beforeScreen,
+            direction: "exit",
+            maskElement: overlay,
+            maskMode: "outside",
+            onDone: () => {
+              mossSweepRef.current = null;
+              setMossWorldState(null);
+              releaseMossBitmaps();
+            },
+            onRevealLive: () => {
+              setMossWorldState(null);
+            },
+            origin,
+            sourceSize: { height: 44, width: 44 },
+          });
+        })
+        .catch(() => {
+          setMossWorldState(null);
+          releaseMossBitmaps();
+        });
+    },
+    [releaseMossBitmaps]
+  );
+
+  // Clean up any active sweep or owned bitmaps on unmount.
+  useEffect(
+    () => () => {
+      mossSweepRef.current?.cancel();
+      mossSweepRef.current = null;
+      releaseMossBitmaps();
+    },
+    [releaseMossBitmaps]
+  );
+
   // Back on the canvas, focus returns to the button that opened it, which
   // could not take focus while the canvas was inert.
   useEffect(() => {
@@ -301,21 +465,39 @@ export default function Root() {
     }
   }, [isTimeMachineOpen]);
 
+  useEffect(() => {
+    if (mossWorldState !== null) {
+      return;
+    }
+    const trigger = mossTriggerRef.current;
+    mossTriggerRef.current = null;
+    if (trigger?.isConnected) {
+      trigger.focus({ preventScroll: true });
+    }
+  }, [mossWorldState]);
+
   const showCanvas = location.pathname === "/" || articleOpen;
   const showTimeMachine =
     isTimeMachineOpen && TimeMachine !== null && location.pathname === "/";
+  const showMossWorld =
+    mossWorldState !== null && MossWorld !== null && location.pathname === "/";
+  const mossCoversDesk = showMossWorld && mossWorldState?.phase === "open";
+  const mossHidesControls =
+    showMossWorld && mossWorldState?.phase !== "exiting";
   const session = useMemo(
     () => ({
       articleLocales,
       articleOpen,
       articleSource: source,
-      // The time machine shows the canvas as a window it cannot be used in.
-      canvasVisible: showCanvas && !showTimeMachine,
+      // The time machine and Moss World cover the canvas so it cannot be used.
+      canvasVisible: showCanvas && !showTimeMachine && !showMossWorld,
       hasCanvas,
+      mossWorldOpen: mossHidesControls,
       onCanvasEntrance: handleCanvasEntrance,
       onItemOpened: handleItemOpened,
       openArticle,
       openItemId,
+      openMossWorld,
       openTimeMachine,
       restoreArticleFocus,
       suppressArticleFocusRing,
@@ -330,8 +512,11 @@ export default function Root() {
       articleOpen,
       source,
       openArticle,
+      openMossWorld,
       openTimeMachine,
       showCanvas,
+      showMossWorld,
+      mossHidesControls,
       showTimeMachine,
       isTimeMachineLanding,
       restoreArticleFocus,
@@ -350,9 +535,11 @@ export default function Root() {
       ) : null}
       {hasCanvas ? (
         <div
-          aria-hidden={!showCanvas || articleOpen || showTimeMachine}
-          className={showCanvas ? "fixed inset-0" : "hidden"}
-          inert={!showCanvas || articleOpen || showTimeMachine}
+          aria-hidden={
+            !showCanvas || articleOpen || showTimeMachine || mossCoversDesk
+          }
+          className={showCanvas && !mossCoversDesk ? "fixed inset-0" : "hidden"}
+          inert={!showCanvas || articleOpen || showTimeMachine || showMossWorld}
           ref={canvasWindowRef}
         >
           <Suspense fallback={null}>
@@ -366,6 +553,20 @@ export default function Root() {
           onClosed={handleTimeMachineClosed}
           onLanding={handleTimeMachineLanding}
         />
+      ) : null}
+      {showMossWorld && MossWorld !== null && mossWorldState !== null ? (
+        <div
+          className="fixed inset-0 z-50"
+          inert={mossWorldState.phase === "exiting"}
+          ref={mossOverlayRef}
+        >
+          <MossWorld
+            deskHidden={mossCoversDesk}
+            initialIndex={mossWorldState.initialIndex}
+            onFirstFrame={handleMossFirstFrame}
+            onRequestClose={handleMossRequestClose}
+          />
+        </div>
       ) : null}
       <Outlet />
     </CanvasSessionContext.Provider>

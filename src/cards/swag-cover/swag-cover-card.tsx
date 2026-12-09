@@ -17,8 +17,8 @@ import {
   getBagPileSlots,
 } from "@/lib/swag-bag";
 import { tw } from "@/lib/utils";
-import type { SwagBagController } from "./swag-bag-controller";
 import { SwagBagContext } from "./swag-bag-context";
+import type { SwagBagController } from "./swag-bag-controller";
 
 interface SwagCoverCardProps {
   content: SwagCoverCardContent;
@@ -233,7 +233,12 @@ const SwagCoverCardComponent = ({ content }: SwagCoverCardProps) => {
         />
       )}
       <span className="sr-only">{content.content}</span>
-      {isLit ? null : <FallbackBag srcs={srcs} title={content.content} />}
+      <div
+        className={tw("absolute inset-0", isLit && "opacity-0")}
+        data-snapshot-hidden={isLit ? "" : undefined}
+      >
+        <FallbackBag srcs={srcs} title={content.content} />
+      </div>
       <canvas
         aria-hidden
         className={tw(

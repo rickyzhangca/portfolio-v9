@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { useAtomValue } from "jotai";
 import {
   lazy,
+  type PointerEvent as ReactPointerEvent,
   Suspense,
   useCallback,
   useEffect,
@@ -13,8 +14,10 @@ import {
 import { RenderCard } from "@/cards/render-card";
 import { LAMP_LIFT } from "@/components/lighting/lamp-shadows";
 import { LampSprite } from "@/components/lighting/lamp-sprite";
+import { warmMossWorld } from "@/components/moss-world/load-moss-world";
 import { deskLampAtom } from "@/context/atoms";
 import { useCanvasEnvironment } from "@/context/canvas-layout";
+import { useCanvasSession } from "@/context/canvas-session";
 import { useDraggable } from "@/hooks/use-draggable";
 import { useTogglePress } from "@/hooks/use-toggle-press";
 import {
@@ -54,18 +57,18 @@ const ProjectDescription = ({
 };
 
 interface FunProjectGroupProps {
-  item: CanvasFunStackItem;
-  scale: number;
-  isExpanded: boolean;
   dragDisabled: boolean;
-  repulsionOffset: Position;
+  isExpanded: boolean;
+  item: CanvasFunStackItem;
   onBringToFront: () => void;
-  onToggleExpanded: () => void;
-  onPositionUpdate: (position: Position) => void;
-  onDragStart?: () => void;
-  onDragEnd?: () => void;
   onCardHeightMeasured?: (cardId: string, height: number) => void;
   onContentLayoutMeasured?: (height: number) => void;
+  onDragEnd?: () => void;
+  onDragStart?: () => void;
+  onPositionUpdate: (position: Position) => void;
+  onToggleExpanded: () => void;
+  repulsionOffset: Position;
+  scale: number;
   setRootRef?: (el: HTMLDivElement | null) => void;
 }
 
@@ -85,8 +88,10 @@ export const FunProjectGroup = ({
   setRootRef,
 }: FunProjectGroupProps) => {
   const { layout } = useCanvasEnvironment();
+  const { openMossWorld } = useCanvasSession();
   const isLampOn = useAtomValue(deskLampAtom);
   const contentWidth = layout.funContentWidth;
+  const cardButtonRef = useRef<HTMLDivElement>(null);
   const [measuredHeight, setMeasuredHeight] = useState<number | undefined>(
     item.card.size.height
   );
@@ -122,7 +127,56 @@ export const FunProjectGroup = ({
     [item.card, measuredHeight]
   );
 
-  const togglePress = useTogglePress(onToggleExpanded);
+  const openFirstStation = useCallback(() => {
+    const trigger = cardButtonRef.current;
+    if (!(openMossWorld && trigger)) {
+      return;
+    }
+    const rect = trigger.getBoundingClientRect();
+    openMossWorld(
+      0,
+      {
+        x: rect.left + rect.width / 2,
+        y: rect.top + rect.height / 2,
+      },
+      null,
+      trigger
+    );
+  }, [openMossWorld]);
+
+  const handleSelectProject = useCallback(
+    (
+      index: number,
+      origin: { x: number; y: number },
+      keycapRect: DOMRect,
+      trigger: HTMLElement
+    ) => {
+      openMossWorld?.(
+        index,
+        origin,
+        keycapRect,
+        cardButtonRef.current ?? trigger
+      );
+    },
+    [openMossWorld]
+  );
+
+  const togglePress = useTogglePress(
+    openMossWorld ? openFirstStation : onToggleExpanded
+  );
+  const handleCardPointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (
+        openMossWorld &&
+        event.target instanceof Element &&
+        event.target.closest("[data-keycap-index]")
+      ) {
+        return;
+      }
+      togglePress.onPointerDown(event);
+    },
+    [openMossWorld, togglePress]
+  );
   const { isDragging, isDragged, handleMouseDown, currentPosition } =
     useDraggable({
       position: item.position,
@@ -392,11 +446,17 @@ export const FunProjectGroup = ({
       >
         {/* Main card with icons */}
         <motion.div
-          aria-expanded={isExpanded}
+          aria-expanded={openMossWorld ? undefined : isExpanded}
           aria-label="Toggle fun projects"
           className="absolute top-0 left-0"
-          {...togglePress}
-          onPointerEnter={prewarmMarkdownRenderer}
+          onKeyDown={togglePress.onKeyDown}
+          onPointerCancel={togglePress.onPointerCancel}
+          onPointerDown={handleCardPointerDown}
+          onPointerEnter={
+            openMossWorld ? warmMossWorld : prewarmMarkdownRenderer
+          }
+          onPointerUp={togglePress.onPointerUp}
+          ref={cardButtonRef}
           role="button"
           style={{
             pointerEvents: "auto",
@@ -409,6 +469,8 @@ export const FunProjectGroup = ({
             isExpanded={isExpanded}
             isFocused={isExpanded}
             onMeasure={handleCardMeasure}
+            onSelectProject={openMossWorld ? handleSelectProject : undefined}
+            onWarmProjects={openMossWorld ? warmMossWorld : undefined}
           />
         </motion.div>
 
