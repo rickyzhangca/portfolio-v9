@@ -334,9 +334,6 @@ export default function Root() {
         .then(([worldModule, sweepModule]) => {
           mossOpeningRef.current = false;
           mossTriggerRef.current = trigger;
-          const beforeScreen = sweepModule.captureDeskSnapshot({
-            dissolveKeycapRect: keycapRect,
-          });
           mossSweepRef.current?.cancel();
           mossPendingLaunchRef.current = null;
           releaseMossBitmaps();
@@ -364,7 +361,7 @@ export default function Root() {
             }
             mossSweepRef.current = sweepModule.playMossSweep({
               afterScreen: firstBitmap,
-              beforeScreen,
+              beforeScreen: null,
               direction: "enter",
               maskElement: overlay,
               maskMode: "inside",
@@ -439,9 +436,8 @@ export default function Root() {
           if (overlay) {
             overlay.style.clipPath = "";
           }
-          const afterScreen = sweepModule.captureDeskSnapshot();
           mossSweepRef.current = sweepModule.playMossSweep({
-            afterScreen,
+            afterScreen: null,
             beforeScreen,
             direction: "exit",
             maskElement: overlay,

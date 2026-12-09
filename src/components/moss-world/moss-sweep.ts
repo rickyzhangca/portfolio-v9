@@ -5,7 +5,6 @@ import {
   type Front,
   makeParticles,
   newFront,
-  PALETTES,
   type Palette,
   particleAt,
   type Rect,
@@ -37,10 +36,10 @@ export interface CaptureDeskSnapshotOptions {
 export type MossWaveMaskMode = "inside" | "outside";
 
 export interface MossSweepOptions {
-  /** Optional initial snapshot of the destination screen. */
+  /** Optional initial snapshot of the destination screen (omitted when live WebGPU shows behind). */
   afterScreen?: TexImageSource | null;
-  /** Snapshot captured before mounting or unmounting the transition target. */
-  beforeScreen: TexImageSource;
+  /** Optional snapshot ahead of the wave (omitted when live WebGPU desk shows ahead). */
+  beforeScreen?: TexImageSource | null;
   /** "enter" plays the emerald-moss wave; "exit" echoes the desk's day/night palette. */
   direction: MossSweepDirection;
   /** Optional live overlay element whose `clip-path` tracks the exact wavering `o.d = 0` front. */
@@ -474,13 +473,11 @@ export const playMossSweep = (options: MossSweepOptions): MossSweepHandle => {
   style.easeY2 = 1.0;
   style.amplitude = 28;
   style.aberration = 0.62;
-  style.strength = dark
-    ? direction === "enter"
-      ? 0.78
-      : 0.74
-    : direction === "enter"
-      ? 0.46
-      : 0.44;
+  if (dark) {
+    style.strength = direction === "enter" ? 0.78 : 0.74;
+  } else {
+    style.strength = direction === "enter" ? 0.46 : 0.44;
+  }
   style.rimStrength = dark ? 0.72 : 0.56;
   style.hairlineWhite = dark ? 0.85 : 0.35;
   style.lead = dark ? 76 : 42;
@@ -534,20 +531,28 @@ export const playMossSweep = (options: MossSweepOptions): MossSweepHandle => {
 
     renderer.setSize(widthPt, heightPt);
     if (!handedBack) {
-      renderer.setScreen(
-        beforeScreen,
-        widthPt,
-        heightPt,
-        style.blur,
-        "content"
-      );
-      renderer.setScreen(
-        currentAfter ?? beforeScreen,
-        widthPt,
-        heightPt,
-        style.blur,
-        "revealed"
-      );
+      if (beforeScreen) {
+        renderer.setScreen(
+          beforeScreen,
+          widthPt,
+          heightPt,
+          style.blur,
+          "content"
+        );
+      } else {
+        renderer.clearScreen("content");
+      }
+      if (currentAfter) {
+        renderer.setScreen(
+          currentAfter,
+          widthPt,
+          heightPt,
+          style.blur,
+          "revealed"
+        );
+      } else {
+        renderer.clearScreen("revealed");
+      }
     }
 
     const source: Rect = {
