@@ -1,13 +1,17 @@
 import { compileShader, getGpu } from "@/components/lighting/gpu";
 import {
-  getMossCamera,
-  getVisibleMossTiles,
-  hitTestMossScreen,
+  getMossCameraScale,
+  hitTestMossIpadScreen,
   MOSS_FLOOR,
   type MossCamera,
+  type MossIpadScreenHit,
   viewportToWorld,
 } from "@/lib/moss-floor";
 import {
+  BLUR_H_WGSL,
+  BLUR_V_WGSL,
+  COMPOSITE_WGSL,
+  DOWNSAMPLE_WGSL,
   FLOOR_WGSL,
   FRAME,
   FRAME_FLOATS,
@@ -21,28 +25,40 @@ export interface MossSlideSource {
   video?: HTMLVideoElement | null;
 }
 
+export interface MossGlassLens {
+  /** Optional curved bevel width in CSS px (defaults to 26 for card, 14 for button). */
+  bevelWidth?: number;
+  /** Corner radius in CSS px. */
+  cornerRadius: number;
+  /** Height in CSS px. */
+  height: number;
+  /** Optional optical refraction pull in CSS px (defaults to 30 for card, 18 for button). */
+  refractStrength?: number;
+  /** Width in CSS px. */
+  width: number;
+  /** Left edge in viewport CSS px. */
+  x: number;
+  /** Top edge in viewport CSS px. */
+  y: number;
+}
+
 export interface MossRenderFrameState {
-  /** Normalized pointer [-1, 1]; nudges the canopy's sway. */
+  camera: MossCamera;
+  /** Up to 2 live screen-space glass lenses (0: HUD card, 1: Back button). */
+  glassLenses?: readonly [MossGlassLens | null, MossGlassLens | null];
+  /** Normalized pointer [-1, 1]; nudges canopy sway & AR glass parallax. */
   pointerX: number;
   pointerY: number;
-  /** Slide crossfade [0..1] on a station flipping between slides (1 = current). */
+  /** Directional slide glide sign (-1, 0, or +1) during project/slide transitions. */
+  slideDir?: number;
+  /** Slide/project crossfade [0..1] (1 = current). */
   slideMix?: number;
-  /** Continuous station position, e.g. 1.35 = gliding from station 1 to 2. */
-  stationProgress: number;
-  /** Elapsed seconds, for the canopy and the spores. */
+  /** Elapsed seconds, for the swaying canopy and spores. */
   timeSeconds: number;
 }
 
-export interface MossScreenHit {
-  stationIndex: number;
-  u: number;
-  v: number;
-}
-
 export interface MossRendererOptions {
-  /** Station whose tiles load first. */
-  initialStation?: number;
-  /** Called when a floor tile, preview or mask lands, so a settled view redraws. */
+  /** Called when preview, 6K floor maps, or iPad mask land so a settled view redraws. */
   onAssetReady?: () => void;
   /** Static light (no swaying canopy or drifting spores). */
   reducedMotion?: boolean;
@@ -60,19 +76,20 @@ export interface MossRenderer {
     xNorm: number,
     yNorm: number,
     state: MossRenderFrameState
-  ) => MossScreenHit | null;
+  ) => MossIpadScreenHit | null;
   render: (state: MossRenderFrameState) => void;
   resize: (widthCss: number, heightCss: number, dpr: number) => void;
-  setStationMedia: (
-    stationIndex: number,
+  setActiveMedia: (
     current: MossSlideSource,
     previous?: MossSlideSource | null
   ) => void;
 }
 
-// GPUTextureUsage / GPUBufferUsage / GPUShaderStage values (the DOM lib omits the namespaces).
+// GPUTextureUsage / GPUBufferUsage / GPUShaderStage values (the DOM lib omits namespaces).
 /** COPY_DST | TEXTURE_BINDING | RENDER_ATTACHMENT */
 const TEX_MIP_RENDER = 0x16;
+/** TEXTURE_BINDING | RENDER_ATTACHMENT */
+const TEX_RENDER_TARGET = 0x14;
 /** COPY_DST | TEXTURE_BINDING */
 const TEX_SAMPLE_COPY = 0x06;
 /** UNIFORM | COPY_DST */
@@ -80,19 +97,9 @@ const BUF_UNIFORM_COPY = 0x48;
 const STAGE_FRAGMENT = 0x2;
 const STAGE_VF = 0x3;
 
-const SLOT_COUNT = 3;
-/** World px of look-ahead when choosing which tiles to keep resident. */
-const TILE_MARGIN_PX = 260;
-const STATION_FLOATS = 24;
-/** Exposure into AgX; the shade is a dim forest floor, sunflecks carry the light. */
-const EXPOSURE = 2.35;
-const SUN_GAIN = 2.6;
-/** The canopy filters the sky green-gold. */
-const AMBIENT_TINT = [0.9, 0.95, 0.88] as const;
-const SCREEN_BRIGHTNESS = 0.94;
-/** Share of the baked glass reflection left over the slide. */
-const SCREEN_REFLECT_KEEP = 0.07;
-const SCREEN_GLOW = 0.16;
+const EXPOSURE = 1.95;
+const SCREEN_BRIGHTNESS = 0.96;
+const SCREEN_GLOW = 0.18;
 const MAX_RENDER_DPR = 2;
 
 const ASSET_URLS = import.meta.glob<string>("../../assets/moss-world/*.webp", {
@@ -110,7 +117,7 @@ const assetUrl = (file: string): string | null => {
   return null;
 };
 
-const clamp = (value: number, min: number, max: number) =>
+const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value));
 
 const getMipCount = (width: number, height: number): number =>
@@ -134,7 +141,6 @@ const sourceSize = (
 const decodeRaw = async (url: string, signal: AbortSignal) => {
   const response = await fetch(url, { signal });
   const blob = await response.blob();
-  // Keep the bytes as stored: alpha carries the sun ratio, not coverage.
   return createImageBitmap(blob, {
     colorSpaceConversion: "none",
     premultiplyAlpha: "none",
@@ -142,21 +148,11 @@ const decodeRaw = async (url: string, signal: AbortSignal) => {
 };
 
 interface SlideSlot {
+  height: number;
   key: unknown;
   lastVideoTime: number;
   texture: GPUTexture | null;
-  height: number;
   width: number;
-}
-
-interface StationMedia {
-  bindGroup: GPUBindGroup | null;
-  current: SlideSlot;
-  currentSource: MossSlideSource | null;
-  dirty: boolean;
-  previous: SlideSlot;
-  previousSource: MossSlideSource | null;
-  uniform: GPUBuffer;
 }
 
 const emptySlot = (): SlideSlot => ({
@@ -166,6 +162,24 @@ const emptySlot = (): SlideSlot => ({
   texture: null,
   width: 0,
 });
+
+interface RenderTargets {
+  blurHBindGroup: GPUBindGroup;
+  blurVBindGroup: GPUBindGroup;
+  compositeBindGroup: GPUBindGroup;
+  down1BindGroup: GPUBindGroup;
+  down2BindGroup: GPUBindGroup;
+  halfTex: GPUTexture;
+  halfView: GPUTextureView;
+  height: number;
+  quarterTexA: GPUTexture;
+  quarterTexB: GPUTexture;
+  quarterViewA: GPUTextureView;
+  quarterViewB: GPUTextureView;
+  sceneTex: GPUTexture;
+  sceneView: GPUTextureView;
+  width: number;
+}
 
 export const createMossRenderer = async (
   canvas: HTMLCanvasElement,
@@ -196,13 +210,34 @@ export const createMossRenderer = async (
     }
     context.configure({ alphaMode: "opaque", device, format });
 
-    const [floorModule, screenModule, mipModule] = await Promise.all([
+    const [
+      floorModule,
+      screenModule,
+      mipModule,
+      downModule,
+      blurHModule,
+      blurVModule,
+      compositeModule,
+    ] = await Promise.all([
       compileShader(device, FLOOR_WGSL),
       compileShader(device, SCREEN_WGSL),
       compileShader(device, MIPMAP_WGSL),
+      compileShader(device, DOWNSAMPLE_WGSL),
+      compileShader(device, BLUR_H_WGSL),
+      compileShader(device, BLUR_V_WGSL),
+      compileShader(device, COMPOSITE_WGSL),
     ]);
 
-    const sampler = device.createSampler({
+    const anisoSampler = device.createSampler({
+      addressModeU: "clamp-to-edge",
+      addressModeV: "clamp-to-edge",
+      magFilter: "linear",
+      maxAnisotropy: 16,
+      minFilter: "linear",
+      mipmapFilter: "linear",
+    });
+
+    const linSampler = device.createSampler({
       addressModeU: "clamp-to-edge",
       addressModeV: "clamp-to-edge",
       magFilter: "linear",
@@ -210,79 +245,48 @@ export const createMossRenderer = async (
       mipmapFilter: "linear",
     });
 
-    // --- Textures ------------------------------------------------------
-    const { texHeight, texWidth } = floor.tile;
-    const floorMips = getMipCount(texWidth, texHeight);
-    const floorTex = own(
-      device.createTexture({
-        format: "rgba8unorm",
-        mipLevelCount: floorMips,
-        size: [texWidth, texHeight, SLOT_COUNT],
-        usage: TEX_MIP_RENDER,
-      })
-    );
-    const slotTile = [-1, -1, -1];
-    const previewTex = own(
-      device.createTexture({
-        format: "rgba8unorm",
-        size: [1, 1],
-        usage: TEX_SAMPLE_COPY,
-      })
-    );
-    let previewView: GPUTexture = previewTex;
-    let previewReady = 0;
+    // --- Placeholder 1x1 textures until assets stream in -----------------
+    const makeSolidTex = (rgba: [number, number, number, number]) => {
+      const tex = own(
+        device.createTexture({
+          format: "rgba8unorm",
+          size: [1, 1],
+          usage: TEX_SAMPLE_COPY,
+        })
+      );
+      device.queue.writeTexture(
+        { texture: tex },
+        new Uint8Array(rgba),
+        { bytesPerRow: 4 },
+        [1, 1]
+      );
+      return tex;
+    };
 
-    const maskSize = floor.stations.reduce(
-      (size, station) => {
-        if (!station.mask) {
-          return size;
-        }
-        const [x0, y0, x1, y1] = station.mask.rect;
-        return {
-          height: Math.max(
-            size.height,
-            Math.ceil((y1 - y0) * floor.texelsPerPx)
-          ),
-          width: Math.max(size.width, Math.ceil((x1 - x0) * floor.texelsPerPx)),
-        };
-      },
-      { height: 1, width: 1 }
-    );
-    const maskTex = own(
+    const blankDark = makeSolidTex([4, 5, 7, 255]);
+    const blankMask = own(
       device.createTexture({
         format: "r8unorm",
-        size: [maskSize.width, maskSize.height, floor.stations.length],
-        usage: TEX_MIP_RENDER,
-      })
-    );
-
-    const blank = own(
-      device.createTexture({
-        format: "rgba8unorm",
         size: [1, 1],
         usage: TEX_SAMPLE_COPY,
       })
     );
     device.queue.writeTexture(
-      { texture: blank },
-      new Uint8Array([6, 8, 7, 255]),
-      { bytesPerRow: 4 },
+      { texture: blankMask },
+      new Uint8Array([255]),
+      { bytesPerRow: 1 },
       [1, 1]
     );
-    // Until its mask lands, treat the whole screen as visible glass.
-    {
-      const fill = new Uint8Array(maskSize.width * maskSize.height).fill(255);
-      for (let layer = 0; layer < floor.stations.length; layer += 1) {
-        device.queue.writeTexture(
-          { origin: [0, 0, layer], texture: maskTex },
-          fill,
-          { bytesPerRow: maskSize.width, rowsPerImage: maskSize.height },
-          [maskSize.width, maskSize.height, 1]
-        );
-      }
-    }
 
-    // --- Pipelines -----------------------------------------------------
+    let shadeTex: GPUTexture = blankDark;
+    let sunTex: GPUTexture = blankDark;
+    let previewTex: GPUTexture = blankDark;
+    let maskTex: GPUTexture = blankMask;
+    let previewReady = 0;
+    let texturesReady = 0;
+    let maskReady = 0;
+
+    // --- Uniform buffer & layouts ----------------------------------------
     const frameBuffer = own(
       device.createBuffer({ size: FRAME_FLOATS * 4, usage: BUF_UNIFORM_COPY })
     );
@@ -291,46 +295,56 @@ export const createMossRenderer = async (
     const floorLayout = device.createBindGroupLayout({
       entries: [
         { binding: 0, buffer: {}, visibility: STAGE_VF },
-        {
-          binding: 1,
-          texture: { viewDimension: "2d-array" },
-          visibility: STAGE_FRAGMENT,
-        },
+        { binding: 1, texture: {}, visibility: STAGE_FRAGMENT },
         { binding: 2, texture: {}, visibility: STAGE_FRAGMENT },
-        { binding: 3, sampler: {}, visibility: STAGE_FRAGMENT },
+        { binding: 3, texture: {}, visibility: STAGE_FRAGMENT },
+        { binding: 4, sampler: {}, visibility: STAGE_FRAGMENT },
+        { binding: 5, sampler: {}, visibility: STAGE_FRAGMENT },
       ],
     });
-    const screenGlobalLayout = device.createBindGroupLayout({
-      entries: [
-        { binding: 0, buffer: {}, visibility: STAGE_VF },
-        {
-          binding: 1,
-          texture: { viewDimension: "2d-array" },
-          visibility: STAGE_FRAGMENT,
-        },
-        { binding: 2, sampler: {}, visibility: STAGE_FRAGMENT },
-      ],
-    });
-    const stationLayout = device.createBindGroupLayout({
+
+    const screenLayout = device.createBindGroupLayout({
       entries: [
         { binding: 0, buffer: {}, visibility: STAGE_VF },
         { binding: 1, texture: {}, visibility: STAGE_FRAGMENT },
         { binding: 2, texture: {}, visibility: STAGE_FRAGMENT },
+        { binding: 3, texture: {}, visibility: STAGE_FRAGMENT },
+        { binding: 4, sampler: {}, visibility: STAGE_FRAGMENT },
+        { binding: 5, sampler: {}, visibility: STAGE_FRAGMENT },
       ],
     });
-    const mipLayout = device.createBindGroupLayout({
+
+    const singleTexLayout = device.createBindGroupLayout({
       entries: [
         { binding: 0, texture: {}, visibility: STAGE_FRAGMENT },
         { binding: 1, sampler: {}, visibility: STAGE_FRAGMENT },
       ],
     });
 
-    const [floorPipeline, screenPipeline, mipPipeline] = await Promise.all([
+    const compositeLayout = device.createBindGroupLayout({
+      entries: [
+        { binding: 0, buffer: {}, visibility: STAGE_VF },
+        { binding: 1, texture: {}, visibility: STAGE_FRAGMENT },
+        { binding: 2, texture: {}, visibility: STAGE_FRAGMENT },
+        { binding: 3, sampler: {}, visibility: STAGE_FRAGMENT },
+      ],
+    });
+
+    // --- Render pipelines ------------------------------------------------
+    const [
+      floorPipeline,
+      screenPipeline,
+      mipPipeline,
+      downsamplePipeline,
+      blurHPipeline,
+      blurVPipeline,
+      compositePipeline,
+    ] = await Promise.all([
       device.createRenderPipelineAsync({
         fragment: {
           entryPoint: "fs_main",
           module: floorModule,
-          targets: [{ format }],
+          targets: [{ format: "rgba8unorm" }],
         },
         layout: device.createPipelineLayout({
           bindGroupLayouts: [floorLayout],
@@ -348,12 +362,12 @@ export const createMossRenderer = async (
                 alpha: { dstFactor: "one-minus-src-alpha", srcFactor: "one" },
                 color: { dstFactor: "one-minus-src-alpha", srcFactor: "one" },
               },
-              format,
+              format: "rgba8unorm",
             },
           ],
         },
         layout: device.createPipelineLayout({
-          bindGroupLayouts: [screenGlobalLayout, stationLayout],
+          bindGroupLayouts: [screenLayout],
         }),
         primitive: { topology: "triangle-list" },
         vertex: { entryPoint: "vs_main", module: screenModule },
@@ -364,11 +378,62 @@ export const createMossRenderer = async (
           module: mipModule,
           targets: [{ format: "rgba8unorm" }],
         },
-        layout: device.createPipelineLayout({ bindGroupLayouts: [mipLayout] }),
+        layout: device.createPipelineLayout({
+          bindGroupLayouts: [singleTexLayout],
+        }),
         primitive: { topology: "triangle-list" },
         vertex: { entryPoint: "vs_main", module: mipModule },
       }),
+      device.createRenderPipelineAsync({
+        fragment: {
+          entryPoint: "fs_main",
+          module: downModule,
+          targets: [{ format: "rgba8unorm" }],
+        },
+        layout: device.createPipelineLayout({
+          bindGroupLayouts: [singleTexLayout],
+        }),
+        primitive: { topology: "triangle-list" },
+        vertex: { entryPoint: "vs_main", module: downModule },
+      }),
+      device.createRenderPipelineAsync({
+        fragment: {
+          entryPoint: "fs_main",
+          module: blurHModule,
+          targets: [{ format: "rgba8unorm" }],
+        },
+        layout: device.createPipelineLayout({
+          bindGroupLayouts: [singleTexLayout],
+        }),
+        primitive: { topology: "triangle-list" },
+        vertex: { entryPoint: "vs_main", module: blurHModule },
+      }),
+      device.createRenderPipelineAsync({
+        fragment: {
+          entryPoint: "fs_main",
+          module: blurVModule,
+          targets: [{ format: "rgba8unorm" }],
+        },
+        layout: device.createPipelineLayout({
+          bindGroupLayouts: [singleTexLayout],
+        }),
+        primitive: { topology: "triangle-list" },
+        vertex: { entryPoint: "vs_main", module: blurVModule },
+      }),
+      device.createRenderPipelineAsync({
+        fragment: {
+          entryPoint: "fs_main",
+          module: compositeModule,
+          targets: [{ format }],
+        },
+        layout: device.createPipelineLayout({
+          bindGroupLayouts: [compositeLayout],
+        }),
+        primitive: { topology: "triangle-list" },
+        vertex: { entryPoint: "vs_main", module: compositeModule },
+      }),
     ]);
+
     if (signal.aborted) {
       for (const resource of owned) {
         resource.destroy();
@@ -376,7 +441,7 @@ export const createMossRenderer = async (
       return null;
     }
 
-    const generateMips = (texture: GPUTexture, levels: number, layer = 0) => {
+    const generateMips = (texture: GPUTexture, levels: number) => {
       if (levels <= 1) {
         return;
       }
@@ -384,8 +449,6 @@ export const createMossRenderer = async (
       for (let level = 1; level < levels; level += 1) {
         const view = (mip: number) =>
           texture.createView({
-            arrayLayerCount: 1,
-            baseArrayLayer: layer,
             baseMipLevel: mip,
             dimension: "2d",
             mipLevelCount: 1,
@@ -401,9 +464,9 @@ export const createMossRenderer = async (
           device.createBindGroup({
             entries: [
               { binding: 0, resource: view(level - 1) },
-              { binding: 1, resource: sampler },
+              { binding: 1, resource: linSampler },
             ],
-            layout: mipLayout,
+            layout: singleTexLayout,
           })
         );
         pass.draw(3);
@@ -412,102 +475,187 @@ export const createMossRenderer = async (
       device.queue.submit([encoder.finish()]);
     };
 
+    const uploadMipmappedBitmap = (bitmap: ImageBitmap): GPUTexture => {
+      const levels = getMipCount(bitmap.width, bitmap.height);
+      const texture = own(
+        device.createTexture({
+          format: "rgba8unorm",
+          mipLevelCount: levels,
+          size: [bitmap.width, bitmap.height],
+          usage: TEX_MIP_RENDER,
+        })
+      );
+      device.queue.copyExternalImageToTexture(
+        { source: bitmap },
+        { premultipliedAlpha: false, texture },
+        [bitmap.width, bitmap.height]
+      );
+      generateMips(texture, levels);
+      return texture;
+    };
+
+    // --- Dynamic bind groups ---------------------------------------------
     let floorBindGroup: GPUBindGroup;
     const rebuildFloorBindGroup = () => {
       floorBindGroup = device.createBindGroup({
         entries: [
           { binding: 0, resource: { buffer: frameBuffer } },
-          {
-            binding: 1,
-            resource: floorTex.createView({ dimension: "2d-array" }),
-          },
-          { binding: 2, resource: previewView.createView() },
-          { binding: 3, resource: sampler },
+          { binding: 1, resource: shadeTex.createView() },
+          { binding: 2, resource: sunTex.createView() },
+          { binding: 3, resource: previewTex.createView() },
+          { binding: 4, resource: anisoSampler },
+          { binding: 5, resource: linSampler },
         ],
         layout: floorLayout,
       });
     };
     rebuildFloorBindGroup();
-    const screenGlobalBindGroup = device.createBindGroup({
-      entries: [
-        { binding: 0, resource: { buffer: frameBuffer } },
-        { binding: 1, resource: maskTex.createView({ dimension: "2d-array" }) },
-        { binding: 2, resource: sampler },
-      ],
-      layout: screenGlobalLayout,
-    });
 
-    // --- Asset streaming ----------------------------------------------
+    const curSlot = emptySlot();
+    const prevSlot = emptySlot();
+    let curSource: MossSlideSource | null = null;
+    let prevSource: MossSlideSource | null = null;
+    let screenDirty = true;
+    let screenBindGroup: GPUBindGroup;
+
+    const rebuildScreenBindGroup = () => {
+      screenBindGroup = device.createBindGroup({
+        entries: [
+          { binding: 0, resource: { buffer: frameBuffer } },
+          { binding: 1, resource: (curSlot.texture ?? blankDark).createView() },
+          {
+            binding: 2,
+            resource: (
+              prevSlot.texture ??
+              curSlot.texture ??
+              blankDark
+            ).createView(),
+          },
+          { binding: 3, resource: maskTex.createView() },
+          { binding: 4, resource: anisoSampler },
+          { binding: 5, resource: linSampler },
+        ],
+        layout: screenLayout,
+      });
+      screenDirty = false;
+    };
+    rebuildScreenBindGroup();
+
+    // --- Offscreen render targets for Pass 1 -> Pass 2 -> Pass 3 ---------
+    let targets: RenderTargets | null = null;
+
+    const destroyTargets = () => {
+      if (!targets) {
+        return;
+      }
+      targets.sceneTex.destroy();
+      targets.halfTex.destroy();
+      targets.quarterTexA.destroy();
+      targets.quarterTexB.destroy();
+      targets = null;
+    };
+
+    const ensureRenderTargets = (
+      width: number,
+      height: number
+    ): RenderTargets => {
+      if (targets && targets.width === width && targets.height === height) {
+        return targets;
+      }
+      destroyTargets();
+      const halfW = Math.max(1, Math.ceil(width / 2));
+      const halfH = Math.max(1, Math.ceil(height / 2));
+      const qW = Math.max(1, Math.ceil(width / 4));
+      const qH = Math.max(1, Math.ceil(height / 4));
+
+      const sceneTex = device.createTexture({
+        format: "rgba8unorm",
+        size: [width, height],
+        usage: TEX_RENDER_TARGET,
+      });
+      const halfTex = device.createTexture({
+        format: "rgba8unorm",
+        size: [halfW, halfH],
+        usage: TEX_RENDER_TARGET,
+      });
+      const quarterTexA = device.createTexture({
+        format: "rgba8unorm",
+        size: [qW, qH],
+        usage: TEX_RENDER_TARGET,
+      });
+      const quarterTexB = device.createTexture({
+        format: "rgba8unorm",
+        size: [qW, qH],
+        usage: TEX_RENDER_TARGET,
+      });
+
+      const sceneView = sceneTex.createView();
+      const halfView = halfTex.createView();
+      const quarterViewA = quarterTexA.createView();
+      const quarterViewB = quarterTexB.createView();
+
+      targets = {
+        blurHBindGroup: device.createBindGroup({
+          entries: [
+            { binding: 0, resource: quarterViewA },
+            { binding: 1, resource: linSampler },
+          ],
+          layout: singleTexLayout,
+        }),
+        blurVBindGroup: device.createBindGroup({
+          entries: [
+            { binding: 0, resource: quarterViewB },
+            { binding: 1, resource: linSampler },
+          ],
+          layout: singleTexLayout,
+        }),
+        compositeBindGroup: device.createBindGroup({
+          entries: [
+            { binding: 0, resource: { buffer: frameBuffer } },
+            { binding: 1, resource: sceneView },
+            { binding: 2, resource: quarterViewA },
+            { binding: 3, resource: linSampler },
+          ],
+          layout: compositeLayout,
+        }),
+        down1BindGroup: device.createBindGroup({
+          entries: [
+            { binding: 0, resource: sceneView },
+            { binding: 1, resource: linSampler },
+          ],
+          layout: singleTexLayout,
+        }),
+        down2BindGroup: device.createBindGroup({
+          entries: [
+            { binding: 0, resource: halfView },
+            { binding: 1, resource: linSampler },
+          ],
+          layout: singleTexLayout,
+        }),
+        halfTex,
+        halfView,
+        height,
+        quarterTexA,
+        quarterTexB,
+        quarterViewA,
+        quarterViewB,
+        sceneTex,
+        sceneView,
+        width,
+      };
+      return targets;
+    };
+
+    // --- One-time background asset streaming (zero runtime hitch!) -------
     const notify = () => {
       if (!destroyed) {
         options.onAssetReady?.();
       }
     };
-    const pendingTiles = new Set<number>();
-    const bitmapCache = new Map<number, ImageBitmap>();
-    const BITMAP_CACHE = 4;
-    const wantedTiles = new Set<number>();
 
-    const remember = (tile: number, bitmap: ImageBitmap) => {
-      bitmapCache.delete(tile);
-      bitmapCache.set(tile, bitmap);
-      while (bitmapCache.size > BITMAP_CACHE) {
-        const [oldest, old] = bitmapCache.entries().next().value as [
-          number,
-          ImageBitmap,
-        ];
-        bitmapCache.delete(oldest);
-        old.close();
-      }
-    };
-
-    const uploadTile = (tile: number, bitmap: ImageBitmap) => {
-      const slot = tile % SLOT_COUNT;
-      device.queue.copyExternalImageToTexture(
-        { source: bitmap },
-        { origin: [0, 0, slot], premultipliedAlpha: false, texture: floorTex },
-        [Math.min(bitmap.width, texWidth), Math.min(bitmap.height, texHeight)]
-      );
-      generateMips(floorTex, floorMips, slot);
-      slotTile[slot] = tile;
-    };
-
-    const ensureTile = (tile: number) => {
-      const slot = tile % SLOT_COUNT;
-      if (slotTile[slot] === tile || pendingTiles.has(tile)) {
-        return;
-      }
-      const cached = bitmapCache.get(tile);
-      if (cached) {
-        uploadTile(tile, cached);
-        notify();
-        return;
-      }
-      const entry = floor.tiles[tile];
-      const url = entry ? assetUrl(entry.file) : null;
-      if (!url) {
-        return;
-      }
-      pendingTiles.add(tile);
-      decodeRaw(url, signal)
-        .then((bitmap) => {
-          pendingTiles.delete(tile);
-          if (destroyed) {
-            bitmap.close();
-            return;
-          }
-          remember(tile, bitmap);
-          if (wantedTiles.has(tile)) {
-            uploadTile(tile, bitmap);
-            notify();
-          }
-        })
-        .catch(() => {
-          pendingTiles.delete(tile);
-        });
-    };
-
-    const previewUrl = assetUrl("floor-preview.webp");
+    // 1. Instant preview (~5 ms) so the very first frame shows lush moss.
+    const previewUrl =
+      assetUrl(floor.textures.preview) ?? assetUrl("floor-preview.webp");
     if (previewUrl) {
       decodeRaw(previewUrl, signal)
         .then((bitmap) => {
@@ -528,7 +676,7 @@ export const createMossRenderer = async (
             [bitmap.width, bitmap.height]
           );
           bitmap.close();
-          previewView = texture;
+          previewTex = texture;
           previewReady = 1;
           rebuildFloorBindGroup();
           notify();
@@ -536,54 +684,63 @@ export const createMossRenderer = async (
         .catch(() => undefined);
     }
 
-    floor.stations.forEach((station, index) => {
-      const url = station.mask ? assetUrl(station.mask.file) : null;
-      if (!url) {
-        return;
-      }
-      decodeRaw(url, signal)
+    // 2. Full 6K dual-RGB shade + sun textures, uploaded + mipmapped ONCE.
+    const shadeUrl = assetUrl(floor.textures.shade);
+    const sunUrl = assetUrl(floor.textures.sun);
+    if (shadeUrl && sunUrl) {
+      Promise.all([decodeRaw(shadeUrl, signal), decodeRaw(sunUrl, signal)])
+        .then(([shadeBitmap, sunBitmap]) => {
+          if (destroyed) {
+            shadeBitmap.close();
+            sunBitmap.close();
+            return;
+          }
+          shadeTex = uploadMipmappedBitmap(shadeBitmap);
+          sunTex = uploadMipmappedBitmap(sunBitmap);
+          shadeBitmap.close();
+          sunBitmap.close();
+          texturesReady = 1;
+          rebuildFloorBindGroup();
+          notify();
+        })
+        .catch(() => undefined);
+    }
+
+    // 3. Single iPad glass coverage mask (moss leaflet tips kissing bezel).
+    const maskUrl = floor.ipad.mask ? assetUrl(floor.ipad.mask.file) : null;
+    if (maskUrl) {
+      decodeRaw(maskUrl, signal)
         .then((bitmap) => {
           if (destroyed) {
             bitmap.close();
             return;
           }
-          // Masks are grey: copy into the red channel of the r8 layer.
+          const texture = own(
+            device.createTexture({
+              format: "r8unorm",
+              size: [bitmap.width, bitmap.height],
+              usage: TEX_MIP_RENDER,
+            })
+          );
           device.queue.copyExternalImageToTexture(
             { source: bitmap },
-            {
-              origin: [0, 0, index],
-              premultipliedAlpha: false,
-              texture: maskTex,
-            },
-            [
-              Math.min(bitmap.width, maskSize.width),
-              Math.min(bitmap.height, maskSize.height),
-            ]
+            { premultipliedAlpha: false, texture },
+            [bitmap.width, bitmap.height]
           );
           bitmap.close();
+          maskTex = texture;
+          maskReady = 1;
+          screenDirty = true;
           notify();
         })
         .catch(() => undefined);
-    });
+    }
 
-    // --- Slides ----------------------------------------------------------
-    const media: StationMedia[] = floor.stations.map(() => ({
-      bindGroup: null,
-      current: emptySlot(),
-      currentSource: null,
-      dirty: true,
-      previous: emptySlot(),
-      previousSource: null,
-      uniform: own(
-        device.createBuffer({
-          size: STATION_FLOATS * 4,
-          usage: BUF_UNIFORM_COPY,
-        })
-      ),
-    }));
-    const stationData = new Float32Array(STATION_FLOATS);
-
-    const syncSlot = (slot: SlideSlot, source: MossSlideSource | null) => {
+    // --- Active slide media sync -----------------------------------------
+    const syncSlot = (
+      slot: SlideSlot,
+      source: MossSlideSource | null
+    ): boolean => {
       const video = source?.video ?? null;
       const playable =
         video && video.readyState >= 2 && video.videoWidth > 0 ? video : null;
@@ -593,6 +750,8 @@ export const createMossRenderer = async (
           slot.texture.destroy();
           slot.texture = null;
           slot.key = null;
+          slot.width = 0;
+          slot.height = 0;
           return true;
         }
         return false;
@@ -609,7 +768,7 @@ export const createMossRenderer = async (
       ) {
         return false;
       }
-      let changed = false;
+      let recreated = false;
       if (!(slot.texture && slot.width === width && slot.height === height)) {
         slot.texture?.destroy();
         slot.texture = device.createTexture({
@@ -620,7 +779,7 @@ export const createMossRenderer = async (
         });
         slot.width = width;
         slot.height = height;
-        changed = true;
+        recreated = true;
       }
       try {
         device.queue.copyExternalImageToTexture(
@@ -629,98 +788,17 @@ export const createMossRenderer = async (
           [width, height]
         );
       } catch {
-        return changed;
+        return recreated;
       }
       if (!isVideo) {
         generateMips(slot.texture, slot.texture.mipLevelCount);
       }
       slot.key = element;
       slot.lastVideoTime = playable ? playable.currentTime : -1;
-      return changed || !sameElement;
+      return recreated || !sameElement;
     };
 
-    const prepareStation = (index: number, slideMix: number) => {
-      const entry = media[index];
-      const station = floor.stations[index];
-      if (syncSlot(entry.current, entry.currentSource)) {
-        entry.dirty = true;
-      }
-      if (syncSlot(entry.previous, entry.previousSource)) {
-        entry.dirty = true;
-      }
-      if (entry.dirty || !entry.bindGroup) {
-        entry.bindGroup = device.createBindGroup({
-          entries: [
-            { binding: 0, resource: { buffer: entry.uniform } },
-            {
-              binding: 1,
-              resource: (entry.current.texture ?? blank).createView(),
-            },
-            {
-              binding: 2,
-              resource: (
-                entry.previous.texture ??
-                entry.current.texture ??
-                blank
-              ).createView(),
-            },
-          ],
-          layout: stationLayout,
-        });
-        entry.dirty = false;
-      }
-      const angle = (station.rotationDeg * Math.PI) / 180;
-      const [halfW, halfH] = station.screenHalf;
-      const fit = (slot: SlideSlot): [number, number] => {
-        if (!(slot.width && slot.height)) {
-          return [1, 1];
-        }
-        const screenAspect = halfW / halfH;
-        const aspect = slot.width / slot.height;
-        return aspect > screenAspect
-          ? [screenAspect / aspect, 1]
-          : [1, aspect / screenAspect];
-      };
-      const rect = station.mask?.rect ?? [
-        station.x - halfW,
-        station.y - halfH,
-        station.x + halfW,
-        station.y + halfH,
-      ];
-      const rectW = rect[2] - rect[0];
-      const rectH = rect[3] - rect[1];
-      const prevSlot = entry.previous.texture ? entry.previous : entry.current;
-      stationData.set(
-        [
-          station.x,
-          station.y,
-          Math.cos(angle),
-          Math.sin(angle),
-          halfW,
-          halfH,
-          slideMix,
-          entry.current.texture ? SCREEN_BRIGHTNESS : 0,
-          rect[0],
-          rect[1],
-          rectW,
-          rectH,
-          (rectW * floor.texelsPerPx) / maskSize.width,
-          (rectH * floor.texelsPerPx) / maskSize.height,
-          index,
-          SCREEN_REFLECT_KEEP,
-          ...fit(entry.current),
-          ...fit(prevSlot),
-          0,
-          0,
-          0,
-          0,
-        ],
-        0
-      );
-      device.queue.writeBuffer(entry.uniform, 0, stationData);
-    };
-
-    // --- Frame ------------------------------------------------------------
+    // --- Viewport & static geometry constants ----------------------------
     let cssWidth = Math.max(1, canvas.clientWidth || window.innerWidth);
     let cssHeight = Math.max(1, canvas.clientHeight || window.innerHeight);
     let dpr = 1;
@@ -735,193 +813,276 @@ export const createMossRenderer = async (
         canvas.width = width;
         canvas.height = height;
       }
+      ensureRenderTargets(canvas.width, canvas.height);
     };
 
-    const cameraFor = (state: MossRenderFrameState): MossCamera =>
-      getMossCamera(state.stationProgress, cssWidth, cssHeight, floor);
+    const { ipad, sun } = floor;
+    const ipadRad = (ipad.rotationDeg * Math.PI) / 180;
+    const ipadCos = Math.cos(ipadRad);
+    const ipadSin = Math.sin(ipadRad);
+    const elong =
+      1 / Math.max(0.2, Math.sin((sun.elevationDeg * Math.PI) / 180));
+    const [screenHalfW, screenHalfH] = ipad.screenHalf;
+    const [glassHalfW, glassHalfH] = ipad.glassHalf;
+    const maskRect = ipad.mask?.rect ?? [
+      ipad.x - glassHalfW,
+      ipad.y - glassHalfH,
+      ipad.x + glassHalfW,
+      ipad.y + glassHalfH,
+    ];
+    const maskRectW = Math.max(1, maskRect[2] - maskRect[0]);
+    const maskRectH = Math.max(1, maskRect[3] - maskRect[1]);
 
-    // Sun colour relative to the sky that lit the shade bake.
-    const { sun } = floor;
-    const sunTint = [0, 1, 2].map(
-      (c) => (sun.color[c] ?? 1) / Math.max(0.05, sun.skyColor[c] ?? 1)
-    );
-    const elong = 1 / Math.sin((sun.elevationDeg * Math.PI) / 180);
-    const initialStation = clamp(
-      options.initialStation ?? 0,
-      0,
-      floor.stations.length - 1
-    );
-
-    // Warm up: the first station's tiles, then the rest by distance.
-    {
-      const camera = getMossCamera(initialStation, cssWidth, cssHeight, floor);
-      for (const tile of getVisibleMossTiles(camera, cssHeight, 0, floor)) {
-        wantedTiles.add(tile);
-        ensureTile(tile);
+    const fitContain = (slot: SlideSlot): [number, number] => {
+      if (!(slot.width && slot.height)) {
+        return [1, 1];
       }
-    }
+      const screenAspect = screenHalfW / screenHalfH;
+      const aspect = slot.width / slot.height;
+      return aspect > screenAspect
+        ? [1, aspect / screenAspect]
+        : [screenAspect / aspect, 1];
+    };
+
+    const writeLens = (
+      f: Float32Array,
+      rectOffset: number,
+      styleOffset: number,
+      lens: MossGlassLens | null | undefined,
+      defaultBevel: number,
+      defaultRefract: number
+    ) => {
+      if (!lens || lens.width <= 1 || lens.height <= 1) {
+        f[rectOffset] = 0;
+        f[rectOffset + 1] = 0;
+        f[rectOffset + 2] = 0;
+        f[rectOffset + 3] = 0;
+        f[styleOffset] = 0;
+        f[styleOffset + 1] = 0;
+        f[styleOffset + 2] = 0;
+        f[styleOffset + 3] = 0;
+        return false;
+      }
+      f[rectOffset] = lens.x;
+      f[rectOffset + 1] = lens.y;
+      f[rectOffset + 2] = lens.width;
+      f[rectOffset + 3] = lens.height;
+      f[styleOffset] = lens.cornerRadius;
+      f[styleOffset + 1] = lens.bevelWidth ?? defaultBevel;
+      f[styleOffset + 2] = lens.refractStrength ?? defaultRefract;
+      f[styleOffset + 3] = 1;
+      return true;
+    };
 
     const render = (state: MossRenderFrameState) => {
       if (destroyed) {
         return;
       }
-      const camera = cameraFor(state);
-      const visible = getVisibleMossTiles(
-        camera,
-        cssHeight,
-        TILE_MARGIN_PX,
-        floor
-      ).slice(0, SLOT_COUNT);
-      wantedTiles.clear();
-      for (const tile of visible) {
-        wantedTiles.add(tile);
+      const rt = ensureRenderTargets(
+        Math.max(1, canvas.width),
+        Math.max(1, canvas.height)
+      );
+
+      if (syncSlot(curSlot, curSource)) {
+        screenDirty = true;
       }
-      for (const tile of visible) {
-        ensureTile(tile);
+      if (syncSlot(prevSlot, prevSource)) {
+        screenDirty = true;
+      }
+      if (screenDirty) {
+        rebuildScreenBindGroup();
       }
 
-      const scale = camera.scale * dpr;
-      const lod = Math.max(0, Math.log2(floor.texelsPerPx / scale));
-      // The two stations nearest the camera carry the glow and the screen pass.
-      const nearest = floor.stations
-        .map((station, index) => ({
-          distance: Math.abs(station.y - camera.centerY),
-          index,
-        }))
-        .sort((a, b) => a.distance - b.distance)
-        .slice(0, 2)
-        .map((entry) => entry.index);
-      const glowFor = (index: number) => {
-        const entry = media[index];
-        const hasContent = Boolean(entry.current.texture);
-        return hasContent ? SCREEN_GLOW : 0;
-      };
+      const cameraScale = getMossCameraScale(
+        state.camera,
+        cssWidth,
+        cssHeight,
+        floor
+      );
+      const backingScale = cameraScale * dpr;
+      const glowColor = curSource?.glowColor ?? [0.35, 0.78, 0.62];
+      const fitCur = fitContain(curSlot);
+      const fitPrev = fitContain(prevSlot.texture ? prevSlot : curSlot);
 
       const f = frameData;
       f[FRAME.viewport] = canvas.width;
       f[FRAME.viewport + 1] = canvas.height;
-      f[FRAME.cam] = camera.centerX;
-      f[FRAME.cam + 1] = camera.centerY;
-      f[FRAME.scale] = scale;
+      f[FRAME.cam] = state.camera.centerX;
+      f[FRAME.cam + 1] = state.camera.centerY;
+      f[FRAME.scale] = backingScale;
       f[FRAME.time] = options.reducedMotion ? 0 : state.timeSeconds;
-      f[FRAME.texelsPerPx] = floor.texelsPerPx;
-      f[FRAME.lod] = lod;
-      f[FRAME.tileH] = floor.tile.height;
-      f[FRAME.texW] = texWidth;
-      f[FRAME.texH] = texHeight;
-      f[FRAME.worldW] = floor.world.width;
-      f[FRAME.worldH] = floor.world.height;
-      f[FRAME.maxSky] = floor.encoding.maxSky;
-      f[FRAME.maxRatio] = floor.encoding.maxRatio;
-      f[FRAME.previewReady] = previewReady;
-      f[FRAME.slots] = slotTile[0];
-      f[FRAME.slots + 1] = slotTile[1];
-      f[FRAME.slots + 2] = slotTile[2];
-      f[FRAME.exposure] = EXPOSURE;
+      f[FRAME.dpr] = dpr;
+      f[FRAME.reducedMotion] = options.reducedMotion ? 1 : 0;
+      f[FRAME.worldSize] = floor.world.width;
+      f[FRAME.worldSize + 1] = floor.world.height;
+      f[FRAME.maxShade] = floor.encoding.maxShade;
+      f[FRAME.maxSun] = floor.encoding.maxSun;
       f[FRAME.sunDir] = sun.screenDir[0];
       f[FRAME.sunDir + 1] = sun.screenDir[1];
       f[FRAME.elong] = elong;
-      f[FRAME.pointerX] = options.reducedMotion ? 0 : state.pointerX;
-      f[FRAME.sunTint] = sunTint[0];
-      f[FRAME.sunTint + 1] = sunTint[1];
-      f[FRAME.sunTint + 2] = sunTint[2];
-      f[FRAME.pointerY] = options.reducedMotion ? 0 : state.pointerY;
-      f[FRAME.ambientTint] = AMBIENT_TINT[0];
-      f[FRAME.ambientTint + 1] = AMBIENT_TINT[1];
-      f[FRAME.ambientTint + 2] = AMBIENT_TINT[2];
-      f[FRAME.sunGain] = SUN_GAIN;
-      nearest.forEach((index, n) => {
-        const station = floor.stations[index];
-        const angle = (station.rotationDeg * Math.PI) / 180;
-        const base = n === 0 ? FRAME.st0 : FRAME.st1;
-        f[base] = station.x;
-        f[base + 1] = station.y;
-        f[base + 2] = Math.cos(angle);
-        f[base + 3] = Math.sin(angle);
-        const glowBase = n === 0 ? FRAME.glowColor0 : FRAME.glowColor1;
-        const color = media[index].currentSource?.glowColor ?? [0, 0, 0];
-        f[glowBase] = color[0];
-        f[glowBase + 1] = color[1];
-        f[glowBase + 2] = color[2];
-        f[n === 0 ? FRAME.glow0 : FRAME.glow1] = glowFor(index);
-      });
-      const [halfW, halfH] = floor.stations[0].screenHalf;
-      f[FRAME.screenHalf] = halfW;
-      f[FRAME.screenHalf + 1] = halfH;
-      f[FRAME.misc] = dpr;
-      f[FRAME.misc + 1] = options.reducedMotion ? 0 : 1;
+      f[FRAME.texturesReady] = texturesReady;
+      f[FRAME.pointer] = options.reducedMotion ? 0 : state.pointerX;
+      f[FRAME.pointer + 1] = options.reducedMotion ? 0 : state.pointerY;
+      f[FRAME.exposure] = EXPOSURE;
+      f[FRAME.previewReady] = previewReady;
+      f[FRAME.ipadCenter] = ipad.x;
+      f[FRAME.ipadCenter + 1] = ipad.y;
+      f[FRAME.ipadCos] = ipadCos;
+      f[FRAME.ipadSin] = ipadSin;
+      f[FRAME.screenHalf] = screenHalfW;
+      f[FRAME.screenHalf + 1] = screenHalfH;
+      f[FRAME.glassHalf] = glassHalfW;
+      f[FRAME.glassHalf + 1] = glassHalfH;
+      f[FRAME.glowColor] = glowColor[0];
+      f[FRAME.glowColor + 1] = glowColor[1];
+      f[FRAME.glowColor + 2] = glowColor[2];
+      f[FRAME.glowStrength] = curSlot.texture ? SCREEN_GLOW : 0.06;
+      f[FRAME.cornerParams] = ipad.screenCornerPx;
+      f[FRAME.cornerParams + 1] = ipad.glassCornerPx;
+      f[FRAME.cornerParams + 2] = state.slideMix ?? 1;
+      f[FRAME.cornerParams + 3] = state.slideDir ?? 0;
+      f[FRAME.maskRect] = maskRect[0];
+      f[FRAME.maskRect + 1] = maskRect[1];
+      f[FRAME.maskRect + 2] = maskRectW;
+      f[FRAME.maskRect + 3] = maskRectH;
+      f[FRAME.fitCur] = fitCur[0];
+      f[FRAME.fitCur + 1] = fitCur[1];
+      f[FRAME.fitPrev] = fitPrev[0];
+      f[FRAME.fitPrev + 1] = fitPrev[1];
+      f[FRAME.screenFlags] = curSlot.texture ? 1 : 0;
+      f[FRAME.screenFlags + 1] = prevSlot.texture || curSlot.texture ? 1 : 0;
+      f[FRAME.screenFlags + 2] = maskReady;
+      f[FRAME.screenFlags + 3] = SCREEN_BRIGHTNESS;
+
+      const lens0Active = writeLens(
+        f,
+        FRAME.lens0Rect,
+        FRAME.lens0Style,
+        state.glassLenses?.[0],
+        26,
+        30
+      );
+      const lens1Active = writeLens(
+        f,
+        FRAME.lens1Rect,
+        FRAME.lens1Style,
+        state.glassLenses?.[1],
+        14,
+        18
+      );
+
       device.queue.writeBuffer(frameBuffer, 0, f);
 
-      // Screens on view: two at most (a pitch is taller than any viewport shows).
-      const onScreen = nearest.filter((index) => {
-        const station = floor.stations[index];
-        const half = cssHeight / (2 * camera.scale) + station.bodyHalf[0];
-        return Math.abs(station.y - camera.centerY) < half;
-      });
-      for (const index of onScreen) {
-        prepareStation(
-          index,
-          index === Math.round(state.stationProgress)
-            ? (state.slideMix ?? 1)
-            : 1
-        );
+      const encoder = device.createCommandEncoder();
+
+      // Pass 1: Relit 6K forest floor + laminated iPad Pro glass into `sceneTex`.
+      {
+        const pass = encoder.beginRenderPass({
+          colorAttachments: [
+            {
+              clearValue: { a: 1, b: 0.02, g: 0.03, r: 0.02 },
+              loadOp: "clear",
+              storeOp: "store",
+              view: rt.sceneView,
+            },
+          ],
+        });
+        pass.setPipeline(floorPipeline);
+        pass.setBindGroup(0, floorBindGroup);
+        pass.draw(3);
+        pass.setPipeline(screenPipeline);
+        pass.setBindGroup(0, screenBindGroup);
+        pass.draw(6);
+        pass.end();
       }
 
-      const encoder = device.createCommandEncoder();
-      const pass = encoder.beginRenderPass({
-        colorAttachments: [
-          {
-            clearValue: { a: 1, b: 0.02, g: 0.03, r: 0.02 },
-            loadOp: "clear",
-            storeOp: "store",
-            view: context.getCurrentTexture().createView(),
-          },
-        ],
-      });
-      pass.setPipeline(floorPipeline);
-      pass.setBindGroup(0, floorBindGroup);
-      pass.draw(3);
-      pass.setPipeline(screenPipeline);
-      pass.setBindGroup(0, screenGlobalBindGroup);
-      for (const index of onScreen) {
-        const group = media[index].bindGroup;
-        if (group) {
-          pass.setBindGroup(1, group);
-          pass.draw(6);
-        }
+      // Pass 2: Fast quarter-res frosted backdrop when any glass lens is active.
+      if (lens0Active || lens1Active) {
+        const down1 = encoder.beginRenderPass({
+          colorAttachments: [
+            { loadOp: "clear", storeOp: "store", view: rt.halfView },
+          ],
+        });
+        down1.setPipeline(downsamplePipeline);
+        down1.setBindGroup(0, rt.down1BindGroup);
+        down1.draw(3);
+        down1.end();
+
+        const down2 = encoder.beginRenderPass({
+          colorAttachments: [
+            { loadOp: "clear", storeOp: "store", view: rt.quarterViewA },
+          ],
+        });
+        down2.setPipeline(downsamplePipeline);
+        down2.setBindGroup(0, rt.down2BindGroup);
+        down2.draw(3);
+        down2.end();
+
+        const blurH = encoder.beginRenderPass({
+          colorAttachments: [
+            { loadOp: "clear", storeOp: "store", view: rt.quarterViewB },
+          ],
+        });
+        blurH.setPipeline(blurHPipeline);
+        blurH.setBindGroup(0, rt.blurHBindGroup);
+        blurH.draw(3);
+        blurH.end();
+
+        const blurV = encoder.beginRenderPass({
+          colorAttachments: [
+            { loadOp: "clear", storeOp: "store", view: rt.quarterViewA },
+          ],
+        });
+        blurV.setPipeline(blurVPipeline);
+        blurV.setBindGroup(0, rt.blurVBindGroup);
+        blurV.draw(3);
+        blurV.end();
       }
-      pass.end();
+
+      // Pass 3: Final swapchain composite + native GPU Liquid Glass lenses.
+      {
+        const pass = encoder.beginRenderPass({
+          colorAttachments: [
+            {
+              clearValue: { a: 1, b: 0.02, g: 0.03, r: 0.02 },
+              loadOp: "clear",
+              storeOp: "store",
+              view: context.getCurrentTexture().createView(),
+            },
+          ],
+        });
+        pass.setPipeline(compositePipeline);
+        pass.setBindGroup(0, rt.compositeBindGroup);
+        pass.draw(3);
+        pass.end();
+      }
+
       device.queue.submit([encoder.finish()]);
     };
 
-    const setStationMedia = (
-      stationIndex: number,
+    const setActiveMedia = (
       current: MossSlideSource,
       previous?: MossSlideSource | null
     ) => {
-      const entry = media[stationIndex];
-      if (!entry) {
-        return;
-      }
-      entry.currentSource = current;
-      entry.previousSource = previous ?? null;
-      entry.dirty = true;
+      curSource = current;
+      prevSource = previous ?? null;
+      screenDirty = true;
     };
 
     const hitTestScreen = (
       xNorm: number,
       yNorm: number,
       state: MossRenderFrameState
-    ): MossScreenHit | null => {
-      const camera = cameraFor(state);
+    ): MossIpadScreenHit | null => {
       const world = viewportToWorld(
         xNorm * cssWidth,
         yNorm * cssHeight,
-        camera,
+        state.camera,
         cssWidth,
-        cssHeight
+        cssHeight,
+        floor
       );
-      return hitTestMossScreen(world.x, world.y, floor);
+      return hitTestMossIpadScreen(world.x, world.y, floor);
     };
 
     const captureFrameBitmap = async (
@@ -943,14 +1104,9 @@ export const createMossRenderer = async (
         return;
       }
       destroyed = true;
-      for (const entry of media) {
-        entry.current.texture?.destroy();
-        entry.previous.texture?.destroy();
-      }
-      for (const bitmap of bitmapCache.values()) {
-        bitmap.close();
-      }
-      bitmapCache.clear();
+      destroyTargets();
+      curSlot.texture?.destroy();
+      prevSlot.texture?.destroy();
       for (const resource of owned) {
         resource.destroy();
       }
@@ -971,7 +1127,7 @@ export const createMossRenderer = async (
       hitTestScreen,
       render,
       resize,
-      setStationMedia,
+      setActiveMedia,
     };
   } catch {
     destroyed = true;

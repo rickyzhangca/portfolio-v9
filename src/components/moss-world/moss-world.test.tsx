@@ -7,6 +7,7 @@ import {
   createMockFunStack,
   renderWithProviders,
 } from "@/test-utils/test-helpers";
+import type { MossRenderer, MossRenderFrameState } from "./moss-renderer";
 
 const pauseLampMock = vi.hoisted(() => vi.fn());
 const createMossRendererMock = vi.hoisted(() => vi.fn());
@@ -39,7 +40,7 @@ describe("MossWorld", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders the initial station in the HUD with links, stats, and pauses the desk lamp", async () => {
+  it("renders the initial project in the HUD with links, stats, fallback glass, and pauses the desk lamp", async () => {
     const onRequestClose = vi.fn();
     const { unmount } = render(
       <MossWorld initialIndex={2} onRequestClose={onRequestClose} />
@@ -69,31 +70,63 @@ describe("MossWorld", () => {
       expect(document.querySelector("[data-moss-fallback]")).not.toBeNull();
     });
 
+    // Fallback mode applies CSS backdrop-filter glass styling.
+    expect(
+      document
+        .querySelector("[data-moss-hud]")
+        ?.classList.contains("moss-hud-fallback")
+    ).toBe(true);
+
     expect(pauseLampMock).toHaveBeenCalledWith(true, "moss-world");
     unmount();
     expect(pauseLampMock).toHaveBeenCalledWith(false, "moss-world");
   });
 
-  it("steps between stations via HUD buttons, arrow keys, and digit keys", () => {
+  it("switches projects via the 9-icon dock, stepper buttons, arrow keys, and digit keys", () => {
     const onRequestClose = vi.fn();
     render(<MossWorld initialIndex={0} onRequestClose={onRequestClose} />);
 
     expect(screen.getByText(mossProjects[0].title)).not.toBeNull();
     expect(screen.getByText("01 / 09")).not.toBeNull();
 
+    // All 9 mini app icons render in the dock with aria-current on the active project.
+    const dockButtons = document.querySelectorAll<HTMLButtonElement>(
+      "[data-moss-dock-item]"
+    );
+    expect(dockButtons.length).toBe(9);
+    expect(dockButtons[0]?.getAttribute("aria-current")).toBe("true");
+    expect(dockButtons[4]?.getAttribute("aria-current")).toBeNull();
+
+    // Clicking icon 5 ("fig-kiwi-toolbox") switches directly.
+    fireEvent.click(
+      screen.getByRole("button", { name: mossProjects[4].title })
+    );
+    expect(screen.getByText(mossProjects[4].title)).not.toBeNull();
+    expect(screen.getByText("05 / 09")).not.toBeNull();
+    expect(dockButtons[4]?.getAttribute("aria-current")).toBe("true");
+    expect(dockButtons[0]?.getAttribute("aria-current")).toBeNull();
+
+    // Stepper < > controls.
     fireEvent.click(screen.getByRole("button", { name: "Next project" }));
-    expect(screen.getByText(mossProjects[1].title)).not.toBeNull();
-    expect(screen.getByText("02 / 09")).not.toBeNull();
+    expect(screen.getByText(mossProjects[5].title)).not.toBeNull();
+    expect(screen.getByText("06 / 09")).not.toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Previous project" }));
-    expect(screen.getByText(mossProjects[0].title)).not.toBeNull();
+    expect(screen.getByText(mossProjects[4].title)).not.toBeNull();
 
-    // Wraps backward from station 1 to station 9.
+    // Jump to project 1, then wrap backward to project 9 via ArrowLeft.
+    fireEvent.keyDown(window, { key: "1" });
+    expect(screen.getByText("01 / 09")).not.toBeNull();
     fireEvent.keyDown(window, { key: "ArrowLeft" });
     expect(screen.getByText(mossProjects[8].title)).not.toBeNull();
     expect(screen.getByText("09 / 09")).not.toBeNull();
 
-    // Digit keys jump directly to a station.
+    // ArrowRight wraps forward from 9 to 1.
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(screen.getByText(mossProjects[0].title)).not.toBeNull();
+    expect(screen.getByText("01 / 09")).not.toBeNull();
+
+    // Digit keys jump directly to a project.
     fireEvent.keyDown(window, { key: "8" });
     expect(screen.getByText(mossProjects[7].title)).not.toBeNull();
     expect(screen.getByText("08 / 09")).not.toBeNull();
@@ -124,6 +157,127 @@ describe("MossWorld", () => {
     expect(
       screen.getByAltText("Mirror Actual Size — Default Figma Mirror fit")
     ).not.toBeNull();
+  });
+
+  it("handles wheel zoom, drag pan, screen tap vs drag, and keyboard zoom/reset with WebGPU renderer", async () => {
+    const renderedStates: MossRenderFrameState[] = [];
+    const mockRenderer: MossRenderer = {
+      animated: false,
+      canvas: document.createElement("canvas"),
+      captureFrameBitmap: vi.fn().mockResolvedValue(null),
+      destroy: vi.fn(),
+      hitTestScreen: vi.fn(() => ({ u: 0.5, v: 0.5 })),
+      render: vi.fn((state: MossRenderFrameState) => {
+        renderedStates.push({
+          ...state,
+          camera: { ...state.camera },
+        });
+      }),
+      resize: vi.fn(),
+      setActiveMedia: vi.fn(),
+    };
+    createMossRendererMock.mockResolvedValue(mockRenderer);
+
+    // Enable reduced motion so camera updates apply synchronously on the next frame.
+    vi.spyOn(window, "matchMedia").mockImplementation(
+      (query) =>
+        ({
+          addEventListener: vi.fn(),
+          addListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+          matches: query.includes("prefers-reduced-motion"),
+          media: query,
+          onchange: null,
+          removeEventListener: vi.fn(),
+          removeListener: vi.fn(),
+        }) as unknown as MediaQueryList
+    );
+
+    render(<MossWorld initialIndex={2} onRequestClose={vi.fn()} />);
+
+    await waitFor(() => {
+      expect(renderedStates.length).toBeGreaterThan(0);
+    });
+
+    // Under WebGPU, HUD stays transparent so the GPU Liquid Glass pass shines through.
+    expect(
+      document
+        .querySelector("[data-moss-hud]")
+        ?.classList.contains("bg-transparent")
+    ).toBe(true);
+
+    const stage = document.querySelector<HTMLElement>("[data-moss-stage]");
+    expect(stage).not.toBeNull();
+
+    // Wheel zoom in increases camera zoom.
+    const beforeZoom = renderedStates.at(-1)?.camera.zoom ?? 1;
+    fireEvent.wheel(stage as HTMLElement, {
+      clientX: 600,
+      clientY: 400,
+      deltaY: -200,
+    });
+    await waitFor(() => {
+      expect((renderedStates.at(-1)?.camera.zoom ?? 0) > beforeZoom).toBe(true);
+    });
+
+    // Keyboard '0' resets zoom back to 1.
+    fireEvent.keyDown(window, { key: "0" });
+    await waitFor(() => {
+      expect(renderedStates.at(-1)?.camera.zoom).toBeCloseTo(1, 3);
+    });
+
+    // Clean tap on multi-slide project iPad screen cycles to next slide.
+    expect(
+      screen
+        .getByRole("tab", { name: "2019–2025 Bento archive" })
+        .getAttribute("aria-selected")
+    ).toBe("true");
+    fireEvent.pointerDown(stage as HTMLElement, {
+      button: 0,
+      clientX: 500,
+      clientY: 400,
+      pointerId: 1,
+      pointerType: "mouse",
+    });
+    fireEvent.pointerUp(stage as HTMLElement, {
+      button: 0,
+      clientX: 501,
+      clientY: 401,
+      pointerId: 1,
+      pointerType: "mouse",
+    });
+    expect(
+      screen
+        .getByRole("tab", { name: "Community reactions" })
+        .getAttribute("aria-selected")
+    ).toBe("true");
+
+    // Dragging past threshold pans the camera without toggling the slide.
+    fireEvent.pointerDown(stage as HTMLElement, {
+      button: 0,
+      clientX: 500,
+      clientY: 400,
+      pointerId: 2,
+      pointerType: "mouse",
+    });
+    fireEvent.pointerMove(stage as HTMLElement, {
+      clientX: 560,
+      clientY: 430,
+      pointerId: 2,
+      pointerType: "mouse",
+    });
+    fireEvent.pointerUp(stage as HTMLElement, {
+      button: 0,
+      clientX: 560,
+      clientY: 430,
+      pointerId: 2,
+      pointerType: "mouse",
+    });
+    expect(
+      screen
+        .getByRole("tab", { name: "Community reactions" })
+        .getAttribute("aria-selected")
+    ).toBe("true");
   });
 
   it("closes on Escape key and Back button click", () => {
@@ -198,7 +352,7 @@ describe("MossWorld", () => {
     });
     expect(openMossWorld).not.toHaveBeenCalled();
 
-    // Tapping keycap index 2 opens station 2 at its center.
+    // Tapping keycap index 2 opens project 2 at its center.
     fireEvent.pointerDown(keycap2 as HTMLElement, {
       button: 0,
       clientX: 120,
@@ -214,7 +368,7 @@ describe("MossWorld", () => {
     expect(openMossWorld.mock.calls[0]?.[1]).toEqual({ x: 120, y: 220 });
     expect(onToggleExpanded).not.toHaveBeenCalled();
 
-    // Pressing Enter on the focused card opens station 0.
+    // Pressing Enter on the focused card opens project 0.
     const cardButton = screen.getByRole("button", {
       name: "Toggle fun projects",
     });

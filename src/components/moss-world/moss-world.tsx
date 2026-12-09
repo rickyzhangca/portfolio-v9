@@ -7,6 +7,13 @@ import {
 } from "react";
 import { pauseLamp } from "@/components/lighting/desk-lamp";
 import {
+  clampMossCamera,
+  getDefaultMossCamera,
+  type MossCamera,
+  panMossCameraByScreenDelta,
+  zoomMossCameraAtPoint,
+} from "@/lib/moss-floor";
+import {
   clampSlideIndex,
   clampStationIndex,
   formatGlowRgbCss,
@@ -15,12 +22,12 @@ import {
   stepStationIndex,
   wrapSlideIndex,
 } from "@/lib/moss-project";
-import { getMossStationScrollStep } from "@/lib/moss-floor";
 import { tw } from "@/lib/utils";
 import { mossProjects } from "@/scenes/data/moss-projects";
 import { MossHud } from "./moss-hud";
 import {
   createMossRenderer,
+  type MossGlassLens,
   type MossRenderer,
   type MossRenderFrameState,
   type MossSlideSource,
@@ -38,26 +45,36 @@ export interface MossWorldProps {
   ) => void;
 }
 
-/** Window after mount during which a landing floor tile refreshes the sweep texture. */
+/** Window after mount during which a landing floor map refreshes the sweep texture. */
 const ASSET_CAPTURE_WINDOW_MS = 2500;
-/** Critically-damped spring parameters for silky camera travel. */
-const SPRING_STIFFNESS = 280;
-const SPRING_DAMPING = 34;
-const SPRING_MASS = 0.9;
-/** Settle tolerance for camera progress, velocity, and pointer parallax. */
+/** Critically-damped exponential glide rate (1/s) for smooth zero-overshoot zoom & reset. */
+const CAMERA_LERP_RATE = 18;
+/** Settle tolerance for camera zoom/center and pointer parallax. */
 const SETTLE_EPSILON = 0.0005;
+const CENTER_SETTLE_EPSILON = 0.05;
 /** Pointer parallax exponential smoothing rate (1/s). */
 const POINTER_LERP_RATE = 10;
-/** Slide crossfade duration in milliseconds. */
+/** Slide / project crossfade duration in milliseconds. */
 const SLIDE_MIX_DURATION_MS = 280;
-/** Proximity (in station units) within which a video slide plays. */
-const VIDEO_PLAY_DISTANCE = 1.5;
+/** Wheel zoom sensitivity (exp(-deltaY * sensitivity)). */
+const WHEEL_ZOOM_SENSITIVITY = 0.0014;
+/** Multiplier for macOS/Chrome trackpad ctrl+wheel pinch deltas. */
+const PINCH_WHEEL_MULTIPLIER = 3.0;
+/** Pointer drag threshold (CSS px) distinguishing a pan drag from a tap/click. */
+const DRAG_THRESHOLD_PX = 5;
+/** Keyboard zoom step multiplier. */
+const KEYBOARD_ZOOM_FACTOR = 1.25;
+/** Double-click screen inspection zoom level. */
+const DOUBLE_CLICK_INSPECT_ZOOM = 1.65;
 /** Line height fallback when converting DOM_DELTA_LINE wheel events. */
 const WHEEL_LINE_PX = 16;
-/** Maximum WebGPU canvas DPR for sharp yet fluid full-viewport rendering. */
+/** Maximum WebGPU canvas DPR for crisp yet fluid 120Hz rendering. */
 const MAX_STAGE_DPR = 2;
 /** Window after mount during which a late-decoding initial slide refreshes the sweep texture. */
 const INITIAL_CAPTURE_WINDOW_MS = 600;
+/** HUD card & Back button corner radii matching CSS `rounded-[28px]` & `h-11 w-11 rounded-full`. */
+const HUD_CARD_RADIUS_PX = 28;
+const BACK_BUTTON_RADIUS_PX = 22;
 
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value));
@@ -67,20 +84,28 @@ const prefersReducedMotion = (): boolean =>
   typeof window.matchMedia === "function" &&
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const getSidewaysDelta = (event: WheelEvent): number => {
+const getViewportSize = (): { height: number; width: number } =>
+  typeof window === "undefined"
+    ? { height: 900, width: 1440 }
+    : {
+        height: Math.max(1, window.innerHeight),
+        width: Math.max(1, window.innerWidth),
+      };
+
+const normalizeWheelDeltaY = (event: WheelEvent, vh: number): number => {
   if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) {
-    return event.deltaX * WHEEL_LINE_PX;
+    return event.deltaY * WHEEL_LINE_PX;
   }
   if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) {
-    return event.deltaX * window.innerHeight;
+    return event.deltaY * vh;
   }
-  return event.deltaX;
+  return event.deltaY;
 };
 
 let warmedImages = false;
 
 /**
- * Lightly prewarms project slide images on hover so the first station's screen
+ * Lightly prewarms project slide images on hover so the first project's screen
  * decodes immediately when Moss World opens.
  */
 export const warmMossWorld = (): void => {
@@ -117,47 +142,62 @@ export const MossWorld = ({
   );
   const [isFallback, setIsFallback] = useState(false);
   const [isHoveringScreen, setIsHoveringScreen] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const [tapPulse, setTapPulse] = useState(0);
-  const [viewportHeight, setViewportHeight] = useState(() =>
-    typeof window === "undefined" ? 900 : window.innerHeight
-  );
-  // Scroll distance between stations, so the moss moves 1:1 with a scroll.
-  const [scrollStep, setScrollStep] = useState(() =>
-    typeof window === "undefined"
-      ? 1000
-      : getMossStationScrollStep(window.innerWidth, window.innerHeight)
-  );
-  const scrollStepRef = useRef(scrollStep);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const scrollerRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const hudCardRef = useRef<HTMLElement>(null);
   const backButtonRef = useRef<HTMLButtonElement>(null);
   const fallbackScreenRef = useRef<HTMLDivElement>(null);
 
   const rendererRef = useRef<MossRenderer | null>(null);
   const activeIndexRef = useRef(safeInitialIndex);
   const slideIndicesRef = useRef<number[]>(mossProjects.map(() => 0));
-  const previousSlideSourceRef = useRef<Map<number, MossSlideSource>>(
-    new Map()
-  );
+  const previousSlideSourceRef = useRef<MossSlideSource | null>(null);
 
-  // Camera & animation state stored in refs so rAF runs at 60/120fps with zero React churn.
-  const currentProgressRef = useRef(safeInitialIndex);
-  const velocityRef = useRef(0);
-  const targetProgressRef = useRef(safeInitialIndex);
+  // Camera, glass lenses & animation state stored in refs for zero-churn 120Hz rAF.
+  const initialCamera = (() => {
+    const { height, width } = getViewportSize();
+    return getDefaultMossCamera(width, height);
+  })();
+  const currentCameraRef = useRef<MossCamera>(initialCamera);
+  const targetCameraRef = useRef<MossCamera>(initialCamera);
   const pointerCurrentRef = useRef({ x: 0, y: 0 });
   const pointerTargetRef = useRef({ x: 0, y: 0 });
+  const glassLensesRef = useRef<[MossGlassLens | null, MossGlassLens | null]>([
+    null,
+    null,
+  ]);
   const slideMixRef = useRef(1);
+  const slideDirRef = useRef(0);
   const slideAnimStartRef = useRef<number | null>(null);
   const timeSecondsRef = useRef(0);
   const lastFrameMsRef = useRef<number | null>(null);
   const rafIdRef = useRef<number | null>(null);
-  const writtenScrollTopRef = useRef<number | null>(null);
   const mountedAtRef = useRef(performance.now());
   const firstFrameSentRef = useRef<boolean>(false);
   const closingRef = useRef<boolean>(false);
 
-  // Media caches for the 9 stations.
+  // Pointer drag / multi-touch pinch tracking.
+  const activePointersRef = useRef<Map<number, { x: number; y: number }>>(
+    new Map()
+  );
+  const dragStateRef = useRef<{
+    active: boolean;
+    button: number;
+    moved: boolean;
+    pointerId: number;
+    travel: number;
+  }>({
+    active: false,
+    button: 0,
+    moved: false,
+    pointerId: -1,
+    travel: 0,
+  });
+
+  // Media caches for all 9 projects.
   const imageCacheRef = useRef<Map<string, HTMLImageElement | ImageBitmap>>(
     new Map()
   );
@@ -179,10 +219,9 @@ export const MossWorld = ({
     return () => pauseLamp(false, "moss-world");
   }, [deskHidden]);
 
-  // Build a MossSlideSource for a given station & slide from loaded media caches.
   const buildSlideSource = useCallback(
-    (stationIndex: number, slide: MossProjectSlide): MossSlideSource => {
-      const project = mossProjects[stationIndex] ?? mossProjects[0];
+    (projectIndex: number, slide: MossProjectSlide): MossSlideSource => {
+      const project = mossProjects[projectIndex] ?? mossProjects[0];
       if (slide.kind === "video") {
         const video = videoCacheRef.current.get(slide.src) ?? null;
         const posterImg = slide.poster
@@ -203,45 +242,81 @@ export const MossWorld = ({
     []
   );
 
-  const pushStationMedia = useCallback(
-    (stationIndex: number, previous?: MossSlideSource | null) => {
+  const pushActiveMedia = useCallback(
+    (previous?: MossSlideSource | null) => {
       const renderer = rendererRef.current;
-      const project = mossProjects[stationIndex];
+      const projectIndex = activeIndexRef.current;
+      const project = mossProjects[projectIndex];
       if (!(renderer && project)) {
         return;
       }
       const slideIndex = clampSlideIndex(
-        slideIndicesRef.current[stationIndex] ?? 0,
+        slideIndicesRef.current[projectIndex] ?? 0,
         project.slides.length
       );
       const slide = project.slides[slideIndex];
       if (!slide) {
         return;
       }
-      const current = buildSlideSource(stationIndex, slide);
+      const current = buildSlideSource(projectIndex, slide);
       const prev =
-        previous === undefined
-          ? (previousSlideSourceRef.current.get(stationIndex) ?? null)
-          : previous;
-      renderer.setStationMedia(stationIndex, current, prev);
+        previous === undefined ? previousSlideSourceRef.current : previous;
+      renderer.setActiveMedia(current, prev);
     },
     [buildSlideSource]
   );
 
+  const measureGlassLenses = useCallback(() => {
+    const hudEl = hudCardRef.current;
+    const backEl = backButtonRef.current;
+
+    const toLens = (
+      el: Element | null,
+      cornerRadius: number,
+      bevelWidth: number,
+      refractStrength: number
+    ): MossGlassLens | null => {
+      if (!el) {
+        return null;
+      }
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 1 || rect.height <= 1) {
+        return null;
+      }
+      return {
+        bevelWidth,
+        cornerRadius,
+        height: rect.height,
+        refractStrength,
+        width: rect.width,
+        x: rect.left,
+        y: rect.top,
+      };
+    };
+
+    glassLensesRef.current = [
+      toLens(hudEl, HUD_CARD_RADIUS_PX, 26, 30),
+      toLens(backEl, BACK_BUTTON_RADIUS_PX, 14, 18),
+    ];
+  }, []);
+
   const getFrameState = useCallback(
     (): MossRenderFrameState => ({
+      camera: currentCameraRef.current,
+      glassLenses: glassLensesRef.current,
       pointerX: pointerCurrentRef.current.x,
       pointerY: pointerCurrentRef.current.y,
+      slideDir: slideDirRef.current,
       slideMix: slideMixRef.current,
-      stationProgress: currentProgressRef.current,
       timeSeconds: timeSecondsRef.current,
     }),
     []
   );
 
-  // Synchronize video playback: play only when the video slide is active and near the camera.
-  const syncVideoPlayback = useCallback((progress: number): boolean => {
+  // Synchronize video playback: play only when the active project's active slide is a video.
+  const syncVideoPlayback = useCallback((): boolean => {
     let anyPlaying = false;
+    const currentIdx = activeIndexRef.current;
     for (let index = 0; index < mossProjects.length; index += 1) {
       const project = mossProjects[index];
       const slideIdx = clampSlideIndex(
@@ -257,8 +332,7 @@ export const MossWorld = ({
         if (!video) {
           continue;
         }
-        const shouldPlay =
-          s === slideIdx && Math.abs(progress - index) < VIDEO_PLAY_DISTANCE;
+        const shouldPlay = index === currentIdx && s === slideIdx;
         if (shouldPlay) {
           if (video.paused) {
             video.play().catch(() => undefined);
@@ -281,6 +355,7 @@ export const MossWorld = ({
     if (!(renderer && notify)) {
       return;
     }
+    measureGlassLenses();
     renderer
       .captureFrameBitmap(getFrameState())
       .then((bitmap) => {
@@ -289,7 +364,7 @@ export const MossWorld = ({
         }
       })
       .catch(() => undefined);
-  }, [getFrameState]);
+  }, [getFrameState, measureGlassLenses]);
 
   const captureForSweepRef = useRef(captureForSweep);
   captureForSweepRef.current = captureForSweep;
@@ -317,31 +392,44 @@ export const MossWorld = ({
     timeSecondsRef.current += dt;
 
     const reduced = prefersReducedMotion();
+    const { height: vh, width: vw } = getViewportSize();
 
-    // Advance camera spring toward scroll target.
+    // Advance camera smoothly toward target with critically-damped glide (zero overshoot).
     if (reduced) {
-      currentProgressRef.current = targetProgressRef.current;
-      velocityRef.current = 0;
+      currentCameraRef.current = clampMossCamera(
+        targetCameraRef.current,
+        vw,
+        vh
+      );
       pointerCurrentRef.current.x = 0;
       pointerCurrentRef.current.y = 0;
       slideMixRef.current = 1;
+      slideDirRef.current = 0;
       slideAnimStartRef.current = null;
     } else {
-      const displacement =
-        targetProgressRef.current - currentProgressRef.current;
+      const cur = currentCameraRef.current;
+      const tgt = targetCameraRef.current;
+      const dZoom = tgt.zoom - cur.zoom;
+      const dCx = tgt.centerX - cur.centerX;
+      const dCy = tgt.centerY - cur.centerY;
+
       if (
-        Math.abs(displacement) < SETTLE_EPSILON &&
-        Math.abs(velocityRef.current) < SETTLE_EPSILON
+        Math.abs(dZoom) < SETTLE_EPSILON &&
+        Math.abs(dCx) < CENTER_SETTLE_EPSILON &&
+        Math.abs(dCy) < CENTER_SETTLE_EPSILON
       ) {
-        currentProgressRef.current = targetProgressRef.current;
-        velocityRef.current = 0;
+        currentCameraRef.current = clampMossCamera(tgt, vw, vh);
       } else {
-        const accel =
-          (SPRING_STIFFNESS * displacement -
-            SPRING_DAMPING * velocityRef.current) /
-          SPRING_MASS;
-        velocityRef.current += accel * dt;
-        currentProgressRef.current += velocityRef.current * dt;
+        const camLerp = 1 - Math.exp(-CAMERA_LERP_RATE * dt);
+        currentCameraRef.current = clampMossCamera(
+          {
+            centerX: cur.centerX + dCx * camLerp,
+            centerY: cur.centerY + dCy * camLerp,
+            zoom: cur.zoom + dZoom * camLerp,
+          },
+          vw,
+          vh
+        );
       }
 
       // Smooth pointer parallax.
@@ -356,7 +444,7 @@ export const MossWorld = ({
         pointerCurrentRef.current.y += dy * pLerp;
       }
 
-      // Advance slide crossfade if active.
+      // Advance slide / project crossfade & horizontal glide.
       if (slideAnimStartRef.current !== null) {
         const raw = clamp(
           (now - slideAnimStartRef.current) / SLIDE_MIX_DURATION_MS,
@@ -366,21 +454,12 @@ export const MossWorld = ({
         slideMixRef.current = raw * raw * (3 - 2 * raw);
         if (raw >= 1) {
           slideAnimStartRef.current = null;
+          slideDirRef.current = 0;
         }
       }
     }
 
-    // Update active HUD station when crossing the midpoint between boulders.
-    const nearest = clampStationIndex(
-      Math.round(currentProgressRef.current),
-      MOSS_STATION_COUNT
-    );
-    if (nearest !== activeIndexRef.current) {
-      activeIndexRef.current = nearest;
-      setActiveIndex(nearest);
-    }
-
-    const videoPlaying = syncVideoPlayback(currentProgressRef.current);
+    const videoPlaying = syncVideoPlayback();
 
     const renderer = rendererRef.current;
     if (renderer) {
@@ -391,17 +470,18 @@ export const MossWorld = ({
       }
     }
 
+    const cur = currentCameraRef.current;
+    const tgt = targetCameraRef.current;
     const isSettled =
-      Math.abs(targetProgressRef.current - currentProgressRef.current) <
-        SETTLE_EPSILON &&
-      Math.abs(velocityRef.current) < SETTLE_EPSILON &&
+      Math.abs(tgt.zoom - cur.zoom) < SETTLE_EPSILON &&
+      Math.abs(tgt.centerX - cur.centerX) < CENTER_SETTLE_EPSILON &&
+      Math.abs(tgt.centerY - cur.centerY) < CENTER_SETTLE_EPSILON &&
       Math.abs(pointerTargetRef.current.x - pointerCurrentRef.current.x) <
         SETTLE_EPSILON &&
       Math.abs(pointerTargetRef.current.y - pointerCurrentRef.current.y) <
         SETTLE_EPSILON &&
       slideAnimStartRef.current === null &&
       !videoPlaying &&
-      // The canopy sways and spores drift for as long as the floor is shown.
       !(renderer?.animated ?? false);
 
     if (isSettled) {
@@ -414,19 +494,32 @@ export const MossWorld = ({
     );
   };
 
-  // Synchronously position the transparent native scroller at initialIndex with zero jump.
+  // Re-measure HUD & Back button rects synchronously whenever project/slide layout changes.
+  const activeSlideForEffect = slideIndices[activeIndex] ?? 0;
   useLayoutEffect(() => {
-    const scroller = scrollerRef.current;
-    if (!scroller) {
+    void activeIndex;
+    void activeSlideForEffect;
+    measureGlassLenses();
+    wakeLoop();
+  }, [activeIndex, activeSlideForEffect, measureGlassLenses, wakeLoop]);
+
+  // Observe HUD card & Back button resizes so GPU Liquid Glass lenses stay pixel-locked.
+  useEffect(() => {
+    if (typeof ResizeObserver === "undefined") {
       return;
     }
-    const top = safeInitialIndex * scrollStepRef.current;
-    writtenScrollTopRef.current = top;
-    scroller.scrollTop = top;
-    currentProgressRef.current = safeInitialIndex;
-    targetProgressRef.current = safeInitialIndex;
-    velocityRef.current = 0;
-  }, [safeInitialIndex]);
+    const observer = new ResizeObserver(() => {
+      measureGlassLenses();
+      wakeLoop();
+    });
+    if (hudCardRef.current) {
+      observer.observe(hudCardRef.current);
+    }
+    if (backButtonRef.current) {
+      observer.observe(backButtonRef.current);
+    }
+    return () => observer.disconnect();
+  }, [measureGlassLenses, wakeLoop]);
 
   // Initialize WebGPU MossRenderer (or switch to graceful DOM fallback if unavailable).
   useEffect(() => {
@@ -440,27 +533,24 @@ export const MossWorld = ({
     let destroyed = false;
 
     const handleResize = () => {
-      const vw = Math.max(1, window.innerWidth);
-      const vh = Math.max(1, window.innerHeight);
-      setViewportHeight(vh);
-      const step = getMossStationScrollStep(vw, vh);
-      if (step !== scrollStepRef.current) {
-        scrollStepRef.current = step;
-        setScrollStep(step);
-        const scroller = scrollerRef.current;
-        if (scroller) {
-          const top = targetProgressRef.current * step;
-          writtenScrollTopRef.current = top;
-          scroller.scrollTop = top;
-        }
-      }
+      const { height: vh, width: vw } = getViewportSize();
+      targetCameraRef.current = clampMossCamera(
+        targetCameraRef.current,
+        vw,
+        vh
+      );
+      currentCameraRef.current = clampMossCamera(
+        currentCameraRef.current,
+        vw,
+        vh
+      );
+      measureGlassLenses();
       const dpr = Math.min(MAX_STAGE_DPR, window.devicePixelRatio || 1);
       rendererRef.current?.resize(vw, vh, dpr);
       wakeLoop();
     };
 
     createMossRenderer(canvas, abortController.signal, {
-      initialStation: Math.round(targetProgressRef.current),
       onAssetReady: () => {
         wakeLoop();
         if (
@@ -482,15 +572,11 @@ export const MossWorld = ({
           return;
         }
         rendererRef.current = renderer;
+        const { height: vh, width: vw } = getViewportSize();
         const dpr = Math.min(MAX_STAGE_DPR, window.devicePixelRatio || 1);
-        renderer.resize(
-          Math.max(1, window.innerWidth),
-          Math.max(1, window.innerHeight),
-          dpr
-        );
-        for (let i = 0; i < mossProjects.length; i += 1) {
-          pushStationMedia(i, null);
-        }
+        renderer.resize(vw, vh, dpr);
+        measureGlassLenses();
+        pushActiveMedia(null);
         wakeLoop();
       })
       .catch(() => {
@@ -512,15 +598,15 @@ export const MossWorld = ({
       rendererRef.current?.destroy();
       rendererRef.current = null;
     };
-  }, [pushStationMedia, wakeLoop]);
+  }, [measureGlassLenses, pushActiveMedia, wakeLoop]);
 
-  // Preload all 9 station images & videos and feed them into MossRenderer as they decode.
+  // Preload all 9 project images & videos and feed active media into MossRenderer as they decode.
   useEffect(() => {
     let cancelled = false;
     const imageCache = imageCacheRef.current;
     const videoCache = videoCacheRef.current;
 
-    const loadImage = (src: string, stationIndex: number) => {
+    const loadImage = (src: string, projectIndex: number) => {
       if (imageCache.has(src) || typeof Image === "undefined") {
         return;
       }
@@ -541,16 +627,19 @@ export const MossWorld = ({
             return;
           }
           imageCache.set(src, decoded);
-          pushStationMedia(stationIndex);
-          wakeLoop();
-          if (
-            stationIndex === safeInitialIndex &&
-            performance.now() - mountedAtRef.current <
-              INITIAL_CAPTURE_WINDOW_MS &&
-            rendererRef.current
-          ) {
-            rendererRef.current.render(getFrameState());
-            captureForSweep();
+          if (projectIndex === activeIndexRef.current) {
+            pushActiveMedia();
+            wakeLoop();
+            if (
+              projectIndex === safeInitialIndex &&
+              performance.now() - mountedAtRef.current <
+                INITIAL_CAPTURE_WINDOW_MS &&
+              rendererRef.current
+            ) {
+              measureGlassLenses();
+              rendererRef.current.render(getFrameState());
+              captureForSweep();
+            }
           }
         };
 
@@ -568,7 +657,7 @@ export const MossWorld = ({
       img.src = src;
     };
 
-    const loadVideo = (src: string, stationIndex: number) => {
+    const loadVideo = (src: string, projectIndex: number) => {
       if (videoCache.has(src)) {
         return;
       }
@@ -581,9 +670,11 @@ export const MossWorld = ({
         if (cancelled) {
           return;
         }
-        pushStationMedia(stationIndex);
-        syncVideoPlayback(currentProgressRef.current);
-        wakeLoop();
+        if (projectIndex === activeIndexRef.current) {
+          pushActiveMedia();
+          syncVideoPlayback();
+          wakeLoop();
+        }
       };
       video.addEventListener("loadeddata", onReady);
       video.addEventListener("canplay", onReady);
@@ -591,7 +682,6 @@ export const MossWorld = ({
       videoCache.set(src, video);
     };
 
-    // Prioritize the initial station first, then load the remaining stations.
     const orderedIndices = [
       safeInitialIndex,
       ...mossProjects
@@ -599,19 +689,19 @@ export const MossWorld = ({
         .filter((idx) => idx !== safeInitialIndex),
     ];
 
-    for (const stationIndex of orderedIndices) {
-      const project = mossProjects[stationIndex];
+    for (const projectIndex of orderedIndices) {
+      const project = mossProjects[projectIndex];
       if (!project) {
         continue;
       }
       for (const slide of project.slides) {
         if (slide.kind === "image") {
-          loadImage(slide.src, stationIndex);
+          loadImage(slide.src, projectIndex);
         } else {
           if (slide.poster) {
-            loadImage(slide.poster, stationIndex);
+            loadImage(slide.poster, projectIndex);
           }
-          loadVideo(slide.src, stationIndex);
+          loadVideo(slide.src, projectIndex);
         }
       }
     }
@@ -633,53 +723,75 @@ export const MossWorld = ({
   }, [
     captureForSweep,
     getFrameState,
-    pushStationMedia,
+    measureGlassLenses,
+    pushActiveMedia,
     safeInitialIndex,
     syncVideoPlayback,
     wakeLoop,
   ]);
 
-  // Smoothly glide scrollTop & camera to a target station index.
-  const goToStation = useCallback(
-    (nextIndex: number) => {
+  // Switch active project on the single iPad Pro with smooth iPadOS glide & crossfade.
+  const selectProject = useCallback(
+    (nextIndex: number, directionHint?: number) => {
       const clamped = clampStationIndex(nextIndex, MOSS_STATION_COUNT);
-      targetProgressRef.current = clamped;
+      const prevIdx = activeIndexRef.current;
+      if (clamped === prevIdx) {
+        return;
+      }
+
+      const prevProject = mossProjects[prevIdx];
+      const prevSlideIdx = prevProject
+        ? clampSlideIndex(
+            slideIndicesRef.current[prevIdx] ?? 0,
+            prevProject.slides.length
+          )
+        : 0;
+      const prevSlide = prevProject?.slides[prevSlideIdx];
+      const prevSource = prevSlide
+        ? buildSlideSource(prevIdx, prevSlide)
+        : null;
+      previousSlideSourceRef.current = prevSource;
+
       activeIndexRef.current = clamped;
       setActiveIndex(clamped);
 
-      const scroller = scrollerRef.current;
-      if (scroller) {
-        const top = clamped * scrollStepRef.current;
-        writtenScrollTopRef.current = top;
-        scroller.scrollTop = top;
+      if (prefersReducedMotion()) {
+        slideMixRef.current = 1;
+        slideDirRef.current = 0;
+        slideAnimStartRef.current = null;
+      } else {
+        slideMixRef.current = 0;
+        if (directionHint === undefined) {
+          slideDirRef.current = clamped > prevIdx ? 1 : -1;
+        } else {
+          slideDirRef.current = Math.sign(directionHint);
+        }
+        slideAnimStartRef.current = performance.now();
       }
 
-      if (prefersReducedMotion()) {
-        currentProgressRef.current = clamped;
-        velocityRef.current = 0;
-      }
-      syncVideoPlayback(clamped);
+      pushActiveMedia(prevSource);
+      syncVideoPlayback();
       wakeLoop();
     },
-    [syncVideoPlayback, wakeLoop]
+    [buildSlideSource, pushActiveMedia, syncVideoPlayback, wakeLoop]
   );
 
-  const handleStepStation = useCallback(
+  const handleStepProject = useCallback(
     (delta: number) => {
-      const base = clampStationIndex(
-        Math.round(targetProgressRef.current),
+      const next = stepStationIndex(
+        activeIndexRef.current,
+        delta,
         MOSS_STATION_COUNT
       );
-      const next = stepStationIndex(base, delta, MOSS_STATION_COUNT);
-      goToStation(next);
+      selectProject(next, delta);
     },
-    [goToStation]
+    [selectProject]
   );
 
-  // Switch slide on a station with smooth crossfade mix in WebGPU.
+  // Switch slide within the active project with smooth crossfade & glide.
   const selectSlide = useCallback(
-    (stationIndex: number, nextSlideIndex: number) => {
-      const project = mossProjects[stationIndex];
+    (projectIndex: number, nextSlideIndex: number) => {
+      const project = mossProjects[projectIndex];
       if (!project) {
         return;
       }
@@ -687,37 +799,37 @@ export const MossWorld = ({
         nextSlideIndex,
         project.slides.length
       );
-      const prevSlideIdx = slideIndicesRef.current[stationIndex] ?? 0;
+      const prevSlideIdx = slideIndicesRef.current[projectIndex] ?? 0;
       if (clampedSlide === prevSlideIdx) {
         return;
       }
 
       const prevSlide = project.slides[prevSlideIdx];
       const prevSource = prevSlide
-        ? buildSlideSource(stationIndex, prevSlide)
+        ? buildSlideSource(projectIndex, prevSlide)
         : null;
-      if (prevSource) {
-        previousSlideSourceRef.current.set(stationIndex, prevSource);
-      }
+      previousSlideSourceRef.current = prevSource;
 
       const updated = [...slideIndicesRef.current];
-      updated[stationIndex] = clampedSlide;
+      updated[projectIndex] = clampedSlide;
       slideIndicesRef.current = updated;
       setSlideIndices(updated);
 
       if (prefersReducedMotion()) {
         slideMixRef.current = 1;
+        slideDirRef.current = 0;
         slideAnimStartRef.current = null;
       } else {
         slideMixRef.current = 0;
+        slideDirRef.current = clampedSlide > prevSlideIdx ? 1 : -1;
         slideAnimStartRef.current = performance.now();
       }
 
-      pushStationMedia(stationIndex, prevSource);
-      syncVideoPlayback(currentProgressRef.current);
+      pushActiveMedia(prevSource);
+      syncVideoPlayback();
       wakeLoop();
     },
-    [buildSlideSource, pushStationMedia, syncVideoPlayback, wakeLoop]
+    [buildSlideSource, pushActiveMedia, syncVideoPlayback, wakeLoop]
   );
 
   const handleHudSelectSlide = useCallback(
@@ -727,61 +839,35 @@ export const MossWorld = ({
     [selectSlide]
   );
 
-  // Native scroll & horizontal wheel forwarding on the transparent scroller.
-  useEffect(() => {
-    const scroller = scrollerRef.current;
-    if (!scroller) {
-      return;
+  const resetCamera = useCallback(() => {
+    const { height: vh, width: vw } = getViewportSize();
+    const def = getDefaultMossCamera(vw, vh);
+    targetCameraRef.current = def;
+    if (prefersReducedMotion()) {
+      currentCameraRef.current = def;
     }
+    wakeLoop();
+  }, [wakeLoop]);
 
-    const handleScroll = () => {
-      const top = scroller.scrollTop;
-      if (
-        writtenScrollTopRef.current !== null &&
-        Math.abs(top - writtenScrollTopRef.current) < 1
-      ) {
-        return;
-      }
-      writtenScrollTopRef.current = null;
-      const progress = clamp(
-        top / scrollStepRef.current,
-        0,
-        MOSS_STATION_COUNT - 1
+  const zoomAtPoint = useCallback(
+    (nextZoom: number, cursorX: number, cursorY: number) => {
+      const { height: vh, width: vw } = getViewportSize();
+      const next = zoomMossCameraAtPoint(
+        targetCameraRef.current,
+        nextZoom,
+        cursorX,
+        cursorY,
+        vw,
+        vh
       );
-      targetProgressRef.current = progress;
+      targetCameraRef.current = next;
       if (prefersReducedMotion()) {
-        currentProgressRef.current = progress;
-        const nearest = clampStationIndex(
-          Math.round(progress),
-          MOSS_STATION_COUNT
-        );
-        if (nearest !== activeIndexRef.current) {
-          activeIndexRef.current = nearest;
-          setActiveIndex(nearest);
-        }
+        currentCameraRef.current = next;
       }
       wakeLoop();
-    };
-
-    const handleWheel = (event: WheelEvent) => {
-      if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) {
-        return;
-      }
-      event.preventDefault();
-      scroller.scrollBy({
-        behavior:
-          event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? "instant" : "smooth",
-        top: getSidewaysDelta(event),
-      });
-    };
-
-    scroller.addEventListener("scroll", handleScroll, { passive: true });
-    scroller.addEventListener("wheel", handleWheel, { passive: false });
-    return () => {
-      scroller.removeEventListener("scroll", handleScroll);
-      scroller.removeEventListener("wheel", handleWheel);
-    };
-  }, [wakeLoop]);
+    },
+    [wakeLoop]
+  );
 
   // Close handler: capture current Moss World frame before handing off to exit Sweep.
   const requestClose = useCallback(
@@ -815,6 +901,7 @@ export const MossWorld = ({
       const closeOrigin = resolveOrigin();
       const renderer = rendererRef.current;
       if (renderer) {
+        measureGlassLenses();
         renderer
           .captureFrameBitmap(getFrameState())
           .then((bitmap) => {
@@ -831,10 +918,10 @@ export const MossWorld = ({
 
       onRequestCloseRef.current(captureDeskSnapshot(), closeOrigin);
     },
-    [getFrameState]
+    [getFrameState, measureGlassLenses]
   );
 
-  // Global keyboard shortcuts: Escape closes, arrows step, 1-9 jump directly.
+  // Global keyboard shortcuts: Escape closes, arrows step, 1-9 jump, +/- zoom, 0 resets.
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) {
@@ -847,126 +934,321 @@ export const MossWorld = ({
       }
       if (event.key === "ArrowRight" || event.key === "ArrowDown") {
         event.preventDefault();
-        handleStepStation(1);
+        handleStepProject(1);
         return;
       }
       if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
         event.preventDefault();
-        handleStepStation(-1);
+        handleStepProject(-1);
         return;
       }
       if (event.key >= "1" && event.key <= String(MOSS_STATION_COUNT)) {
         event.preventDefault();
-        goToStation(Number(event.key) - 1);
+        selectProject(Number(event.key) - 1);
+        return;
+      }
+      if (event.key === "+" || event.key === "=") {
+        event.preventDefault();
+        const { height: vh, width: vw } = getViewportSize();
+        zoomAtPoint(
+          targetCameraRef.current.zoom * KEYBOARD_ZOOM_FACTOR,
+          vw / 2,
+          vh / 2
+        );
+        return;
+      }
+      if (event.key === "-" || event.key === "_") {
+        event.preventDefault();
+        const { height: vh, width: vw } = getViewportSize();
+        zoomAtPoint(
+          targetCameraRef.current.zoom / KEYBOARD_ZOOM_FACTOR,
+          vw / 2,
+          vh / 2
+        );
+        return;
+      }
+      if (event.key === "0") {
+        event.preventDefault();
+        resetCamera();
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [goToStation, handleStepStation, requestClose]);
+  }, [
+    handleStepProject,
+    requestClose,
+    resetCamera,
+    selectProject,
+    zoomAtPoint,
+  ]);
 
-  const hitTestPoint = useCallback(
-    (clientX: number, clientY: number): number | null => {
-      const vw = Math.max(1, window.innerWidth);
-      const vh = Math.max(1, window.innerHeight);
+  const hitTestScreenPoint = useCallback(
+    (clientX: number, clientY: number): boolean => {
+      const { height: vh, width: vw } = getViewportSize();
       const renderer = rendererRef.current;
       if (renderer) {
-        const hit = renderer.hitTestScreen(
-          clientX / vw,
-          clientY / vh,
-          getFrameState()
+        return (
+          renderer.hitTestScreen(
+            clientX / vw,
+            clientY / vh,
+            getFrameState()
+          ) !== null
         );
-        return hit ? hit.stationIndex : null;
       }
       const fallbackScreen = fallbackScreenRef.current;
       if (!fallbackScreen) {
-        return null;
+        return false;
       }
       const rect = fallbackScreen.getBoundingClientRect();
-      if (
+      return (
         clientX >= rect.left &&
         clientX <= rect.right &&
         clientY >= rect.top &&
         clientY <= rect.bottom
-      ) {
-        return activeIndexRef.current;
-      }
-      return null;
+      );
     },
     [getFrameState]
   );
 
-  const handlePointerMove = useCallback(
-    (event: globalThis.PointerEvent) => {
-      const vw = Math.max(1, window.innerWidth);
-      const vh = Math.max(1, window.innerHeight);
+  // Interactive stage: wheel/pinch focal-point zoom, click-drag 1:1 pan, screen tap & dblclick.
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) {
+      return;
+    }
+
+    const handleWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const { height: vh } = getViewportSize();
+      const rawDelta = normalizeWheelDeltaY(event, vh);
+      if (rawDelta === 0) {
+        return;
+      }
+      const sensitivity = event.ctrlKey
+        ? WHEEL_ZOOM_SENSITIVITY * PINCH_WHEEL_MULTIPLIER
+        : WHEEL_ZOOM_SENSITIVITY;
+      const factor = Math.exp(-rawDelta * sensitivity);
+      zoomAtPoint(
+        targetCameraRef.current.zoom * factor,
+        event.clientX,
+        event.clientY
+      );
+    };
+
+    const handlePointerDown = (event: globalThis.PointerEvent) => {
+      if (event.pointerType === "mouse" && event.button !== 0) {
+        return;
+      }
+      activePointersRef.current.set(event.pointerId, {
+        x: event.clientX,
+        y: event.clientY,
+      });
+      try {
+        stage.setPointerCapture(event.pointerId);
+      } catch {
+        // Synthetic test events may not have an active browser pointer.
+      }
+      if (activePointersRef.current.size === 1) {
+        dragStateRef.current = {
+          active: true,
+          button: event.button,
+          moved: false,
+          pointerId: event.pointerId,
+          travel: 0,
+        };
+      } else {
+        // Two-finger pinch cancels single-tap detection.
+        dragStateRef.current.moved = true;
+      }
+    };
+
+    const handlePointerMove = (event: globalThis.PointerEvent) => {
+      const { height: vh, width: vw } = getViewportSize();
       pointerTargetRef.current = {
         x: clamp((event.clientX / vw) * 2 - 1, -1, 1),
         y: clamp((event.clientY / vh) * 2 - 1, -1, 1),
       };
       wakeLoop();
 
-      const hit = hitTestPoint(event.clientX, event.clientY);
-      setIsHoveringScreen((prev) => {
-        const next = hit !== null;
-        return prev === next ? prev : next;
-      });
-    },
-    [hitTestPoint, wakeLoop]
-  );
+      const pointers = activePointersRef.current;
+      const prev = pointers.get(event.pointerId);
 
-  const handlePointerLeave = useCallback(() => {
-    pointerTargetRef.current = { x: 0, y: 0 };
-    setIsHoveringScreen(false);
-    wakeLoop();
-  }, [wakeLoop]);
+      if (prev && pointers.size >= 2) {
+        // Multi-touch pinch-to-zoom + midpoint pan.
+        const entries = Array.from(pointers.entries());
+        const [idA, ptA] = entries[0];
+        const [idB, ptB] = entries[1];
+        const oldMidX = (ptA.x + ptB.x) / 2;
+        const oldMidY = (ptA.y + ptB.y) / 2;
+        const oldDist = Math.hypot(ptB.x - ptA.x, ptB.y - ptA.y);
 
-  const handleStageClick = useCallback(
-    (event: globalThis.MouseEvent) => {
-      const hitStation = hitTestPoint(event.clientX, event.clientY);
-      if (hitStation === null) {
-        return;
-      }
-      if (hitStation !== activeIndexRef.current) {
-        goToStation(hitStation);
-        return;
-      }
-      const project = mossProjects[hitStation];
-      if (!project) {
-        return;
-      }
-      if (project.slides.length > 1) {
-        const currentSlide = slideIndicesRef.current[hitStation] ?? 0;
-        selectSlide(
-          hitStation,
-          wrapSlideIndex(currentSlide + 1, project.slides.length)
+        pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        const nextA =
+          idA === event.pointerId
+            ? { x: event.clientX, y: event.clientY }
+            : ptA;
+        const nextB =
+          idB === event.pointerId
+            ? { x: event.clientX, y: event.clientY }
+            : ptB;
+        const newMidX = (nextA.x + nextB.x) / 2;
+        const newMidY = (nextA.y + nextB.y) / 2;
+        const newDist = Math.hypot(nextB.x - nextA.x, nextB.y - nextA.y);
+
+        let nextCam = panMossCameraByScreenDelta(
+          currentCameraRef.current,
+          newMidX - oldMidX,
+          newMidY - oldMidY,
+          vw,
+          vh
         );
-      } else {
-        setTapPulse((count) => count + 1);
-        window.open(project.primaryLink.url, "_blank", "noopener,noreferrer");
+        if (oldDist > 4 && newDist > 4) {
+          nextCam = zoomMossCameraAtPoint(
+            nextCam,
+            nextCam.zoom * (newDist / oldDist),
+            newMidX,
+            newMidY,
+            vw,
+            vh
+          );
+        }
+        currentCameraRef.current = nextCam;
+        targetCameraRef.current = nextCam;
+        dragStateRef.current.moved = true;
+        setIsDragging(true);
+        wakeLoop();
+        return;
       }
-    },
-    [goToStation, hitTestPoint, selectSlide]
-  );
 
-  useEffect(() => {
-    const scroller = scrollerRef.current;
-    if (!scroller) {
-      return;
-    }
-    scroller.addEventListener("pointermove", handlePointerMove, {
-      passive: true,
-    });
-    scroller.addEventListener("pointerleave", handlePointerLeave, {
-      passive: true,
-    });
-    scroller.addEventListener("click", handleStageClick);
-    return () => {
-      scroller.removeEventListener("pointermove", handlePointerMove);
-      scroller.removeEventListener("pointerleave", handlePointerLeave);
-      scroller.removeEventListener("click", handleStageClick);
+      if (
+        prev &&
+        dragStateRef.current.active &&
+        dragStateRef.current.pointerId === event.pointerId
+      ) {
+        const dx = event.clientX - prev.x;
+        const dy = event.clientY - prev.y;
+        pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        dragStateRef.current.travel += Math.hypot(dx, dy);
+
+        if (dragStateRef.current.travel >= DRAG_THRESHOLD_PX) {
+          dragStateRef.current.moved = true;
+          setIsDragging(true);
+          const nextCam = panMossCameraByScreenDelta(
+            currentCameraRef.current,
+            dx,
+            dy,
+            vw,
+            vh
+          );
+          currentCameraRef.current = nextCam;
+          targetCameraRef.current = nextCam;
+          wakeLoop();
+        }
+        return;
+      }
+
+      const overScreen = hitTestScreenPoint(event.clientX, event.clientY);
+      setIsHoveringScreen((current) =>
+        current === overScreen ? current : overScreen
+      );
     };
-  }, [handlePointerLeave, handlePointerMove, handleStageClick]);
+
+    const finishPointer = (
+      event: globalThis.PointerEvent,
+      cancelled: boolean
+    ) => {
+      const wasPrimaryTap =
+        !cancelled &&
+        dragStateRef.current.active &&
+        dragStateRef.current.pointerId === event.pointerId &&
+        !dragStateRef.current.moved &&
+        dragStateRef.current.travel < DRAG_THRESHOLD_PX &&
+        (event.pointerType !== "mouse" || dragStateRef.current.button === 0);
+
+      activePointersRef.current.delete(event.pointerId);
+      if (stage.hasPointerCapture?.(event.pointerId)) {
+        try {
+          stage.releasePointerCapture(event.pointerId);
+        } catch {
+          // Ignore release errors on detached pointers.
+        }
+      }
+
+      if (activePointersRef.current.size === 0) {
+        dragStateRef.current.active = false;
+        dragStateRef.current.pointerId = -1;
+        setIsDragging(false);
+      }
+
+      if (!wasPrimaryTap) {
+        return;
+      }
+
+      if (hitTestScreenPoint(event.clientX, event.clientY)) {
+        const idx = activeIndexRef.current;
+        const project = mossProjects[idx];
+        if (!project) {
+          return;
+        }
+        if (project.slides.length > 1) {
+          const currentSlide = slideIndicesRef.current[idx] ?? 0;
+          selectSlide(
+            idx,
+            wrapSlideIndex(currentSlide + 1, project.slides.length)
+          );
+        } else {
+          setTapPulse((count) => count + 1);
+          window.open(project.primaryLink.url, "_blank", "noopener,noreferrer");
+        }
+      }
+    };
+
+    const handlePointerUp = (event: globalThis.PointerEvent) =>
+      finishPointer(event, false);
+    const handlePointerCancel = (event: globalThis.PointerEvent) =>
+      finishPointer(event, true);
+
+    const handlePointerLeave = () => {
+      if (activePointersRef.current.size === 0) {
+        pointerTargetRef.current = { x: 0, y: 0 };
+        setIsHoveringScreen(false);
+        wakeLoop();
+      }
+    };
+
+    const handleDoubleClick = (event: globalThis.MouseEvent) => {
+      if (hitTestScreenPoint(event.clientX, event.clientY)) {
+        if (targetCameraRef.current.zoom > 1.35) {
+          resetCamera();
+        } else {
+          zoomAtPoint(DOUBLE_CLICK_INSPECT_ZOOM, event.clientX, event.clientY);
+        }
+        return;
+      }
+      resetCamera();
+    };
+
+    stage.addEventListener("wheel", handleWheel, { passive: false });
+    stage.addEventListener("pointerdown", handlePointerDown);
+    stage.addEventListener("pointermove", handlePointerMove, { passive: true });
+    stage.addEventListener("pointerup", handlePointerUp);
+    stage.addEventListener("pointercancel", handlePointerCancel);
+    stage.addEventListener("pointerleave", handlePointerLeave, {
+      passive: true,
+    });
+    stage.addEventListener("dblclick", handleDoubleClick);
+
+    return () => {
+      stage.removeEventListener("wheel", handleWheel);
+      stage.removeEventListener("pointerdown", handlePointerDown);
+      stage.removeEventListener("pointermove", handlePointerMove);
+      stage.removeEventListener("pointerup", handlePointerUp);
+      stage.removeEventListener("pointercancel", handlePointerCancel);
+      stage.removeEventListener("pointerleave", handlePointerLeave);
+      stage.removeEventListener("dblclick", handleDoubleClick);
+    };
+  }, [hitTestScreenPoint, resetCamera, selectSlide, wakeLoop, zoomAtPoint]);
 
   const activeProject = mossProjects[activeIndex] ?? mossProjects[0];
   const activeSlideIndex = clampSlideIndex(
@@ -976,6 +1258,13 @@ export const MossWorld = ({
   const activeSlide =
     activeProject.slides[activeSlideIndex] ?? activeProject.slides[0];
 
+  let stageCursorClass = "cursor-grab";
+  if (isDragging) {
+    stageCursorClass = "cursor-grabbing";
+  } else if (isHoveringScreen) {
+    stageCursorClass = "cursor-pointer";
+  }
+
   return (
     <div
       aria-label="Moss World"
@@ -984,7 +1273,7 @@ export const MossWorld = ({
       data-moss-world=""
       role="dialog"
     >
-      {/* WebGPU 3D Moss World surface */}
+      {/* 120Hz WebGPU 3-Pass Moss World + Native Liquid Glass Lens surface */}
       {isFallback ? null : (
         <canvas
           className="pointer-events-none absolute inset-0 h-full w-full"
@@ -997,7 +1286,7 @@ export const MossWorld = ({
       {/* Graceful fallback stage when WebGPU is unavailable (Firefox / happy-dom) */}
       {isFallback ? (
         <div
-          className="pointer-events-none absolute inset-0 flex items-center justify-center p-8 pb-32 md:pb-16"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center p-8 pb-36 md:pb-16"
           data-moss-fallback=""
           style={{
             background: `radial-gradient(ellipse 68% 58% at 50% 42%, ${formatGlowRgbCss(activeProject.glowColor, 0.24)} 0%, rgb(15 36 22 / 0.85) 45%, rgb(6 15 10) 100%)`,
@@ -1012,11 +1301,11 @@ export const MossWorld = ({
               boxShadow: `0 32px 90px -16px rgba(0,0,0,0.82), 0 0 80px -10px ${formatGlowRgbCss(activeProject.glowColor, 0.32)}`,
             }}
           >
-            <div className="aspect-[4/3] w-full overflow-hidden rounded-[18px] bg-black">
+            <div className="aspect-[4/3] w-full overflow-hidden rounded-[18px] bg-[#040507]">
               {activeSlide.kind === "video" ? (
                 <video
                   autoPlay
-                  className="h-full w-full object-cover"
+                  className="h-full w-full object-contain"
                   key={activeSlide.src}
                   loop
                   muted
@@ -1027,7 +1316,7 @@ export const MossWorld = ({
               ) : (
                 <img
                   alt={`${activeProject.title} — ${activeSlide.label}`}
-                  className="h-full w-full object-cover"
+                  className="h-full w-full object-contain"
                   height={900}
                   key={activeSlide.src}
                   src={activeSlide.src}
@@ -1039,34 +1328,28 @@ export const MossWorld = ({
         </div>
       ) : null}
 
-      {/* Native transparent scroll surface driving camera travel */}
+      {/* Full-viewport interactive wheel-zoom & click-drag pan stage */}
       <div
         className={tw(
-          "hide-scrollbar absolute inset-0 z-10 overflow-y-auto overscroll-contain",
-          isHoveringScreen && "cursor-pointer"
+          "absolute inset-0 z-10 touch-none select-none",
+          stageCursorClass
         )}
-        data-moss-scroller=""
-        ref={scrollerRef}
-      >
-        <div
-          aria-hidden="true"
-          style={{
-            height: viewportHeight + (MOSS_STATION_COUNT - 1) * scrollStep,
-            width: "100%",
-          }}
-        />
-      </div>
+        data-moss-stage=""
+        ref={stageRef}
+      />
 
-      {/* Liquid Glass HUD card & Back button */}
+      {/* Liquid Glass HUD card (with 9-project dock) & Back button */}
       <MossHud
         activeIndex={activeIndex}
         activeSlideIndex={activeSlideIndex}
         backButtonRef={backButtonRef}
+        hudCardRef={hudCardRef}
+        isFallback={isFallback}
         onClose={requestClose}
+        onSelectProject={selectProject}
         onSelectSlide={handleHudSelectSlide}
-        onStepStation={handleStepStation}
-        project={activeProject}
-        stationCount={MOSS_STATION_COUNT}
+        onStepProject={handleStepProject}
+        projects={mossProjects}
       />
     </div>
   );
