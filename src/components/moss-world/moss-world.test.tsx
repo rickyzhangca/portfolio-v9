@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FunProjectGroup } from "@/components/groups/fun-project-group";
 import { CanvasSessionContext } from "@/context/canvas-session";
@@ -40,7 +46,7 @@ describe("MossWorld", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders the initial project in the HUD with links, stats, fallback glass, and pauses the desk lamp", async () => {
+  it("links the project title to its destination and preserves stats and fallback glass", async () => {
     const onRequestClose = vi.fn();
     const { unmount } = render(
       <MossWorld initialIndex={2} onRequestClose={onRequestClose} />
@@ -51,17 +57,26 @@ describe("MossWorld", () => {
     expect(screen.getByText(project.summary)).not.toBeNull();
     expect(screen.getByText(project.stats ?? "")).not.toBeNull();
 
-    const primaryLink = screen.getByRole("link", {
-      name: new RegExp(project.primaryLink.label, "u"),
+    const heading = screen.getByRole("heading", {
+      level: 2,
+      name: project.title,
     });
-    expect(primaryLink.getAttribute("href")).toBe(project.primaryLink.url);
-    expect(primaryLink.getAttribute("target")).toBe("_blank");
+    const titleLink = within(heading).getByRole("link", {
+      name: project.title,
+    });
+    expect(titleLink.getAttribute("href")).toBe(
+      "https://apple-summary-slides.vercel.app/"
+    );
+    expect(titleLink.getAttribute("target")).toBe("_blank");
+    expect(screen.getAllByRole("link")).toHaveLength(1);
 
-    const secondaryLink = screen.getByRole("link", {
-      name: new RegExp(project.secondaryLink?.label ?? "", "u"),
-    });
-    expect(secondaryLink.getAttribute("href")).toBe(
-      project.secondaryLink?.url ?? ""
+    fireEvent.click(screen.getByRole("button", { name: "Octicons Extended" }));
+    expect(
+      screen
+        .getByRole("link", { name: "Octicons Extended" })
+        .getAttribute("href")
+    ).toBe(
+      "https://www.figma.com/community/file/1150065417044869754/octicons-extended"
     );
 
     await waitFor(() => {
@@ -120,7 +135,7 @@ describe("MossWorld", () => {
     expect(dockButtons[7]?.getAttribute("aria-current")).toBe("true");
   });
 
-  it("switches project slides from the HUD tabs and updates the fallback screen", async () => {
+  it("cycles the fallback screen without rendering a slide tab list", async () => {
     const onRequestClose = vi.fn();
     render(<MossWorld initialIndex={7} onRequestClose={onRequestClose} />);
 
@@ -130,20 +145,22 @@ describe("MossWorld", () => {
       ).not.toBeNull();
     });
 
-    const firstTab = screen.getByRole("tab", { name: "Actual size wrapper" });
-    const secondTab = screen.getByRole("tab", {
-      name: "Default Figma Mirror fit",
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(
+      screen.getByAltText("Mirror Actual Size — Actual size wrapper")
+    ).not.toBeNull();
+
+    const nextSlide = screen.getByRole("button", {
+      name: "Next project slide",
     });
-
-    expect(firstTab.getAttribute("aria-selected")).toBe("true");
-    expect(secondTab.getAttribute("aria-selected")).toBe("false");
-
-    fireEvent.click(secondTab);
-
-    expect(firstTab.getAttribute("aria-selected")).toBe("false");
-    expect(secondTab.getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(nextSlide);
     expect(
       screen.getByAltText("Mirror Actual Size — Default Figma Mirror fit")
+    ).not.toBeNull();
+
+    fireEvent.click(nextSlide);
+    expect(
+      screen.getByAltText("Mirror Actual Size — Actual size wrapper")
     ).not.toBeNull();
   });
 
@@ -215,11 +232,8 @@ describe("MossWorld", () => {
     });
 
     // Clean tap on multi-slide project iPad screen cycles to next slide.
-    expect(
-      screen
-        .getByRole("tab", { name: "2019–2025 Bento archive" })
-        .getAttribute("aria-selected")
-    ).toBe("true");
+    const setActiveMedia = vi.mocked(mockRenderer.setActiveMedia);
+    setActiveMedia.mockClear();
     fireEvent.pointerDown(stage as HTMLElement, {
       button: 0,
       clientX: 500,
@@ -234,11 +248,10 @@ describe("MossWorld", () => {
       pointerId: 1,
       pointerType: "mouse",
     });
-    expect(
-      screen
-        .getByRole("tab", { name: "Community reactions" })
-        .getAttribute("aria-selected")
-    ).toBe("true");
+    expect(setActiveMedia).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.anything()
+    );
 
     // Dragging past threshold pans the camera without toggling the slide.
     fireEvent.pointerDown(stage as HTMLElement, {
@@ -261,11 +274,7 @@ describe("MossWorld", () => {
       pointerId: 2,
       pointerType: "mouse",
     });
-    expect(
-      screen
-        .getByRole("tab", { name: "Community reactions" })
-        .getAttribute("aria-selected")
-    ).toBe("true");
+    expect(setActiveMedia).toHaveBeenCalledTimes(1);
   });
 
   it("closes on Escape key and Back button click", () => {

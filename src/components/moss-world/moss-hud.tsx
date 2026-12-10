@@ -6,7 +6,6 @@ import { tw } from "@/lib/utils";
 
 export interface MossHudProps {
   activeIndex: number;
-  activeSlideIndex: number;
   backButtonRef?: Ref<HTMLButtonElement>;
   hudCardRef?: Ref<HTMLElement>;
   /** True when WebGPU is unavailable; renders CSS backdrop-filter fallback glass. */
@@ -14,8 +13,8 @@ export interface MossHudProps {
   onBackHoverChange?: (hovered: boolean) => void;
   onBackPressChange?: (pressed: boolean) => void;
   onClose: (origin: { x: number; y: number }) => void;
+  onNextSlide: () => void;
   onSelectProject: (projectIndex: number) => void;
-  onSelectSlide: (slideIndex: number) => void;
   projects: readonly MossProject[];
   /** Hidden while the enter/exit transition runs so text never smears. */
   uiVisible?: boolean;
@@ -23,15 +22,14 @@ export interface MossHudProps {
 
 export const MossHud = ({
   activeIndex,
-  activeSlideIndex,
   backButtonRef,
   hudCardRef,
   isFallback = false,
   onBackHoverChange,
   onBackPressChange,
   onClose,
+  onNextSlide,
   onSelectProject,
-  onSelectSlide,
   projects,
   uiVisible = true,
 }: MossHudProps) => {
@@ -63,16 +61,6 @@ export const MossHud = ({
       });
     },
     [onClose]
-  );
-
-  const handleSlideTabClick = useCallback(
-    (event: MouseEvent<HTMLButtonElement>) => {
-      const index = Number(event.currentTarget.dataset.slideIndex);
-      if (!Number.isNaN(index)) {
-        onSelectSlide(index);
-      }
-    },
-    [onSelectSlide]
   );
 
   const handleDockClick = useCallback(
@@ -116,12 +104,26 @@ export const MossHud = ({
           !uiVisible && "pointer-events-none opacity-0"
         )}
         data-moss-hud=""
+        inert={!uiVisible}
         ref={hudCardRef}
       >
         {/* Title, summary & optional stats floating directly over the open sky */}
         <div className="flex flex-col gap-2">
           <h2 className="text-[24px] leading-tight font-semibold tracking-tight text-neutral-950 [text-shadow:0_1px_14px_rgba(255,255,255,0.55)]">
-            {project.title}
+            <a
+              className="inline-flex min-h-6 max-w-full items-center gap-1.5 rounded-xs hover:underline focus-visible:outline-2 focus-visible:outline-offset-4"
+              href={project.url}
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              <span>{project.title}</span>
+              <ArrowUpRightIcon
+                aria-hidden="true"
+                className="shrink-0"
+                size={15}
+                weight="bold"
+              />
+            </a>
           </h2>
           <p className="text-[14.5px] leading-relaxed text-neutral-900/90 [text-shadow:0_1px_12px_rgba(255,255,255,0.5)]">
             {project.summary}
@@ -133,66 +135,15 @@ export const MossHud = ({
           ) : null}
         </div>
 
-        {/* Slide switcher (when project has multiple slides) */}
         {project.slides.length > 1 ? (
-          <div
-            aria-label="Project slides"
-            className="mt-4 flex flex-wrap items-center gap-1.5"
-            role="tablist"
+          <button
+            className="sr-only focus:not-sr-only focus:mt-3 focus:rounded-sm focus:bg-white focus:px-2 focus:py-1 focus:outline-2 focus:outline-offset-2"
+            onClick={onNextSlide}
+            type="button"
           >
-            {project.slides.map((slide, index) => {
-              const isActive = index === activeSlideIndex;
-              return (
-                <button
-                  aria-selected={isActive}
-                  className={tw(
-                    "cursor-pointer rounded-full px-3 py-1 text-[12px] font-medium transition-colors",
-                    isActive
-                      ? "bg-neutral-950 text-white shadow-xs"
-                      : "bg-white/42 text-neutral-800 ring-1 ring-white/50 backdrop-blur-md hover:bg-white/65 hover:text-neutral-950"
-                  )}
-                  data-slide-index={index}
-                  key={slide.label}
-                  onClick={handleSlideTabClick}
-                  role="tab"
-                  type="button"
-                >
-                  {slide.label}
-                </button>
-              );
-            })}
-          </div>
+            Next project slide
+          </button>
         ) : null}
-
-        {/* Action links */}
-        <div className="mt-5 flex flex-wrap items-center gap-2">
-          <a
-            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-neutral-950 px-5 py-2.5 text-[13.5px] font-semibold text-white shadow-[0_8px_22px_-6px_rgba(8,20,40,0.45)] transition-[transform,background-color] duration-150 hover:bg-neutral-800 active:scale-[0.98]"
-            href={project.primaryLink.url}
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            <span>{project.primaryLink.label}</span>
-            {project.primaryLink.count ? (
-              <span className="rounded-full bg-white/15 px-1.5 py-0.5 text-[11.5px] font-medium text-white/90 tabular-nums">
-                {project.primaryLink.count}
-              </span>
-            ) : null}
-            <ArrowUpRightIcon size={15} weight="bold" />
-          </a>
-
-          {project.secondaryLink ? (
-            <a
-              className="inline-flex shrink-0 items-center justify-center gap-1 rounded-full bg-white/45 px-4 py-2.5 text-[13px] font-medium text-neutral-950 ring-1 ring-white/55 backdrop-blur-md transition-[transform,background-color] duration-150 hover:bg-white/70 active:scale-[0.98]"
-              href={project.secondaryLink.url}
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              <span>{project.secondaryLink.label}</span>
-              <ArrowUpRightIcon size={14} weight="bold" />
-            </a>
-          ) : null}
-        </div>
 
         {/* 9-project mini app icon dock floating lightly below */}
         <nav aria-label="Fun projects dock" className="mt-6">

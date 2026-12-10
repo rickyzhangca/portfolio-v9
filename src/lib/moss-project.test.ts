@@ -40,13 +40,7 @@ describe("mossProjects catalogue", () => {
       expect(project.summary.trim().length).toBeGreaterThan(20);
       expect(project.summary).not.toContain("—");
 
-      expect(project.primaryLink.label.trim().length).toBeGreaterThan(0);
-      expect(project.primaryLink.url).toMatch(HTTPS_URL);
-
-      if (project.secondaryLink) {
-        expect(project.secondaryLink.label.trim().length).toBeGreaterThan(0);
-        expect(project.secondaryLink.url).toMatch(HTTPS_URL);
-      }
+      expect(project.url).toMatch(HTTPS_URL);
 
       for (const channel of project.glowColor) {
         expect(channel).toBeGreaterThanOrEqual(0);
@@ -74,11 +68,6 @@ describe("mossProjects catalogue", () => {
       expect(slidesProject.slides[0].poster).toBeTruthy();
     }
     expect(slidesProject?.slides[1]?.kind).toBe("image");
-
-    const appleProject = mossProjects.at(2);
-    expect(appleProject?.secondaryLink?.url).toBe(
-      "https://apple-summary-slides.vercel.app/"
-    );
   });
 });
 

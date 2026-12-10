@@ -1,18 +1,8 @@
 /** Lifecycle status for a project displayed in Moss World. */
 export type MossProjectStatus = "Active" | "Maintaining" | "Archived";
 
-/** Optional platform classification for an outbound project link. */
-export type MossProjectLinkType = "Figma" | "GitHub" | "Web";
-
 /** Normalized linear-style RGB accent color in [0, 1] used for screen/ambient glow. */
 export type MossGlowColor = readonly [r: number, g: number, b: number];
-
-export interface MossProjectLink {
-  count?: string;
-  label: string;
-  type?: MossProjectLinkType;
-  url: string;
-}
 
 export interface MossImageSlide {
   kind: "image";
@@ -33,13 +23,12 @@ export interface MossProject {
   glowColor: MossGlowColor;
   icon: string;
   id: string;
-  primaryLink: MossProjectLink;
-  secondaryLink?: MossProjectLink;
   slides: readonly MossProjectSlide[];
   stats?: string;
   status: MossProjectStatus;
   summary: string;
   title: string;
+  url: string;
 }
 
 /** Total number of fun-project stations in Moss World (matching the 9 keycaps). */

@@ -31,10 +31,6 @@ export const mossProjects: readonly MossProject[] = [
     glowColor: [0.85, 0.56, 0.24],
     icon: fpsrIcon,
     id: "fpsr",
-    primaryLink: {
-      label: "Try FPSR",
-      url: "https://fpsr.fprints.xyz/",
-    },
     slides: [
       {
         kind: "image",
@@ -46,15 +42,12 @@ export const mossProjects: readonly MossProject[] = [
     summary:
       "Renders Factorio blueprint strings into full layout images right in the browser. Paste a blueprint or pick a demo to inspect its game version, dimensions, byte size, and component counts.",
     title: "FPSR",
+    url: "https://fpsr.fprints.xyz/",
   },
   {
     glowColor: [0.92, 0.58, 0.22],
     icon: fprintsIcon,
     id: "fprints",
-    primaryLink: {
-      label: "Visit Fprints",
-      url: "https://fprints.xyz",
-    },
     slides: [
       {
         kind: "image",
@@ -67,21 +60,12 @@ export const mossProjects: readonly MossProject[] = [
     summary:
       "A community platform where Factorio players publish encoded factory blueprints and browse builds from other engineers. Built to make sharing complex layouts as quick as pasting a string.",
     title: "Fprints",
+    url: "https://fprints.xyz",
   },
   {
     glowColor: [0.48, 0.62, 0.95],
     icon: appleIcon,
     id: "apple-summary-slides",
-    primaryLink: {
-      count: "18.6k",
-      label: "Open in Figma",
-      type: "Figma",
-      url: "https://www.figma.com/community/file/1150817983915754582/all-apple-event-summary-slides-2019-2025",
-    },
-    secondaryLink: {
-      label: "Browse on Web",
-      url: "https://apple-summary-slides.vercel.app/",
-    },
     slides: [
       {
         kind: "image",
@@ -99,15 +83,12 @@ export const mossProjects: readonly MossProject[] = [
     summary:
       "A living archive of Apple's Bento-style keynote summary slides collected from 2019 through 2025. Available both as a browsable web gallery and as an editable Figma Community file.",
     title: "Apple summary slides",
+    url: "https://apple-summary-slides.vercel.app/",
   },
   {
     glowColor: [0.35, 0.78, 0.62],
     icon: svgoIcon,
     id: "svgoui",
-    primaryLink: {
-      label: "Try SVGOUI",
-      url: "https://svgoui.pages.dev/",
-    },
     slides: [
       {
         kind: "image",
@@ -119,16 +100,12 @@ export const mossProjects: readonly MossProject[] = [
     summary:
       "A modern web interface for SVGO built while optimizing payment network icons for Kibo UI and react-card-network-icons. Runs on a newer SVGO core than SVGOMG with cleaner controls and quality-of-life tweaks.",
     title: "SVGOUI",
+    url: "https://svgoui.pages.dev/",
   },
   {
     glowColor: [0.52, 0.85, 0.38],
     icon: kiwiIcon,
     id: "fig-kiwi-toolbox",
-    primaryLink: {
-      label: "View on GitHub",
-      type: "GitHub",
-      url: "https://github.com/interlace-app/fig-kiwi-toolbox",
-    },
     slides: [
       {
         kind: "image",
@@ -140,17 +117,12 @@ export const mossProjects: readonly MossProject[] = [
     summary:
       "Reads and decodes Figma's Kiwi clipboard payload straight into structured JSON. Built as the first step toward copying design system components freely across different tools.",
     title: "fig-kiwi-toolbox",
+    url: "https://github.com/interlace-app/fig-kiwi-toolbox",
   },
   {
     glowColor: [0.25, 0.58, 0.96],
     icon: octiconsIcon,
     id: "octicons-extended",
-    primaryLink: {
-      count: "568",
-      label: "Open in Figma",
-      type: "Figma",
-      url: "https://www.figma.com/community/file/1150065417044869754/octicons-extended",
-    },
     slides: [
       {
         kind: "image",
@@ -168,17 +140,12 @@ export const mossProjects: readonly MossProject[] = [
     summary:
       "Expands GitHub's Octicons with broader icon coverage while staying a drop-in match for the original API. Shipped as a Figma Community library alongside Node, React, and web builds.",
     title: "Octicons Extended",
+    url: "https://www.figma.com/community/file/1150065417044869754/octicons-extended",
   },
   {
     glowColor: [0.95, 0.76, 0.28],
     icon: paopaoIcon,
     id: "paopao-stickers",
-    primaryLink: {
-      count: "679",
-      label: "Open in Figma",
-      type: "Figma",
-      url: "https://www.figma.com/community/file/1070232689050503920",
-    },
     slides: [
       {
         kind: "image",
@@ -191,17 +158,12 @@ export const mossProjects: readonly MossProject[] = [
     summary:
       "Redrew the classic Chinese Paopao meme stickers from 32x32 bitmaps into clean, scalable vectors in Figma. Ready to remix in Figma Community or install directly on Telegram.",
     title: "Paopao Stickers",
+    url: "https://www.figma.com/community/file/1070232689050503920",
   },
   {
     glowColor: [0.42, 0.72, 0.88],
     icon: mirrorIcon,
     id: "mirror-actual-size",
-    primaryLink: {
-      count: "4.1k",
-      label: "Install in Figma",
-      type: "Figma",
-      url: "https://www.figma.com/community/plugin/989887108667938748/mirror-actual-size",
-    },
     slides: [
       {
         kind: "image",
@@ -219,17 +181,12 @@ export const mossProjects: readonly MossProject[] = [
     summary:
       "Wraps Figma frames so Figma Mirror previews them at true physical dimensions instead of scaling to fill the screen. Created for prototyping IoT displays and print layouts at real scale on hardware.",
     title: "Mirror Actual Size",
+    url: "https://www.figma.com/community/plugin/989887108667938748/mirror-actual-size",
   },
   {
     glowColor: [0.88, 0.48, 0.36],
     icon: slidesIcon,
     id: "slides",
-    primaryLink: {
-      count: "13.7k",
-      label: "View in Figma",
-      type: "Figma",
-      url: "https://www.figma.com/community/plugin/1050766825375940133/slides",
-    },
     slides: [
       {
         kind: "video",
@@ -248,5 +205,6 @@ export const mossProjects: readonly MossProject[] = [
     summary:
       "Automatically wired and updated forward and backward deck interactions across selected Figma frames, even after reordering slides. Retired after Figma launched native Figma Slides in 2024.",
     title: "Slides",
+    url: "https://www.figma.com/community/plugin/1050766825375940133/slides",
   },
 ] as const;

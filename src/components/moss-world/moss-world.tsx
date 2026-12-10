@@ -1138,12 +1138,12 @@ export const MossWorld = ({
     [buildSlideSource, pushActiveMedia, syncVideoPlayback, wakeLoop]
   );
 
-  const handleHudSelectSlide = useCallback(
-    (slideIndex: number) => {
-      selectSlide(activeIndexRef.current, slideIndex);
-    },
-    [selectSlide]
-  );
+  const handleNextSlide = useCallback(() => {
+    const index = activeIndexRef.current;
+    const project = mossProjects[index];
+    const currentSlide = slideIndicesRef.current[index] ?? 0;
+    selectSlide(index, wrapSlideIndex(currentSlide + 1, project.slides.length));
+  }, [selectSlide]);
 
   const resetCamera = useCallback(() => {
     const { height: vh, width: vw } = getViewportSize();
@@ -1543,14 +1543,10 @@ export const MossWorld = ({
           return;
         }
         if (project.slides.length > 1) {
-          const currentSlide = slideIndicesRef.current[idx] ?? 0;
-          selectSlide(
-            idx,
-            wrapSlideIndex(currentSlide + 1, project.slides.length)
-          );
+          handleNextSlide();
         } else {
           setTapPulse((count) => count + 1);
-          window.open(project.primaryLink.url, "_blank", "noopener,noreferrer");
+          window.open(project.url, "_blank", "noopener,noreferrer");
         }
       } else {
         // Gentle tap on the meadow emits a soft expanding breeze ripple through the grass.
@@ -1616,7 +1612,7 @@ export const MossWorld = ({
       stage.removeEventListener("pointerleave", handlePointerLeave);
       stage.removeEventListener("dblclick", handleDoubleClick);
     };
-  }, [hitTestScreenPoint, resetCamera, selectSlide, wakeLoop, zoomAtPoint]);
+  }, [handleNextSlide, hitTestScreenPoint, resetCamera, wakeLoop, zoomAtPoint]);
 
   const activeProject = mossProjects[activeIndex] ?? mossProjects[0];
   const activeSlideIndex = clampSlideIndex(
@@ -1728,15 +1724,14 @@ export const MossWorld = ({
       {/* Liquid Glass HUD card (with 9-project dock) & Close (x) button */}
       <MossHud
         activeIndex={activeIndex}
-        activeSlideIndex={activeSlideIndex}
         backButtonRef={backButtonRef}
         hudCardRef={hudCardRef}
         isFallback={isFallback}
         onBackHoverChange={handleBackHoverChange}
         onBackPressChange={handleBackPressChange}
         onClose={requestClose}
+        onNextSlide={handleNextSlide}
         onSelectProject={selectProject}
-        onSelectSlide={handleHudSelectSlide}
         projects={mossProjects}
         uiVisible={hudShown || isFallback}
       />
