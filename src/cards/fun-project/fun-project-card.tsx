@@ -19,7 +19,6 @@ import { deskLampAtom } from "@/context/atoms";
 import { useItemEntrance } from "@/context/canvas-entrance";
 import { useCanvasSession } from "@/context/canvas-session";
 import { SPRING_PRESETS } from "@/lib/animation";
-import { ENTRANCE_LANDED_MS } from "@/lib/canvas-entrance";
 import { computeMagneticLift, type IconLiftEffect } from "@/lib/magnetic-lift";
 import { tw } from "@/lib/utils";
 
@@ -148,7 +147,9 @@ export const FunProjectCard = ({
   }, [mossWorldOpen]);
 
   const entrance = useItemEntrance();
-  const iconsDelay = (entrance.delayMs + ENTRANCE_LANDED_MS) / 1000;
+  // Keycaps sit directly on the desk without a backing card, so pop them in
+  // as soon as the entrance wave reaches this row instead of waiting +340ms.
+  const iconsDelay = entrance.delayMs / 1000;
 
   const handleMeasure = useCallback(() => {
     if (cardRef.current && onMeasure) {
@@ -352,7 +353,7 @@ export const FunProjectCard = ({
             ref={getIconRef(index)}
             transition={{
               ...SPRING_PRESETS.quick,
-              delay: iconsDelay + index * 0.03,
+              delay: iconsDelay + index * 0.024,
             }}
           >
             <motion.div

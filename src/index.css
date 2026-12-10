@@ -707,3 +707,10 @@ html,
   inherits: false;
   initial-value: 50%;
 }
+
+/* During Moss World Ascent/Descent, let the infinite desk content extend
+   unclipped past the resting viewport box as the camera climbs and pulls back,
+   while the outer container stays 100vw x 100vh with full-bleed room light. */
+[data-moss-flight] .react-transform-wrapper {
+  overflow: visible !important;
+}

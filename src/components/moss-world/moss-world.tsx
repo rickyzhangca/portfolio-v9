@@ -57,15 +57,15 @@ export interface MossWorldProps {
   ) => void;
 }
 
-/** Ascent-into-clouds takeoff duration in milliseconds. */
-const ASCENT_DURATION_MS = 1200;
-/** Descent-back-to-desk landing duration in milliseconds. */
-const DESCENT_DURATION_MS = 1080;
-/** Perspective falloff tying the whole unclipped desk to camera altitude [0..1] (1.0 -> ~0.27). */
-const DESK_PERSPECTIVE_K = 4.5;
-/** Subtle aerial pitch (deg) as the camera climbs off / dives back to the whole desk. */
-const DESK_MAX_TILT_DEG = 10;
-const DESK_MAX_SHIFT_V = 0.04;
+/** Snappy high-altitude Ascent-into-clouds duration (zero head/tail lag). */
+const ASCENT_DURATION_MS = 1150;
+/** High-altitude Descent duration (slightly longer with extra stacked cloud layers past the iPad). */
+const DESCENT_DURATION_MS = 1220;
+/** Exponential vertical zoom rate on the whole unclipped desk (1.0 at alt=0 -> ~0.12 at alt=0.44). */
+const DESK_ALT_EXP = 4.8;
+/** Subtle aerial pitch (deg) as the camera climbs high off / dives back to the whole desk. */
+const DESK_MAX_TILT_DEG = 12;
+const DESK_MAX_SHIFT_V = 0.045;
 /** Window after mount during which a landing floor map refreshes the sweep texture. */
 const ASSET_CAPTURE_WINDOW_MS = 2500;
 /** Critically-damped exponential glide rate (1/s) for smooth zero-overshoot zoom & reset. */
@@ -99,30 +99,30 @@ const BACK_BUTTON_RADIUS_PX = 28;
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value));
 
-const computeDeskScale = (alt: number): number =>
-  1 / (1 + alt * DESK_PERSPECTIVE_K);
+const computeDeskScale = (alt: number): number => Math.exp(-DESK_ALT_EXP * alt);
 
 const computeDeskTransform = (alt: number, vh: number): string => {
   const scale = computeDeskScale(alt);
-  const frac = clamp(alt / 0.62, 0, 1);
+  const frac = clamp(alt / 0.55, 0, 1);
   const tiltDeg = DESK_MAX_TILT_DEG * Math.sin(frac * Math.PI * 0.5);
   const shiftY = DESK_MAX_SHIFT_V * frac * vh;
   return `perspective(1100px) translate3d(0, ${shiftY.toFixed(2)}px, 0) rotateX(${tiltDeg.toFixed(3)}deg) scale(${scale.toFixed(4)})`;
 };
 
 const computeDeskOpacity = (alt: number): number =>
-  1 - clamp((alt - 0.46) / 0.16, 0, 1);
+  1 - clamp((alt - 0.34) / 0.12, 0, 1);
 
 const computePierceMist = (alt: number): number => {
   if (alt <= 0.002 || alt >= 0.998) {
     return 0;
   }
-  const d = (alt - 0.56) / 0.14;
-  const edgeTaper = clamp(alt / 0.14, 0, 1) * clamp((1 - alt) / 0.16, 0, 1);
+  const d = (alt - 0.48) / 0.1;
+  const edgeTaper = clamp(alt / 0.14, 0, 1) * clamp((1 - alt) / 0.18, 0, 1);
   return Math.exp(-(d * d)) * edgeTaper;
 };
 
-const computeAscentZ = (alt: number): number => -((1 - alt) ** 1.45) * 520;
+const computeAscentZ = (alt: number, depth = 2600): number =>
+  -(1 - alt) * depth;
 
 const prefersReducedMotion = (): boolean =>
   typeof window !== "undefined" &&
@@ -244,6 +244,7 @@ export const MossWorld = ({
   const transitionStartMsRef = useRef<number | null>(null);
   const ascentNotifiedRef = useRef(deskHidden);
   const descentLampSyncedRef = useRef(false);
+  const flightBackLensRef = useRef({ dy: 0, scale: 1, visible: false });
   const descentOriginRef = useRef<{ x: number; y: number }>({ x: 46, y: 46 });
   const transitionStateRef = useRef<MossTransitionState>(
     deskHidden
@@ -251,6 +252,7 @@ export const MossWorld = ({
           ascentZ: 0,
           cloudRush: 0,
           ipadExtraPitch: 0,
+          ipadOffsetX: 0,
           ipadOffsetY: 0,
           ipadOpacity: 1,
           ipadScale: 1,
@@ -259,10 +261,11 @@ export const MossWorld = ({
       : {
           ascentZ: computeAscentZ(0),
           cloudRush: 0,
-          ipadExtraPitch: 0.18,
-          ipadOffsetY: 64,
+          ipadExtraPitch: -0.18,
+          ipadOffsetX: -580 * (Math.exp(1.65) - 1),
+          ipadOffsetY: -36 * (Math.exp(1.65) - 1),
           ipadOpacity: 0,
-          ipadScale: 0.72,
+          ipadScale: Math.exp(1.65),
           skyProgress: 0,
         }
   );
@@ -379,6 +382,12 @@ export const MossWorld = ({
   );
 
   const measureGlassLenses = useCallback(() => {
+    if (
+      transitionPhaseRef.current !== "open" &&
+      glassLensesRef.current[1] !== null
+    ) {
+      return;
+    }
     const backEl = backButtonRef.current;
 
     const toLens = (
@@ -437,10 +446,32 @@ export const MossWorld = ({
         }
       }
       const tr = transitionStateRef.current;
-      const allowLenses = includeLenses && tr.skyProgress > 0.96;
+      const flightLens = flightBackLensRef.current;
+      const isFlightLensLive =
+        transitionPhaseRef.current !== "open" &&
+        flightLens.visible &&
+        tr.skyProgress > 0.62;
+      const allowLenses =
+        (includeLenses && tr.skyProgress > 0.96) || isFlightLensLive;
       const [hudLens, rawBackLens] = glassLensesRef.current;
       let backLens = rawBackLens;
-      if (rawBackLens) {
+      if (rawBackLens && isFlightLensLive) {
+        const nextW = rawBackLens.width * flightLens.scale;
+        const nextH = rawBackLens.height * flightLens.scale;
+        const cx = rawBackLens.x + rawBackLens.width / 2;
+        const cy = rawBackLens.y + rawBackLens.height / 2 + flightLens.dy;
+        backLens = {
+          ...rawBackLens,
+          bevelWidth: (rawBackLens.bevelWidth ?? 22) * flightLens.scale,
+          cornerRadius: Math.max(nextW, nextH) / 2,
+          height: nextH,
+          refractStrength:
+            (rawBackLens.refractStrength ?? 28) * flightLens.scale,
+          width: nextW,
+          x: cx - nextW / 2,
+          y: cy - nextH / 2,
+        };
+      } else if (rawBackLens) {
         const hover = backHoverCurRef.current;
         const press = backPressCurRef.current;
         const swell = hover * 5 - press * 4.5;
@@ -551,15 +582,148 @@ export const MossWorld = ({
     if (!desk) {
       return;
     }
+    desk.removeAttribute("data-moss-flight");
     desk.style.transform = "";
     desk.style.opacity = "";
     desk.style.willChange = "";
+    const shadowHost = desk.querySelector<HTMLElement>(
+      "[data-desk-shadow-host]"
+    );
+    const wrapper = desk.querySelector<HTMLElement>(".react-transform-wrapper");
+    for (const layer of [shadowHost, wrapper]) {
+      if (layer) {
+        layer.style.transform = "";
+        layer.style.opacity = "";
+        layer.style.willChange = "";
+      }
+    }
     const room = desk.querySelector<HTMLElement>("[data-lamp-room]");
     if (room) {
       room.style.transition = "";
       room.style.opacity = "1";
     }
   }, []);
+
+  const applyDeskFlightStyle = useCallback(
+    (
+      desk: HTMLElement,
+      transform: string,
+      opacity: string,
+      roomOpacity: string
+    ) => {
+      desk.setAttribute("data-moss-flight", "");
+      desk.style.transform = "";
+      desk.style.opacity = "";
+      const shadowHost = desk.querySelector<HTMLElement>(
+        "[data-desk-shadow-host]"
+      );
+      const wrapper = desk.querySelector<HTMLElement>(
+        ".react-transform-wrapper"
+      );
+      for (const layer of [shadowHost, wrapper]) {
+        if (layer) {
+          layer.style.willChange = "transform, opacity";
+          layer.style.transform = transform;
+          layer.style.opacity = opacity;
+        }
+      }
+      const room = desk.querySelector<HTMLElement>("[data-lamp-room]");
+      if (room) {
+        room.style.transition = "none";
+        room.style.opacity = roomOpacity;
+      }
+    },
+    []
+  );
+
+  const resetHudFlightStyle = useCallback(() => {
+    flightBackLensRef.current = { dy: 0, scale: 1, visible: false };
+    const hudEl = hudCardRef.current;
+    if (hudEl) {
+      hudEl.style.transition = "";
+      hudEl.style.pointerEvents = "";
+      hudEl.style.willChange = "";
+      hudEl.style.transformOrigin = "";
+      hudEl.style.transform = "";
+      hudEl.style.opacity = "";
+    }
+    const backEl = backButtonRef.current;
+    if (backEl) {
+      backEl.style.transition = "";
+      backEl.style.pointerEvents = "";
+      backEl.style.scale = "";
+      backEl.style.willChange = "";
+      backEl.style.transform = "";
+      backEl.style.opacity = "";
+    }
+  }, []);
+
+  /**
+   * Symmetric radial foreground flight shared by Ascent (ip: 1 -> 0, swooping
+   * cleanly IN from left/right/bottom into cruising lock) and Descent
+   * (ip: 0 -> 1, parting rapidly OUT to left/right/bottom as camera dives down).
+   */
+  const applyForegroundFlight = useCallback(
+    (
+      ip: number,
+      scaleRate: number,
+      alt: number,
+      ascentZ: number,
+      pierceMist: number,
+      vw: number,
+      vh: number
+    ) => {
+      const scale = Math.exp(scaleRate * ip);
+      const grow = scale - 1;
+      const fade = clamp((ip - 0.58) / 0.42, 0, 1);
+      const elemOpacity = 1 - fade * fade * (3 - 2 * fade);
+      transitionStateRef.current = {
+        ascentZ,
+        cloudRush: pierceMist,
+        ipadExtraPitch: -0.18 * ip,
+        ipadOffsetX: -580 * grow,
+        ipadOffsetY: -36 * grow,
+        ipadOpacity: elemOpacity,
+        ipadScale: scale,
+        skyProgress: alt,
+      };
+      const hudEl = hudCardRef.current;
+      if (hudEl) {
+        hudEl.style.transition = "none";
+        hudEl.style.pointerEvents = "none";
+        hudEl.style.willChange = "transform, opacity";
+        if (vw >= 900) {
+          hudEl.style.transformOrigin = "left center";
+          hudEl.style.transform = `translate3d(${(460 * grow).toFixed(2)}px, ${(-24 * grow).toFixed(2)}px, 0) scale(${(1 + 0.85 * grow).toFixed(4)})`;
+        } else {
+          hudEl.style.transformOrigin = "center top";
+          hudEl.style.transform = `translate3d(0, ${(340 * grow).toFixed(2)}px, 0) scale(${(1 + 0.7 * grow).toFixed(4)})`;
+        }
+        hudEl.style.opacity = elemOpacity.toFixed(4);
+      }
+      const backEl = backButtonRef.current;
+      const btnDy = 220 * grow;
+      const btnScale = 1 + 0.8 * grow;
+      const [, rawBackLens] = glassLensesRef.current;
+      const stillOnScreen =
+        rawBackLens !== null &&
+        rawBackLens.y + btnDy < vh + rawBackLens.height * btnScale;
+      flightBackLensRef.current = {
+        dy: btnDy,
+        scale: btnScale,
+        visible: elemOpacity > 0.01 && stillOnScreen,
+      };
+      if (backEl) {
+        backEl.style.transition = "none";
+        backEl.style.pointerEvents = "none";
+        backEl.style.scale = "1";
+        backEl.style.willChange = "transform, opacity";
+        backEl.style.transform = `translate3d(0, ${btnDy.toFixed(2)}px, 0) scale(${btnScale.toFixed(4)})`;
+        backEl.style.opacity = elemOpacity.toFixed(4);
+      }
+    },
+    []
+  );
 
   useEffect(() => resetDeskWindowStyle, [resetDeskWindowStyle]);
 
@@ -607,6 +771,7 @@ export const MossWorld = ({
           skyProgress: 1,
         };
         resetDeskWindowStyle();
+        resetHudFlightStyle();
         if (!ascentNotifiedRef.current) {
           ascentNotifiedRef.current = true;
           setHudShown(true);
@@ -621,37 +786,28 @@ export const MossWorld = ({
           0,
           1
         );
-        // Deep 3D vertical climb: rapid takeoff away from the plunging desk, punch through clouds, settle above.
-        const tClimb = u ** 0.86;
-        const alt = tClimb * tClimb * (3 - 2 * tClimb);
+        // Instant zero-lag rocket launch -> blazing through 3 stacked cloud strata -> crisp settle!
+        const alt = 1 - (1 - u) ** 1.65;
         const pierceMist = computePierceMist(alt);
         const ascentZ = computeAscentZ(alt);
 
-        // 1. Entire desk zooms out smoothly as one unclipped whole (1.0 -> ~0.27); fade indoor
-        //    room dimming out immediately so the shrinking desk sits seamlessly on infinite space.
+        // 1. Transform the unclipped infinite desk layers inside the full-bleed viewport so
+        //    off-screen cards reveal cleanly as you climb and [data-lamp-room] stays 100vw x 100vh.
         if (deskEl && !ascentNotifiedRef.current) {
-          deskEl.style.willChange = "transform, opacity";
-          deskEl.style.transform = computeDeskTransform(alt, vh);
-          deskEl.style.opacity = `${computeDeskOpacity(alt).toFixed(4)}`;
-          const room = deskEl.querySelector<HTMLElement>("[data-lamp-room]");
-          if (room) {
-            room.style.transition = "none";
-            room.style.opacity = `${(1 - clamp(alt / 0.05, 0, 1)).toFixed(4)}`;
-          }
+          const roomAlpha = 1 - clamp((alt - 0.14) / 0.24, 0, 1);
+          applyDeskFlightStyle(
+            deskEl,
+            computeDeskTransform(alt, vh),
+            computeDeskOpacity(alt).toFixed(4),
+            roomAlpha.toFixed(4)
+          );
         }
-        // 2. Space Black 3D iPad Pro emerges once above the cloud tops and locks into cruising view.
-        const ip = clamp((alt - 0.56) / 0.44, 0, 1);
-        const ipe = 1 - (1 - ip) ** 2.6;
-        transitionStateRef.current = {
-          ascentZ,
-          cloudRush: pierceMist,
-          ipadExtraPitch: (1 - ipe) * 0.18,
-          ipadOffsetY: (1 - ipe) * 64,
-          ipadOpacity: clamp(ip * 1.9, 0, 1),
-          ipadScale: 0.72 + 0.28 * ipe,
-          skyProgress: alt,
-        };
-        if (u >= 0.76 && !ascentNotifiedRef.current) {
+        // 2. Symmetric radial arrival: iPad swoops in from LEFT, text/dock from RIGHT,
+        //    and Close (x) button + live Liquid Glass lens rise from BOTTOM into resting lock!
+        const rawIp = clamp((1 - alt) / 0.42, 0, 1);
+        const ip = rawIp ** 1.15;
+        applyForegroundFlight(ip, 1.65, alt, ascentZ, pierceMist, vw, vh);
+        if (u >= 0.74 && !ascentNotifiedRef.current) {
           ascentNotifiedRef.current = true;
           resetDeskWindowStyle();
           setHudShown(true);
@@ -664,11 +820,13 @@ export const MossWorld = ({
             ascentZ: 0,
             cloudRush: 0,
             ipadExtraPitch: 0,
+            ipadOffsetX: 0,
             ipadOffsetY: 0,
             ipadOpacity: 1,
             ipadScale: 1,
             skyProgress: 1,
           };
+          resetHudFlightStyle();
           measureGlassLenses();
         }
       }
@@ -681,48 +839,32 @@ export const MossWorld = ({
         0,
         1
       );
-      // Mirror dive: rapid plunge past the iPad through the cloud deck, then rush down onto the 3D desk.
-      const tDive = u ** 0.84;
-      const alt = 1 - tDive * tDive * (3 - 2 * tDive);
+      // Instant zero-lag dive -> blazing through 4.5 stacked cloud decks -> decisive landing!
+      const alt = (1 - u) ** 1.5;
       const pierceMist = computePierceMist(alt);
-      const ascentZ = computeAscentZ(alt);
+      const ascentZ = computeAscentZ(alt, 3900);
 
-      // 1. iPad rockets rapidly toward & past the diving camera lens before piercing the clouds.
-      const ip = clamp((1 - alt) / 0.36, 0, 1);
-      const ipe = ip * ip;
-      transitionStateRef.current = {
-        ascentZ,
-        cloudRush: pierceMist,
-        ipadExtraPitch: -0.22 * ipe,
-        ipadOffsetY: -72 * ipe,
-        ipadOpacity: 1 - clamp(ip ** 1.35, 0, 1),
-        ipadScale: 1 + 1.05 * ipe,
-        skyProgress: alt,
-      };
-      // 2. While the desk is still 100% hidden behind opaque clouds (alt > 0.64), keep it
+      // 1. Symmetric radial departure: iPad parts LEFT, text/dock RIGHT, Close (x) button DOWN!
+      const ip = clamp((1 - alt) / 0.44, 0, 1);
+      applyForegroundFlight(ip, 1.85, alt, ascentZ, pierceMist, vw, vh);
+      // 2. While high above / inside the upper cloud decks (alt > 0.48), keep the hidden desk
       //    unscaled at 1:1 and pre-sync the paused lamp across frames so every shadow and
-      //    WebGPU lit surface already matches the live cursor before emerging through the clouds.
+      //    WebGPU lit surface matches the live cursor before emerging far below the cloud base.
       if (deskEl) {
-        deskEl.style.willChange = "transform, opacity";
-        const room = deskEl.querySelector<HTMLElement>("[data-lamp-room]");
-        if (alt > 0.64) {
-          deskEl.style.transform = "";
-          deskEl.style.opacity = "0";
-          if (room) {
-            room.style.transition = "none";
-            room.style.opacity = "0";
-          }
+        if (alt > 0.48) {
+          applyDeskFlightStyle(deskEl, "", "0", "0");
           if (deskEl.offsetWidth > 0) {
             syncPausedLampNow(!descentLampSyncedRef.current);
             descentLampSyncedRef.current = true;
           }
         } else {
-          deskEl.style.transform = computeDeskTransform(alt, vh);
-          deskEl.style.opacity = `${computeDeskOpacity(alt).toFixed(4)}`;
-          if (room) {
-            room.style.transition = "none";
-            room.style.opacity = `${(1 - clamp(alt / 0.05, 0, 1)).toFixed(4)}`;
-          }
+          const roomAlpha = 1 - clamp((alt - 0.14) / 0.24, 0, 1);
+          applyDeskFlightStyle(
+            deskEl,
+            computeDeskTransform(alt, vh),
+            computeDeskOpacity(alt).toFixed(4),
+            roomAlpha.toFixed(4)
+          );
         }
       }
       if (u >= 1) {
@@ -1265,12 +1407,11 @@ export const MossWorld = ({
       if (renderer && !prefersReducedMotion() && canvasWindowRef.current) {
         descentOriginRef.current = closeOrigin;
         descentLampSyncedRef.current = false;
-        setHudShown(false);
+        measureGlassLenses();
+        flightBackLensRef.current = { dy: 0, scale: 1, visible: true };
         const deskEl = canvasWindowRef.current.current;
         if (deskEl) {
-          deskEl.style.willChange = "transform, opacity";
-          deskEl.style.transform = "";
-          deskEl.style.opacity = "0";
+          applyDeskFlightStyle(deskEl, "", "0", "0");
         }
         onDescentStartRef.current?.();
         transitionPhaseRef.current = "descent";
@@ -1290,7 +1431,7 @@ export const MossWorld = ({
       resetDeskWindowStyle();
       onRequestCloseRef.current(captureDeskSnapshot(), closeOrigin);
     },
-    [resetDeskWindowStyle]
+    [applyDeskFlightStyle, measureGlassLenses, resetDeskWindowStyle]
   );
 
   // Global keyboard shortcuts: Escape closes, arrows step, 1-9 jump, +/- zoom, 0 resets.

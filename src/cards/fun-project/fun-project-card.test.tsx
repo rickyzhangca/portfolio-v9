@@ -13,9 +13,9 @@ import { deskLampAtom } from "@/context/atoms";
 import { FunProjectCard } from "./fun-project-card";
 
 interface LitKeycapsProps {
+  items: readonly { title: string }[];
   lifts: ReadonlyMap<number, { y: number }>;
   loadCaps: () => Promise<unknown>;
-  items: readonly { title: string }[];
   onReady: () => void;
 }
 
@@ -130,9 +130,11 @@ describe("FunProjectCard", () => {
 
     await waitFor(() => {
       expect(sheen?.style.getPropertyValue("--sheen-x")).toMatch(PX_VALUE);
+      expect(sheen?.style.getPropertyValue("--sheen-y")).toMatch(PX_VALUE);
+      expect(Number(sheen?.style.getPropertyValue("--sheen"))).toBeGreaterThan(
+        0
+      );
     });
-    expect(sheen?.style.getPropertyValue("--sheen-y")).toMatch(PX_VALUE);
-    expect(Number(sheen?.style.getPropertyValue("--sheen"))).toBeGreaterThan(0);
   });
 
   it("keeps the pictures when the icons have no keycaps", async () => {

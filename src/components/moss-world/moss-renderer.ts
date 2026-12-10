@@ -80,6 +80,8 @@ export interface MossTransitionState {
   cloudRush: number;
   /** Vertical pitch angle (radians) aligned with ascent/descent camera travel. */
   ipadExtraPitch: number;
+  /** Horizontal world-px sweep offset during departure so the iPad clears past the upper-right. */
+  ipadOffsetX?: number;
   /** Vertical world-px glide offset along the ascent/descent camera axis. */
   ipadOffsetY?: number;
   /** Opacity [0..1] of the floating 3D iPad Pro. */
@@ -1336,13 +1338,14 @@ export const createMossRenderer = async (
       const ipadScale = tr ? tr.ipadScale : 1;
       const ipadOpacity = tr ? tr.ipadOpacity : 1;
       const ipadExtraPitch = tr ? tr.ipadExtraPitch : 0;
+      const ipadOffsetX = tr?.ipadOffsetX ?? 0;
       const ipadOffsetY = tr?.ipadOffsetY ?? 0;
 
       // Keep the iPad calm & level at rest (zero mouse tilt/parallax); use 3D vertical
-      // pitch exclusively during Ascent/Descent so arrival & departure flow with the camera.
+      // pitch & upper-right departure sweep exclusively during Ascent/Descent.
       const tiltX = reduced ? 0 : ipadExtraPitch;
       const tiltY = 0;
-      const parallaxX = 0;
+      const parallaxX = reduced ? 0 : ipadOffsetX;
       const parallaxY = 0;
 
       const f = frameData;

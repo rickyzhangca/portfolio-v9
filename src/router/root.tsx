@@ -402,7 +402,7 @@ export default function Root() {
   const showMossWorld =
     mossWorldState !== null && MossWorld !== null && location.pathname === "/";
   const mossCoversDesk = showMossWorld && mossWorldState?.phase === "open";
-  const mossHidesControls = mossCoversDesk;
+  const mossHidesControls = showMossWorld;
   const session = useMemo(
     () => ({
       articleLocales,

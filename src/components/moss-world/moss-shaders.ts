@@ -187,10 +187,10 @@ fn agx(c: vec3f) -> vec3f {
   return clamp(outset * v, vec3f(0.0), vec3f(1.0));
 }
 
-// Shared full-screen volumetric cloud transition alpha (ZERO keyhole/hole mask!).
-// Below the cloud deck (alt < 0.46), real 3D clouds fly freely across the entire viewport over
-// the unclipped shrinking/expanding whole desk strictly by their real cloudAlpha; around
-// alt ~ 0.54 the camera punches through the sunlit cloud deck and breaks out into open sky above.
+// Shared full-screen multi-layer cloud transition alpha (ZERO keyhole/hole mask!).
+//   - alt in [0.00, 0.16]: instant clear-air launch/landing over the unclipped whole desk
+//   - alt in [0.16, 0.82]: high-speed flight through 3 stacked cloud strata + fast foreground wisps
+//   - alt in [0.82, 1.00]: crisp breakout into high stratosphere above the rolling cumulus sea
 fn computeTransitionAlpha(uv: vec2f, cloudAlpha: f32, alt: f32, pierceMist: f32) -> f32 {
   let _unused = uv;
   if (alt >= 0.999) {
@@ -199,10 +199,10 @@ fn computeTransitionAlpha(uv: vec2f, cloudAlpha: f32, alt: f32, pierceMist: f32)
   if (alt <= 0.001) {
     return 0.0;
   }
-  let cloudAppear = smoothstep(0.0, 0.20, alt);
-  let cloudLayer = pow(clamp(cloudAlpha, 0.0, 1.0), 1.35) * cloudAppear;
-  let deckSeal = smoothstep(0.45, 0.59, alt);
-  let mistSeal = pierceMist * (0.36 + 0.64 * cloudAlpha);
+  let cloudAppear = smoothstep(0.08, 0.24, alt);
+  let cloudLayer = pow(clamp(cloudAlpha, 0.0, 1.0), 1.30) * cloudAppear;
+  let deckSeal = smoothstep(0.36, 0.48, alt);
+  let mistSeal = pierceMist * (0.28 + 0.72 * cloudAlpha);
   return clamp(max(cloudLayer, max(deckSeal, mistSeal)), 0.0, 1.0);
 }
 `;
@@ -622,20 +622,20 @@ fn fs_main(in: VOut) -> CloudMrtOut {
   let pierceMist = clamp(frame.transition.y, 0.0, 1.0);
   let ascentZ = frame.transition.z;
 
-  // Unified deep 3D vertical camera flight (matching the desk's ~6x vertical travel):
-  // As altitude rises (0 -> 1), worldSpan expands (0.15 -> 1.0) so close-up clouds SHRINK
-  // rapidly downward away from the lens into the vast cloud sea; during Descent (1 -> 0),
-  // worldSpan shrinks (1.0 -> 0.15) so the cloud sea rushes UP and expands past the edges!
-  let climb = smoothstep(0.0, 1.0, alt);
-  let worldSpan = mix(0.15, 1.0, pow(climb, 0.92));
+  // True exponential high-altitude vertical perspective (constant perceived zoom velocity!):
+  //   alt = 1.00 (high cruising sky): worldSpan = 1.00 (1.0x vast cloud sea)
+  //   alt = 0.70 (approaching cloud tops): worldSpan ~ 0.36 (2.8x closer before touching clouds!)
+  //   alt = 0.54 (piercing cloud deck): worldSpan ~ 0.21 (4.8x towering billows)
+  //   alt = 0.34 (emerging below cloud base): worldSpan ~ 0.11 (9.4x cloud undersides flying overhead)
+  let worldSpan = exp(-3.4 * (1.0 - alt));
   let worldBase = cam + (frag - frame.viewportCam.xy * 0.5) / max(frame.scaleTime.x, 1e-4);
   let world = cam + (worldBase - cam) * worldSpan;
   let t = frame.scaleTime.y;
   let sun3 = sunDir3(t);
 
-  // Close-up aerial lens perspective + strong dynamic wide-angle FOV rush while climbing/diving!
+  // Close-up aerial lens perspective + strong dynamic wide-angle FOV rush during high-speed climb/dive!
   let flightSpeed = sin(clamp(alt, 0.0, 1.0) * PI);
-  let fovStrength = 0.00046 + flightSpeed * 0.00042 + pierceMist * 0.00054;
+  let fovStrength = 0.00046 + flightSpeed * 0.00050 + pierceMist * 0.00060;
   let viewOff = (world - cam) * fovStrength;
   let rayDir = normalize(vec3f(viewOff.x, viewOff.y, -1.0));
   // Anchor ray so it passes through world at upper cloud altitude (z = 270).
@@ -652,9 +652,16 @@ fn fs_main(in: VOut) -> CloudMrtOut {
   let distantVeil = textureSampleLevel(cloudVol, repeatSamp, vec3f((world - frame.windDt.xy * t * 9.0) / 2600.0, 0.18), 0.0).g;
   skyCol = mix(skyCol, paleHaze, smoothstep(0.56, 0.90, distantVeil) * 0.18);
 
-  // Below the cloud deck (alt < 0.44), scattered real 3D clouds fly freely across the whole desk;
-  // right around the pierce altitude (alt ~ 0.54), clouds swell into a full sunlit canopy.
-  let edgeRush = pierceMist * 0.58;
+  // Multi-deck cloud traversal: 3 stacked cloud strata on Ascent, ~4.5 denser strata on Descent
+  // (derived from ascentZ depth rate) so diving past the iPad still delivers rich multi-layer flight!
+  let depthRate = abs(ascentZ) / max(1.0 - alt, 0.02);
+  let descentBoost = clamp((depthRate - 2600.0) / 1300.0, 0.0, 1.0);
+  let strataCount = mix(3.0, 4.5, descentBoost);
+  let flightEnv = smoothstep(0.08, 0.20, alt) * (1.0 - smoothstep(0.78, 0.95, alt));
+  let strataPhase = clamp((alt - 0.16) / 0.66, 0.0, 1.0);
+  let strataWave = sin(strataPhase * PI * strataCount);
+  let strataSurge = strataWave * strataWave * flightEnv;
+  let edgeRush = strataSurge * mix(0.36, 0.44, descentBoost) + pierceMist * 0.34;
 
   let jitter = ign(frag);
   let slabDist = (CLOUD_Z_MAX - CLOUD_Z_MIN) / max(-rayDir.z, 0.5);
@@ -750,7 +757,7 @@ fn fs_main(in: VOut) -> CloudMrtOut {
   let cloudAlpha = 1.0 - transmittance;
   // Below the cloud deck (over the live shrinking/expanding whole desk), composite pure sunlit
   // cloud radiance with soft white wispy fringes (zero dark outline or blue sky halo).
-  let skyBlend = smoothstep(0.40, 0.56, alt);
+  let skyBlend = smoothstep(0.36, 0.50, alt);
   let pureCloudLin = mix(
     vec3f(1.25, 1.32, 1.42),
     scattered / max(cloudAlpha, 0.12),
@@ -774,15 +781,37 @@ fn fs_main(in: VOut) -> CloudMrtOut {
   let doubled = vec2f(flowDir.x * flowDir.x - flowDir.y * flowDir.y, 2.0 * flowDir.x * flowDir.y);
   let edgeWeight = clamp(gradLen * 4.8, 0.0, 1.0) * smoothstep(0.06, 0.45, cloudAlpha) * (1.0 - smoothstep(0.72, 0.98, cloudAlpha));
 
-  // Subtle luminous sunlit bloom as the camera punches through the cloud layer,
-  // preserving crisp snow-white cumulus sculpture and cerulean shadows instead of flat grey fog.
-  let mistCol = mix(vec3f(0.86, 0.94, 1.0), vec3f(1.0, 1.0, 1.0), 0.55 + 0.45 * cloudAlpha);
-  let finalRgb = mix(graded, mistCol, pierceMist * (0.20 + 0.22 * cloudAlpha));
-  let outAlpha = computeTransitionAlpha(in.uv, cloudAlpha, alt, pierceMist);
+  // Restrained sunlit pierce highlight (never washes sculpted clouds into a flat white frame!).
+  let mistCol = mix(vec3f(0.88, 0.95, 1.0), vec3f(1.0, 1.0, 1.0), 0.55 + 0.45 * cloudAlpha);
+  var finalRgb = mix(graded, mistCol, pierceMist * (0.12 + 0.14 * cloudAlpha));
+  var combinedCloudAlpha = cloudAlpha;
+
+  // High-speed foreground parallax cloud layer active ONLY during flight (zero cost at rest!):
+  // whips past the lens at faster parallax than the deeper volumetric deck so you feel real
+  // multi-layer 3D depth as you streak through stacked cloud strata!
+  if (flightEnv > 0.002) {
+    let fgSpan = exp(-4.8 * (1.0 - alt));
+    let fgWorld = cam + (worldBase - cam) * fgSpan;
+    let fgZ = alt * mix(3.4, 5.2, descentBoost) + 0.29;
+    let fgBase = textureSampleLevel(cloudVol, repeatSamp, vec3f((fgWorld - frame.windDt.xy * t * 30.0) / 1450.0, fgZ), 0.0);
+    let fgDet = textureSampleLevel(cloudDetail, repeatSamp, vec3f(fgWorld / 420.0, fgZ * 1.9 + 0.51), 0.0);
+    let fgRaw = fgBase.r * 0.72 + fgDet.r * 0.28;
+    let radLen = length((in.uv - vec2f(0.5)) * vec2f(1.6, 1.2));
+    // Stronger foreground cloud billows whipping past the periphery, plus wispy puffs crossing center.
+    let fgBias = 0.06 * smoothstep(0.35, 1.15, radLen) + mix(0.08, 0.12, descentBoost) * strataSurge;
+    let fgAlpha = smoothstep(0.46 - fgBias, 0.78 - fgBias * 0.5, fgRaw) * flightEnv * mix(0.78, 0.86, descentBoost);
+    // Directional sunlit crown vs soft cool-cerulean underside on the foreground rushing wisps.
+    let fgLight = smoothstep(0.35, 0.85, fgDet.g * 0.65 + (0.5 - (in.uv.x + in.uv.y - 1.0) * 0.35) * 0.35);
+    let fgCol = mix(vec3f(0.76, 0.86, 0.98), vec3f(0.99, 0.995, 1.0), fgLight);
+    finalRgb = mix(finalRgb, fgCol, fgAlpha);
+    combinedCloudAlpha = max(combinedCloudAlpha, fgAlpha);
+  }
+
+  let outAlpha = computeTransitionAlpha(in.uv, combinedCloudAlpha, alt, pierceMist);
 
   var out: CloudMrtOut;
   out.color = vec4f(finalRgb, outAlpha);
-  out.flow = vec4f(doubled, edgeWeight, cloudAlpha);
+  out.flow = vec4f(doubled, edgeWeight, combinedCloudAlpha);
   return out;
 }
 `;

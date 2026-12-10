@@ -530,6 +530,7 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-0"
+          data-desk-shadow-host=""
           ref={shadowHostRef}
         />
         <TransformWrapper
