@@ -24,6 +24,7 @@ import {
   hideLampScene,
   holdLampShadows,
   pauseLamp,
+  setLightingMode,
   syncLampTransform,
   wakeLamp,
 } from "@/components/lighting/desk-lamp";
@@ -242,6 +243,11 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
   );
   useDefaultDeskLamp(lampProbe, entrance);
   useSystemColorScheme();
+  useLayoutEffect(() => {
+    if (lightingMode !== "off") {
+      setLightingMode(lightingMode);
+    }
+  }, [lightingMode]);
   useLayoutEffect(() => {
     hideLampScene(entrance === "waiting");
     holdLampShadows(entrance === "playing");

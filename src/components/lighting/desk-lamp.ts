@@ -386,16 +386,70 @@ export const isLampSceneHidden = () => sceneHidden;
 const pauses = new Set<string>();
 export const isLampPaused = () => pauses.size > 0;
 let resumeGeneration = 0;
+let smoothNextResume = false;
 
 /** Incremented every time the lamp resumes from a pause (e.g. reader close). */
 export const getLampResumeGeneration = () => resumeGeneration;
+
+/**
+ * Runs one lamp update pass while paused so an unscaled, temporarily hidden
+ * desk (e.g. behind opaque Descent clouds) can pre-render its shadows and
+ * WebGPU lit surfaces for the live cursor before appearing, then glide
+ * smoothly once the pause lifts instead of snapping after touchdown.
+ */
+export const syncPausedLampNow = (isFirstSync = false) => {
+  if (!hasListeners() || document.hidden) {
+    return;
+  }
+  const now = performance.now();
+  const goal = target ?? restingPosition();
+  const elapsed =
+    isFirstSync || !lastTime
+      ? 1 / 60
+      : Math.max(0, Math.min((now - lastTime) / 1000, 0.1));
+  lastTime = now;
+
+  nocturneMix = targetNightMix();
+  if (isFirstSync || nocturneMix >= 1) {
+    Object.assign(lamp, goal);
+    resumeGeneration += 1;
+  } else {
+    const follow = 1 - Math.exp(-elapsed * LAMP_FOLLOW_RATE);
+    lamp.x += (goal.x - lamp.x) * follow;
+    lamp.y += (goal.y - lamp.y) * follow;
+    if (Math.hypot(goal.x - lamp.x, goal.y - lamp.y) < POSITION_EPSILON) {
+      Object.assign(lamp, goal);
+    }
+  }
+
+  effectiveHeightPx = computeEffectiveHeight(nocturneMix);
+  updateStudioRig();
+  let rigX = lamp.x;
+  let rigY = lamp.y;
+  if (nocturneMix > 0) {
+    const smooth = smoothStep(nocturneMix);
+    rigX = lamp.x + (studioRig.horizon.cx - lamp.x) * smooth;
+    rigY = lamp.y + (studioRig.horizon.cy - lamp.y) * smooth;
+  }
+  const weight = flare ? Math.min(1, flare.weight) : 0;
+  intensity = 1 + FLARE_SHADOW_GAIN * (flare?.brightness ?? 0);
+  lit.x = rigX + ((flare?.x ?? 0) - rigX) * weight;
+  lit.y = rigY + ((flare?.y ?? 0) - rigY) * weight;
+
+  catchingUp = true;
+  catchUpSince = now;
+  smoothNextResume = true;
+  runListeners(now, elapsed);
+  writeNightVariable();
+};
 
 /**
  * While the time machine shows the canvas as a scaled window, the lamp stops
  * where it is and its listeners stop drawing: they measure in client px,
  * which the window's transform would skew, and a frozen scene costs nothing.
  * The pointer is still tracked; on resuming, snap the lamp to the current
- * pointer so shadows do not whip across the whole desk from pre-pause coords.
+ * pointer so shadows do not whip across the whole desk from pre-pause coords
+ * (unless the desk was just pre-synced while hidden, in which case glide).
  */
 export const pauseLamp = (isPaused: boolean, reason = "time-machine") => {
   const wasPaused = pauses.size > 0;
@@ -408,7 +462,10 @@ export const pauseLamp = (isPaused: boolean, reason = "time-machine") => {
     cancelScheduledFrame();
   } else if (wasPaused) {
     resumeGeneration += 1;
-    Object.assign(lamp, target ?? restingPosition());
+    if (!smoothNextResume) {
+      Object.assign(lamp, target ?? restingPosition());
+    }
+    smoothNextResume = false;
     updateStudioRig();
     catchingUp = true;
     catchUpSince = 0;
@@ -438,6 +495,29 @@ const restingPosition = (): LampPosition => ({
   x: window.innerWidth * 0.3,
   y: window.innerHeight * 0.18,
 });
+
+// Capture pointer coordinates even during page boot (before WebGPU probe and
+// lazy lit surfaces attach) so the first lit frame lands at the live cursor
+// instead of snapping from restingPosition() on the first mouse nudge.
+const trackBootPointer = (event: PointerEvent) => {
+  target = { x: event.clientX, y: event.clientY };
+};
+if (typeof window !== "undefined") {
+  window.addEventListener("pointermove", trackBootPointer, { passive: true });
+}
+
+const syncLitFromLamp = () => {
+  let rigX = lamp.x;
+  let rigY = lamp.y;
+  if (nocturneMix > 0) {
+    const smooth = smoothStep(nocturneMix);
+    rigX = lamp.x + (studioRig.horizon.cx - lamp.x) * smooth;
+    rigY = lamp.y + (studioRig.horizon.cy - lamp.y) * smooth;
+  }
+  const weight = flare ? Math.min(1, flare.weight) : 0;
+  lit.x = rigX + ((flare?.x ?? 0) - rigX) * weight;
+  lit.y = rigY + ((flare?.y ?? 0) - rigY) * weight;
+};
 
 const handlePointerMove = (event: PointerEvent) => {
   target = { x: event.clientX, y: event.clientY };
@@ -614,6 +694,7 @@ export const subscribeLamp = (
     nocturneMix = targetNightMix();
     effectiveHeightPx = computeEffectiveHeight(nocturneMix);
     updateStudioRig();
+    syncLitFromLamp();
     writeNightVariable();
     lastTime = 0;
     window.addEventListener("pointermove", handlePointerMove, {

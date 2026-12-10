@@ -29,7 +29,8 @@
 
 export const WAKE_GRID_W = 192;
 export const WAKE_GRID_H = 128;
-export const CLOUD_VOL_SIZE = 64;
+export const CLOUD_VOL_SIZE = 128;
+export const CLOUD_DETAIL_SIZE = 32;
 
 const FRAME_STRUCT = /* wgsl */ `
 struct Frame {
@@ -149,12 +150,12 @@ fn worldToNdc(world: vec2f) -> vec2f {
   return vec2f(screen.x / halfVp.x, -screen.y / halfVp.y);
 }
 
-// High-altitude clear-day sun direction (upper-left raking across rolling cumulus crowns).
+// High-altitude clear-day raking sun (upper-left ~29 deg elevation to carve crisp 3D cumulus relief).
 fn sunDir3(t: f32) -> vec3f {
   let baseDir = frame.worldSun.zw;
   let baseAz = atan2(baseDir.y, baseDir.x);
-  let az = baseAz + 0.08 * sin(t * 0.09);
-  let el = 0.64 + 0.04 * sin(t * 0.07 + 1.2);
+  let az = baseAz + 0.06 * sin(t * 0.09);
+  let el = 0.50 + 0.03 * sin(t * 0.07 + 1.2);
   return normalize(vec3f(cos(az) * cos(el), sin(az) * cos(el), sin(el)));
 }
 
@@ -185,21 +186,28 @@ fn agx(c: vec3f) -> vec3f {
   );
   return clamp(outset * v, vec3f(0.0), vec3f(1.0));
 }
+
+// Shared full-screen volumetric cloud transition alpha (ZERO keyhole/hole mask!).
+// Below the cloud deck (alt < 0.46), real 3D clouds fly freely across the entire viewport over
+// the unclipped shrinking/expanding whole desk strictly by their real cloudAlpha; around
+// alt ~ 0.54 the camera punches through the sunlit cloud deck and breaks out into open sky above.
+fn computeTransitionAlpha(uv: vec2f, cloudAlpha: f32, alt: f32, pierceMist: f32) -> f32 {
+  let _unused = uv;
+  if (alt >= 0.999) {
+    return 1.0;
+  }
+  if (alt <= 0.001) {
+    return 0.0;
+  }
+  let cloudAppear = smoothstep(0.0, 0.20, alt);
+  let cloudLayer = pow(clamp(cloudAlpha, 0.0, 1.0), 1.35) * cloudAppear;
+  let deckSeal = smoothstep(0.45, 0.59, alt);
+  let mistSeal = pierceMist * (0.36 + 0.64 * cloudAlpha);
+  return clamp(max(cloudLayer, max(deckSeal, mistSeal)), 0.0, 1.0);
+}
 `;
 
-/**
- * One-time startup GPU compute bake: seamless tileable 64x64x64 3D Perlin-Worley
- * cumulus cloud volume texture (Nubis formula: cauliflower domes + billowing erosion).
- *   R: Perlin-Worley base cumulus shape
- *   G: Worley cellular billows (medium)
- *   B: Worley cellular billows (fine)
- *   A: Worley froth detail (micro)
- */
-export const CLOUD_NOISE_3D_WGSL = /* wgsl */ `
-@group(0) @binding(0) var outVol: texture_storage_3d<rgba8unorm, write>;
-
-const VOL_SIZE: u32 = ${CLOUD_VOL_SIZE}u;
-
+const NOISE_3D_HELPERS = /* wgsl */ `
 fn hash33(pIn: vec3f) -> vec3f {
   var p = fract(pIn * vec3f(0.1031, 0.1030, 0.0973));
   p += dot(p, p.yxz + 33.33);
@@ -249,7 +257,7 @@ fn perlinFbm3D(uvw: vec3f, baseFreq: f32) -> f32 {
   return sum / norm;
 }
 
-// Seamless periodic 3D Inverted-Worley noise (puffy cauliflower cumulus domes!).
+// Seamless periodic 3D Inverted-Worley noise (puffy cauliflower cumulus domes).
 fn worley3D(uvw: vec3f, freq: f32) -> f32 {
   let p = uvw * freq;
   let i = floor(p);
@@ -268,13 +276,21 @@ fn worley3D(uvw: vec3f, freq: f32) -> f32 {
   }
   return clamp(1.0 - minDist, 0.0, 1.0);
 }
+`;
 
-fn worleyFbm3D(uvw: vec3f, baseFreq: f32) -> f32 {
-  let w0 = worley3D(uvw, baseFreq);
-  let w1 = worley3D(uvw, baseFreq * 2.0);
-  let w2 = worley3D(uvw, baseFreq * 4.0);
-  return w0 * 0.625 + w1 * 0.25 + w2 * 0.125;
-}
+/**
+ * One-time startup GPU compute bake: seamless tileable 128x128x128 3D Perlin-Worley
+ * base cumulus volume texture (Nubis layout, strictly band-limited well below Nyquist).
+ *   R: Perlin-Worley base cumulus shape
+ *   G: Worley cellular billows (freq 4)
+ *   B: Worley cellular billows (freq 8)
+ *   A: Worley cellular billows (freq 16)
+ */
+export const CLOUD_NOISE_3D_WGSL = /* wgsl */ `
+@group(0) @binding(0) var outVol: texture_storage_3d<rgba8unorm, write>;
+
+const VOL_SIZE: u32 = ${CLOUD_VOL_SIZE}u;
+${NOISE_3D_HELPERS}
 
 @compute @workgroup_size(4, 4, 4)
 fn cs_main(@builtin(global_invocation_id) gid: vec3u) {
@@ -284,16 +300,56 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3u) {
   let uvw = (vec3f(gid) + vec3f(0.5)) / f32(VOL_SIZE);
 
   let pBase = perlinFbm3D(uvw, 4.0);
-  let wBase = worleyFbm3D(uvw, 4.0);
-  // Classic Nubis Perlin-Worley cumulus dome blend: puffy sculpted cauliflower tops!
-  let pw = clamp((pBase - (1.0 - wBase) * 0.42) / (1.0 - (1.0 - wBase) * 0.42 + 1e-4), 0.0, 1.0);
-  let baseShape = clamp(mix(pw, wBase, 0.35), 0.0, 1.0);
+  let w0 = worley3D(uvw, 4.0);
+  let w1 = worley3D(uvw, 8.0);
+  let w2 = worley3D(uvw, 16.0);
+  let wFbm = w0 * 0.625 + w1 * 0.25 + w2 * 0.125;
 
-  let wMed = worleyFbm3D(uvw, 6.0);
-  let wFine = worleyFbm3D(uvw, 12.0);
-  let wMicro = worley3D(uvw, 16.0);
+  let pw = clamp((pBase - (1.0 - wFbm) * 0.42) / (1.0 - (1.0 - wFbm) * 0.42 + 1e-4), 0.0, 1.0);
+  let baseShape = clamp(mix(pw, wFbm, 0.30), 0.0, 1.0);
 
-  textureStore(outVol, vec3i(gid), vec4f(baseShape, wMed, wFine, wMicro));
+  textureStore(outVol, vec3i(gid), vec4f(baseShape, w0, w1, w2));
+}
+`;
+
+/**
+ * One-time startup GPU compute bake: seamless tileable 32x32x32 3D detail & curl
+ * volume texture (zero Nyquist aliasing for cauliflower erosion + divergence-free swirl).
+ *   R: 3-octave Worley cauliflower erosion FBM (freq 2/4/8)
+ *   G: Fine upper-turret wispy erosion FBM (freq 4/8)
+ *   B: Divergence-free horizontal curl X encoded in [0, 1]
+ *   A: Divergence-free horizontal curl Y encoded in [0, 1]
+ */
+export const CLOUD_DETAIL_3D_WGSL = /* wgsl */ `
+@group(0) @binding(0) var outVol: texture_storage_3d<rgba8unorm, write>;
+
+const DETAIL_SIZE: u32 = ${CLOUD_DETAIL_SIZE}u;
+${NOISE_3D_HELPERS}
+
+fn curlPotential(uvw: vec3f) -> f32 {
+  return perlin3D(uvw, 2.0) * 0.65 + perlin3D(uvw, 4.0) * 0.35;
+}
+
+@compute @workgroup_size(4, 4, 4)
+fn cs_main(@builtin(global_invocation_id) gid: vec3u) {
+  if (gid.x >= DETAIL_SIZE || gid.y >= DETAIL_SIZE || gid.z >= DETAIL_SIZE) {
+    return;
+  }
+  let uvw = (vec3f(gid) + vec3f(0.5)) / f32(DETAIL_SIZE);
+
+  let d0 = worley3D(uvw, 2.0);
+  let d1 = worley3D(uvw, 4.0);
+  let d2 = worley3D(uvw, 8.0);
+  let detailFbm = d0 * 0.625 + d1 * 0.25 + d2 * 0.125;
+  let fineFbm = d1 * 0.65 + d2 * 0.35;
+
+  let eps = 1.0 / f32(DETAIL_SIZE);
+  let dPsiDy = (curlPotential(fract(uvw + vec3f(0.0, eps, 0.0))) - curlPotential(fract(uvw - vec3f(0.0, eps, 0.0)))) / (2.0 * eps);
+  let dPsiDx = (curlPotential(fract(uvw + vec3f(eps, 0.0, 0.0))) - curlPotential(fract(uvw - vec3f(eps, 0.0, 0.0)))) / (2.0 * eps);
+  let curlX = clamp(dPsiDy * 0.25, -1.0, 1.0) * 0.5 + 0.5;
+  let curlY = clamp(-dPsiDx * 0.25, -1.0, 1.0) * 0.5 + 0.5;
+
+  textureStore(outVol, vec3i(gid), vec4f(detailFbm, fineFbm, curlX, curlY));
 }
 `;
 
@@ -413,6 +469,7 @@ ${COMMON_MATH}
 @group(0) @binding(1) var cloudVol: texture_3d<f32>;
 @group(0) @binding(2) var<storage, read> wakeField: array<vec4f>;
 @group(0) @binding(3) var repeatSamp: sampler;
+@group(0) @binding(4) var cloudDetail: texture_3d<f32>;
 
 struct VOut {
   @builtin(position) pos: vec4f,
@@ -460,51 +517,56 @@ const CLOUD_Z_MAX = 420.0;
 const IPAD_ALT_Z = 560.0;
 
 // Evaluates 3D rolling cumulus density at world position p (z = altitude in [0, 420]).
-// Features true vertical wind shear (upper turrets roll over lower bases) + internal 3D boiling!
+// All scales advect coherently with the air mass (no stationary clearing holes or mismatched
+// stencil speeds), while divergence-free 3D curl noise sculpts turbulent cauliflower crowns.
 fn sampleCloudDensity(p: vec3f, t: f32, wake: vec2f, detailLevel: bool, edgeRush: f32, ascentZ: f32) -> f32 {
   let h = clamp((p.z - CLOUD_Z_MIN) / (CLOUD_Z_MAX - CLOUD_Z_MIN), 0.0, 1.0);
   if (h <= 0.001 || h >= 0.999) {
     return 0.0;
   }
 
-  // Sculpted cumulus profile: crisp flat base, dense billowing core, domed cauliflower crowns!
-  let heightProfile = smoothstep(0.0, 0.16, h) * (1.0 - smoothstep(0.62, 1.0, h));
-
-  // Vertical wind shear: upper cloud crowns roll faster downwind than lower bases -> real rolling billows!
   let wind = frame.windDt.xy;
-  let shearShift = wind * (h * 96.0);
-  let drift = wind * (t * 34.0);
-  // Pointer wake swirls and gently parts the upper cloud deck!
-  let wakePush = wake * smoothstep(0.22, 0.95, h) * 1.45;
+  let drift = wind * (t * 24.0);
+  let shearShift = wind * (h * 72.0);
+  let wakePush = wake * smoothstep(0.18, 0.94, h) * 1.45;
 
-  // Monumental ~1.85x larger scale: vast, sweeping cumulus formations rolling beneath the floating iPad!
+  // Macro weather coverage advects at the exact same wind speed as cloud bodies so clouds
+  // never spawn out of empty sky or dissolve against an invisible boundary.
+  let covCoord = vec3f((p.xy - drift) / 3600.0, (p.z + ascentZ) * 0.00025 - t * 0.0012);
+  let covSample = textureSampleLevel(cloudVol, repeatSamp, covCoord, 0.0);
+  let covNorm = smoothstep(0.14, 0.62, covSample.r);
+  let coverage = clamp(0.28 + 0.60 * covNorm + edgeRush - length(wake) * 0.0014 * h, 0.10, 0.96);
+
+  // Vary cloud top altitude organically across the sky (low wispy shelves beside tall domes).
+  let cloudTop = mix(0.62, 1.0, smoothstep(0.22, 0.78, covSample.g));
+  let heightProfile = smoothstep(0.0, 0.13, h) * (1.0 - smoothstep(cloudTop * 0.52, cloudTop, h));
+  if (heightProfile <= 0.001) {
+    return 0.0;
+  }
+
   let xy = p.xy - drift - shearShift - wakePush;
-  let boilZ = (p.z + ascentZ) * 0.0014 - t * 0.024;
-  let baseCoord = vec3f(xy / 2280.0, boilZ);
+  let boilZ = (p.z + ascentZ) * 0.00145 - t * 0.0038;
+  let baseCoord = vec3f(xy / 2100.0, boilZ);
   let shape = textureSampleLevel(cloudVol, repeatSamp, baseCoord, 0.0);
 
-  // Broad macro weather coverage: huge dramatic cumulus banks framed by deep serene alpine sky!
-  let covCoord = vec3f((p.xy - wind * t * 16.0) / 3900.0, t * 0.005 + ascentZ * 0.0004);
-  let covNoise = textureSampleLevel(cloudVol, repeatSamp, covCoord, 0.0).r;
-  // Keep the right-side editorial column area calmer azure sky while colossal cumulus rolls around the iPad.
-  let hudDist = length((p.xy - vec2f(1840.0, 800.0)) / vec2f(520.0, 420.0));
-  let hudClear = (1.0 - smoothstep(0.22, 1.32, hudDist)) * 0.28;
-  let coverage = clamp(0.42 + 0.60 * covNoise - hudClear + edgeRush - length(wake) * 0.0014 * h, 0.10, 0.95);
-
-  // Sculpted Nubis Perlin-Worley cumulus carving!
+  // Sculpted Nubis Perlin-Worley cumulus carving.
   let baseFbm = shape.g * 0.625 + shape.b * 0.25 + shape.a * 0.125;
-  var d = remap(shape.r, -(1.0 - baseFbm) * 0.44, 1.0, 0.0, 1.0);
+  var d = remap(shape.r, -(1.0 - baseFbm) * 0.45, 1.0, 0.0, 1.0);
   d = remap(d * heightProfile, 1.0 - coverage, 1.0, 0.0, 1.0);
 
-  if (detailLevel && d > 0.004) {
-    // Multi-scale cauliflower erosion: macro billow turrets + finer wispy tufts so sunlit tops carry rich internal relief!
-    let detailCoord = vec3f((xy - wind * t * 14.0) / 680.0, boilZ * 1.85 + 0.37);
-    let det = textureSampleLevel(cloudVol, repeatSamp, detailCoord, 0.0);
-    let fineCoord = vec3f((xy - wind * t * 22.0) / 290.0, boilZ * 3.1 + 0.71);
-    let fine = textureSampleLevel(cloudVol, repeatSamp, fineCoord, 0.0);
-    let detailFbm = (det.g * 0.56 + det.b * 0.28 + det.a * 0.16) * 0.72 + (fine.g * 0.60 + fine.b * 0.40) * 0.28;
-    let erodeWeight = mix(0.36, 0.54, h);
-    d = remap(d, (1.0 - detailFbm) * erodeWeight, 1.0, 0.0, 1.0);
+  if (detailLevel && d > 0.003) {
+    // Divergence-free 3D curl warp rides strictly with the cloud mass (no sliding-stencil drift).
+    let curlSample = textureSampleLevel(cloudDetail, repeatSamp, vec3f(xy / 1280.0, boilZ * 0.9 + 0.17), 0.0);
+    let curlVec = (curlSample.ba * 2.0 - 1.0) * mix(36.0, 96.0, h);
+    let warpedXy = xy + curlVec;
+    // Two-scale cauliflower erosion: medium billow turrets (~480 px) + crisp micro-puffs (~165 px).
+    let detMed = textureSampleLevel(cloudDetail, repeatSamp, vec3f(warpedXy / 480.0, boilZ * 1.55 + 0.37), 0.0);
+    let detFine = textureSampleLevel(cloudDetail, repeatSamp, vec3f(warpedXy / 165.0, boilZ * 2.6 + 0.71), 0.0);
+    let detailFbm = mix(detMed.r, detMed.g, smoothstep(0.25, 0.85, h) * 0.45) * 0.64 + detFine.g * 0.36;
+    // Feather cloud undersides into wisps while carving crisp cauliflower turrets on upper crowns.
+    let heightErode = mix(1.0 - detailFbm, detailFbm, (1.0 - smoothstep(0.0, 0.24, h)) * 0.22);
+    let erodeWeight = mix(0.30, 0.56, h);
+    d = remap(d, heightErode * erodeWeight, 1.0, 0.0, 1.0);
   }
 
   return max(d, 0.0);
@@ -531,23 +593,50 @@ fn hgPhase(cosTheta: f32, g: f32) -> f32 {
   return (1.0 - g2) / (4.0 * PI * pow(max(1.0 + g2 - 2.0 * g * cosTheta, 0.05), 1.5));
 }
 
+// Interleaved Gradient Noise (Jimenez 2014): blue-noise-like spatial distribution without per-frame white-noise flicker.
+fn ign(p: vec2f) -> f32 {
+  return fract(52.9829189 * fract(dot(p, vec2f(0.06711056, 0.00583715))));
+}
+
+// 3-octave Frostbite/Wrenninge multi-scattering approximation tuned for crisp sunlit cumulus relief.
+fn multiScatterSun(tau: f32, cosTheta: f32) -> f32 {
+  var acc = 0.0;
+  var a = 1.0;
+  var b = 1.0;
+  var c = 1.0;
+  for (var oct = 0; oct < 3; oct++) {
+    let phaseOct = mix(hgPhase(cosTheta, 0.62 * c), hgPhase(cosTheta, -0.25 * c), 0.30);
+    acc += a * phaseOct * exp(-tau * b);
+    a *= 0.44;
+    b *= 0.44;
+    c *= 0.50;
+  }
+  return acc * 5.2;
+}
+
 @fragment
 fn fs_main(in: VOut) -> CloudMrtOut {
   let frag = in.pos.xy;
   let cam = frame.viewportCam.zw;
-  let skyProgress = clamp(frame.transition.x, 0.0, 1.0);
-  let cloudRush = clamp(frame.transition.y, 0.0, 1.0);
+  let alt = clamp(frame.transition.x, 0.0, 1.0);
+  let pierceMist = clamp(frame.transition.y, 0.0, 1.0);
   let ascentZ = frame.transition.z;
 
-  // During Ascent/Descent, clouds dynamically expand/rush past the camera for a true flying-through-clouds feel!
-  let ascentZoom = mix(1.52, 1.0, skyProgress);
+  // Unified deep 3D vertical camera flight (matching the desk's ~6x vertical travel):
+  // As altitude rises (0 -> 1), worldSpan expands (0.15 -> 1.0) so close-up clouds SHRINK
+  // rapidly downward away from the lens into the vast cloud sea; during Descent (1 -> 0),
+  // worldSpan shrinks (1.0 -> 0.15) so the cloud sea rushes UP and expands past the edges!
+  let climb = smoothstep(0.0, 1.0, alt);
+  let worldSpan = mix(0.15, 1.0, pow(climb, 0.92));
   let worldBase = cam + (frag - frame.viewportCam.xy * 0.5) / max(frame.scaleTime.x, 1e-4);
-  let world = cam + (worldBase - cam) * ascentZoom;
+  let world = cam + (worldBase - cam) * worldSpan;
   let t = frame.scaleTime.y;
   let sun3 = sunDir3(t);
 
-  // Subtle close-up aerial lens perspective (gives true 3D height parallax across rolling cumulus peaks!).
-  let viewOff = (world - cam) * 0.00046;
+  // Close-up aerial lens perspective + strong dynamic wide-angle FOV rush while climbing/diving!
+  let flightSpeed = sin(clamp(alt, 0.0, 1.0) * PI);
+  let fovStrength = 0.00046 + flightSpeed * 0.00042 + pierceMist * 0.00054;
+  let viewOff = (world - cam) * fovStrength;
   let rayDir = normalize(vec3f(viewOff.x, viewOff.y, -1.0));
   // Anchor ray so it passes through world at upper cloud altitude (z = 270).
   let rayOrigin = vec3f(world.x - rayDir.x * (CLOUD_Z_MAX - 270.0), world.y - rayDir.y * (CLOUD_Z_MAX - 270.0), CLOUD_Z_MAX);
@@ -561,26 +650,24 @@ fn fs_main(in: VOut) -> CloudMrtOut {
   let paleHaze = vec3f(0.24, 0.56, 1.05);
   var skyCol = mix(brightCerulean, deepAzure, clamp(radial * 0.55 + (1.0 - skySweep) * 0.42, 0.0, 1.0));
   let distantVeil = textureSampleLevel(cloudVol, repeatSamp, vec3f((world - frame.windDt.xy * t * 9.0) / 2600.0, 0.18), 0.0).g;
-  skyCol = mix(skyCol, paleHaze, smoothstep(0.56, 0.90, distantVeil) * 0.24);
+  skyCol = mix(skyCol, paleHaze, smoothstep(0.56, 0.90, distantVeil) * 0.18);
 
-  // During Ascent/Descent, push cloud banks inward from screen edges as we pierce the cloud deck!
-  let normRad = length((in.uv - vec2f(0.5)) * vec2f(1.65, 1.15));
-  let edgeRush = cloudRush * (0.28 + 0.36 * smoothstep(0.25, 1.05, normRad));
+  // Below the cloud deck (alt < 0.44), scattered real 3D clouds fly freely across the whole desk;
+  // right around the pierce altitude (alt ~ 0.54), clouds swell into a full sunlit canopy.
+  let edgeRush = pierceMist * 0.58;
 
-  let jitter = hash1(frag + fract(t * 0.37) * 73.1);
-  let steps = 32;
+  let jitter = ign(frag);
   let slabDist = (CLOUD_Z_MAX - CLOUD_Z_MIN) / max(-rayDir.z, 0.5);
-  let stepLen = slabDist / f32(steps);
+  let coarseStep = slabDist / 22.0;
+  let fineStep = coarseStep * 0.38;
 
   let wake = sampleWake(world);
-
   let cosTheta = dot(-rayDir, sun3);
-  let phase = mix(hgPhase(cosTheta, 0.58), hgPhase(cosTheta, -0.25), 0.32) * 3.0 + 0.52;
 
-  // Sunlit snow-white crowns paired with saturated cerulean/cobalt 3D cloud shadows (deep volume, zero grey!)
-  let sunLightCol = vec3f(2.45, 2.42, 2.38);
-  let skyAmbientTop = vec3f(0.24, 0.46, 0.88);
-  let skyAmbientBot = vec3f(0.052, 0.16, 0.44);
+  // Sunlit snow-white crowns paired with crisp cerulean-cobalt 3D cloud shadows (high volumetric relief!).
+  let sunLightCol = vec3f(2.68, 2.60, 2.48);
+  let skyAmbientTop = vec3f(0.24, 0.48, 0.92);
+  let skyAmbientBot = vec3f(0.045, 0.15, 0.44);
   let ipadShadowActive = frame.ipadTilt.w;
 
   var transmittance = 1.0;
@@ -588,52 +675,89 @@ fn fs_main(in: VOut) -> CloudMrtOut {
   var weightedZ = 0.0;
   var weightSum = 0.0;
 
-  for (var i = 0; i < steps; i++) {
-    if (transmittance < 0.012) {
+  // Coarse-to-fine empty-space skipping: fast steps in clear sky, crisp dense steps inside clouds.
+  let sDists = array<f32, 6>(12.0, 28.0, 58.0, 104.0, 172.0, 272.0);
+  let sWeights = array<f32, 6>(0.44, 0.54, 0.72, 0.92, 1.12, 1.32);
+
+  var dist = jitter * coarseStep;
+  var inCloud = false;
+  var zeroRun = 0;
+
+  for (var i = 0; i < 48; i++) {
+    if (dist >= slabDist || transmittance < 0.012) {
       break;
     }
-    let dist = (f32(i) + jitter) * stepLen;
     let p = rayOrigin + rayDir * dist;
-    let density = sampleCloudDensity(p, t, wake, true, edgeRush, ascentZ);
 
-    if (density > 0.003) {
+    if (!inCloud) {
+      let coarseD = sampleCloudDensity(p, t, wake, false, edgeRush, ascentZ);
+      if (coarseD > 0.002) {
+        inCloud = true;
+        zeroRun = 0;
+        dist = max(0.0, dist - coarseStep * 0.7);
+        continue;
+      }
+      dist += coarseStep;
+      continue;
+    }
+
+    let density = sampleCloudDensity(p, t, wake, true, edgeRush, ascentZ);
+    if (density > 0.0025) {
+      zeroRun = 0;
       let h = clamp((p.z - CLOUD_Z_MIN) / (CLOUD_Z_MAX - CLOUD_Z_MIN), 0.0, 1.0);
 
-      // 6-step directional sun self-shadow march (sculpts colossal 3D cauliflower domes!).
+      // 6-step directional sun self-shadow march; nearest step samples fine cauliflower detail for crisp micro-shadows.
       var shadowOptical = 0.0;
-      for (var j = 1; j <= 6; j++) {
-        let sStep = f32(j) * 24.0 + f32(j * j) * 6.0;
-        let sp = p + sun3 * sStep;
+      for (var j = 0; j < 6; j++) {
+        let sp = p + sun3 * sDists[j];
         if (sp.z > CLOUD_Z_MAX) {
           break;
         }
-        shadowOptical += sampleCloudDensity(sp, t, wake, false, edgeRush, ascentZ) * (0.36 + 0.10 * f32(j));
+        shadowOptical += sampleCloudDensity(sp, t, wake, j == 0, edgeRush, ascentZ) * sWeights[j];
       }
 
-      let beer = max(exp(-shadowOptical * 2.95), exp(-shadowOptical * 0.56) * 0.15);
-      let powder = mix(0.48, 1.0, 1.0 - exp(-density * 5.6));
-      // Coherent height-modulated aerial shadow linking the floating iPad to the rolling cloud crowns below!
+      let msSun = multiScatterSun(shadowOptical * 2.65, cosTheta);
+      // Upward sky hemisphere occlusion: high exposed crowns catch bright sky, deep troughs turn cool cobalt.
+      let skyOccl = sampleCloudDensity(p + vec3f(0.0, 0.0, 46.0), t, wake, false, edgeRush, ascentZ);
+      let skyVis = exp(-skyOccl * 2.6) * (0.34 + 0.66 * exp(-shadowOptical * 0.75));
+
       let ipadShad = mix(1.0, ipadCloudShadow(p, sun3), ipadShadowActive);
+      let direct = sunLightCol * msSun * mix(0.52, 1.0, ipadShad);
+      let ambient = mix(skyAmbientBot, skyAmbientTop, pow(h, 0.80)) * skyVis * mix(0.74, 1.0, ipadShad);
+      let stepLight = mix(direct + ambient, paleHaze * 0.55, (1.0 - h) * 0.12);
 
-      let direct = sunLightCol * beer * powder * phase * mix(0.54, 1.0, ipadShad);
-      let ambient = mix(skyAmbientBot, skyAmbientTop, pow(h, 0.88)) * (0.40 + 0.60 * exp(-shadowOptical * 0.72)) * mix(0.76, 1.0, ipadShad);
-      let stepLight = direct + ambient;
-
-      let sigmaT = density * 0.105;
-      let stepTrans = exp(-sigmaT * stepLen);
+      // Denser liquid-water extinction gives crisp, sculptural cumulus edges instead of soft smoke.
+      let sigmaT = density * 0.23;
+      let stepTrans = exp(-sigmaT * fineStep);
       let integ = (1.0 - stepTrans) / max(sigmaT, 1e-4);
-      scattered += transmittance * stepLight * sigmaT * integ;
+      let prevTrans = transmittance;
+      scattered += prevTrans * stepLight * sigmaT * integ;
       transmittance *= stepTrans;
 
-      weightedZ += p.z * (1.0 - stepTrans) * transmittance;
-      weightSum += (1.0 - stepTrans) * transmittance;
+      let contrib = prevTrans - transmittance;
+      weightedZ += p.z * contrib;
+      weightSum += contrib;
+    } else {
+      zeroRun += 1;
+      if (zeroRun >= 3) {
+        inCloud = false;
+      }
     }
+    dist += fineStep;
   }
 
   let skyIpadShad = mix(1.0, ipadCloudShadow(vec3f(world, 80.0), sun3), ipadShadowActive);
-  var finalLin = scattered + transmittance * skyCol * mix(0.84, 1.0, skyIpadShad);
-
   let cloudAlpha = 1.0 - transmittance;
+  // Below the cloud deck (over the live shrinking/expanding whole desk), composite pure sunlit
+  // cloud radiance with soft white wispy fringes (zero dark outline or blue sky halo).
+  let skyBlend = smoothstep(0.40, 0.56, alt);
+  let pureCloudLin = mix(
+    vec3f(1.25, 1.32, 1.42),
+    scattered / max(cloudAlpha, 0.12),
+    smoothstep(0.02, 0.35, cloudAlpha)
+  );
+  let skyCompositedLin = scattered + transmittance * skyCol * mix(0.84, 1.0, skyIpadShad);
+  var finalLin = mix(pureCloudLin, skyCompositedLin, skyBlend);
   // Preserve full 3D cumulus tonal depth while keeping sunlit peaks dazzling snow-white!
   let graded = clamp(agx(finalLin * frame.windDt.w) * 1.03, vec3f(0.0), vec3f(1.0));
 
@@ -650,16 +774,14 @@ fn fs_main(in: VOut) -> CloudMrtOut {
   let doubled = vec2f(flowDir.x * flowDir.x - flowDir.y * flowDir.y, 2.0 * flowDir.x * flowDir.y);
   let edgeWeight = clamp(gradLen * 4.8, 0.0, 1.0) * smoothstep(0.06, 0.45, cloudAlpha) * (1.0 - smoothstep(0.72, 0.98, cloudAlpha));
 
-  // Transition opacity: during Takeoff/Landing, billowing clouds blanket the outer border FIRST
-  // (hiding any receding desk edge behind thick clouds) before filling smoothly inward to center!
-  let edgeBox = max(abs(in.uv.x - 0.5), abs(in.uv.y - 0.5)) * 2.0;
-  let borderBlanket = smoothstep(max(0.0, 1.04 - skyProgress * 1.45), max(0.02, 1.18 - skyProgress * 0.95), edgeBox) * smoothstep(0.0, 0.24, skyProgress);
-  let cloudVeilAlpha = cloudAlpha * smoothstep(0.0, 0.42, skyProgress + normRad * 0.34 * cloudRush);
-  let skyFillAlpha = smoothstep(0.28, 0.86, skyProgress);
-  let outAlpha = clamp(max(max(cloudVeilAlpha, borderBlanket), skyFillAlpha), 0.0, 1.0);
+  // Subtle luminous sunlit bloom as the camera punches through the cloud layer,
+  // preserving crisp snow-white cumulus sculpture and cerulean shadows instead of flat grey fog.
+  let mistCol = mix(vec3f(0.86, 0.94, 1.0), vec3f(1.0, 1.0, 1.0), 0.55 + 0.45 * cloudAlpha);
+  let finalRgb = mix(graded, mistCol, pierceMist * (0.20 + 0.22 * cloudAlpha));
+  let outAlpha = computeTransitionAlpha(in.uv, cloudAlpha, alt, pierceMist);
 
   var out: CloudMrtOut;
-  out.color = vec4f(graded, outAlpha);
+  out.color = vec4f(finalRgb, outAlpha);
   out.flow = vec4f(doubled, edgeWeight, cloudAlpha);
   return out;
 }
@@ -857,20 +979,14 @@ fn fs_main(in: VOut) -> @location(0) vec4f {
   let vg = (fcCss / viewportCss - vec2f(0.5)) * vec2f(1.12, 0.88);
   col *= 1.0 - 0.04 * pow(clamp(dot(vg, vg) * 2.2, 0.0, 1.0), 1.6);
 
-  // Premultiplied sky/cloud transition alpha: clouds blanket the outer edges first so the
-  // receding desk edge never flashes a bare viewport border!
-  let skyProgress = clamp(frame.transition.x, 0.0, 1.0);
+  // Premultiplied spatial cloud-deck aperture matching the volumetric pass.
+  let alt = clamp(frame.transition.x, 0.0, 1.0);
   var outAlpha = 1.0;
-  if (skyProgress < 0.999) {
+  if (alt < 0.999) {
     let uvCss = fcCss / viewportCss;
-    let normRad = length((uvCss - vec2f(0.5)) * vec2f(1.65, 1.15));
-    let edgeBox = max(abs(uvCss.x - 0.5), abs(uvCss.y - 0.5)) * 2.0;
     let cloudMask = select(clamp(-texel.a - 0.01, 0.0, 1.0), 0.72, texel.a >= 0.0);
-    let rush = clamp(frame.transition.y, 0.0, 1.0);
-    let borderBlanket = smoothstep(max(0.0, 1.04 - skyProgress * 1.45), max(0.02, 1.18 - skyProgress * 0.95), edgeBox) * smoothstep(0.0, 0.24, skyProgress);
-    let veil = cloudMask * smoothstep(0.0, 0.42, skyProgress + normRad * 0.34 * rush);
-    let fill = smoothstep(0.28, 0.86, skyProgress);
-    outAlpha = clamp(max(max(veil, borderBlanket), fill), 0.0, 1.0);
+    let pierceMist = clamp(frame.transition.y, 0.0, 1.0);
+    outAlpha = computeTransitionAlpha(uvCss, cloudMask, alt, pierceMist);
   }
   return vec4f(clamp(col, vec3f(0.0), vec3f(1.0)) * outAlpha, outAlpha);
 }
@@ -904,16 +1020,16 @@ fn vs_main(@builtin(vertex_index) i: u32) -> VOut {
 @fragment
 fn fs_main(in: VOut) -> @location(0) vec4f {
   let dims = vec2f(textureDimensions(cloudColTex, 0));
-  let h = 0.42 / max(dims, vec2f(1.0));
-  var c = textureSampleLevel(cloudColTex, linSamp, in.uv, 0.0) * 0.40;
-  c += textureSampleLevel(cloudColTex, linSamp, clamp(in.uv + vec2f(-h.x, -h.y), vec2f(0.001), vec2f(0.999)), 0.0) * 0.15;
-  c += textureSampleLevel(cloudColTex, linSamp, clamp(in.uv + vec2f(h.x, -h.y), vec2f(0.001), vec2f(0.999)), 0.0) * 0.15;
-  c += textureSampleLevel(cloudColTex, linSamp, clamp(in.uv + vec2f(-h.x, h.y), vec2f(0.001), vec2f(0.999)), 0.0) * 0.15;
-  c += textureSampleLevel(cloudColTex, linSamp, clamp(in.uv + vec2f(h.x, h.y), vec2f(0.001), vec2f(0.999)), 0.0) * 0.15;
+  let h = 0.24 / max(dims, vec2f(1.0));
+  var c = textureSampleLevel(cloudColTex, linSamp, in.uv, 0.0) * 0.84;
+  c += textureSampleLevel(cloudColTex, linSamp, clamp(in.uv + vec2f(-h.x, -h.y), vec2f(0.001), vec2f(0.999)), 0.0) * 0.04;
+  c += textureSampleLevel(cloudColTex, linSamp, clamp(in.uv + vec2f(h.x, -h.y), vec2f(0.001), vec2f(0.999)), 0.0) * 0.04;
+  c += textureSampleLevel(cloudColTex, linSamp, clamp(in.uv + vec2f(-h.x, h.y), vec2f(0.001), vec2f(0.999)), 0.0) * 0.04;
+  c += textureSampleLevel(cloudColTex, linSamp, clamp(in.uv + vec2f(h.x, h.y), vec2f(0.001), vec2f(0.999)), 0.0) * 0.04;
 
   let v = (in.uv - vec2f(0.5)) * vec2f(1.12, 0.88);
   var rgb = c.rgb * (1.0 - 0.04 * pow(clamp(dot(v, v) * 2.2, 0.0, 1.0), 1.6));
-  rgb += (hash1(in.pos.xy + fract(frame.scaleTime.y) * 19.3) - 0.5) / 255.0;
+  rgb += (hash1(in.pos.xy) - 0.5) / 255.0;
   let alpha = clamp(c.a, 0.0, 1.0);
   return vec4f(clamp(rgb, vec3f(0.0), vec3f(1.0)) * alpha, alpha);
 }

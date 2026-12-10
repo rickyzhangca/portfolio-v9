@@ -16,6 +16,7 @@ import {
 import type { MossRenderer, MossRenderFrameState } from "./moss-renderer";
 
 const pauseLampMock = vi.hoisted(() => vi.fn());
+const syncPausedLampNowMock = vi.hoisted(() => vi.fn());
 const createMossRendererMock = vi.hoisted(() => vi.fn());
 const captureDeskSnapshotMock = vi.hoisted(() =>
   vi.fn(() => document.createElement("canvas"))
@@ -23,6 +24,7 @@ const captureDeskSnapshotMock = vi.hoisted(() =>
 
 vi.mock("@/components/lighting/desk-lamp", () => ({
   pauseLamp: pauseLampMock,
+  syncPausedLampNow: syncPausedLampNowMock,
 }));
 
 vi.mock("./moss-renderer", () => ({

@@ -19,6 +19,8 @@ import {
   ASCII_REDUCE_WGSL,
   BLUR_H_WGSL,
   BLUR_V_WGSL,
+  CLOUD_DETAIL_3D_WGSL,
+  CLOUD_DETAIL_SIZE,
   CLOUD_NOISE_3D_WGSL,
   CLOUD_PRESENT_WGSL,
   CLOUD_RAYMARCH_WGSL,
@@ -168,9 +170,9 @@ const EXPOSURE = 1.24;
 const SCREEN_BRIGHTNESS = 0.96;
 const SCREEN_GLOW = 0.22;
 const MAX_RENDER_DPR = 2;
-/** Cloud raymarch renders at crisp ~0.72x CSS resolution (~1.3ms/frame on Apple Silicon). */
-const CLOUD_RENDER_SCALE = 0.72;
-const MAX_CLOUD_TEX_W = 1080;
+/** Cloud raymarch renders at crisp ~0.85x CSS resolution with coarse-to-fine empty-space skipping. */
+const CLOUD_RENDER_SCALE = 0.85;
+const MAX_CLOUD_TEX_W = 1280;
 
 /** Number of 3D perspective slices extruding the machined Space Black aluminum iPad body. */
 const IPAD_3D_SLICES = 18;
@@ -265,6 +267,7 @@ interface SharedMossGpu {
   blankDark: GPUTexture;
   blurHPipeline: GPURenderPipeline;
   blurVPipeline: GPURenderPipeline;
+  cloudDetailView: GPUTextureView;
   cloudPresentPipeline: GPURenderPipeline;
   cloudRaymarchLayout: GPUBindGroupLayout;
   cloudRaymarchPipeline: GPURenderPipeline;
@@ -303,6 +306,7 @@ const getSharedMossGpu = (): Promise<SharedMossGpu | null> => {
       const { device, format } = await getGpu();
       const [
         cloudNoiseModule,
+        cloudDetailModule,
         wakeModule,
         cloudRaymarchModule,
         asciiReduceModule,
@@ -316,6 +320,7 @@ const getSharedMossGpu = (): Promise<SharedMossGpu | null> => {
         compositeModule,
       ] = await Promise.all([
         compileShader(device, CLOUD_NOISE_3D_WGSL),
+        compileShader(device, CLOUD_DETAIL_3D_WGSL),
         compileShader(device, WAKE_COMPUTE_WGSL),
         compileShader(device, CLOUD_RAYMARCH_WGSL),
         compileShader(device, ASCII_REDUCE_WGSL),
@@ -405,6 +410,14 @@ const getSharedMossGpu = (): Promise<SharedMossGpu | null> => {
       });
       const cloudVolView = cloudVolTex.createView({ dimension: "3d" });
 
+      const cloudDetailTex = device.createTexture({
+        dimension: "3d",
+        format: "rgba8unorm",
+        size: [CLOUD_DETAIL_SIZE, CLOUD_DETAIL_SIZE, CLOUD_DETAIL_SIZE],
+        usage: TEX_STORAGE_SAMPLE,
+      });
+      const cloudDetailView = cloudDetailTex.createView({ dimension: "3d" });
+
       const cloudNoiseLayout = device.createBindGroupLayout({
         entries: [
           {
@@ -451,6 +464,11 @@ const getSharedMossGpu = (): Promise<SharedMossGpu | null> => {
             visibility: STAGE_FRAGMENT,
           },
           { binding: 3, sampler: {}, visibility: STAGE_FRAGMENT },
+          {
+            binding: 4,
+            texture: { viewDimension: "3d" },
+            visibility: STAGE_FRAGMENT,
+          },
         ],
       });
       const oneTexFrameLayout = device.createBindGroupLayout({
@@ -506,8 +524,13 @@ const getSharedMossGpu = (): Promise<SharedMossGpu | null> => {
         bindGroupLayouts: [oneTexFrameLayout],
       });
 
+      const cloudNoisePipelineLayout = device.createPipelineLayout({
+        bindGroupLayouts: [cloudNoiseLayout],
+      });
+
       const [
         cloudNoisePipeline,
+        cloudDetailPipeline,
         wakePipeline,
         cloudRaymarchPipeline,
         asciiReducePipeline,
@@ -522,9 +545,11 @@ const getSharedMossGpu = (): Promise<SharedMossGpu | null> => {
       ] = await Promise.all([
         device.createComputePipelineAsync({
           compute: { entryPoint: "cs_main", module: cloudNoiseModule },
-          layout: device.createPipelineLayout({
-            bindGroupLayouts: [cloudNoiseLayout],
-          }),
+          layout: cloudNoisePipelineLayout,
+        }),
+        device.createComputePipelineAsync({
+          compute: { entryPoint: "cs_main", module: cloudDetailModule },
+          layout: cloudNoisePipelineLayout,
         }),
         device.createComputePipelineAsync({
           compute: { entryPoint: "cs_main", module: wakeModule },
@@ -656,18 +681,27 @@ const getSharedMossGpu = (): Promise<SharedMossGpu | null> => {
         }),
       ]);
 
-      // Bake the tileable 64x64x64 3D Perlin-Worley cumulus volume texture ONCE per session (~2ms)!
+      // Bake the seamless 128^3 base shape + 32^3 detail/curl 3D cloud volumes ONCE per session.
       {
         const noiseBindGroup = device.createBindGroup({
           entries: [{ binding: 0, resource: cloudVolView }],
+          layout: cloudNoiseLayout,
+        });
+        const detailBindGroup = device.createBindGroup({
+          entries: [{ binding: 0, resource: cloudDetailView }],
           layout: cloudNoiseLayout,
         });
         const enc = device.createCommandEncoder();
         const pass = enc.beginComputePass();
         pass.setPipeline(cloudNoisePipeline);
         pass.setBindGroup(0, noiseBindGroup);
-        const groups = Math.ceil(CLOUD_VOL_SIZE / 4);
-        pass.dispatchWorkgroups(groups, groups, groups);
+        const shapeGroups = Math.ceil(CLOUD_VOL_SIZE / 4);
+        pass.dispatchWorkgroups(shapeGroups, shapeGroups, shapeGroups);
+
+        pass.setPipeline(cloudDetailPipeline);
+        pass.setBindGroup(0, detailBindGroup);
+        const detailGroups = Math.ceil(CLOUD_DETAIL_SIZE / 4);
+        pass.dispatchWorkgroups(detailGroups, detailGroups, detailGroups);
         pass.end();
         device.queue.submit([enc.finish()]);
       }
@@ -744,6 +778,7 @@ const getSharedMossGpu = (): Promise<SharedMossGpu | null> => {
         blankDark,
         blurHPipeline,
         blurVPipeline,
+        cloudDetailView,
         cloudPresentPipeline,
         cloudRaymarchLayout,
         cloudRaymarchPipeline,
@@ -815,6 +850,7 @@ export const createMossRenderer = async (
       blankDark,
       blurHPipeline,
       blurVPipeline,
+      cloudDetailView,
       cloudPresentPipeline,
       cloudRaymarchLayout,
       cloudRaymarchPipeline,
@@ -887,6 +923,7 @@ export const createMossRenderer = async (
           { binding: 1, resource: cloudVolView },
           { binding: 2, resource: { buffer: wakeBufB } },
           { binding: 3, resource: repeatSampler },
+          { binding: 4, resource: cloudDetailView },
         ],
         layout: cloudRaymarchLayout,
       }),
@@ -896,6 +933,7 @@ export const createMossRenderer = async (
           { binding: 1, resource: cloudVolView },
           { binding: 2, resource: { buffer: wakeBufA } },
           { binding: 3, resource: repeatSampler },
+          { binding: 4, resource: cloudDetailView },
         ],
         layout: cloudRaymarchLayout,
       }),

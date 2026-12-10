@@ -14,7 +14,6 @@ import {
   renderPassAtom,
 } from "@/context/atoms";
 import type { LampConfig } from "@/lib/lamp-config";
-import { hasRenderOverlay } from "@/lib/render-pass";
 import {
   contactBoxShadow,
   type LampShadow,
@@ -22,6 +21,7 @@ import {
   lampShadowFilter,
   projectLampShadow,
 } from "@/lib/lamp-shadow";
+import { hasRenderOverlay } from "@/lib/render-pass";
 import { getRoomGradientStops } from "@/lib/room-gradient";
 import {
   areLampShadowsHeld,
@@ -33,8 +33,8 @@ import {
   getNocturneMix,
   isLampSceneHidden,
   setLampConfig,
-  setRenderPass,
   setLightingMode,
+  setRenderPass,
   subscribeLamp,
   wakeLamp,
 } from "./desk-lamp";
@@ -359,7 +359,8 @@ const startLampShadows = (
   onCameraTransform: (
     scale: number,
     origin: { left: number; top: number }
-  ) => void
+  ) => void,
+  isPlaneSettled: () => boolean
 ) => {
   const states = new Map<HTMLElement, CasterState>();
   const registeredMotion = new Map<HTMLElement, RegisteredCasterMotion>();
@@ -931,7 +932,7 @@ const startLampShadows = (
       for (const [element, contact] of contacts) {
         element.style.boxShadow = contact;
       }
-      if (!hasCast) {
+      if (!hasCast && isPlaneSettled()) {
         hasCast = true;
         onCast();
       }
@@ -1023,6 +1024,7 @@ export const DeskLampRoom = ({
   const [shadowHost, setShadowHost] = useState<HTMLDivElement | null>(
     () => shadowHostRef?.current ?? null
   );
+  const planeSettledRef = useRef(!(shadowHostRef?.current ?? null));
   const config = useAtomValue(lampConfigAtom);
   const lightingMode = useAtomValue(lightingModeAtom);
   const renderPass = useAtomValue(renderPassAtom);
@@ -1103,7 +1105,8 @@ export const DeskLampRoom = ({
         (scale, origin) => {
           cameraScaleRef.current = scale;
           cameraOriginRef.current = origin;
-        }
+        },
+        () => planeSettledRef.current
       ),
     []
   );
@@ -1111,12 +1114,19 @@ export const DeskLampRoom = ({
   useEffect(() => {
     const canvas = planeCanvasRef.current;
     if (!(shadowHost && canvas)) {
+      planeSettledRef.current = true;
+      wakeLamp();
       return;
     }
+    planeSettledRef.current = false;
     return runDeskShadowPlane(
       canvas,
       () => cameraScaleRef.current,
-      () => cameraOriginRef.current
+      () => cameraOriginRef.current,
+      () => {
+        planeSettledRef.current = true;
+        wakeLamp();
+      }
     );
   }, [shadowHost]);
 

@@ -147,7 +147,8 @@ export const runDeskShadowPlane = (
   getCameraOrigin: () => { left: number; top: number } = () => ({
     left: 0,
     top: 0,
-  })
+  }),
+  onSettled?: () => void
 ) => {
   const abort = new AbortController();
   const owner = {};
@@ -182,6 +183,7 @@ export const runDeskShadowPlane = (
     };
 
     setDeskShadowPlaneReady(true);
+    onSettled?.();
 
     unsubscribe = subscribeLamp((lamp) => {
       const vw = window.innerWidth;
@@ -409,6 +411,7 @@ export const runDeskShadowPlane = (
     if (!abort.signal.aborted) {
       console.warn("Desk shadow plane unavailable", error);
       setDeskShadowPlaneReady(false);
+      onSettled?.();
     }
   });
 

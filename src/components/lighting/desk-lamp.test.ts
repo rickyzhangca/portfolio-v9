@@ -348,6 +348,39 @@ describe("demand-driven lamp", () => {
     expect(lamp.getLampEntranceStart()).toBeNull();
     lamp.hideLampScene(false);
   });
+
+  it("pre-syncs paused listeners via syncPausedLampNow and glides smoothly on resume", () => {
+    const seen: { x: number; y: number }[] = [];
+    cleanups.push(
+      lamp.subscribeLamp((pos) => {
+        seen.push({ ...pos });
+      })
+    );
+    window.dispatchEvent(
+      new PointerEvent("pointermove", { clientX: 200, clientY: 150 })
+    );
+    settle();
+
+    lamp.pauseLamp(true, "moss-world");
+    // Cursor moves to a close button while paused.
+    window.dispatchEvent(
+      new PointerEvent("pointermove", { clientX: 720, clientY: 840 })
+    );
+    const countBeforeSync = seen.length;
+    lamp.syncPausedLampNow(true);
+    expect(seen.length).toBe(countBeforeSync + 1);
+    expect(seen.at(-1)).toEqual({ x: 720, y: 840 });
+
+    // Cursor drifts slightly before landing; unpausing glides instead of teleporting.
+    window.dispatchEvent(
+      new PointerEvent("pointermove", { clientX: 900, clientY: 840 })
+    );
+    lamp.pauseLamp(false, "moss-world");
+    step();
+    const afterFirstResume = seen.at(-1);
+    expect(afterFirstResume?.x).toBeGreaterThan(720);
+    expect(afterFirstResume?.x).toBeLessThan(900);
+  });
 });
 
 const SAFARI_MAC =
