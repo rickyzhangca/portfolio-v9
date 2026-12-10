@@ -1,4 +1,5 @@
 import {
+  type RefObject,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -11,6 +12,7 @@ import {
   getDefaultMossCamera,
   type MossCamera,
   panMossCameraByScreenDelta,
+  viewportToWorld,
   zoomMossCameraAtPoint,
 } from "@/lib/moss-floor";
 import {
@@ -28,16 +30,26 @@ import { MossHud } from "./moss-hud";
 import {
   createMossRenderer,
   type MossGlassLens,
+  type MossMeadowRipple,
   type MossRenderer,
   type MossRenderFrameState,
+  type MossRenderMode,
   type MossSlideSource,
+  type MossTransitionState,
+  warmMossRenderer,
 } from "./moss-renderer";
 import { captureDeskSnapshot } from "./moss-sweep";
 
 export interface MossWorldProps {
-  /** True once the enter wave has cleared and the desk underneath is hidden. */
+  /** Live desk container transformed during cloud ascent/descent transitions. */
+  canvasWindow?: RefObject<HTMLDivElement | null>;
+  /** True once the ascent cloud layer has covered the desk underneath. */
   deskHidden?: boolean;
   initialIndex: number;
+  /** Called once clouds cover the desk during takeoff so the desk can hide/pause. */
+  onAscentComplete?: () => void;
+  /** Called as soon as landing descent begins so the desk reveals underneath. */
+  onDescentStart?: () => void;
   onFirstFrame?: (bitmap: ImageBitmap) => void;
   onRequestClose: (
     beforeScreen: TexImageSource | null,
@@ -45,6 +57,10 @@ export interface MossWorldProps {
   ) => void;
 }
 
+/** Ascent-into-clouds takeoff duration in milliseconds. */
+const ASCENT_DURATION_MS = 920;
+/** Descent-back-to-desk landing duration in milliseconds. */
+const DESCENT_DURATION_MS = 820;
 /** Window after mount during which a landing floor map refreshes the sweep texture. */
 const ASSET_CAPTURE_WINDOW_MS = 2500;
 /** Critically-damped exponential glide rate (1/s) for smooth zero-overshoot zoom & reset. */
@@ -52,8 +68,8 @@ const CAMERA_LERP_RATE = 18;
 /** Settle tolerance for camera zoom/center and pointer parallax. */
 const SETTLE_EPSILON = 0.0005;
 const CENTER_SETTLE_EPSILON = 0.05;
-/** Pointer parallax exponential smoothing rate (1/s). */
-const POINTER_LERP_RATE = 10;
+/** Pointer tilt & parallax exponential smoothing rate (1/s). */
+const POINTER_LERP_RATE = 8.5;
 /** Slide / project crossfade duration in milliseconds. */
 const SLIDE_MIX_DURATION_MS = 280;
 /** Wheel zoom sensitivity (exp(-deltaY * sensitivity)). */
@@ -63,18 +79,17 @@ const PINCH_WHEEL_MULTIPLIER = 3.0;
 /** Pointer drag threshold (CSS px) distinguishing a pan drag from a tap/click. */
 const DRAG_THRESHOLD_PX = 5;
 /** Keyboard zoom step multiplier. */
-const KEYBOARD_ZOOM_FACTOR = 1.25;
+const KEYBOARD_ZOOM_FACTOR = 1.18;
 /** Double-click screen inspection zoom level. */
-const DOUBLE_CLICK_INSPECT_ZOOM = 1.65;
+const DOUBLE_CLICK_INSPECT_ZOOM = 1.3;
 /** Line height fallback when converting DOM_DELTA_LINE wheel events. */
 const WHEEL_LINE_PX = 16;
 /** Maximum WebGPU canvas DPR for crisp yet fluid 120Hz rendering. */
 const MAX_STAGE_DPR = 2;
 /** Window after mount during which a late-decoding initial slide refreshes the sweep texture. */
 const INITIAL_CAPTURE_WINDOW_MS = 600;
-/** HUD card & Back button corner radii matching CSS `rounded-[28px]` & `h-11 w-11 rounded-full`. */
-const HUD_CARD_RADIUS_PX = 28;
-const BACK_BUTTON_RADIUS_PX = 22;
+/** Close (x) button corner radius matching CSS `h-14 w-14 rounded-full`. */
+const BACK_BUTTON_RADIUS_PX = 28;
 
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value));
@@ -109,6 +124,7 @@ let warmedImages = false;
  * decodes immediately when Moss World opens.
  */
 export const warmMossWorld = (): void => {
+  warmMossRenderer();
   if (warmedImages || typeof Image === "undefined") {
     return;
   }
@@ -129,8 +145,11 @@ export const warmMossWorld = (): void => {
 };
 
 export const MossWorld = ({
+  canvasWindow,
   deskHidden = true,
   initialIndex,
+  onAscentComplete,
+  onDescentStart,
   onFirstFrame,
   onRequestClose,
 }: MossWorldProps) => {
@@ -144,6 +163,7 @@ export const MossWorld = ({
   const [isHoveringScreen, setIsHoveringScreen] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [tapPulse, setTapPulse] = useState(0);
+  const [hudShown, setHudShown] = useState(deskHidden);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -165,10 +185,71 @@ export const MossWorld = ({
   const targetCameraRef = useRef<MossCamera>(initialCamera);
   const pointerCurrentRef = useRef({ x: 0, y: 0 });
   const pointerTargetRef = useRef({ x: 0, y: 0 });
+  const pointerBrushRef = useRef<{
+    active: boolean;
+    lastMoveAtMs: number;
+    velX: number;
+    velY: number;
+    worldX: number;
+    worldY: number;
+  }>({
+    active: false,
+    lastMoveAtMs: 0,
+    velX: 0,
+    velY: 0,
+    worldX: -10_000,
+    worldY: -10_000,
+  });
+  const meadowRippleRef = useRef<{
+    startedAtSec: number;
+    strength: number;
+    x: number;
+    y: number;
+  } | null>(null);
+  const lastDtRef = useRef(1 / 60);
+  const renderModeRef = useRef<MossRenderMode>("ascii");
+  const transitionPhaseRef = useRef<"ascent" | "open" | "descent">(
+    deskHidden ? "open" : "ascent"
+  );
+  const transitionStartMsRef = useRef<number | null>(null);
+  const ascentNotifiedRef = useRef(deskHidden);
+  const descentOriginRef = useRef<{ x: number; y: number }>({ x: 46, y: 46 });
+  const transitionStateRef = useRef<MossTransitionState>(
+    deskHidden
+      ? {
+          ascentZ: 0,
+          cloudRush: 0,
+          ipadExtraPitch: 0,
+          ipadOffsetY: 0,
+          ipadOpacity: 1,
+          ipadScale: 1,
+          skyProgress: 1,
+        }
+      : {
+          ascentZ: 420,
+          cloudRush: 0,
+          ipadExtraPitch: 0.24,
+          ipadOffsetY: 90,
+          ipadOpacity: 0,
+          ipadScale: 0.88,
+          skyProgress: 0,
+        }
+  );
+  const canvasWindowRef = useRef(canvasWindow);
+  canvasWindowRef.current = canvasWindow;
+  const onAscentCompleteRef = useRef(onAscentComplete);
+  onAscentCompleteRef.current = onAscentComplete;
+  const onDescentStartRef = useRef(onDescentStart);
+  onDescentStartRef.current = onDescentStart;
   const glassLensesRef = useRef<[MossGlassLens | null, MossGlassLens | null]>([
     null,
     null,
   ]);
+  // Interactive hover & press response on the bottom-center Close (x) Liquid Glass lens.
+  const backHoverTargetRef = useRef(0);
+  const backHoverCurRef = useRef(0);
+  const backPressTargetRef = useRef(0);
+  const backPressCurRef = useRef(0);
   const slideMixRef = useRef(1);
   const slideDirRef = useRef(0);
   const slideAnimStartRef = useRef<number | null>(null);
@@ -210,16 +291,14 @@ export const MossWorld = ({
   const onRequestCloseRef = useRef(onRequestClose);
   onRequestCloseRef.current = onRequestClose;
 
-  // Pause the hidden desk's WebGPU lamp loop only while the desk is fully covered;
-  // keep it live during the ~0.8s enter/exit wave overlap so unclipped desk pixels stay lit.
-  useEffect(() => {
-    if (!deskHidden) {
-      pauseLamp(false, "moss-world");
-      return;
-    }
+  // Pause the desk's WebGPU lamp loop synchronously on mount before any
+  // `canvasWindow` transform runs (matching TimeMachine): desk-lamp listeners
+  // measure in viewport client px, so keeping the lamp live while scaling the
+  // desk causes shadows and lit surfaces to spasm/twitch on click.
+  useLayoutEffect(() => {
     pauseLamp(true, "moss-world");
     return () => pauseLamp(false, "moss-world");
-  }, [deskHidden]);
+  }, []);
 
   const buildSlideSource = useCallback(
     (projectIndex: number, slide: MossProjectSlide): MossSlideSource => {
@@ -269,7 +348,6 @@ export const MossWorld = ({
   );
 
   const measureGlassLenses = useCallback(() => {
-    const hudEl = hudCardRef.current;
     const backEl = backButtonRef.current;
 
     const toLens = (
@@ -296,22 +374,80 @@ export const MossWorld = ({
       };
     };
 
+    // Only the bottom-center Close (x) button uses a crystal Liquid Glass lens;
+    // the right-side project details float cardless directly over the sky!
     glassLensesRef.current = [
-      toLens(hudEl, HUD_CARD_RADIUS_PX, 32, 46),
-      toLens(backEl, BACK_BUTTON_RADIUS_PX, 16, 28),
+      null,
+      toLens(backEl, BACK_BUTTON_RADIUS_PX, 22, 28),
     ];
   }, []);
 
   const getFrameState = useCallback(
-    (includeLenses = deskHiddenRef.current): MossRenderFrameState => ({
-      camera: currentCameraRef.current,
-      glassLenses: includeLenses ? glassLensesRef.current : [null, null],
-      pointerX: pointerCurrentRef.current.x,
-      pointerY: pointerCurrentRef.current.y,
-      slideDir: slideDirRef.current,
-      slideMix: slideMixRef.current,
-      timeSeconds: timeSecondsRef.current,
-    }),
+    (includeLenses = deskHiddenRef.current): MossRenderFrameState => {
+      const brush = pointerBrushRef.current;
+      const now = performance.now();
+      const brushLive = brush.active && now - brush.lastMoveAtMs < 140;
+      const rawRipple = meadowRippleRef.current;
+      let ripple: MossMeadowRipple | null = null;
+      if (rawRipple) {
+        const ageSeconds = Math.max(
+          0,
+          timeSecondsRef.current - rawRipple.startedAtSec
+        );
+        if (ageSeconds < 2.8) {
+          ripple = {
+            ageSeconds,
+            strength: rawRipple.strength,
+            x: rawRipple.x,
+            y: rawRipple.y,
+          };
+        } else {
+          meadowRippleRef.current = null;
+        }
+      }
+      const tr = transitionStateRef.current;
+      const allowLenses = includeLenses && tr.skyProgress > 0.96;
+      const [hudLens, rawBackLens] = glassLensesRef.current;
+      let backLens = rawBackLens;
+      if (rawBackLens) {
+        const hover = backHoverCurRef.current;
+        const press = backPressCurRef.current;
+        const swell = hover * 5 - press * 4.5;
+        if (Math.abs(swell) > 0.01 || hover > 0.005 || press > 0.005) {
+          const nextW = rawBackLens.width + swell;
+          const nextH = rawBackLens.height + swell;
+          backLens = {
+            ...rawBackLens,
+            bevelWidth: (rawBackLens.bevelWidth ?? 22) + hover * 2,
+            cornerRadius: Math.max(nextW, nextH) / 2,
+            glow: clamp(hover * 0.55 + press * 0.45, 0, 1),
+            height: nextH,
+            refractStrength: (rawBackLens.refractStrength ?? 28) + hover * 4,
+            width: nextW,
+            x: rawBackLens.x - swell / 2,
+            y: rawBackLens.y - swell / 2,
+          };
+        }
+      }
+      return {
+        camera: currentCameraRef.current,
+        dtSeconds: lastDtRef.current,
+        glassLenses: allowLenses ? [hudLens, backLens] : [null, null],
+        pointerActive: brushLive,
+        pointerVelWorldX: brushLive ? brush.velX : 0,
+        pointerVelWorldY: brushLive ? brush.velY : 0,
+        pointerWorldX: brush.worldX,
+        pointerWorldY: brush.worldY,
+        pointerX: pointerCurrentRef.current.x,
+        pointerY: pointerCurrentRef.current.y,
+        renderMode: renderModeRef.current,
+        ripple,
+        slideDir: slideDirRef.current,
+        slideMix: slideMixRef.current,
+        timeSeconds: timeSecondsRef.current,
+        transition: tr,
+      };
+    },
     []
   );
 
@@ -379,16 +515,29 @@ export const MossWorld = ({
     rafIdRef.current = requestAnimationFrame((now) => tickRef.current(now));
   }, []);
 
+  const resetDeskWindowStyle = useCallback(() => {
+    const desk = canvasWindowRef.current?.current;
+    if (!desk) {
+      return;
+    }
+    desk.style.transform = "";
+    desk.style.opacity = "";
+    desk.style.willChange = "";
+  }, []);
+
+  useEffect(() => resetDeskWindowStyle, [resetDeskWindowStyle]);
+
   useEffect(() => {
     if (deskHidden) {
       measureGlassLenses();
+      setHudShown(true);
     }
     wakeLoop();
   }, [deskHidden, measureGlassLenses, wakeLoop]);
 
   tickRef.current = (now: number) => {
     rafIdRef.current = null;
-    if (closingRef.current) {
+    if (closingRef.current && transitionPhaseRef.current !== "descent") {
       return;
     }
 
@@ -397,10 +546,132 @@ export const MossWorld = ({
         ? 1 / 60
         : clamp((now - lastFrameMsRef.current) / 1000, 0.001, 0.05);
     lastFrameMsRef.current = now;
+    lastDtRef.current = dt;
     timeSecondsRef.current += dt;
+    // Gently decay pointer brush velocity between pointermove events.
+    const brushDecay = Math.exp(-12 * dt);
+    pointerBrushRef.current.velX *= brushDecay;
+    pointerBrushRef.current.velY *= brushDecay;
 
     const reduced = prefersReducedMotion();
     const { height: vh, width: vw } = getViewportSize();
+
+    // Advance Ascent (Takeoff into clouds) / Descent (Landing back to desk) choreography.
+    const deskEl = canvasWindowRef.current?.current ?? null;
+    if (transitionPhaseRef.current === "ascent") {
+      if (reduced) {
+        transitionPhaseRef.current = "open";
+        transitionStateRef.current = {
+          ascentZ: 0,
+          cloudRush: 0,
+          ipadExtraPitch: 0,
+          ipadOffsetY: 0,
+          ipadOpacity: 1,
+          ipadScale: 1,
+          skyProgress: 1,
+        };
+        resetDeskWindowStyle();
+        if (!ascentNotifiedRef.current) {
+          ascentNotifiedRef.current = true;
+          setHudShown(true);
+          onAscentCompleteRef.current?.();
+        }
+      } else {
+        if (transitionStartMsRef.current === null) {
+          transitionStartMsRef.current = now;
+        }
+        const u = clamp(
+          (now - transitionStartMsRef.current) / ASCENT_DURATION_MS,
+          0,
+          1
+        );
+        // 1. Live desk glides smoothly downward right as outer clouds blanket the edges (0.03..0.64)
+        const d = clamp((u - 0.03) / 0.61, 0, 1);
+        const de = d * d * (3 - 2 * d);
+        if (deskEl && !ascentNotifiedRef.current) {
+          deskEl.style.willChange = "transform, opacity";
+          deskEl.style.transform = `scale(${(1 - 0.16 * de).toFixed(4)})`;
+          deskEl.style.opacity = `${(1 - de).toFixed(4)}`;
+        }
+        // 2. Volumetric clouds gather immediately from edges and rush past as camera climbs above deck
+        const sp = clamp(u / 0.64, 0, 1);
+        const skyProgress = sp * sp * (3 - 2 * sp);
+        const cloudRush = Math.sin(sp * Math.PI);
+        const ascentZ = (1 - sp) * (1 - sp) * 420;
+        // 3. Space Black 3D iPad Pro rises smoothly into center with vertical pitch matching camera ascent
+        const ip = clamp((u - 0.28) / 0.72, 0, 1);
+        const ipe = 1 - (1 - ip) ** 3;
+        transitionStateRef.current = {
+          ascentZ,
+          cloudRush,
+          ipadExtraPitch: (1 - ipe) * 0.24,
+          ipadOffsetY: (1 - ipe) * 90,
+          ipadOpacity: clamp(ip * 1.45, 0, 1),
+          ipadScale: 0.88 + 0.12 * ipe,
+          skyProgress,
+        };
+        if (u >= 0.72 && !ascentNotifiedRef.current) {
+          ascentNotifiedRef.current = true;
+          resetDeskWindowStyle();
+          setHudShown(true);
+          onAscentCompleteRef.current?.();
+        }
+        if (u >= 1) {
+          transitionPhaseRef.current = "open";
+          transitionStartMsRef.current = null;
+          transitionStateRef.current = {
+            ascentZ: 0,
+            cloudRush: 0,
+            ipadExtraPitch: 0,
+            ipadOffsetY: 0,
+            ipadOpacity: 1,
+            ipadScale: 1,
+            skyProgress: 1,
+          };
+          measureGlassLenses();
+        }
+      }
+    } else if (transitionPhaseRef.current === "descent") {
+      if (transitionStartMsRef.current === null) {
+        transitionStartMsRef.current = now;
+      }
+      const u = clamp(
+        (now - transitionStartMsRef.current) / DESCENT_DURATION_MS,
+        0,
+        1
+      );
+      // 1. iPad lifts smoothly upward & away with matching vertical pitch as camera descends (0..0.38)
+      const ip = clamp(u / 0.38, 0, 1);
+      const ipe = ip * ip * (3 - 2 * ip);
+      // 2. Clouds rush upward & part outward toward screen edges (0.12..1.0)
+      const sp = 1 - clamp((u - 0.12) / 0.88, 0, 1);
+      const skyProgress = sp * sp * (3 - 2 * sp);
+      const cloudRush = Math.sin(sp * Math.PI) * 0.85;
+      const ascentZ = -(1 - sp) * (1 - sp) * 420;
+      transitionStateRef.current = {
+        ascentZ,
+        cloudRush,
+        ipadExtraPitch: -0.22 * ipe,
+        ipadOffsetY: -85 * ipe,
+        ipadOpacity: 1 - ipe,
+        ipadScale: 1 + 0.07 * ipe,
+        skyProgress,
+      };
+      // 3. Live desk zooms smoothly back up to land at 1:1 scale inside the parting clouds (0.20..0.96)
+      if (deskEl) {
+        const d = clamp((u - 0.2) / 0.76, 0, 1);
+        const de = 1 - (1 - d) ** 3;
+        deskEl.style.willChange = "transform, opacity";
+        deskEl.style.transform = `scale(${(0.84 + 0.16 * de).toFixed(4)})`;
+        deskEl.style.opacity = `${de.toFixed(4)}`;
+      }
+      if (u >= 1) {
+        resetDeskWindowStyle();
+        transitionPhaseRef.current = "open";
+        onRequestCloseRef.current(null, descentOriginRef.current);
+        return;
+      }
+    }
 
     // Advance camera smoothly toward target with critically-damped glide (zero overshoot).
     if (reduced) {
@@ -440,7 +711,7 @@ export const MossWorld = ({
         );
       }
 
-      // Smooth pointer parallax.
+      // Smooth pointer parallax & interactive Close (x) Liquid Glass swell.
       const pLerp = 1 - Math.exp(-POINTER_LERP_RATE * dt);
       const dx = pointerTargetRef.current.x - pointerCurrentRef.current.x;
       const dy = pointerTargetRef.current.y - pointerCurrentRef.current.y;
@@ -450,6 +721,21 @@ export const MossWorld = ({
       } else {
         pointerCurrentRef.current.x += dx * pLerp;
         pointerCurrentRef.current.y += dy * pLerp;
+      }
+      const btnLerp = 1 - Math.exp(-20 * dt);
+      backHoverCurRef.current +=
+        (backHoverTargetRef.current - backHoverCurRef.current) * btnLerp;
+      backPressCurRef.current +=
+        (backPressTargetRef.current - backPressCurRef.current) * btnLerp;
+      if (
+        Math.abs(backHoverTargetRef.current - backHoverCurRef.current) < 0.002
+      ) {
+        backHoverCurRef.current = backHoverTargetRef.current;
+      }
+      if (
+        Math.abs(backPressTargetRef.current - backPressCurRef.current) < 0.002
+      ) {
+        backPressCurRef.current = backPressTargetRef.current;
       }
 
       // Advance slide / project crossfade & horizontal glide.
@@ -488,7 +774,10 @@ export const MossWorld = ({
         SETTLE_EPSILON &&
       Math.abs(pointerTargetRef.current.y - pointerCurrentRef.current.y) <
         SETTLE_EPSILON &&
+      Math.abs(backHoverTargetRef.current - backHoverCurRef.current) < 0.002 &&
+      Math.abs(backPressTargetRef.current - backPressCurRef.current) < 0.002 &&
       slideAnimStartRef.current === null &&
+      transitionPhaseRef.current === "open" &&
       !videoPlaying &&
       !(renderer?.animated ?? false);
 
@@ -577,6 +866,8 @@ export const MossWorld = ({
         }
         if (!renderer) {
           setIsFallback(true);
+          setHudShown(true);
+          onAscentCompleteRef.current?.();
           return;
         }
         rendererRef.current = renderer;
@@ -585,11 +876,18 @@ export const MossWorld = ({
         renderer.resize(vw, vh, dpr);
         measureGlassLenses();
         pushActiveMedia(null);
-        wakeLoop();
+        // Kick off ascent immediately on the exact frame the prewarmed GPU attaches (zero lag!).
+        const readyNow = performance.now();
+        if (transitionPhaseRef.current === "ascent") {
+          transitionStartMsRef.current = readyNow;
+        }
+        tickRef.current(readyNow);
       })
       .catch(() => {
         if (!destroyed) {
           setIsFallback(true);
+          setHudShown(true);
+          onAscentCompleteRef.current?.();
         }
       });
 
@@ -877,17 +1175,13 @@ export const MossWorld = ({
     [wakeLoop]
   );
 
-  // Close handler: capture current Moss World frame before handing off to exit Sweep.
+  // Close handler: play smooth Cloud Descent landing back to the live desk (instant in fallback/reduced-motion).
   const requestClose = useCallback(
     (origin?: { x: number; y: number }) => {
       if (closingRef.current) {
         return;
       }
       closingRef.current = true;
-      if (rafIdRef.current !== null) {
-        cancelAnimationFrame(rafIdRef.current);
-        rafIdRef.current = null;
-      }
 
       const resolveOrigin = (): { x: number; y: number } => {
         if (origin) {
@@ -908,24 +1202,34 @@ export const MossWorld = ({
 
       const closeOrigin = resolveOrigin();
       const renderer = rendererRef.current;
-      if (renderer) {
-        renderer
-          .captureFrameBitmap(getFrameState(false))
-          .then((bitmap) => {
-            onRequestCloseRef.current(
-              bitmap ?? captureDeskSnapshot(),
-              closeOrigin
-            );
-          })
-          .catch(() => {
-            onRequestCloseRef.current(captureDeskSnapshot(), closeOrigin);
-          });
+      if (renderer && !prefersReducedMotion() && canvasWindowRef.current) {
+        descentOriginRef.current = closeOrigin;
+        setHudShown(false);
+        const deskEl = canvasWindowRef.current.current;
+        if (deskEl) {
+          deskEl.style.willChange = "transform, opacity";
+          deskEl.style.transform = "scale(0.84)";
+          deskEl.style.opacity = "0";
+        }
+        onDescentStartRef.current?.();
+        transitionPhaseRef.current = "descent";
+        transitionStartMsRef.current = performance.now();
+        if (rafIdRef.current === null) {
+          rafIdRef.current = requestAnimationFrame((now) =>
+            tickRef.current(now)
+          );
+        }
         return;
       }
 
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
+      resetDeskWindowStyle();
       onRequestCloseRef.current(captureDeskSnapshot(), closeOrigin);
     },
-    [getFrameState]
+    [resetDeskWindowStyle]
   );
 
   // Global keyboard shortcuts: Escape closes, arrows step, 1-9 jump, +/- zoom, 0 resets.
@@ -977,6 +1281,13 @@ export const MossWorld = ({
       if (event.key === "0") {
         event.preventDefault();
         resetCamera();
+        return;
+      }
+      if (event.key === "m" || event.key === "M") {
+        event.preventDefault();
+        renderModeRef.current =
+          renderModeRef.current === "ascii" ? "flow" : "ascii";
+        wakeLoop();
       }
     };
 
@@ -987,6 +1298,7 @@ export const MossWorld = ({
     requestClose,
     resetCamera,
     selectProject,
+    wakeLoop,
     zoomAtPoint,
   ]);
 
@@ -1159,6 +1471,38 @@ export const MossWorld = ({
       setIsHoveringScreen((current) =>
         current === overScreen ? current : overScreen
       );
+
+      // Brush the living meadow grass when moving pointer over grass (not over iPad screen).
+      const brush = pointerBrushRef.current;
+      if (overScreen) {
+        brush.active = false;
+      } else {
+        const worldPt = viewportToWorld(
+          event.clientX,
+          event.clientY,
+          currentCameraRef.current,
+          vw,
+          vh
+        );
+        const nowMs = performance.now();
+        const dtMove = Math.max(0.008, (nowMs - brush.lastMoveAtMs) / 1000);
+        if (brush.active && dtMove < 0.25) {
+          const rawVx = (worldPt.x - brush.worldX) / dtMove;
+          const rawVy = (worldPt.y - brush.worldY) / dtMove;
+          const maxSpeed = 1400;
+          const speed = Math.hypot(rawVx, rawVy);
+          const scale = speed > maxSpeed ? maxSpeed / speed : 1;
+          brush.velX = brush.velX * 0.45 + rawVx * scale * 0.55;
+          brush.velY = brush.velY * 0.45 + rawVy * scale * 0.55;
+        } else {
+          brush.velX = 0;
+          brush.velY = 0;
+        }
+        brush.worldX = worldPt.x;
+        brush.worldY = worldPt.y;
+        brush.lastMoveAtMs = nowMs;
+        brush.active = true;
+      }
     };
 
     const finishPointer = (
@@ -1208,6 +1552,23 @@ export const MossWorld = ({
           setTapPulse((count) => count + 1);
           window.open(project.primaryLink.url, "_blank", "noopener,noreferrer");
         }
+      } else {
+        // Gentle tap on the meadow emits a soft expanding breeze ripple through the grass.
+        const { height: vh, width: vw } = getViewportSize();
+        const worldPt = viewportToWorld(
+          event.clientX,
+          event.clientY,
+          currentCameraRef.current,
+          vw,
+          vh
+        );
+        meadowRippleRef.current = {
+          startedAtSec: timeSecondsRef.current,
+          strength: 1,
+          x: worldPt.x,
+          y: worldPt.y,
+        };
+        wakeLoop();
       }
     };
 
@@ -1218,7 +1579,7 @@ export const MossWorld = ({
 
     const handlePointerLeave = () => {
       if (activePointersRef.current.size === 0) {
-        pointerTargetRef.current = { x: 0, y: 0 };
+        pointerBrushRef.current.active = false;
         setIsHoveringScreen(false);
         wakeLoop();
       }
@@ -1226,7 +1587,7 @@ export const MossWorld = ({
 
     const handleDoubleClick = (event: globalThis.MouseEvent) => {
       if (hitTestScreenPoint(event.clientX, event.clientY)) {
-        if (targetCameraRef.current.zoom > 1.35) {
+        if (targetCameraRef.current.zoom > 1.18) {
           resetCamera();
         } else {
           zoomAtPoint(DOUBLE_CLICK_INSPECT_ZOOM, event.clientX, event.clientY);
@@ -1272,15 +1633,34 @@ export const MossWorld = ({
     stageCursorClass = "cursor-pointer";
   }
 
+  const handleBackHoverChange = useCallback(
+    (hovered: boolean) => {
+      backHoverTargetRef.current = hovered ? 1 : 0;
+      wakeLoop();
+    },
+    [wakeLoop]
+  );
+
+  const handleBackPressChange = useCallback(
+    (pressed: boolean) => {
+      backPressTargetRef.current = pressed ? 1 : 0;
+      wakeLoop();
+    },
+    [wakeLoop]
+  );
+
   return (
     <div
       aria-label="Moss World"
       aria-modal="true"
-      className="absolute inset-0 overflow-hidden bg-[#07110b]"
+      className={tw(
+        "absolute inset-0 overflow-hidden",
+        isFallback ? "bg-[#091322]" : "bg-transparent"
+      )}
       data-moss-world=""
       role="dialog"
     >
-      {/* 120Hz WebGPU 3-Pass Moss World + Native Liquid Glass Lens surface */}
+      {/* 120Hz WebGPU Living ASCII Sky + Native Liquid Glass Lens surface */}
       {isFallback ? null : (
         <canvas
           className="pointer-events-none absolute inset-0 h-full w-full"
@@ -1296,7 +1676,7 @@ export const MossWorld = ({
           className="pointer-events-none absolute inset-0 flex items-center justify-center p-8 pb-36 md:pb-16"
           data-moss-fallback=""
           style={{
-            background: `radial-gradient(ellipse 68% 58% at 50% 42%, ${formatGlowRgbCss(activeProject.glowColor, 0.24)} 0%, rgb(15 36 22 / 0.85) 45%, rgb(6 15 10) 100%)`,
+            background: `radial-gradient(ellipse 68% 58% at 50% 42%, ${formatGlowRgbCss(activeProject.glowColor, 0.24)} 0%, rgb(18 38 68 / 0.88) 45%, rgb(9 19 34) 100%)`,
           }}
         >
           <div
@@ -1345,19 +1725,20 @@ export const MossWorld = ({
         ref={stageRef}
       />
 
-      {/* Liquid Glass HUD card (with 9-project dock) & Back button */}
+      {/* Liquid Glass HUD card (with 9-project dock) & Close (x) button */}
       <MossHud
         activeIndex={activeIndex}
         activeSlideIndex={activeSlideIndex}
         backButtonRef={backButtonRef}
         hudCardRef={hudCardRef}
         isFallback={isFallback}
+        onBackHoverChange={handleBackHoverChange}
+        onBackPressChange={handleBackPressChange}
         onClose={requestClose}
         onSelectProject={selectProject}
         onSelectSlide={handleHudSelectSlide}
-        onStepProject={handleStepProject}
         projects={mossProjects}
-        uiVisible={deskHidden || isFallback}
+        uiVisible={hudShown || isFallback}
       />
     </div>
   );

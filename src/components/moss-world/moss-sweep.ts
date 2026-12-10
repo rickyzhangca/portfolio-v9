@@ -83,18 +83,18 @@ const VIEWPORT_CORNER_PX = 10;
 /** Angular segments used to match `fieldAt`'s wavering `o.d = 0` front in CSS `clip-path`. */
 const CLIP_SEGMENTS = 72;
 
-/** Rich botanical emerald palette for entering Moss World without blowing out light desks. */
+/** Luminous sky-cerulean & twilight-gold palette for entering the cloud sea. */
 const MOSS_ENTER_PALETTE: Palette = {
-  ahead: [38, 152, 78],
-  behind: [8, 84, 42],
+  ahead: [82, 146, 214],
+  behind: [22, 54, 108],
   colors: [
-    [22, 148, 72],
-    [52, 184, 96],
-    [14, 118, 58],
-    [76, 198, 112],
-    [28, 138, 64],
-    [44, 172, 92],
-    [32, 156, 70],
+    [42, 104, 186],
+    [96, 158, 224],
+    [28, 72, 146],
+    [186, 206, 232],
+    [232, 206, 162],
+    [62, 128, 202],
+    [36, 86, 164],
   ],
 };
 

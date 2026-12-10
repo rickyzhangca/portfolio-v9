@@ -27,17 +27,14 @@
     "screenDir": [-0.6691306, -0.7431448]
   },
   "ipad": {
-    "x": 1060.0,
-    "y": 780.0,
-    "rotationDeg": -2.2,
-    "screenHalf": [326.2, 246.62],
-    "glassHalf": [346.59, 267.19],
-    "bodyHalf": [350.07, 270.66],
-    "screenCornerPx": 16.0,
-    "glassCornerPx": 40.5,
-    "mask": {
-      "file": "ipad-mask.webp",
-      "rect": [689.0, 485.0, 1431.08, 1075.0]
-    }
+    "x": 1200.0,
+    "y": 800.0,
+    "rotationDeg": 0.0,
+    "screenHalf": [327.71, 245.08],
+    "glassHalf": [351.77, 269.15],
+    "bodyHalf": [352.0, 269.37],
+    "screenCornerPx": 18.0,
+    "glassCornerPx": 38.0,
+    "mask": null
   }
 }

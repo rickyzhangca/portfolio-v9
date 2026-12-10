@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyKeycapPress,
   createKeycapPressState,
+  KEYCAP_LIFT_COMPRESS,
   KEYCAP_PRESS_DURATION_S,
   KEYCAP_PRESS_TRAVEL_PX,
   KEYCAP_RELEASE_DURATION_S,
@@ -116,7 +117,7 @@ describe("keycap-press", () => {
     expect(rest).toEqual({ lift: 20, press: 0, thickness: 13.2, topY: 10 });
 
     const bottomOut = applyKeycapPress(10, 13.2, 20, 1, 1);
-    expect(bottomOut.lift).toBe(0);
+    expect(bottomOut.lift).toBeCloseTo(20 * (1 - KEYCAP_LIFT_COMPRESS), 5);
     expect(bottomOut.press).toBe(1);
     expect(bottomOut.topY).toBeCloseTo(10 + KEYCAP_PRESS_TRAVEL_PX, 5);
     expect(bottomOut.thickness).toBeCloseTo(13.2 - KEYCAP_PRESS_TRAVEL_PX, 5);

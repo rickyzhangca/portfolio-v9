@@ -9,7 +9,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { flushSync } from "react-dom";
 import {
   isRouteErrorResponse,
   Links,
@@ -22,7 +21,7 @@ import {
   useRouteError,
 } from "react-router";
 import {
-  loadMossSweep,
+  getLoadedMossWorld,
   loadMossWorld,
 } from "@/components/moss-world/load-moss-world";
 import { loadTimeMachine } from "@/components/time-machine/load-time-machine";
@@ -66,9 +65,6 @@ type TimeMachineComponent = Awaited<
 type MossWorldComponent = Awaited<
   ReturnType<typeof loadMossWorld>
 >["MossWorld"];
-type MossSweepHandle = ReturnType<
-  Awaited<ReturnType<typeof loadMossSweep>>["playMossSweep"]
->;
 
 const CSS_LAYER_ORDER = "@layer theme, base, components, utilities;";
 
@@ -192,15 +188,9 @@ export default function Root() {
   } | null>(null);
   const [MossWorld, setMossWorld] = useState<MossWorldComponent | null>(null);
   const canvasWindowRef = useRef<HTMLDivElement>(null);
-  const mossOverlayRef = useRef<HTMLDivElement>(null);
   const timeMachineTriggerRef = useRef<HTMLElement | null>(null);
   const mossTriggerRef = useRef<HTMLElement | null>(null);
-  const mossSweepRef = useRef<MossSweepHandle | null>(null);
-  const mossPendingLaunchRef = useRef<
-    ((firstBitmap: ImageBitmap | null) => void) | null
-  >(null);
   const mossOpeningRef = useRef<boolean>(false);
-  const mossOwnedBitmapsRef = useRef<ImageBitmap[]>([]);
   const escapeFocusTriggerRef = useRef<HTMLElement | null>(null);
   const source = useMemo(
     () => getArticleSource(location.state),
@@ -318,164 +308,68 @@ export default function Root() {
     []
   );
 
-  const releaseMossBitmaps = useCallback(() => {
-    for (const bitmap of mossOwnedBitmapsRef.current) {
-      bitmap.close();
-    }
-    mossOwnedBitmapsRef.current = [];
-  }, []);
-
   const openMossWorld = useCallback(
     (
       projectIndex: number,
-      origin: { x: number; y: number },
-      keycapRect: DOMRect | null,
+      _origin: { x: number; y: number },
+      _keycapRect: DOMRect | null,
       trigger: HTMLElement
     ) => {
+      const loaded = getLoadedMossWorld();
+      if (loaded) {
+        mossTriggerRef.current = trigger;
+        setMossWorld(() => loaded.MossWorld);
+        setMossWorldState({
+          initialIndex: projectIndex,
+          phase: "entering",
+        });
+        return;
+      }
       if (mossOpeningRef.current) {
         return;
       }
       mossOpeningRef.current = true;
-      Promise.all([loadMossWorld(), loadMossSweep()])
-        .then(([worldModule, sweepModule]) => {
+      loadMossWorld()
+        .then((worldModule) => {
           mossOpeningRef.current = false;
           mossTriggerRef.current = trigger;
-          mossSweepRef.current?.cancel();
-          mossPendingLaunchRef.current = null;
-          releaseMossBitmaps();
-          flushSync(() => {
-            setMossWorld(() => worldModule.MossWorld);
-            setMossWorldState({
-              initialIndex: projectIndex,
-              phase: "entering",
-            });
+          setMossWorld(() => worldModule.MossWorld);
+          setMossWorldState({
+            initialIndex: projectIndex,
+            phase: "entering",
           });
-          const overlay = mossOverlayRef.current;
-          if (overlay) {
-            overlay.style.clipPath = "circle(0px at 0px 0px)";
-          }
-          let started = false;
-          const launchSweep = (firstBitmap: ImageBitmap | null) => {
-            if (started) {
-              return;
-            }
-            started = true;
-            window.clearTimeout(fallbackTimer);
-            mossPendingLaunchRef.current = null;
-            if (firstBitmap) {
-              mossOwnedBitmapsRef.current.push(firstBitmap);
-            }
-            mossSweepRef.current = sweepModule.playMossSweep({
-              afterScreen: firstBitmap,
-              beforeScreen: null,
-              direction: "enter",
-              maskElement: overlay,
-              maskMode: "inside",
-              onDone: () => {
-                mossSweepRef.current = null;
-                releaseMossBitmaps();
-              },
-              onRevealLive: () => {
-                setMossWorldState((prev) =>
-                  prev && prev.phase === "entering"
-                    ? { ...prev, phase: "open" }
-                    : prev
-                );
-              },
-              origin,
-              sourceSize: keycapRect
-                ? { height: keycapRect.height, width: keycapRect.width }
-                : undefined,
-            });
-          };
-          mossPendingLaunchRef.current = launchSweep;
-          const fallbackTimer = window.setTimeout(() => launchSweep(null), 95);
         })
         .catch(() => {
           mossOpeningRef.current = false;
         });
     },
-    [releaseMossBitmaps]
+    []
   );
 
-  const handleMossFirstFrame = useCallback((bitmap: ImageBitmap) => {
-    const pendingLaunch = mossPendingLaunchRef.current;
-    if (pendingLaunch) {
-      pendingLaunch(bitmap);
-      return;
-    }
-    const sweep = mossSweepRef.current;
-    if (!sweep) {
-      bitmap.close();
-      return;
-    }
-    mossOwnedBitmapsRef.current.push(bitmap);
-    sweep.updateAfterScreen(bitmap);
+  const handleMossAscentComplete = useCallback(() => {
+    setMossWorldState((prev) =>
+      prev && prev.phase === "entering" ? { ...prev, phase: "open" } : prev
+    );
+  }, []);
+
+  const handleMossDescentStart = useCallback(() => {
+    setMossWorldState((prev) => (prev ? { ...prev, phase: "exiting" } : null));
   }, []);
 
   const handleMossRequestClose = useCallback(
-    (beforeScreen: TexImageSource | null, origin: { x: number; y: number }) => {
-      mossSweepRef.current?.cancel();
-      mossSweepRef.current = null;
-      releaseMossBitmaps();
+    (
+      beforeScreen: TexImageSource | null,
+      _origin: { x: number; y: number }
+    ) => {
       if (
         typeof ImageBitmap !== "undefined" &&
         beforeScreen instanceof ImageBitmap
       ) {
-        mossOwnedBitmapsRef.current.push(beforeScreen);
+        beforeScreen.close();
       }
-      loadMossSweep()
-        .then((sweepModule) => {
-          if (!beforeScreen) {
-            setMossWorldState(null);
-            releaseMossBitmaps();
-            return;
-          }
-          // Unhide the real WebGPU desk underneath MossWorld while keeping
-          // MossWorld fully visible (`clipPath = ""`) until the exit hole opens.
-          flushSync(() => {
-            setMossWorldState((prev) =>
-              prev ? { ...prev, phase: "exiting" } : null
-            );
-          });
-          const overlay = mossOverlayRef.current;
-          if (overlay) {
-            overlay.style.clipPath = "";
-          }
-          mossSweepRef.current = sweepModule.playMossSweep({
-            afterScreen: null,
-            beforeScreen,
-            direction: "exit",
-            maskElement: overlay,
-            maskMode: "outside",
-            onDone: () => {
-              mossSweepRef.current = null;
-              setMossWorldState(null);
-              releaseMossBitmaps();
-            },
-            onRevealLive: () => {
-              setMossWorldState(null);
-            },
-            origin,
-            sourceSize: { height: 44, width: 44 },
-          });
-        })
-        .catch(() => {
-          setMossWorldState(null);
-          releaseMossBitmaps();
-        });
+      setMossWorldState(null);
     },
-    [releaseMossBitmaps]
-  );
-
-  // Clean up any active sweep or owned bitmaps on unmount.
-  useEffect(
-    () => () => {
-      mossSweepRef.current?.cancel();
-      mossSweepRef.current = null;
-      releaseMossBitmaps();
-    },
-    [releaseMossBitmaps]
+    []
   );
 
   // Back on the canvas, focus returns to the button that opened it, which
@@ -508,8 +402,7 @@ export default function Root() {
   const showMossWorld =
     mossWorldState !== null && MossWorld !== null && location.pathname === "/";
   const mossCoversDesk = showMossWorld && mossWorldState?.phase === "open";
-  const mossHidesControls =
-    showMossWorld && mossWorldState?.phase !== "exiting";
+  const mossHidesControls = mossCoversDesk;
   const session = useMemo(
     () => ({
       articleLocales,
@@ -587,12 +480,13 @@ export default function Root() {
         <div
           className="fixed inset-0 z-50"
           inert={mossWorldState.phase === "exiting"}
-          ref={mossOverlayRef}
         >
           <MossWorld
+            canvasWindow={canvasWindowRef}
             deskHidden={mossCoversDesk}
             initialIndex={mossWorldState.initialIndex}
-            onFirstFrame={handleMossFirstFrame}
+            onAscentComplete={handleMossAscentComplete}
+            onDescentStart={handleMossDescentStart}
             onRequestClose={handleMossRequestClose}
           />
         </div>

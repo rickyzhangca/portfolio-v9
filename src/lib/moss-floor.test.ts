@@ -73,11 +73,11 @@ describe("moss floor v3 geometry & camera", () => {
   });
 
   it("frames the desktop and narrow resting scales while never exposing out-of-bounds borders", () => {
-    const desktopScale = getBaseMossScale(1480, 920, FLOOR);
+    const desktopScale = getBaseMossScale(1440, 860, FLOOR);
     expect(desktopScale).toBeCloseTo(1);
-    // iPad glass width (~695 world px) occupies ~47% of the 1480px viewport.
-    expect((FLOOR.ipad.glassHalf[0] * 2 * desktopScale) / 1480).toBeCloseTo(
-      0.47,
+    // iPad glass width (~695 world px) occupies ~48% of the 1440px viewport beside the right-side text column.
+    expect((FLOOR.ipad.glassHalf[0] * 2 * desktopScale) / 1440).toBeCloseTo(
+      0.48,
       2
     );
 
@@ -191,14 +191,14 @@ describe("moss floor v3 geometry & camera", () => {
     const beforeWorld = viewportToWorld(cursorX, cursorY, start, vw, vh, FLOOR);
     const zoomed = zoomMossCameraAtPoint(
       start,
-      1.85,
+      1.35,
       cursorX,
       cursorY,
       vw,
       vh,
       FLOOR
     );
-    expect(zoomed.zoom).toBeCloseTo(1.85);
+    expect(zoomed.zoom).toBeCloseTo(1.35);
     const afterWorld = viewportToWorld(cursorX, cursorY, zoomed, vw, vh, FLOOR);
     expect(afterWorld.x).toBeCloseTo(beforeWorld.x, 4);
     expect(afterWorld.y).toBeCloseTo(beforeWorld.y, 4);
@@ -223,8 +223,8 @@ describe("moss floor v3 geometry & camera", () => {
   });
 
   it("pans 1:1 with pointer screen deltas and stops cleanly at world edges", () => {
-    const vw = 1480;
-    const vh = 920;
+    const vw = 1440;
+    const vh = 860;
     const start = getDefaultMossCamera(vw, vh, FLOOR);
     const panned = panMossCameraByScreenDelta(start, 100, -60, vw, vh, FLOOR);
     expect(panned.centerX).toBeCloseTo(start.centerX - 100);

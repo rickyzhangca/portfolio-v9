@@ -87,11 +87,11 @@ export const DEFAULT_MOSS_FLOOR_V3: MossFloorV3Manifest = {
       file: "ipad-mask.webp",
       rect: [690, 490, 1430, 1070],
     },
-    rotationDeg: -2.2,
+    rotationDeg: 0,
     screenCornerPx: 16.0,
     screenHalf: [326.25, 246.62],
-    x: 1060,
-    y: 780,
+    x: 1200,
+    y: 800,
   },
   metersPerPx: 0.0004,
   sun: {
@@ -232,19 +232,19 @@ export const MOSS_FLOOR: MossFloorV3Manifest =
 
 /** Below this CSS width the HUD sits under the iPad rather than beside it. */
 export const MOSS_NARROW_VIEWPORT = 900;
-/** Resting world span on desktop so the iPad fills ~47% of viewport width. */
-const WIDE_FIT_WIDTH = 1480;
-const WIDE_FIT_HEIGHT = 920;
+/** Resting world span on desktop so the level iPad pairs cleanly with the right-side info column. */
+const WIDE_FIT_WIDTH = 1440;
+const WIDE_FIT_HEIGHT = 860;
 /** Resting world span on narrow viewports so the iPad fits comfortably above the HUD. */
-const NARROW_FIT_WIDTH = 860;
-const NARROW_FIT_HEIGHT = 1120;
+const NARROW_FIT_WIDTH = 820;
+const NARROW_FIT_HEIGHT = 1080;
 /** Where the iPad's centre lands in resting view, as a fraction of viewport size. */
-export const MOSS_WIDE_ANCHOR = { x: 0.42, y: 0.48 } as const;
+export const MOSS_WIDE_ANCHOR = { x: 0.37, y: 0.48 } as const;
 export const MOSS_NARROW_ANCHOR = { x: 0.5, y: 0.36 } as const;
 /** Minimum allowed zoom floor (further raised if aspect ratio needs more to cover the world). */
 export const MOSS_MIN_ZOOM_FLOOR = 0.66;
 /** Maximum allowed zoom multiplier over `getBaseMossScale`. */
-export const MOSS_MAX_ZOOM = 2.35;
+export const MOSS_MAX_ZOOM = 1.45;
 
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value));

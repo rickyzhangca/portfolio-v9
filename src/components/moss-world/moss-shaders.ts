@@ -1,122 +1,123 @@
 /**
- * WGSL shaders for Moss World v3's 3-pass 120Hz WebGPU pipeline:
+ * WGSL shaders for Moss World's Real-Time WebGPU 3D Volumetric Rolling Cloud Sea
+ * (Nubis 3D Perlin-Worley raymarching in 90-deg straight-down close-up view) +
+ * Crisp 5x7 ASCII Clouds (default) / Pure Volumetric Clouds (`M` toggle) +
+ * Cycles-baked Space Black Apple iPad Pro + Native GPU Liquid Glass HUD:
  *
- * Pass 1A (`FLOOR_WGSL`): Dual-RGB 6K Cycles relighting (`shade + sun * canopy`)
- *   with physically scaled dual-height swaying forest canopy shadows, subtle
- *   iPad edge bounce, drifting spores, and AgX tone mapping into `sceneTex`.
- * Pass 1B (`SCREEN_WGSL`): Full-laminated Space Gray iPad Pro obsidian bezel,
- *   letterbox-safe Retina XDR screen with horizontal crossfade glide, iPadOS
- *   home indicator, low-reflectance AR glass coating, and 2.5D curved meniscus
- *   under the Cycles moss overhang mask.
- * Pass 2 (`DOWNSAMPLE_WGSL`, `BLUR_H_WGSL`, `BLUR_V_WGSL`): Fast quarter-res
- *   separable 17-tap Gaussian frosted backdrop generation (`frostedTex`).
- * Pass 3 (`COMPOSITE_WGSL`): Fullscreen composite with native GPU-source Liquid
- *   Glass lens refraction, Snell curved-bevel pull, RGB chromatic dispersion,
- *   clear optical rim vs frosted interior, 1.55x chroma boost, restrained dark
- *   crystal tint, and directional Fresnel specular rim.
+ * Startup Compute Bake (`CLOUD_NOISE_3D_WGSL`): One-time tileable 64x64x64
+ *   3D Perlin-Worley cumulus shape & detail volume texture (`cloudVolTex`).
+ * Compute Pass (`WAKE_COMPUTE_WGSL`): 192x128 spring-damper air-wake grid for
+ *   swirling/parting upper cloud vapor on pointer glide & tap ripples.
+ * Pass 1 (`CLOUD_RAYMARCH_WGSL` -> MRT `cloudColTex` + `cloudFlowTex`):
+ *   True 90-deg top-down close-up volumetric raymarching with vertical wind
+ *   shear, 3D internal cumulus boiling, 5-step sun self-shadowing, Beer-Lambert
+ *   + Nubis powder multi-scattering, Henyey-Greenstein silver lining, and real
+ *   3D height-aware iPad Pro shadow cast across rolling cloud billows.
+ * Pass 2A (Default — `ASCII_REDUCE_WGSL` + `ASCII_DRAW_WGSL` -> `sceneTex`):
+ *   Nearest-neighbor 5x7 crisp pixel ASCII clouds (calm azure sky stipples,
+ *   turned directional vapor strokes along rolling cloud edges, and sculpted
+ *   typographic cumulus peaks with energy-conserving per-cell color solve).
+ * Pass 2B (Toggle via `M` — `CLOUD_PRESENT_WGSL` -> `sceneTex`):
+ *   Pure luminous 3D volumetric rolling cumulus cloud sea.
+ * Pass 2C (`IPAD_PRO_WGSL` -> `sceneTex`):
+ *   Tack-sharp Cycles-baked Space Black Apple iPad Pro with 3D elevation
+ *   parallax and 100% color-accurate sRGB Retina XDR screen.
+ * Pass 3 (`DOWNSAMPLE_WGSL`, `BLUR_H_WGSL`, `BLUR_V_WGSL`): Quarter-res frosted
+ *   backdrop (`frostedTex`).
+ * Pass 4 (`COMPOSITE_WGSL`): Swapchain composite + Native GPU Liquid Glass HUD.
  */
+
+export const WAKE_GRID_W = 192;
+export const WAKE_GRID_H = 128;
+export const CLOUD_VOL_SIZE = 64;
 
 const FRAME_STRUCT = /* wgsl */ `
 struct Frame {
-  viewport: vec2f,
-  cam: vec2f,
-  scale: f32,
-  time: f32,
-  dpr: f32,
-  reducedMotion: f32,
-  worldSize: vec2f,
-  maxShade: f32,
-  maxSun: f32,
-  sunDir: vec2f,
-  elong: f32,
-  texturesReady: f32,
-  pointer: vec2f,
-  exposure: f32,
-  previewReady: f32,
-  ipadCenter: vec2f,
-  ipadCos: f32,
-  ipadSin: f32,
-  screenHalf: vec2f,
-  glassHalf: vec2f,
-  glowColor: vec3f,
-  glowStrength: f32,
-  cornerParams: vec4f,
-  maskRect: vec4f,
-  fitCur: vec2f,
-  fitPrev: vec2f,
-  screenFlags: vec4f,
-  lens0Rect: vec4f,
-  lens0Style: vec4f,
-  lens1Rect: vec4f,
-  lens1Style: vec4f,
+  viewportCam: vec4f,      // viewport.xy, cam.xy
+  scaleTime: vec4f,        // scale, time, dpr, reducedMotion
+  worldSun: vec4f,         // world.xy, sunDir.xy
+  windDt: vec4f,           // windDir.xy, dt, exposure
+  pointerNorm: vec4f,      // ptrNorm.xy, ptrActive, renderMode (0 = ascii, 1 = volumetric)
+  pointerWorld: vec4f,     // ptrWorld.xy, ptrVelWorld.xy
+  ripple: vec4f,           // rippleX, rippleY, rippleAge, rippleStrength
+  ipadTransform: vec4f,    // ipadCenter.xy, ipadCos, ipadSin
+  ipadHalf: vec4f,         // screenHalf.xy, glassHalf.xy
+  ipadBody: vec4f,         // bodyHalf.xy, screenCorner, glassCorner
+  ipadSprite: vec4f,       // spriteHalf.xy, parallaxX, parallaxY
+  ipadTilt: vec4f,         // tiltX, tiltY, ipadScale, ipadOpacity
+  transition: vec4f,       // skyProgress, cloudRush, ascentZ, unused
+  glow: vec4f,             // glowColor.rgb, glowStrength
+  slide: vec4f,            // fitCur.xy, fitPrev.xy
+  screenFlags: vec4f,      // hasCur, hasPrev, slideMix, slideDir
+  screenStyle: vec4f,      // screenBrightness, wakeW, wakeH, ipadTexReady
+  asciiGrid: vec4f,        // cols, rows, glyphCount, rampCount
+  lens0Rect: vec4f,        // x, y, w, h (CSS px)
+  lens0Style: vec4f,       // radius, bevelWidth, refractStrength, active
+  lens1Rect: vec4f,        // x, y, w, h (CSS px)
+  lens1Style: vec4f,       // radius, bevelWidth, refractStrength, active
 };
 `;
 
-/** Float offsets into the `Frame` uniform buffer (kept in exact step with WGSL). */
+/** Float offsets into the 16-byte-aligned `Frame` uniform buffer. */
 export const FRAME = {
-  cam: 2,
-  cornerParams: 32,
-  dpr: 6,
-  elong: 14,
-  exposure: 18,
-  fitCur: 40,
-  fitPrev: 42,
-  glassHalf: 26,
-  glowColor: 28,
-  glowStrength: 31,
-  ipadCenter: 20,
-  ipadCos: 22,
-  ipadSin: 23,
-  lens0Rect: 48,
-  lens0Style: 52,
-  lens1Rect: 56,
-  lens1Style: 60,
-  maskRect: 36,
-  maxShade: 10,
-  maxSun: 11,
-  pointer: 16,
-  previewReady: 19,
-  reducedMotion: 7,
-  scale: 4,
-  screenFlags: 44,
-  screenHalf: 24,
-  sunDir: 12,
-  texturesReady: 15,
-  time: 5,
-  viewport: 0,
-  worldSize: 8,
+  asciiGrid: 68,
+  glow: 52,
+  ipadBody: 36,
+  ipadHalf: 32,
+  ipadSprite: 40,
+  ipadTilt: 44,
+  ipadTransform: 28,
+  lens0Rect: 72,
+  lens0Style: 76,
+  lens1Rect: 80,
+  lens1Style: 84,
+  pointerNorm: 16,
+  pointerWorld: 20,
+  ripple: 24,
+  scaleTime: 4,
+  screenFlags: 60,
+  screenStyle: 64,
+  slide: 56,
+  transition: 48,
+  viewportCam: 0,
+  windDt: 12,
+  worldSun: 8,
 } as const;
 
-export const FRAME_FLOATS = 64;
+export const FRAME_FLOATS = 88;
 
-const COMMON_SDF_AND_NOISE = /* wgsl */ `
+const COMMON_MATH = /* wgsl */ `
+const PI = 3.14159265359;
+const TAU = 6.28318530718;
+
 fn hash1(p: vec2f) -> f32 {
-  return fract(sin(dot(p, vec2f(12.9898, 78.233))) * 43758.5453);
-}
-
-fn hash3(p: vec2f) -> vec3f {
-  let q = vec3f(
-    dot(p, vec2f(127.1, 311.7)),
-    dot(p, vec2f(269.5, 183.3)),
-    dot(p, vec2f(419.2, 371.9))
-  );
-  return fract(sin(q) * 43758.5453);
+  var q = fract(p * vec2f(123.34, 456.21));
+  q += dot(q, q + 45.32);
+  return fract(q.x * q.y);
 }
 
 fn vnoise(p: vec2f) -> f32 {
   let i = floor(p);
   let f = p - i;
   let u = f * f * (3.0 - 2.0 * f);
-  let a = hash1(i);
-  let b = hash1(i + vec2f(1.0, 0.0));
-  let c = hash1(i + vec2f(0.0, 1.0));
-  let d = hash1(i + vec2f(1.0, 1.0));
-  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+  return mix(
+    mix(hash1(i), hash1(i + vec2f(1.0, 0.0)), u.x),
+    mix(hash1(i + vec2f(0.0, 1.0)), hash1(i + vec2f(1.0, 1.0)), u.x),
+    u.y
+  );
 }
 
 fn fbm2(p: vec2f) -> f32 {
   let rot = mat2x2f(vec2f(0.8, 0.6), vec2f(-0.6, 0.8));
   return 0.65 * vnoise(p) + 0.35 * vnoise(rot * p * 2.03 + vec2f(17.3, 9.2));
+}
+
+fn luminance(c: vec3f) -> f32 {
+  return dot(c, vec3f(0.2126, 0.7152, 0.0722));
+}
+
+fn remap(v: f32, lo: f32, hi: f32, newLo: f32, newHi: f32) -> f32 {
+  return newLo + clamp((v - lo) / max(hi - lo, 1e-5), 0.0, 1.0) * (newHi - newLo);
 }
 
 fn sdRoundBox(p: vec2f, b: vec2f, r: f32) -> f32 {
@@ -133,18 +134,547 @@ fn sdRoundBoxNormal(p: vec2f, b: vec2f, r: f32, eps: f32) -> vec2f {
   let len = length(g);
   return select(vec2f(0.0, -1.0), g / len, len > 1e-5);
 }
+
+fn toIpadLocal(world: vec2f) -> vec2f {
+  let rel = world - frame.ipadTransform.xy;
+  let c = frame.ipadTransform.z;
+  let s = frame.ipadTransform.w;
+  return vec2f(rel.x * c + rel.y * s, -rel.x * s + rel.y * c);
+}
+
+fn worldToNdc(world: vec2f) -> vec2f {
+  let cam = frame.viewportCam.zw;
+  let halfVp = frame.viewportCam.xy * 0.5;
+  let screen = (world - cam) * frame.scaleTime.x;
+  return vec2f(screen.x / halfVp.x, -screen.y / halfVp.y);
+}
+
+// High-altitude clear-day sun direction (upper-left raking across rolling cumulus crowns).
+fn sunDir3(t: f32) -> vec3f {
+  let baseDir = frame.worldSun.zw;
+  let baseAz = atan2(baseDir.y, baseDir.x);
+  let az = baseAz + 0.08 * sin(t * 0.09);
+  let el = 0.64 + 0.04 * sin(t * 0.07 + 1.2);
+  return normalize(vec3f(cos(az) * cos(el), sin(az) * cos(el), sin(el)));
+}
+
+// Filmic AgX tonemapping tuned for bright snow-white cumulus crowns & deep alpine azure sky.
+fn agxContrast(x: vec3f) -> vec3f {
+  let x2 = x * x;
+  let x4 = x2 * x2;
+  return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232;
+}
+
+fn agx(c: vec3f) -> vec3f {
+  let inset = mat3x3f(
+    vec3f(0.842479062253094, 0.0423282422610123, 0.0423756549057051),
+    vec3f(0.0784335999999992, 0.878468636469772, 0.0784336),
+    vec3f(0.0792237451477643, 0.0791661274605434, 0.879142973793104)
+  );
+  var v = inset * max(c, vec3f(0.0));
+  v = clamp(log2(max(v, vec3f(1e-10))), vec3f(-12.47393), vec3f(4.026069));
+  v = (v + 12.47393) / 16.500999;
+  v = agxContrast(v);
+  v = pow(max(v, vec3f(0.0)), vec3f(1.06));
+  let l = luminance(v);
+  v = l + 1.12 * (v - l);
+  let outset = mat3x3f(
+    vec3f(1.19687900512017, -0.0528968517574562, -0.0529716355144438),
+    vec3f(-0.0980208811401368, 1.15190312990417, -0.0980434501171241),
+    vec3f(-0.0990297440797205, -0.0989611768448433, 1.15107367264116)
+  );
+  return clamp(outset * v, vec3f(0.0), vec3f(1.0));
+}
 `;
 
-export const FLOOR_WGSL = /* wgsl */ `
+/**
+ * One-time startup GPU compute bake: seamless tileable 64x64x64 3D Perlin-Worley
+ * cumulus cloud volume texture (Nubis formula: cauliflower domes + billowing erosion).
+ *   R: Perlin-Worley base cumulus shape
+ *   G: Worley cellular billows (medium)
+ *   B: Worley cellular billows (fine)
+ *   A: Worley froth detail (micro)
+ */
+export const CLOUD_NOISE_3D_WGSL = /* wgsl */ `
+@group(0) @binding(0) var outVol: texture_storage_3d<rgba8unorm, write>;
+
+const VOL_SIZE: u32 = ${CLOUD_VOL_SIZE}u;
+
+fn hash33(pIn: vec3f) -> vec3f {
+  var p = fract(pIn * vec3f(0.1031, 0.1030, 0.0973));
+  p += dot(p, p.yxz + 33.33);
+  return fract((p.xxy + p.yxx) * p.zyx);
+}
+
+fn tileMod(v: vec3f, period: f32) -> vec3f {
+  return v - floor(v / period) * period;
+}
+
+// Seamless periodic 3D gradient Perlin noise.
+fn perlin3D(uvw: vec3f, freq: f32) -> f32 {
+  let p = uvw * freq;
+  let i = floor(p);
+  let f = p - i;
+  let u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+
+  var acc = 0.0;
+  for (var dz = 0; dz <= 1; dz++) {
+    for (var dy = 0; dy <= 1; dy++) {
+      for (var dx = 0; dx <= 1; dx++) {
+        let o = vec3f(f32(dx), f32(dy), f32(dz));
+        let cell = tileMod(i + o, freq);
+        let grad = normalize(hash33(cell + vec3f(freq * 3.17)) * 2.0 - 1.0);
+        let d = dot(grad, f - o);
+        let wx = select(1.0 - u.x, u.x, dx == 1);
+        let wy = select(1.0 - u.y, u.y, dy == 1);
+        let wz = select(1.0 - u.z, u.z, dz == 1);
+        acc += d * wx * wy * wz;
+      }
+    }
+  }
+  return acc * 0.5 + 0.5;
+}
+
+fn perlinFbm3D(uvw: vec3f, baseFreq: f32) -> f32 {
+  var sum = 0.0;
+  var amp = 0.55;
+  var freq = baseFreq;
+  var norm = 0.0;
+  for (var i = 0; i < 4; i++) {
+    sum += amp * perlin3D(uvw, freq);
+    norm += amp;
+    freq *= 2.0;
+    amp *= 0.5;
+  }
+  return sum / norm;
+}
+
+// Seamless periodic 3D Inverted-Worley noise (puffy cauliflower cumulus domes!).
+fn worley3D(uvw: vec3f, freq: f32) -> f32 {
+  let p = uvw * freq;
+  let i = floor(p);
+  let f = p - i;
+  var minDist = 10.0;
+  for (var dz = -1; dz <= 1; dz++) {
+    for (var dy = -1; dy <= 1; dy++) {
+      for (var dx = -1; dx <= 1; dx++) {
+        let o = vec3f(f32(dx), f32(dy), f32(dz));
+        let cell = tileMod(i + o, freq);
+        let pt = o + hash33(cell + vec3f(freq * 7.13));
+        let dist = length(pt - f);
+        minDist = min(minDist, dist);
+      }
+    }
+  }
+  return clamp(1.0 - minDist, 0.0, 1.0);
+}
+
+fn worleyFbm3D(uvw: vec3f, baseFreq: f32) -> f32 {
+  let w0 = worley3D(uvw, baseFreq);
+  let w1 = worley3D(uvw, baseFreq * 2.0);
+  let w2 = worley3D(uvw, baseFreq * 4.0);
+  return w0 * 0.625 + w1 * 0.25 + w2 * 0.125;
+}
+
+@compute @workgroup_size(4, 4, 4)
+fn cs_main(@builtin(global_invocation_id) gid: vec3u) {
+  if (gid.x >= VOL_SIZE || gid.y >= VOL_SIZE || gid.z >= VOL_SIZE) {
+    return;
+  }
+  let uvw = (vec3f(gid) + vec3f(0.5)) / f32(VOL_SIZE);
+
+  let pBase = perlinFbm3D(uvw, 4.0);
+  let wBase = worleyFbm3D(uvw, 4.0);
+  // Classic Nubis Perlin-Worley cumulus dome blend: puffy sculpted cauliflower tops!
+  let pw = clamp((pBase - (1.0 - wBase) * 0.42) / (1.0 - (1.0 - wBase) * 0.42 + 1e-4), 0.0, 1.0);
+  let baseShape = clamp(mix(pw, wBase, 0.35), 0.0, 1.0);
+
+  let wMed = worleyFbm3D(uvw, 6.0);
+  let wFine = worleyFbm3D(uvw, 12.0);
+  let wMicro = worley3D(uvw, 16.0);
+
+  textureStore(outVol, vec3i(gid), vec4f(baseShape, wMed, wFine, wMicro));
+}
+`;
+
+/**
+ * Compute shader: 192 x 128 soft atmospheric vapor wake field.
+ * Stores vec4f(dispX, dispY, velX, velY) — moving pointer swirls & gently parts upper cloud tops!
+ */
+export const WAKE_COMPUTE_WGSL = /* wgsl */ `
 ${FRAME_STRUCT}
-${COMMON_SDF_AND_NOISE}
 
 @group(0) @binding(0) var<uniform> frame: Frame;
-@group(0) @binding(1) var shadeTex: texture_2d<f32>;
-@group(0) @binding(2) var sunTex: texture_2d<f32>;
-@group(0) @binding(3) var previewTex: texture_2d<f32>;
-@group(0) @binding(4) var anisoSamp: sampler;
-@group(0) @binding(5) var linSamp: sampler;
+@group(0) @binding(1) var<storage, read> wakeIn: array<vec4f>;
+@group(0) @binding(2) var<storage, read_write> wakeOut: array<vec4f>;
+
+const GRID_W: u32 = ${WAKE_GRID_W}u;
+const GRID_H: u32 = ${WAKE_GRID_H}u;
+
+fn readCell(x: i32, y: i32) -> vec4f {
+  let cx = u32(clamp(x, 0, i32(GRID_W) - 1));
+  let cy = u32(clamp(y, 0, i32(GRID_H) - 1));
+  return wakeIn[cy * GRID_W + cx];
+}
+
+@compute @workgroup_size(8, 8)
+fn cs_main(@builtin(global_invocation_id) gid: vec3u) {
+  if (gid.x >= GRID_W || gid.y >= GRID_H) {
+    return;
+  }
+
+  let idx = gid.y * GRID_W + gid.x;
+  if (frame.scaleTime.w > 0.5) {
+    wakeOut[idx] = vec4f(0.0);
+    return;
+  }
+
+  let ix = i32(gid.x);
+  let iy = i32(gid.y);
+  let cell = wakeIn[idx];
+  var disp = cell.xy;
+  var vel = cell.zw;
+
+  let avgDisp = 0.25 * (
+    readCell(ix - 1, iy).xy +
+    readCell(ix + 1, iy).xy +
+    readCell(ix, iy - 1).xy +
+    readCell(ix, iy + 1).xy
+  );
+  let laplacian = avgDisp - disp;
+
+  let dt = clamp(frame.windDt.z, 0.002, 0.033);
+  let worldPos = ((vec2f(f32(gid.x), f32(gid.y)) + vec2f(0.5)) / vec2f(f32(GRID_W), f32(GRID_H))) * frame.worldSun.xy;
+
+  // Soft fluid-like air recovery so parted cloud vapor swirls and gently reforms.
+  let stiffness = 4.2;
+  let damping = 2.6;
+  let coupling = 48.0;
+  var acc = -stiffness * disp - damping * vel + coupling * laplacian;
+
+  if (frame.pointerNorm.z > 0.5) {
+    let toCell = worldPos - frame.pointerWorld.xy;
+    let dist = length(toCell);
+    let radius = 135.0;
+    if (dist < radius * 2.5) {
+      let falloff = exp(-(dist * dist) / (radius * radius * 0.72));
+      let ptrVel = frame.pointerWorld.zw;
+      let speed = length(ptrVel);
+      let radialDir = select(vec2f(0.0), toCell / dist, dist > 1.5);
+      // Gentle tangential swirl + directional drag like dragging a hand through clouds!
+      let swirlDir = vec2f(-radialDir.y, radialDir.x);
+      let radialPart = radialDir * (120.0 + min(speed * 0.55, 360.0));
+      acc += (ptrVel * 1.15 + radialPart * 0.45 + swirlDir * min(speed * 0.35, 200.0)) * falloff * 2.6;
+    }
+  }
+
+  // Soft expanding updraft ring when user taps the sky/clouds.
+  let rippleStrength = frame.ripple.w;
+  if (rippleStrength > 0.001) {
+    let age = frame.ripple.z;
+    let ringRadius = 28.0 + age * 280.0;
+    let toCell = worldPos - frame.ripple.xy;
+    let dist = length(toCell);
+    let band = 82.0 + age * 54.0;
+    let delta = dist - ringRadius;
+    let env = exp(-(delta * delta) / (band * band)) * exp(-age * 1.2) * rippleStrength;
+    let dir = select(vec2f(1.0, 0.0), toCell / dist, dist > 1.0);
+    acc += dir * env * 1200.0;
+  }
+
+  vel += acc * dt;
+  disp += vel * dt;
+
+  let mag = length(disp);
+  if (mag > 95.0) {
+    disp = disp * (95.0 / mag);
+    vel *= 0.78;
+  }
+  if (mag < 0.004 && length(vel) < 0.004) {
+    disp = vec2f(0.0);
+    vel = vec2f(0.0);
+  }
+
+  wakeOut[idx] = vec4f(disp, vel);
+}
+`;
+
+/**
+ * Pass 1 (MRT at half-res ~640x400): True 90-deg straight-down close-up
+ * 3D Volumetric Rolling Cumulus Cloud Sea!
+ *   location(0) cloudColTex: AgX-graded alpine sky + luminous sunlit rolling cumulus clouds
+ *   location(1) cloudFlowTex: (cos2theta, sin2theta, edgeWeight, cloudAlpha) for ASCII pass
+ */
+export const CLOUD_RAYMARCH_WGSL = /* wgsl */ `
+${FRAME_STRUCT}
+${COMMON_MATH}
+
+@group(0) @binding(0) var<uniform> frame: Frame;
+@group(0) @binding(1) var cloudVol: texture_3d<f32>;
+@group(0) @binding(2) var<storage, read> wakeField: array<vec4f>;
+@group(0) @binding(3) var repeatSamp: sampler;
+
+struct VOut {
+  @builtin(position) pos: vec4f,
+  @location(0) uv: vec2f,
+};
+
+struct CloudMrtOut {
+  @location(0) color: vec4f,
+  @location(1) flow: vec4f,
+};
+
+@vertex
+fn vs_main(@builtin(vertex_index) i: u32) -> VOut {
+  let xy = vec2f(f32((i << 1u) & 2u), f32(i & 2u));
+  var o: VOut;
+  o.pos = vec4f(xy * 2.0 - 1.0, 0.0, 1.0);
+  o.uv = vec2f(xy.x, 1.0 - xy.y);
+  return o;
+}
+
+fn sampleWake(world: vec2f) -> vec2f {
+  let uv = clamp(world / max(frame.worldSun.xy, vec2f(1.0)), vec2f(0.0), vec2f(0.9999));
+  let gw = frame.screenStyle.y;
+  let gh = frame.screenStyle.z;
+  let fc = uv * vec2f(gw, gh) - vec2f(0.5);
+  let i0 = vec2i(floor(fc));
+  let f = fract(fc);
+  let maxX = i32(gw) - 1;
+  let maxY = i32(gh) - 1;
+  let x0 = u32(clamp(i0.x, 0, maxX));
+  let x1 = u32(clamp(i0.x + 1, 0, maxX));
+  let y0 = u32(clamp(i0.y, 0, maxY));
+  let y1 = u32(clamp(i0.y + 1, 0, maxY));
+  let stride = u32(gw);
+  let w00 = wakeField[y0 * stride + x0].xy;
+  let w10 = wakeField[y0 * stride + x1].xy;
+  let w01 = wakeField[y1 * stride + x0].xy;
+  let w11 = wakeField[y1 * stride + x1].xy;
+  return mix(mix(w00, w10, f.x), mix(w01, w11, f.x), f.y);
+}
+
+// Colossal close-up cloud deck far beneath the floating iPad (z in [0, 420], iPad high above at z = 560!).
+const CLOUD_Z_MIN = 0.0;
+const CLOUD_Z_MAX = 420.0;
+const IPAD_ALT_Z = 560.0;
+
+// Evaluates 3D rolling cumulus density at world position p (z = altitude in [0, 420]).
+// Features true vertical wind shear (upper turrets roll over lower bases) + internal 3D boiling!
+fn sampleCloudDensity(p: vec3f, t: f32, wake: vec2f, detailLevel: bool, edgeRush: f32, ascentZ: f32) -> f32 {
+  let h = clamp((p.z - CLOUD_Z_MIN) / (CLOUD_Z_MAX - CLOUD_Z_MIN), 0.0, 1.0);
+  if (h <= 0.001 || h >= 0.999) {
+    return 0.0;
+  }
+
+  // Sculpted cumulus profile: crisp flat base, dense billowing core, domed cauliflower crowns!
+  let heightProfile = smoothstep(0.0, 0.16, h) * (1.0 - smoothstep(0.62, 1.0, h));
+
+  // Vertical wind shear: upper cloud crowns roll faster downwind than lower bases -> real rolling billows!
+  let wind = frame.windDt.xy;
+  let shearShift = wind * (h * 96.0);
+  let drift = wind * (t * 34.0);
+  // Pointer wake swirls and gently parts the upper cloud deck!
+  let wakePush = wake * smoothstep(0.22, 0.95, h) * 1.45;
+
+  // Monumental ~1.85x larger scale: vast, sweeping cumulus formations rolling beneath the floating iPad!
+  let xy = p.xy - drift - shearShift - wakePush;
+  let boilZ = (p.z + ascentZ) * 0.0014 - t * 0.024;
+  let baseCoord = vec3f(xy / 2280.0, boilZ);
+  let shape = textureSampleLevel(cloudVol, repeatSamp, baseCoord, 0.0);
+
+  // Broad macro weather coverage: huge dramatic cumulus banks framed by deep serene alpine sky!
+  let covCoord = vec3f((p.xy - wind * t * 16.0) / 3900.0, t * 0.005 + ascentZ * 0.0004);
+  let covNoise = textureSampleLevel(cloudVol, repeatSamp, covCoord, 0.0).r;
+  // Keep the right-side editorial column area calmer azure sky while colossal cumulus rolls around the iPad.
+  let hudDist = length((p.xy - vec2f(1840.0, 800.0)) / vec2f(520.0, 420.0));
+  let hudClear = (1.0 - smoothstep(0.22, 1.32, hudDist)) * 0.28;
+  let coverage = clamp(0.42 + 0.60 * covNoise - hudClear + edgeRush - length(wake) * 0.0014 * h, 0.10, 0.95);
+
+  // Sculpted Nubis Perlin-Worley cumulus carving!
+  let baseFbm = shape.g * 0.625 + shape.b * 0.25 + shape.a * 0.125;
+  var d = remap(shape.r, -(1.0 - baseFbm) * 0.44, 1.0, 0.0, 1.0);
+  d = remap(d * heightProfile, 1.0 - coverage, 1.0, 0.0, 1.0);
+
+  if (detailLevel && d > 0.004) {
+    // Multi-scale cauliflower erosion: macro billow turrets + finer wispy tufts so sunlit tops carry rich internal relief!
+    let detailCoord = vec3f((xy - wind * t * 14.0) / 680.0, boilZ * 1.85 + 0.37);
+    let det = textureSampleLevel(cloudVol, repeatSamp, detailCoord, 0.0);
+    let fineCoord = vec3f((xy - wind * t * 22.0) / 290.0, boilZ * 3.1 + 0.71);
+    let fine = textureSampleLevel(cloudVol, repeatSamp, fineCoord, 0.0);
+    let detailFbm = (det.g * 0.56 + det.b * 0.28 + det.a * 0.16) * 0.72 + (fine.g * 0.60 + fine.b * 0.40) * 0.28;
+    let erodeWeight = mix(0.36, 0.54, h);
+    d = remap(d, (1.0 - detailFbm) * erodeWeight, 1.0, 0.0, 1.0);
+  }
+
+  return max(d, 0.0);
+}
+
+// Height-aware aerial shadow cast by the floating iPad onto the rolling cumulus clouds below!
+fn ipadCloudShadow(p: vec3f, sun3: vec3f) -> f32 {
+  let dz = IPAD_ALT_Z - p.z;
+  if (dz <= 0.0) {
+    return 1.0;
+  }
+  let tHit = dz / max(sun3.z, 0.25);
+  let hitWorld = p.xy + sun3.xy * (tHit * 0.36);
+  let local = toIpadLocal(hitWorld);
+  // Taller cloud crowns closer to the iPad catch a crisper shadow; deeper troughs catch a softer penumbra.
+  let soft = 28.0 + dz * 0.14;
+  let dBody = sdRoundBox(local, frame.ipadBody.xy * 0.84, frame.ipadBody.w * 0.84);
+  return smoothstep(-soft * 0.35, soft, dBody);
+}
+
+// Dual-lobe Henyey-Greenstein phase function for crisp backlit silver-lining & forward scatter.
+fn hgPhase(cosTheta: f32, g: f32) -> f32 {
+  let g2 = g * g;
+  return (1.0 - g2) / (4.0 * PI * pow(max(1.0 + g2 - 2.0 * g * cosTheta, 0.05), 1.5));
+}
+
+@fragment
+fn fs_main(in: VOut) -> CloudMrtOut {
+  let frag = in.pos.xy;
+  let cam = frame.viewportCam.zw;
+  let skyProgress = clamp(frame.transition.x, 0.0, 1.0);
+  let cloudRush = clamp(frame.transition.y, 0.0, 1.0);
+  let ascentZ = frame.transition.z;
+
+  // During Ascent/Descent, clouds dynamically expand/rush past the camera for a true flying-through-clouds feel!
+  let ascentZoom = mix(1.52, 1.0, skyProgress);
+  let worldBase = cam + (frag - frame.viewportCam.xy * 0.5) / max(frame.scaleTime.x, 1e-4);
+  let world = cam + (worldBase - cam) * ascentZoom;
+  let t = frame.scaleTime.y;
+  let sun3 = sunDir3(t);
+
+  // Subtle close-up aerial lens perspective (gives true 3D height parallax across rolling cumulus peaks!).
+  let viewOff = (world - cam) * 0.00046;
+  let rayDir = normalize(vec3f(viewOff.x, viewOff.y, -1.0));
+  // Anchor ray so it passes through world at upper cloud altitude (z = 270).
+  let rayOrigin = vec3f(world.x - rayDir.x * (CLOUD_Z_MAX - 270.0), world.y - rayDir.y * (CLOUD_Z_MAX - 270.0), CLOUD_Z_MAX);
+
+  // --- Vibrant Clear-Day High-Altitude Cobalt & Cerulean Sky ---
+  let skyUv = (world - frame.windDt.xy * t * 6.0) / 3400.0;
+  let skySweep = fbm2(skyUv * 2.2 + vec2f(1.4, 3.8));
+  let radial = clamp(length((world - cam) / 1200.0), 0.0, 1.0);
+  let deepAzure = vec3f(0.032, 0.175, 0.62);
+  let brightCerulean = vec3f(0.095, 0.38, 0.92);
+  let paleHaze = vec3f(0.24, 0.56, 1.05);
+  var skyCol = mix(brightCerulean, deepAzure, clamp(radial * 0.55 + (1.0 - skySweep) * 0.42, 0.0, 1.0));
+  let distantVeil = textureSampleLevel(cloudVol, repeatSamp, vec3f((world - frame.windDt.xy * t * 9.0) / 2600.0, 0.18), 0.0).g;
+  skyCol = mix(skyCol, paleHaze, smoothstep(0.56, 0.90, distantVeil) * 0.24);
+
+  // During Ascent/Descent, push cloud banks inward from screen edges as we pierce the cloud deck!
+  let normRad = length((in.uv - vec2f(0.5)) * vec2f(1.65, 1.15));
+  let edgeRush = cloudRush * (0.28 + 0.36 * smoothstep(0.25, 1.05, normRad));
+
+  let jitter = hash1(frag + fract(t * 0.37) * 73.1);
+  let steps = 32;
+  let slabDist = (CLOUD_Z_MAX - CLOUD_Z_MIN) / max(-rayDir.z, 0.5);
+  let stepLen = slabDist / f32(steps);
+
+  let wake = sampleWake(world);
+
+  let cosTheta = dot(-rayDir, sun3);
+  let phase = mix(hgPhase(cosTheta, 0.58), hgPhase(cosTheta, -0.25), 0.32) * 3.0 + 0.52;
+
+  // Sunlit snow-white crowns paired with saturated cerulean/cobalt 3D cloud shadows (deep volume, zero grey!)
+  let sunLightCol = vec3f(2.45, 2.42, 2.38);
+  let skyAmbientTop = vec3f(0.24, 0.46, 0.88);
+  let skyAmbientBot = vec3f(0.052, 0.16, 0.44);
+  let ipadShadowActive = frame.ipadTilt.w;
+
+  var transmittance = 1.0;
+  var scattered = vec3f(0.0);
+  var weightedZ = 0.0;
+  var weightSum = 0.0;
+
+  for (var i = 0; i < steps; i++) {
+    if (transmittance < 0.012) {
+      break;
+    }
+    let dist = (f32(i) + jitter) * stepLen;
+    let p = rayOrigin + rayDir * dist;
+    let density = sampleCloudDensity(p, t, wake, true, edgeRush, ascentZ);
+
+    if (density > 0.003) {
+      let h = clamp((p.z - CLOUD_Z_MIN) / (CLOUD_Z_MAX - CLOUD_Z_MIN), 0.0, 1.0);
+
+      // 6-step directional sun self-shadow march (sculpts colossal 3D cauliflower domes!).
+      var shadowOptical = 0.0;
+      for (var j = 1; j <= 6; j++) {
+        let sStep = f32(j) * 24.0 + f32(j * j) * 6.0;
+        let sp = p + sun3 * sStep;
+        if (sp.z > CLOUD_Z_MAX) {
+          break;
+        }
+        shadowOptical += sampleCloudDensity(sp, t, wake, false, edgeRush, ascentZ) * (0.36 + 0.10 * f32(j));
+      }
+
+      let beer = max(exp(-shadowOptical * 2.95), exp(-shadowOptical * 0.56) * 0.15);
+      let powder = mix(0.48, 1.0, 1.0 - exp(-density * 5.6));
+      // Coherent height-modulated aerial shadow linking the floating iPad to the rolling cloud crowns below!
+      let ipadShad = mix(1.0, ipadCloudShadow(p, sun3), ipadShadowActive);
+
+      let direct = sunLightCol * beer * powder * phase * mix(0.54, 1.0, ipadShad);
+      let ambient = mix(skyAmbientBot, skyAmbientTop, pow(h, 0.88)) * (0.40 + 0.60 * exp(-shadowOptical * 0.72)) * mix(0.76, 1.0, ipadShad);
+      let stepLight = direct + ambient;
+
+      let sigmaT = density * 0.105;
+      let stepTrans = exp(-sigmaT * stepLen);
+      let integ = (1.0 - stepTrans) / max(sigmaT, 1e-4);
+      scattered += transmittance * stepLight * sigmaT * integ;
+      transmittance *= stepTrans;
+
+      weightedZ += p.z * (1.0 - stepTrans) * transmittance;
+      weightSum += (1.0 - stepTrans) * transmittance;
+    }
+  }
+
+  let skyIpadShad = mix(1.0, ipadCloudShadow(vec3f(world, 80.0), sun3), ipadShadowActive);
+  var finalLin = scattered + transmittance * skyCol * mix(0.84, 1.0, skyIpadShad);
+
+  let cloudAlpha = 1.0 - transmittance;
+  // Preserve full 3D cumulus tonal depth while keeping sunlit peaks dazzling snow-white!
+  let graded = clamp(agx(finalLin * frame.windDt.w) * 1.03, vec3f(0.0), vec3f(1.0));
+
+  // Compute local rolling billow contour tangent direction.
+  let peakZ = select(240.0, weightedZ / max(weightSum, 1e-4), weightSum > 1e-4);
+  let gEps = 28.0;
+  let dX = sampleCloudDensity(vec3f(world.x + gEps, world.y, peakZ), t, wake, false, edgeRush, ascentZ) -
+           sampleCloudDensity(vec3f(world.x - gEps, world.y, peakZ), t, wake, false, edgeRush, ascentZ);
+  let dY = sampleCloudDensity(vec3f(world.x, world.y + gEps, peakZ), t, wake, false, edgeRush, ascentZ) -
+           sampleCloudDensity(vec3f(world.x, world.y - gEps, peakZ), t, wake, false, edgeRush, ascentZ);
+  let gradLen = length(vec2f(dX, dY));
+  let tang = select(frame.windDt.xy, vec2f(-dY, dX) / gradLen, gradLen > 1e-4);
+  let flowDir = normalize(mix(tang, frame.windDt.xy, 0.22));
+  let doubled = vec2f(flowDir.x * flowDir.x - flowDir.y * flowDir.y, 2.0 * flowDir.x * flowDir.y);
+  let edgeWeight = clamp(gradLen * 4.8, 0.0, 1.0) * smoothstep(0.06, 0.45, cloudAlpha) * (1.0 - smoothstep(0.72, 0.98, cloudAlpha));
+
+  // Transition opacity: during Takeoff/Landing, billowing clouds blanket the outer border FIRST
+  // (hiding any receding desk edge behind thick clouds) before filling smoothly inward to center!
+  let edgeBox = max(abs(in.uv.x - 0.5), abs(in.uv.y - 0.5)) * 2.0;
+  let borderBlanket = smoothstep(max(0.0, 1.04 - skyProgress * 1.45), max(0.02, 1.18 - skyProgress * 0.95), edgeBox) * smoothstep(0.0, 0.24, skyProgress);
+  let cloudVeilAlpha = cloudAlpha * smoothstep(0.0, 0.42, skyProgress + normRad * 0.34 * cloudRush);
+  let skyFillAlpha = smoothstep(0.28, 0.86, skyProgress);
+  let outAlpha = clamp(max(max(cloudVeilAlpha, borderBlanket), skyFillAlpha), 0.0, 1.0);
+
+  var out: CloudMrtOut;
+  out.color = vec4f(graded, outAlpha);
+  out.flow = vec4f(doubled, edgeWeight, cloudAlpha);
+  return out;
+}
+`;
+
+/**
+ * Pass 2A-1: 5x7 CSS-cell reduction pass over the live 3D volumetric cloud sea.
+ */
+export const ASCII_REDUCE_WGSL = /* wgsl */ `
+${FRAME_STRUCT}
+
+@group(0) @binding(0) var<uniform> frame: Frame;
+@group(0) @binding(1) var cloudColTex: texture_2d<f32>;
+@group(0) @binding(2) var cloudFlowTex: texture_2d<f32>;
+@group(0) @binding(3) var linSamp: sampler;
 
 struct VOut {
   @builtin(position) pos: vec4f,
@@ -158,266 +688,312 @@ fn vs_main(@builtin(vertex_index) i: u32) -> VOut {
   return o;
 }
 
-fn luminance(c: vec3f) -> f32 {
-  return dot(c, vec3f(0.2126, 0.7152, 0.0722));
-}
-
-// Organic multi-lobed maple/fern leaf cluster silhouettes for the ~1.8 m
-// understory canopy (solar penumbra ~16 mm = 40 world px at 0.40 mm/px).
-fn understoryLeafOcclusion(p: vec2f, cell: f32, t: f32, gust: f32, seed: f32) -> f32 {
-  let g = p / cell;
-  let id = floor(g);
-  let f = g - id;
-  var occ = 0.0;
-  for (var j = -1; j <= 1; j++) {
-    for (var i = -1; i <= 1; i++) {
-      let o = vec2f(f32(i), f32(j));
-      let h = hash3(id + o + vec2f(seed, seed * 1.91));
-      // Leave natural clearings between leaf clusters.
-      if (h.z < 0.34) {
-        continue;
-      }
-      // Sway 12-28 world px in slow breathing woodland breeze.
-      let swayAmp = (12.0 + 16.0 * h.x) * gust / cell;
-      let sway = vec2f(
-        sin(t * (0.48 + 0.32 * h.x) + h.y * 6.2831),
-        cos(t * (0.39 + 0.28 * h.y) + h.x * 6.2831)
-      ) * swayAmp;
-      let center = o + 0.18 + 0.64 * h.xy + sway;
-      let rel = (f - center) * cell;
-      let theta = atan2(rel.y, rel.x) + h.z * 6.2831 + 0.09 * sin(t * 0.55 + h.x * 11.0);
-      // 3 to 5 organic maple/fern lobes around an elongated phyllotaxis contour.
-      let lobes = 3.0 + floor(fract(h.z * 11.37) * 3.0);
-      let lobeShape = 0.72 + 0.24 * cos(lobes * theta) + 0.10 * cos(2.0 * lobes * theta + 0.9);
-      let baseR = (42.0 + 34.0 * fract(h.z * 5.71)) * lobeShape;
-      let dist = length(rel) - baseR;
-      // ~40 world px solar penumbra softness.
-      let leafMask = 1.0 - smoothstep(-22.0, 22.0, dist);
-      occ = max(occ, leafMask * smoothstep(0.34, 0.52, h.z));
-    }
-  }
-  return occ;
-}
-
-// Physically scaled dual-height forest canopy transmittance (0.40 mm / world px).
-fn canopyTransmittance(world: vec2f, t: f32) -> f32 {
-  let sd = frame.sunDir;
-  let perp = vec2f(-sd.y, sd.x);
-  let ptr = frame.pointer * 12.0 * (1.0 - frame.reducedMotion);
-  let w = world + ptr;
-  // Stretch canopy shadows by 1 / sin(elevation) along the sun's azimuth.
-  let q = vec2f(dot(w, sd) / frame.elong, dot(w, perp));
-
-  let gust = 0.65 + 0.35 * sin(t * 0.19) * cos(t * 0.083 + 1.1);
-
-  // Layer 1: Upper canopy (~6 m high, penumbra ~55 mm = 138 world px).
-  // Broad dappled sunlit clearings across the mossy boulders & stream bed.
-  let upperDrift = vec2f(sin(t * 0.14) * 26.0, cos(t * 0.11 + 0.8) * 22.0) * gust;
-  let uWarp = vec2f(
-    vnoise((q + upperDrift) / 560.0 + vec2f(2.1, 7.4)),
-    vnoise((q + upperDrift) / 560.0 + vec2f(13.7, 3.2))
-  ) * 145.0;
-  let upperField = fbm2((q + upperDrift + uWarp) / 480.0 + vec2f(1.4, 3.8));
-  let upperOpen = smoothstep(0.32, 0.70, upperField);
-
-  // Layer 2: Understory maple/fern foliage (~1.8 m high, penumbra ~16 mm = 40 world px).
-  let breezeWarp = vec2f(
-    sin(t * 0.62 + vnoise(q / 340.0) * 6.2831),
-    cos(t * 0.49 + vnoise(q / 290.0 + vec2f(5.3, 1.9)) * 6.2831)
-  ) * (15.0 * gust);
-  let qLeaf = q + breezeWarp;
-  let leavesA = understoryLeafOcclusion(qLeaf, 210.0, t, gust, 3.7);
-  let leavesB = understoryLeafOcclusion(qLeaf + vec2f(95.0, 58.0), 156.0, t * 1.12, gust, 9.2);
-  let leafOcc = max(leavesA, leavesB * 0.82);
-
-  // Slender swaying fern fronds & branch filaments across the clearing.
-  let twigNoise = fbm2(qLeaf / 135.0 + vec2f(8.4, 2.7));
-  let twigRidge = 1.0 - abs(twigNoise * 2.0 - 1.0);
-  let branchOcc = smoothstep(0.74, 0.93, twigRidge) * 0.64;
-
-  let understoryTrans = clamp(1.0 - max(leafOcc * 0.86, branchOcc), 0.06, 1.0);
-  // Deep woodland shade contrasted with crisp dappled sun pools.
-  return mix(0.035, 1.0, upperOpen * understoryTrans);
-}
-
-fn motes(world: vec2f, t: f32, parallax: f32, cell: f32, seed: f32) -> f32 {
-  var p = (world - frame.cam) * parallax + frame.cam;
-  p += vec2f(t * 2.8, -t * 1.9) * (0.6 + parallax);
-  let g = p / cell;
-  let id = floor(g);
-  let f = g - id;
-  let h = hash3(id + vec2f(seed, seed * 0.37));
-  if (h.z < 0.62) {
-    return 0.0;
-  }
-  let c = 0.25 + 0.5 * h.xy + 0.1 * vec2f(sin(t * 0.43 + h.x * 21.0), cos(t * 0.37 + h.y * 17.0));
-  let d = length((f - c) * cell);
-  let size = 0.65 + 1.05 * fract(h.z * 13.1);
-  let twinkle = 0.55 + 0.45 * sin(t * (1.2 + h.y) + h.x * 31.0);
-  return exp(-d * d / (size * size)) * twinkle;
-}
-
-// AgX (Troy Sobotka), fitted by Benjamin Wrensch, tuned for vibrant wet moss.
-fn agxContrast(x: vec3f) -> vec3f {
-  let x2 = x * x;
-  let x4 = x2 * x2;
-  return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232;
-}
-
-fn agx(c: vec3f) -> vec3f {
-  let inset = mat3x3f(
-    vec3f(0.842479062253094, 0.0423282422610123, 0.0423756549057051),
-    vec3f(0.0784335999999992, 0.878468636469772, 0.0784336),
-    vec3f(0.0792237451477643, 0.0791661274605434, 0.879142973793104)
-  );
-  var v = inset * c;
-  v = clamp(log2(max(v, vec3f(1e-10))), vec3f(-12.47393), vec3f(4.026069));
-  v = (v + 12.47393) / 16.500999;
-  v = agxContrast(v);
-  v = pow(max(v, vec3f(0.0)), vec3f(1.16));
-  let l = luminance(v);
-  v = l + 1.12 * (v - l);
-  let outset = mat3x3f(
-    vec3f(1.19687900512017, -0.0528968517574562, -0.0529716355144438),
-    vec3f(-0.0980208811401368, 1.15190312990417, -0.0980434501171241),
-    vec3f(-0.0990297440797205, -0.0989611768448433, 1.15107367264116)
-  );
-  return clamp(outset * v, vec3f(0.0), vec3f(1.0));
-}
-
 @fragment
 fn fs_main(in: VOut) -> @location(0) vec4f {
-  let frag = in.pos.xy;
-  let world = frame.cam + (frag - frame.viewport * 0.5) / frame.scale;
-  let uv = clamp(world / frame.worldSize, vec2f(0.0002), vec2f(0.9998));
-  let t = frame.time;
+  let cell = floor(in.pos.xy);
+  let dpr = max(frame.scaleTime.z, 1.0);
+  let viewportCss = max(frame.viewportCam.xy / dpr, vec2f(1.0));
+  let cellPx = vec2f(5.0, 7.0);
 
-  // Always sample in uniform control flow for anisotropic mipmap filtering.
-  let shadeS = textureSample(shadeTex, anisoSamp, uv).rgb;
-  let sunS = textureSample(sunTex, anisoSamp, uv).rgb;
-  let prevS = textureSampleLevel(previewTex, linSamp, uv, 0.0).rgb;
+  // Sample 3x4 sub-taps across each 5x7 CSS cell (cleanly captures volumetric gradients & cloud contours).
+  var sumCol = vec3f(0.0);
+  var maxCol = vec3f(0.0);
+  var dirAcc = vec2f(0.0);
+  var edgeAcc = 0.0;
+  var alphaAcc = 0.0;
 
-  let shadeHi = shadeS * shadeS * frame.maxShade;
-  let sunHi = sunS * sunS * frame.maxSun;
-
-  // Instant preview fallback while 6K shade + sun WebPs finish decoding.
-  let prevLin = prevS * prevS * max(frame.maxShade, 1.25);
-  let shadeLo = prevLin * 0.56 * frame.previewReady;
-  let sunLo = prevLin * 1.18 * frame.previewReady;
-
-  let shadeRgb = mix(shadeLo, shadeHi, frame.texturesReady);
-  let sunRgb = mix(sunLo, sunHi, frame.texturesReady);
-
-  let rel = world - frame.ipadCenter;
-  let local = vec2f(
-    rel.x * frame.ipadCos + rel.y * frame.ipadSin,
-    -rel.x * frame.ipadSin + rel.y * frame.ipadCos
-  );
-  let dGlass = sdRoundBox(local, frame.glassHalf, frame.cornerParams.y);
-  let bodyHalf = frame.glassHalf + vec2f(3.48);
-  let bodyCorner = frame.cornerParams.y + 3.48;
-  let dBody = sdRoundBox(local, bodyHalf, bodyCorner);
-
-  let light = canopyTransmittance(world, t);
-
-  // Separate neutral/achromatic rock & metal from chlorophyll moss cushions.
-  let rawLum = max(luminance(shadeRgb), 0.008);
-  let greenExcess = (shadeRgb.g - max(shadeRgb.r, shadeRgb.b) * 0.90) / rawLum;
-  let isStone = 1.0 - smoothstep(0.03, 0.19, greenExcess);
-  let outsideBody = smoothstep(-0.4, 2.2, dBody);
-
-  // Sub-millimeter crystalline basalt porosity, fracture veins & dampness for macro 2.1x zoom.
-  let poreCoarse = fbm2(world * 0.55 + vec2f(4.2, 9.1));
-  let poreFine = vnoise(world * 2.35 + vec2f(17.3, 5.8));
-  let poreMicro = vnoise(world * 6.40 + vec2f(3.7, 29.4));
-  let mineralGrain = mix(0.78, 1.20, 0.45 * poreFine + 0.35 * poreMicro + 0.20 * poreCoarse);
-  let veinField = 1.0 - abs(fbm2(world / 42.0 + vec2f(11.4, 2.6)) * 2.0 - 1.0);
-  let wetCrevice = smoothstep(0.68, 0.95, veinField);
-  let dampMask = clamp(0.45 + 0.40 * (1.0 - poreCoarse) + 0.35 * wetCrevice, 0.0, 1.0);
-
-  // Dark wet stream basalt vs fresh cool woodland emerald moss.
-  let stoneShade = shadeRgb * vec3f(0.21, 0.25, 0.31) * mineralGrain * mix(1.0, 0.68, wetCrevice);
-  let stoneSun = sunRgb * vec3f(0.25, 0.29, 0.34) * mineralGrain;
-  let mossShade = shadeRgb * vec3f(0.84, 1.05, 0.94);
-  let mossSun = sunRgb * vec3f(0.75, 1.06, 0.90);
-
-  let rockWeight = isStone * outsideBody;
-  let litShade = mix(mossShade, stoneShade, rockWeight);
-  let litSun = mix(mossSun, stoneSun, rockWeight);
-  var color = litShade + litSun * light;
-
-  // Wet water-film specular micro-glints on sunlit basalt facets.
-  let crystalCell = hash1(floor(world * 3.1));
-  let wetGlint = smoothstep(0.82, 0.99, poreMicro * 0.62 + crystalCell * 0.38) * dampMask * light;
-  let broadWetSheen = pow(max(0.0, 1.0 - abs(poreCoarse - 0.42) * 3.0), 2.0) * dampMask * light * 0.045;
-  color += vec3f(0.86, 0.94, 1.0) * (wetGlint * 0.16 + broadWetSheen) * rockWeight;
-
-  // Precision Space Gray anodized CNC aluminum iPad Pro rim + directional 45-deg diamond chamfer.
-  let inRimBand = smoothstep(-1.2, -0.1, dGlass) * (1.0 - smoothstep(0.0, 1.1, dBody)) * isStone;
-  if (inRimBand > 0.001) {
-    let nRim = sdRoundBoxNormal(local, bodyHalf, bodyCorner, 0.8);
-    let keySpec = pow(max(0.0, dot(nRim, -frame.sunDir)), 3.0);
-    let skyFill = 0.35 + 0.65 * max(0.0, dot(nRim, normalize(vec2f(-0.35, -0.94))));
-    let envLum = clamp(rawLum * 2.2, 0.35, 1.25);
-    let spaceGrayBase = vec3f(0.020, 0.023, 0.028) * envLum * skyFill;
-    let chamferLine = exp(-abs(dGlass - 0.85) / 0.62);
-    let diamondGlint = vec3f(0.52, 0.58, 0.65) * chamferLine * (0.08 + 0.68 * keySpec * (0.35 + 0.65 * light));
-    color = mix(color, spaceGrayBase + diamondGlint, inRimBand);
+  for (var y = 0; y < 4; y++) {
+    for (var x = 0; x < 3; x++) {
+      let sub = vec2f((f32(x) + 0.5) * (5.0 / 3.0), (f32(y) + 0.5) * (7.0 / 4.0));
+      let uv = clamp((cell * cellPx + sub) / viewportCss, vec2f(0.0005), vec2f(0.9995));
+      let c = textureSampleLevel(cloudColTex, linSamp, uv, 0.0);
+      let fl = textureSampleLevel(cloudFlowTex, linSamp, uv, 0.0);
+      sumCol += c.rgb;
+      maxCol = max(maxCol, c.rgb);
+      dirAcc += fl.xy * fl.z;
+      edgeAcc += fl.z;
+      alphaAcc += fl.w;
+    }
   }
 
-  // Subtle iPad screen edge bounce pooling into moss tufts hugging the bezel.
-  let outsidePx = max(dBody, 0.0);
-  let edgeBounce = frame.glowStrength * exp(-outsidePx / 65.0) * smoothstep(0.0, 3.0, dBody);
-  color += (litShade + vec3f(0.024)) * frame.glowColor * edgeBounce * 2.2;
+  // Pure cell mean preserves sunlit cloud-top micro-relief instead of clipping peaks into flat plateaus.
+  let meanCol = sumCol / 12.0;
+  let avgEdge = edgeAcc / 12.0;
+  let avgAlpha = alphaAcc / 12.0;
+  let coh = select(0.0, length(dirAcc) / max(edgeAcc, 1e-4), edgeAcc > 1e-3);
+  var theta = select(0.0, 0.5 * atan2(dirAcc.y, dirAcc.x), edgeAcc > 1e-3);
+  if (theta < 0.0) {
+    theta += 3.14159265359;
+  }
+  let binRaw = floor(theta / (3.14159265359 / 8.0) + 0.5);
+  let bin = binRaw - floor(binRaw / 8.0) * 8.0;
+  // Pack cloud presence & contour coherence cleanly:
+  //   if edgeConf > 0.36 -> curling directional stroke; else density ramp weighted by cloudAlpha!
+  let edgeConf = clamp(coh * smoothstep(0.10, 0.44, avgEdge), 0.0, 1.0);
+  // Encode bin in [0..7], cloudAlpha + edge flag in fractional part:
+  //   Wait: keep simple & exact: alpha = bin + 0.9 * edgeConf when edgeConf > 0.35, else -(avgAlpha)
+  let packed = select(-clamp(avgAlpha, 0.0, 1.0) - 0.01, bin + 0.9 * edgeConf, edgeConf > 0.35);
 
-  // Subtle sun-lit woodland spores drifting above the moss floor.
-  let animWeight = 1.0 - frame.reducedMotion;
-  let m = motes(world, t, 1.16, 72.0, 11.0) + 0.65 * motes(world, t * 0.82, 1.28, 98.0, 27.0);
-  color += vec3f(1.0, 0.94, 0.78) * m * (0.03 + 1.1 * light * light) * animWeight;
-
-  var out = agx(color * frame.exposure);
-
-  // Subtle optical vignette toward the screen corners.
-  let n = (frag / frame.viewport) * 2.0 - 1.0;
-  out *= mix(1.0, 0.82, smoothstep(0.62, 1.52, length(n * vec2f(0.9, 1.0))));
-
-  // Dither against 8-bit banding in deep shadowed moss & slate.
-  out += (hash1(frag + fract(t) * 91.0) - 0.5) / 255.0;
-  return vec4f(clamp(out, vec3f(0.0), vec3f(1.0)), 1.0);
+  return vec4f(meanCol, packed);
 }
 `;
 
-export const SCREEN_WGSL = /* wgsl */ `
+/**
+ * Pass 2A-2: Razor-sharp Nearest-Neighbor 5x7 Ordered-Dithered ASCII Rolling Clouds!
+ * - Pure open alpine-azure sky: calm minimalist stipples (. :) with zero harsh banding
+ * - Rolling cumulus edges: turned directional vapor strokes curling around each billow
+ * - Monumental sunlit cloud domes: smooth Bayer-dithered typographic density (.:-+=o*#@)
+ * Energy-conserving per-cell ink/glow keeps the 3D volumetric cloud lighting intact!
+ */
+export const ASCII_DRAW_WGSL = /* wgsl */ `
 ${FRAME_STRUCT}
-${COMMON_SDF_AND_NOISE}
+${COMMON_MATH}
 
 @group(0) @binding(0) var<uniform> frame: Frame;
-@group(0) @binding(1) var curTex: texture_2d<f32>;
-@group(0) @binding(2) var prevTex: texture_2d<f32>;
-@group(0) @binding(3) var maskTex: texture_2d<f32>;
-@group(0) @binding(4) var anisoSamp: sampler;
-@group(0) @binding(5) var linSamp: sampler;
+@group(0) @binding(1) var cellTex: texture_2d<f32>;
+@group(0) @binding(2) var atlasTex: texture_2d<f32>;
+@group(0) @binding(3) var<storage, read> covers: array<f32>;
+@group(0) @binding(4) var nearSamp: sampler;
 
 struct VOut {
   @builtin(position) pos: vec4f,
-  @location(0) world: vec2f,
 };
 
 @vertex
 fn vs_main(@builtin(vertex_index) i: u32) -> VOut {
+  let xy = vec2f(f32((i << 1u) & 2u), f32(i & 2u)) * 2.0 - 1.0;
+  var o: VOut;
+  o.pos = vec4f(xy, 0.0, 1.0);
+  return o;
+}
+
+// 4x4 Bayer ordered dither in [-0.5, 0.5] to eliminate harsh ASCII staircase contour bands!
+fn bayer4x4(cell: vec2f) -> f32 {
+  let m = array<f32, 16>(
+    0.0, 8.0, 2.0, 10.0,
+    12.0, 4.0, 14.0, 6.0,
+    3.0, 11.0, 1.0, 9.0,
+    15.0, 7.0, 13.0, 5.0
+  );
+  let ix = u32(cell.x) & 3u;
+  let iy = u32(cell.y) & 3u;
+  return (m[iy * 4u + ix] + 0.5) / 16.0 - 0.5;
+}
+
+@fragment
+fn fs_main(in: VOut) -> @location(0) vec4f {
+  let dpr = max(frame.scaleTime.z, 1.0);
+  let fcCss = in.pos.xy / dpr;
+  let viewportCss = max(frame.viewportCam.xy / dpr, vec2f(1.0));
+  let cellSize = vec2f(5.0, 7.0);
+  let cell = floor(fcCss / cellSize);
+  let local = fract(fcCss / cellSize);
+  let grid = max(frame.asciiGrid.xy, vec2f(1.0));
+
+  let cellUv = (cell + vec2f(0.5)) / grid;
+  let invGrid = 1.0 / grid;
+  let texel = textureSampleLevel(cellTex, nearSamp, cellUv, 0.0);
+  let c = clamp(texel.rgb, vec3f(0.0), vec3f(1.0));
+  let l = luminance(c);
+  // 4-neighbor unsharp local contrast reveals internal cumulus ridges, puffs, and crevices as varied ASCII glyphs!
+  let lN = luminance(clamp(textureSampleLevel(cellTex, nearSamp, clamp(cellUv + vec2f(0.0, -invGrid.y), vec2f(0.0), vec2f(1.0)), 0.0).rgb, vec3f(0.0), vec3f(1.0)));
+  let lS = luminance(clamp(textureSampleLevel(cellTex, nearSamp, clamp(cellUv + vec2f(0.0, invGrid.y), vec2f(0.0), vec2f(1.0)), 0.0).rgb, vec3f(0.0), vec3f(1.0)));
+  let lW = luminance(clamp(textureSampleLevel(cellTex, nearSamp, clamp(cellUv + vec2f(-invGrid.x, 0.0), vec2f(0.0), vec2f(1.0)), 0.0).rgb, vec3f(0.0), vec3f(1.0)));
+  let lE = luminance(clamp(textureSampleLevel(cellTex, nearSamp, clamp(cellUv + vec2f(invGrid.x, 0.0), vec2f(0.0), vec2f(1.0)), 0.0).rgb, vec3f(0.0), vec3f(1.0)));
+  let localContrast = l - 0.25 * (lN + lS + lW + lE);
+  let dither = bayer4x4(cell);
+
+  let glyphCount = frame.asciiGrid.z;
+  let rampCount = frame.asciiGrid.w;
+  // Wide 3D tonal distribution + unsharp local relief: only highest sunlit cauliflower crowns hit @,
+  // sunlit slopes flow through # * o =, and shaded cerulean cloud pockets read vividly as + - :!
+  let vBase = smoothstep(0.14, 0.96, l);
+  let v = clamp(vBase + localContrast * 2.1, 0.0, 1.0);
+
+  var idx = 1.0;
+  if (texel.a >= 0.0 && v > 0.12 && v < 0.86) {
+    // Rolling billow edge: curling directional stroke turned smoothly with cloud contour!
+    let bin = floor(texel.a);
+    let wCont = clamp(v * 3.6 + dither * 0.85, 0.0, 3.0);
+    let weight = floor(wCont + 0.5);
+    idx = rampCount + weight * 8.0 + bin;
+  } else {
+    let cloudAlpha = clamp(-texel.a - 0.01, 0.0, 1.0);
+    // Open sky stays calm cobalt (. :), while 3D cumulus billows span the full typographic depth ramp!
+    let skyLevel = 0.08 + 0.18 * smoothstep(0.14, 0.65, l) + localContrast * 0.8;
+    let cloudLevel = 0.16 + 0.84 * pow(v, 1.28);
+    let skyToCloud = mix(skyLevel, cloudLevel, smoothstep(0.05, 0.36, cloudAlpha));
+    let rawIdx = skyToCloud * (rampCount - 1.0) + dither * 0.95;
+    idx = clamp(floor(rawIdx + 0.5), 1.0, rampCount - 1.0);
+  }
+
+  let atlasUv = vec2f((idx + local.x) / max(glyphCount, 1.0), local.y);
+  let m = textureSampleLevel(atlasTex, nearSamp, atlasUv, 0.0).r;
+  let f = max(covers[u32(idx + 0.5)], 0.02);
+
+  // Sculpted daylight ASCII color solve: snow-white sunlit crowns + crisp saturated cerulean-blue 3D shadows (zero grey!).
+  let cloudPresence = select(clamp(-texel.a - 0.01, 0.0, 1.0), 0.78, texel.a >= 0.0);
+  let isCloud = smoothstep(0.08, 0.45, cloudPresence);
+  let sunLit = smoothstep(0.56, 0.94, l);
+
+  let skyInk = mix(c * vec3f(1.24, 1.30, 1.38), vec3f(0.76, 0.90, 1.0), 0.34);
+  let cloudInk = mix(
+    mix(c * vec3f(1.06, 1.14, 1.24), vec3f(0.84, 0.92, 1.0), 0.38),
+    vec3f(1.0, 1.0, 1.0),
+    sunLit
+  );
+  let ink = clamp(mix(skyInk, cloudInk, isCloud), vec3f(0.0), vec3f(1.0));
+
+  let skyBg = c * vec3f(0.88, 0.94, 1.02);
+  let cloudBg = mix(
+    c * vec3f(0.78, 0.86, 0.98),
+    mix(c * vec3f(0.84, 0.91, 1.0), vec3f(0.84, 0.91, 0.99), 0.28),
+    sunLit
+  );
+  let bg = clamp(mix(skyBg, cloudBg, isCloud), vec3f(0.0), vec3f(1.0));
+  var col = select(bg, ink, m > 0.5);
+  col = mix(col, ink, m * (1.0 - f) * 0.06);
+
+  let vg = (fcCss / viewportCss - vec2f(0.5)) * vec2f(1.12, 0.88);
+  col *= 1.0 - 0.04 * pow(clamp(dot(vg, vg) * 2.2, 0.0, 1.0), 1.6);
+
+  // Premultiplied sky/cloud transition alpha: clouds blanket the outer edges first so the
+  // receding desk edge never flashes a bare viewport border!
+  let skyProgress = clamp(frame.transition.x, 0.0, 1.0);
+  var outAlpha = 1.0;
+  if (skyProgress < 0.999) {
+    let uvCss = fcCss / viewportCss;
+    let normRad = length((uvCss - vec2f(0.5)) * vec2f(1.65, 1.15));
+    let edgeBox = max(abs(uvCss.x - 0.5), abs(uvCss.y - 0.5)) * 2.0;
+    let cloudMask = select(clamp(-texel.a - 0.01, 0.0, 1.0), 0.72, texel.a >= 0.0);
+    let rush = clamp(frame.transition.y, 0.0, 1.0);
+    let borderBlanket = smoothstep(max(0.0, 1.04 - skyProgress * 1.45), max(0.02, 1.18 - skyProgress * 0.95), edgeBox) * smoothstep(0.0, 0.24, skyProgress);
+    let veil = cloudMask * smoothstep(0.0, 0.42, skyProgress + normRad * 0.34 * rush);
+    let fill = smoothstep(0.28, 0.86, skyProgress);
+    outAlpha = clamp(max(max(veil, borderBlanket), fill), 0.0, 1.0);
+  }
+  return vec4f(clamp(col, vec3f(0.0), vec3f(1.0)) * outAlpha, outAlpha);
+}
+`;
+
+/**
+ * Pass 2B (Toggle via `M`): Pure 3D Volumetric Rolling Cumulus Cloud Sea presentation.
+ */
+export const CLOUD_PRESENT_WGSL = /* wgsl */ `
+${FRAME_STRUCT}
+${COMMON_MATH}
+
+@group(0) @binding(0) var<uniform> frame: Frame;
+@group(0) @binding(1) var cloudColTex: texture_2d<f32>;
+@group(0) @binding(2) var linSamp: sampler;
+
+struct VOut {
+  @builtin(position) pos: vec4f,
+  @location(0) uv: vec2f,
+};
+
+@vertex
+fn vs_main(@builtin(vertex_index) i: u32) -> VOut {
+  let xy = vec2f(f32((i << 1u) & 2u), f32(i & 2u));
+  var o: VOut;
+  o.pos = vec4f(xy * 2.0 - 1.0, 0.0, 1.0);
+  o.uv = vec2f(xy.x, 1.0 - xy.y);
+  return o;
+}
+
+@fragment
+fn fs_main(in: VOut) -> @location(0) vec4f {
+  let dims = vec2f(textureDimensions(cloudColTex, 0));
+  let h = 0.42 / max(dims, vec2f(1.0));
+  var c = textureSampleLevel(cloudColTex, linSamp, in.uv, 0.0) * 0.40;
+  c += textureSampleLevel(cloudColTex, linSamp, clamp(in.uv + vec2f(-h.x, -h.y), vec2f(0.001), vec2f(0.999)), 0.0) * 0.15;
+  c += textureSampleLevel(cloudColTex, linSamp, clamp(in.uv + vec2f(h.x, -h.y), vec2f(0.001), vec2f(0.999)), 0.0) * 0.15;
+  c += textureSampleLevel(cloudColTex, linSamp, clamp(in.uv + vec2f(-h.x, h.y), vec2f(0.001), vec2f(0.999)), 0.0) * 0.15;
+  c += textureSampleLevel(cloudColTex, linSamp, clamp(in.uv + vec2f(h.x, h.y), vec2f(0.001), vec2f(0.999)), 0.0) * 0.15;
+
+  let v = (in.uv - vec2f(0.5)) * vec2f(1.12, 0.88);
+  var rgb = c.rgb * (1.0 - 0.04 * pow(clamp(dot(v, v) * 2.2, 0.0, 1.0), 1.6));
+  rgb += (hash1(in.pos.xy + fract(frame.scaleTime.y) * 19.3) - 0.5) / 255.0;
+  let alpha = clamp(c.a, 0.0, 1.0);
+  return vec4f(clamp(rgb, vec3f(0.0), vec3f(1.0)) * alpha, alpha);
+}
+`;
+
+/**
+ * Pass 2C: True 3D Perspective Mouse-Tilting Space Black Apple iPad Pro!
+ * Drawn as 10 instanced slices (instances 0..8 extrude the real 6.5mm Space Black
+ * CNC anodized aluminum side wall + protruding volume & power buttons in 3D;
+ * instance 9 renders the Cycles-baked front face + color-accurate sRGB Retina XDR
+ * screen + tilt-reactive AR sky reflection).
+ */
+export const IPAD_PRO_WGSL = /* wgsl */ `
+${FRAME_STRUCT}
+${COMMON_MATH}
+
+@group(0) @binding(0) var<uniform> frame: Frame;
+@group(0) @binding(1) var ipadTex: texture_2d<f32>;
+@group(0) @binding(2) var curTex: texture_2d<f32>;
+@group(0) @binding(3) var prevTex: texture_2d<f32>;
+@group(0) @binding(4) var anisoSamp: sampler;
+@group(0) @binding(5) var linSamp: sampler;
+@group(0) @binding(6) var cloudTex: texture_2d<f32>;
+
+struct VOut {
+  @builtin(position) pos: vec4f,
+  @location(0) local: vec2f,
+  @location(1) layerInfo: vec2f, // x: layerFrac [0..1], y: isFront (0 or 1)
+};
+
+const IPAD_SLICES: u32 = 18u;
+const IPAD_THICKNESS_PX: f32 = 24.0; // tactile 3D machined Space Black aluminum slab depth
+
+@vertex
+fn vs_main(
+  @builtin(vertex_index) i: u32,
+  @builtin(instance_index) iid: u32
+) -> VOut {
   let corners = array<vec2f, 6>(
     vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(-1.0, 1.0),
     vec2f(-1.0, 1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0)
   );
-  let local = corners[i] * (frame.glassHalf + vec2f(4.0));
-  let world = frame.ipadCenter + vec2f(
-    local.x * frame.ipadCos - local.y * frame.ipadSin,
-    local.x * frame.ipadSin + local.y * frame.ipadCos
-  );
-  let ndc = (world - frame.cam) * frame.scale / (frame.viewport * 0.5);
+  let spriteHalf = frame.ipadSprite.xy;
+  let local = corners[i] * spriteHalf;
+  let ipadScale = max(frame.ipadTilt.z, 0.01);
+  let isFront = select(0.0, 1.0, iid == IPAD_SLICES - 1u);
+  let layerFrac = f32(iid) / f32(IPAD_SLICES - 1u);
+  let zLocal = (layerFrac - 1.0) * IPAD_THICKNESS_PX;
+
+  // Apply resting in-plane rotation, then smooth 3D pitch/yaw tilt toward cursor!
+  let c = frame.ipadTransform.z;
+  let s = frame.ipadTransform.w;
+  let rx = (local.x * c - local.y * s) * ipadScale;
+  let ry = (local.x * s + local.y * c) * ipadScale;
+  let rz = zLocal * ipadScale;
+
+  let tiltX = frame.ipadTilt.x;
+  let tiltY = frame.ipadTilt.y;
+  let cx = cos(tiltX);
+  let sx = sin(tiltX);
+  let y1 = ry * cx - rz * sx;
+  let z1 = ry * sx + rz * cx;
+
+  let cy = cos(tiltY);
+  let sy = sin(tiltY);
+  let x2 = rx * cy + z1 * sy;
+  let z2 = -rx * sy + z1 * cy;
+
+  // True homogeneous 3D camera perspective projection (real clip-space w -> hardware
+  // perspective-correct interpolation of local, eliminating diagonal rubber/affine warp!).
+  let wClip = max(1320.0 - z2, 320.0) / 1320.0;
+  let parallaxWorld = frame.ipadSprite.zw;
+  let transitionOffset = vec2f(0.0, frame.transition.w);
+  let world = frame.ipadTransform.xy + parallaxWorld + transitionOffset + vec2f(x2, y1) / wClip;
+  let ndc = worldToNdc(world);
+
   var o: VOut;
-  o.pos = vec4f(ndc.x, -ndc.y, 0.0, 1.0);
-  o.world = world;
+  o.pos = vec4f(ndc * wClip, 0.0, wClip);
+  o.local = local;
+  o.layerInfo = vec2f(layerFrac, isFront);
   return o;
 }
 
@@ -441,63 +1017,118 @@ fn sampleLetterboxSafe(
 
 @fragment
 fn fs_main(in: VOut) -> @location(0) vec4f {
-  let d = in.world - frame.ipadCenter;
-  let local = vec2f(
-    d.x * frame.ipadCos + d.y * frame.ipadSin,
-    -d.x * frame.ipadSin + d.y * frame.ipadCos
-  );
-  let uv = local / (frame.screenHalf * 2.0) + vec2f(0.5);
+  let ipadOpacity = clamp(frame.ipadTilt.w, 0.0, 1.0);
+  let local = in.local;
+  let spriteHalf = frame.ipadSprite.xy;
+  let spriteUv = local / (spriteHalf * 2.0) + vec2f(0.5);
 
-  let slideMix = clamp(frame.cornerParams.z, 0.0, 1.0);
-  let slideDir = frame.cornerParams.w;
-  let invW = 1.0 / max(frame.screenHalf.x * 2.0, 1.0);
+  let screenHalf = frame.ipadHalf.xy;
+  let screenCorner = frame.ipadBody.z;
+  let glassHalf = frame.ipadHalf.zw;
+  let glassCorner = frame.ipadBody.w;
+
+  let uv = local / (screenHalf * 2.0) + vec2f(0.5);
+  let slideMix = clamp(frame.screenFlags.z, 0.0, 1.0);
+  let slideDir = frame.screenFlags.w;
+  let invW = 1.0 / max(screenHalf.x * 2.0, 1.0);
   let curUv = uv + vec2f(slideDir * 14.0 * (1.0 - slideMix) * invW, 0.0);
   let prevUv = uv + vec2f(-slideDir * 14.0 * slideMix * invW, 0.0);
 
-  // Sample all textures in uniform control flow.
-  let curRgb = sampleLetterboxSafe(curTex, curUv, frame.fitCur, frame.screenFlags.x);
-  let prevRgb = sampleLetterboxSafe(prevTex, prevUv, frame.fitPrev, frame.screenFlags.y);
+  // Sample textures in uniform control flow for anisotropic mipmapping.
+  let bakedIpad = textureSample(ipadTex, anisoSamp, clamp(spriteUv, vec2f(0.0005), vec2f(0.9995)));
+  let curRgb = sampleLetterboxSafe(curTex, curUv, frame.slide.xy, frame.screenFlags.x);
+  let prevRgb = sampleLetterboxSafe(prevTex, prevUv, frame.slide.zw, frame.screenFlags.y);
+  // Sample live sky & rolling clouds right behind and around the iPad for real environmental fusion!
+  let screenUv = clamp(in.pos.xy / max(frame.viewportCam.xy, vec2f(1.0)), vec2f(0.002), vec2f(0.998));
+  let envCloud = textureSampleLevel(cloudTex, linSamp, screenUv, 0.0).rgb;
+  let reflUv = clamp(vec2f(1.0 - screenUv.x, screenUv.y) * 0.85 + vec2f(0.075, 0.05), vec2f(0.002), vec2f(0.998));
+  let envRefl = textureSampleLevel(cloudTex, linSamp, reflUv, 0.0).rgb;
 
-  let muv = (in.world - frame.maskRect.xy) / max(frame.maskRect.zw, vec2f(1.0));
-  let inMaskRect = step(0.0, muv.x) * step(muv.x, 1.0) * step(0.0, muv.y) * step(muv.y, 1.0);
-  let maskSample = textureSampleLevel(maskTex, linSamp, clamp(muv, vec2f(0.0), vec2f(1.0)), 0.0).r;
-  let maskCov = mix(1.0, maskSample * inMaskRect, frame.screenFlags.z);
+  if (ipadOpacity < 0.002) {
+    discard;
+  }
 
-  let aa = max(0.75 / frame.scale, 0.35);
-  let dGlass = sdRoundBox(local, frame.glassHalf, frame.cornerParams.y);
-  let inGlass = 1.0 - smoothstep(-aa, aa, dGlass);
-  let dScreen = sdRoundBox(local, frame.screenHalf, frame.cornerParams.x);
+  let aa = max(0.65 / max(frame.scaleTime.x, 0.5), 0.30);
+  let dBody = sdRoundBox(local, frame.ipadBody.xy, glassCorner + 1.0);
+  let dGlass = sdRoundBox(local, glassHalf, glassCorner);
+  let dScreen = sdRoundBox(local, screenHalf, screenCorner);
+
+  let fallbackAlpha = 1.0 - smoothstep(-aa, aa, dBody);
+  let chassisAlpha = mix(fallbackAlpha, bakedIpad.a, frame.screenStyle.w);
+  if (chassisAlpha < 0.003) {
+    discard;
+  }
+
+  let layerFrac = in.layerInfo.x;
+  let isFront = in.layerInfo.y;
+
+  // --- Extruded 3D Space Black anodized CNC aluminum side wall (instances 0..16) ---
+  // Hollow out the interior (only extrude the outer perimeter rim) to avoid ~90% overdraw
+  // and prevent interior medial-axis bleed-through while fading in/out during Ascent/Descent.
+  if (isFront < 0.5) {
+    if (dBody < -8.0) {
+      discard;
+    }
+    let sideFade = smoothstep(0.55, 1.0, ipadOpacity);
+    if (sideFade < 0.003) {
+      discard;
+    }
+    let nRim = sdRoundBoxNormal(local, frame.ipadBody.xy, glassCorner + 1.0, 1.2);
+    let sun2 = normalize(frame.worldSun.zw);
+    let c = frame.ipadTransform.z;
+    let s = frame.ipadTransform.w;
+    let sunLocal = vec2f(sun2.x * c + sun2.y * s, -sun2.x * s + sun2.y * c);
+    let keySpec = pow(max(0.0, dot(nRim, sunLocal)), 2.0);
+    let skyBounce = 0.5 + 0.5 * dot(nRim, normalize(vec2f(-0.35, -0.94)));
+    // Subtle anodized brushed-metal band across the thickness + crisp top/bottom CNC chamfers!
+    let depthShade = mix(0.60, 1.15, layerFrac);
+    let topChamfer = smoothstep(0.82, 1.0, layerFrac) * 0.22;
+    let botChamfer = (1.0 - smoothstep(0.0, 0.16, layerFrac)) * 0.10;
+    var sideCol = vec3f(0.145, 0.160, 0.185) * depthShade * (0.72 + 0.45 * skyBounce);
+    sideCol += vec3f(0.46, 0.52, 0.62) * keySpec * (0.40 + 0.60 * layerFrac);
+    sideCol += vec3f(0.20, 0.34, 0.56) * (1.0 - layerFrac) * 0.28;
+    sideCol += vec3f(0.80, 0.88, 0.98) * (topChamfer + botChamfer);
+    let a = chassisAlpha * sideFade;
+    return vec4f(clamp(sideCol, vec3f(0.0), vec3f(1.0)) * a, a);
+  }
+
+  // --- Front face: Cycles-baked Space Black chassis fused physically into the live sky & clouds! ---
+  let fallbackChassis = mix(vec3f(0.14, 0.15, 0.17), OBSIDIAN, 1.0 - smoothstep(-aa, aa, dGlass));
+  var chassisCol = mix(fallbackChassis, bakedIpad.rgb, frame.screenStyle.w);
+
+  // 1. Real-time sky & sunlit-cloud ambient bounce + optical light-wrap kissing the Space Black aluminum chamfer!
+  let rimBand = smoothstep(-9.0, 0.0, dBody);
+  let outerHalation = smoothstep(-4.0, 0.5, dBody);
+  let envLuma = luminance(envCloud);
+  let skyTint = mix(vec3f(0.32, 0.58, 0.96), vec3f(0.96, 0.98, 1.0), smoothstep(0.45, 0.92, envLuma));
+  chassisCol += envCloud * rimBand * 0.16 + skyTint * outerHalation * (0.08 + 0.18 * envLuma);
+
   let inScreen = 1.0 - smoothstep(-aa, aa, dScreen);
-
-  // Active Liquid Retina XDR screen with smooth iPadOS crossfade & slide glide.
-  var screenColor = mix(prevRgb, curRgb, slideMix) * frame.screenFlags.w;
-
-  // Subtle translucent white iPadOS Home Indicator bar near bottom edge.
-  let homePos = local - vec2f(0.0, frame.screenHalf.y - 9.0);
+  var screenColor = mix(prevRgb, curRgb, slideMix) * frame.screenStyle.x;
+  let homePos = local - vec2f(0.0, screenHalf.y - 9.0);
   let dHome = sdRoundBox(homePos, vec2f(58.0, 1.65), 1.65);
   let homeMask = (1.0 - smoothstep(-aa, aa, dHome)) * inScreen;
   screenColor = mix(screenColor, vec3f(1.0), homeMask * 0.28);
 
-  // Unified laminated obsidian bezel + active screen.
-  var surface = mix(OBSIDIAN, screenColor, inScreen);
+  var surface = mix(chassisCol, screenColor, inScreen);
 
-  // Subtle ~1.2% low-reflectance AR glass coating across unified bezel + screen.
-  let parallax = frame.pointer * 24.0 * (1.0 - frame.reducedMotion) + (frame.cam - frame.ipadCenter) * 0.06;
-  let reflCoord = (local + parallax) / 260.0;
-  let normLocal = local / max(frame.glassHalf, vec2f(1.0));
-  let diagSweep = smoothstep(0.12, 0.96, 0.50 - dot(normLocal, vec2f(0.56, 0.83)) * 0.42);
-  let skyStreak = 0.55 + 0.45 * fbm2(reflCoord * 2.1 + vec2f(2.4, 5.1));
-  let canopyRefl = diagSweep * skyStreak;
-  surface += canopyRefl * vec3f(0.008, 0.015, 0.018);
+  // 2. Live drifting sky & rolling clouds reflected softly across the laminated cover glass!
+  let inGlass = 1.0 - smoothstep(-aa, aa, dGlass);
+  let normLocal = local / max(glassHalf, vec2f(1.0));
+  let fresnelCorner = clamp(0.35 + 0.65 * pow(length(normLocal) * 0.72, 1.6), 0.0, 1.0);
+  let diagSweep = smoothstep(0.02, 0.94, 0.52 - dot(normLocal, vec2f(0.54, 0.84)) * 0.48);
+  // Subtle reflection over the active screen (never washes out content), crisper over the obsidian bezel!
+  let reflStrength = mix(0.095, 0.026, inScreen);
+  surface += envRefl * (0.45 + 0.55 * diagSweep) * fresnelCorner * reflStrength * inGlass;
 
-  // Delicate directional 2.5D curved cover-glass meniscus at the Space Gray chamfer.
-  let nEdge = sdRoundBoxNormal(local, frame.glassHalf, frame.cornerParams.y, 1.0);
-  let keySpec = pow(max(0.0, dot(nEdge, -frame.sunDir)), 3.2);
-  let meniscus = exp(-abs(dGlass + 0.62) / 0.46) * (0.010 + 0.13 * keySpec);
-  surface += vec3f(0.76, 0.86, 0.92) * meniscus;
+  // 3. Delicate high-altitude atmospheric vapor kiss along the outer chassis edge (keeps screen crisp!).
+  let cornerDist = smoothstep(-28.0, 2.0, dBody);
+  let wisp = fbm2((local + vec2f(-frame.scaleTime.y * 18.0, -frame.scaleTime.y * 8.0)) / 180.0);
+  let mistKiss = cornerDist * (1.0 - inScreen * 0.92) * smoothstep(0.48, 0.85, wisp) * smoothstep(0.42, 0.90, envLuma) * 0.16;
+  surface = mix(surface, mix(envCloud, vec3f(1.0), 0.35), mistKiss);
 
-  let cov = inGlass * maskCov;
-  return vec4f(clamp(surface, vec3f(0.0), vec3f(1.0)) * cov, cov);
+  let a = chassisAlpha * ipadOpacity;
+  return vec4f(clamp(surface, vec3f(0.0), vec3f(1.0)) * a, a);
 }
 `;
 
@@ -604,7 +1235,7 @@ export const BLUR_V_WGSL = makeBlurWgsl("vec2f(0.0, 1.0)");
 
 export const COMPOSITE_WGSL = /* wgsl */ `
 ${FRAME_STRUCT}
-${COMMON_SDF_AND_NOISE}
+${COMMON_MATH}
 
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var sceneTex: texture_2d<f32>;
@@ -639,7 +1270,8 @@ fn applyGlassLens(
   uv: vec2f,
   viewportCss: vec2f,
   rect: vec4f,
-  style: vec4f
+  style: vec4f,
+  isClearButton: bool
 ) -> vec3f {
   if (style.w < 0.5 || rect.z <= 1.0 || rect.w <= 1.0) {
     return baseColor;
@@ -651,73 +1283,77 @@ fn applyGlassLens(
   let radius = min(style.x, min(halfSize.x, halfSize.y));
   let d = sdRoundBox(p, halfSize, radius);
 
-  // Quick reject well beyond drop-shadow reach.
-  if (d > 84.0) {
+  if (d > 64.0) {
     return baseColor;
   }
 
   var color = baseColor;
 
-  // Soft outer elevation drop shadow + tight contact shadow around the glass lens.
-  let dShadow = sdRoundBox(p - vec2f(0.0, 12.0), max(halfSize - vec2f(2.0), vec2f(1.0)), max(radius - 2.0, 1.0));
-  let outerMask = smoothstep(-1.5, 1.5, d);
-  let softShadow = 0.34 * exp(-max(dShadow, 0.0) / 19.0) * outerMask;
-  let contactShadow = 0.20 * exp(-max(d, 0.0) / 3.5) * smoothstep(-0.5, 1.0, d);
-  color *= 1.0 - clamp(softShadow + contactShadow, 0.0, 0.52);
+  // Airy, clean daylight drop shadow (no muddy black halo around the glass!).
+  let dShadow = sdRoundBox(p - vec2f(0.0, 10.0), max(halfSize - vec2f(2.0), vec2f(1.0)), max(radius - 2.0, 1.0));
+  let outerMask = smoothstep(-1.0, 1.5, d);
+  let softShadow = 0.13 * exp(-max(dShadow, 0.0) / 22.0) * outerMask;
+  let contactShadow = 0.07 * exp(-max(d, 0.0) / 4.0) * smoothstep(-0.5, 1.0, d);
+  color *= 1.0 - clamp(softShadow + contactShadow, 0.0, 0.20);
 
   if (d > 1.2) {
     return color;
   }
 
-  // Inside the curved Liquid Glass lens.
   let inset = max(0.0, -d);
   let bevelWidth = max(style.y, 2.0);
   let refractStrength = style.z;
   let grad = sdRoundBoxNormal(p, halfSize, radius, 0.75);
 
-  let tEdge = clamp(1.0 - inset / bevelWidth, 0.0, 1.0);
-  let edgeFactor = pow(tEdge, 2.0);
+  // True Glisse / Liquid Glass quarter-circle meniscus optics (matching liquid-glass/engine.ts):
+  // flat distortion-free interior (x = 1 -> pull = 0), smooth convex refraction right at the bezel!
+  let x = clamp(inset / bevelWidth, 0.0, 1.0);
+  let meniscus = 1.0 - sqrt(max((2.0 - x) * x, 0.0));
+  let bevelPull = -grad * (meniscus * refractStrength);
+  let refractedUv = clamp(uv + bevelPull / viewportCss, vec2f(0.001), vec2f(0.999));
 
-  // Interior dome magnification + broad curved-bevel Snell radial pull.
-  let domePull = -p * 0.026;
-  let bevelPull = -grad * (edgeFactor * refractStrength);
-  let refractedUv = clamp(uv + (bevelPull + domePull) / viewportCss, vec2f(0.001), vec2f(0.999));
+  // Crisp optical RGB chromatic dispersion strictly along the curved bezel meniscus.
+  let disp = -grad * (meniscus * refractStrength * 0.14) / viewportCss;
+  let sharpRgb = sampleChromatic(sceneTex, refractedUv, disp);
+  let frostedRgb = sampleChromatic(frostedTex, refractedUv, disp * 0.35);
 
-  // RGB chromatic prism dispersion along the curved glass lip (+/-3.4 CSS px).
-  let disp = grad * (pow(tEdge, 1.85) * 3.4) / viewportCss;
-  let frostedRgb = sampleChromatic(frostedTex, refractedUv, disp * 0.45);
-  let sharpRgb = sampleChromatic(sceneTex, refractedUv, disp * 1.15);
+  var glassCol: vec3f;
+  if (isClearButton) {
+    // Pure Time-Machine-style crystal-clear Liquid Glass button: zero frost, crisp live sky refraction!
+    glassCol = sharpRgb;
+  } else {
+    // Luminous Apple daylight Liquid Glass card: silk-frosted center transitioning seamlessly into a crystal-clear bent rim!
+    let clearEdge = pow(meniscus, 0.85);
+    glassCol = mix(frostedRgb, sharpRgb, clamp(clearEdge * 0.92, 0.0, 0.96));
+  }
 
-  // Crystal-clear optical lip bending sharp moss/boulders vs frosted legible interior.
-  let sharpMix = pow(edgeFactor, 1.28) * 0.92;
-  var glassCol = mix(frostedRgb, sharpRgb, sharpMix);
-
-  // 1.65x chroma saturation boost so emerald moss & sunlit stone glow through.
+  // Subtle daylight vibrancy lift (clean, luminous glass never looks grey or muddy).
   let luma = dot(glassCol, vec3f(0.2126, 0.7152, 0.0722));
-  glassCol = clamp(vec3f(luma) + (glassCol - vec3f(luma)) * 1.65, vec3f(0.0), vec3f(1.0));
+  glassCol = clamp(vec3f(luma) + (glassCol - vec3f(luma)) * 1.18, vec3f(0.0), vec3f(1.0));
 
-  // Translucent dark-crystal tint (~0.28 alpha) keeping crisp legibility while showing refraction.
+  // Hover / press luminosity boost encoded cleanly in style.w (> 1.0 = interactive glow, like About GlassButton!).
+  let hoverGlow = clamp(style.w - 1.0, 0.0, 1.0);
+
+  // Clean luminous white crystal veil (thins out at the curved meniscus rim so refracted sky shines through).
   let verticalFrac = clamp(p.y / max(halfSize.y, 1.0) * 0.5 + 0.5, 0.0, 1.0);
-  let tintAlpha = mix(0.24, 0.33, verticalFrac) * (1.0 - 0.38 * sharpMix);
-  let crystalTint = vec3f(10.0 / 255.0, 16.0 / 255.0, 13.0 / 255.0);
-  glassCol = mix(glassCol, crystalTint, tintAlpha);
+  let baseVeil = select(mix(0.60, 0.50, verticalFrac), mix(0.30, 0.20, verticalFrac) + hoverGlow * 0.16, isClearButton);
+  let veilAlpha = baseVeil * (1.0 - 0.62 * meniscus);
+  let whiteCrystal = vec3f(0.985, 0.992, 1.0);
+  glassCol = mix(glassCol, whiteCrystal, clamp(veilAlpha, 0.0, 0.78));
 
-  // Directional Fresnel specular rim (sunlit upper-left white-emerald -> mid -> lower-right bounce).
-  let lightDir = normalize(vec2f(-0.72, -0.69));
+  // Crisp directional Fresnel specular rim + upper glass sheen (pure white & cool alpine highlight, ZERO black outline!).
+  let lightDir = normalize(vec2f(-0.70, -0.71));
   let ndotl = dot(grad, lightDir);
-  let upperSpec = pow(max(0.0, ndotl), 1.8);
-  let lowerBounce = pow(max(0.0, -ndotl), 2.2);
-  let rimStrength = 0.12 + 0.43 * upperSpec + 0.18 * lowerBounce;
-  let rimColor = mix(vec3f(0.92, 0.99, 0.95), vec3f(0.74, 0.96, 0.84), lowerBounce);
+  let upperSpec = pow(max(0.0, ndotl), 1.6);
+  let lowerBounce = pow(max(0.0, -ndotl), 2.0);
+  let rimBand = smoothstep(2.0, 0.7, inset) * smoothstep(0.0, 0.45, inset);
+  let rimStrength = 0.28 + 0.64 * upperSpec + 0.26 * lowerBounce + hoverGlow * 0.28;
+  let innerGlow = exp(-inset / 12.0) * (upperSpec * 0.14 + hoverGlow * 0.16);
+  glassCol = mix(glassCol, vec3f(1.0), clamp(rimBand * rimStrength + innerGlow, 0.0, 0.96));
 
-  // Crisp 1.0 px anti-aliased inner specular rim + subtle inner top sheen.
-  let rimBand = smoothstep(2.1, 0.9, inset) * smoothstep(0.0, 0.6, inset);
-  let innerSheen = exp(-inset / 14.0) * upperSpec * 0.085;
-  glassCol = mix(glassCol, rimColor, clamp(rimBand * rimStrength + innerSheen, 0.0, 0.72));
-
-  // Delicate dark outer hairline right on the glass silhouette edge.
-  let outerOutline = smoothstep(0.95, 0.0, inset) * 0.22;
-  glassCol *= 1.0 - outerOutline;
+  // Hairline translucent optical definition (barely-there 6% cool edge instead of dirty 22% black).
+  let hairline = smoothstep(0.9, 0.0, inset) * 0.06;
+  glassCol *= 1.0 - hairline;
 
   let lensMask = 1.0 - smoothstep(-0.65, 0.65, d);
   return mix(color, clamp(glassCol, vec3f(0.0), vec3f(1.0)), lensMask);
@@ -725,14 +1361,20 @@ fn applyGlassLens(
 
 @fragment
 fn fs_main(in: VOut) -> @location(0) vec4f {
-  let uv = in.pos.xy / frame.viewport;
-  let viewportCss = frame.viewport / max(frame.dpr, 1.0);
-  let fragCss = in.pos.xy / max(frame.dpr, 1.0);
+  let viewport = frame.viewportCam.xy;
+  let dpr = max(frame.scaleTime.z, 1.0);
+  let uv = in.pos.xy / viewport;
+  let viewportCss = viewport / dpr;
+  let fragCss = in.pos.xy / dpr;
 
-  var color = textureSampleLevel(sceneTex, linSamp, uv, 0.0).rgb;
-  color = applyGlassLens(color, fragCss, uv, viewportCss, frame.lens0Rect, frame.lens0Style);
-  color = applyGlassLens(color, fragCss, uv, viewportCss, frame.lens1Rect, frame.lens1Style);
+  let sceneSample = textureSampleLevel(sceneTex, linSamp, uv, 0.0);
+  let alpha = clamp(sceneSample.a, 0.0, 1.0);
+  var color = select(vec3f(0.0), sceneSample.rgb / max(alpha, 1e-4), alpha > 1e-4);
+  if (alpha > 0.98) {
+    color = applyGlassLens(color, fragCss, uv, viewportCss, frame.lens0Rect, frame.lens0Style, false);
+    color = applyGlassLens(color, fragCss, uv, viewportCss, frame.lens1Rect, frame.lens1Style, true);
+  }
 
-  return vec4f(color, 1.0);
+  return vec4f(clamp(color, vec3f(0.0), vec3f(1.0)) * alpha, alpha);
 }
 `;

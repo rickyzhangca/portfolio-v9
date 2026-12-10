@@ -48,10 +48,8 @@ describe("MossWorld", () => {
 
     const [, , project] = mossProjects;
     expect(screen.getByText(project.title)).not.toBeNull();
-    expect(screen.getByText(project.status)).not.toBeNull();
     expect(screen.getByText(project.summary)).not.toBeNull();
     expect(screen.getByText(project.stats ?? "")).not.toBeNull();
-    expect(screen.getByText("03 / 09")).not.toBeNull();
 
     const primaryLink = screen.getByRole("link", {
       name: new RegExp(project.primaryLink.label, "u"),
@@ -70,10 +68,10 @@ describe("MossWorld", () => {
       expect(document.querySelector("[data-moss-fallback]")).not.toBeNull();
     });
 
-    // Fallback mode applies CSS backdrop-filter glass styling.
+    // Fallback mode applies CSS backdrop-filter glass styling on the Close button while details float cardless.
     expect(
       document
-        .querySelector("[data-moss-hud]")
+        .querySelector("[data-moss-back]")
         ?.classList.contains("moss-hud-fallback")
     ).toBe(true);
 
@@ -82,12 +80,11 @@ describe("MossWorld", () => {
     expect(pauseLampMock).toHaveBeenCalledWith(false, "moss-world");
   });
 
-  it("switches projects via the 9-icon dock, stepper buttons, arrow keys, and digit keys", () => {
+  it("switches projects via the 9-icon dock, arrow keys, and digit keys", () => {
     const onRequestClose = vi.fn();
     render(<MossWorld initialIndex={0} onRequestClose={onRequestClose} />);
 
     expect(screen.getByText(mossProjects[0].title)).not.toBeNull();
-    expect(screen.getByText("01 / 09")).not.toBeNull();
 
     // All 9 mini app icons render in the dock with aria-current on the active project.
     const dockButtons = document.querySelectorAll<HTMLButtonElement>(
@@ -102,34 +99,25 @@ describe("MossWorld", () => {
       screen.getByRole("button", { name: mossProjects[4].title })
     );
     expect(screen.getByText(mossProjects[4].title)).not.toBeNull();
-    expect(screen.getByText("05 / 09")).not.toBeNull();
     expect(dockButtons[4]?.getAttribute("aria-current")).toBe("true");
     expect(dockButtons[0]?.getAttribute("aria-current")).toBeNull();
 
-    // Stepper < > controls.
-    fireEvent.click(screen.getByRole("button", { name: "Next project" }));
-    expect(screen.getByText(mossProjects[5].title)).not.toBeNull();
-    expect(screen.getByText("06 / 09")).not.toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "Previous project" }));
-    expect(screen.getByText(mossProjects[4].title)).not.toBeNull();
-
     // Jump to project 1, then wrap backward to project 9 via ArrowLeft.
     fireEvent.keyDown(window, { key: "1" });
-    expect(screen.getByText("01 / 09")).not.toBeNull();
+    expect(screen.getByText(mossProjects[0].title)).not.toBeNull();
     fireEvent.keyDown(window, { key: "ArrowLeft" });
     expect(screen.getByText(mossProjects[8].title)).not.toBeNull();
-    expect(screen.getByText("09 / 09")).not.toBeNull();
+    expect(dockButtons[8]?.getAttribute("aria-current")).toBe("true");
 
     // ArrowRight wraps forward from 9 to 1.
     fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(screen.getByText(mossProjects[0].title)).not.toBeNull();
-    expect(screen.getByText("01 / 09")).not.toBeNull();
+    expect(dockButtons[0]?.getAttribute("aria-current")).toBe("true");
 
     // Digit keys jump directly to a project.
     fireEvent.keyDown(window, { key: "8" });
     expect(screen.getByText(mossProjects[7].title)).not.toBeNull();
-    expect(screen.getByText("08 / 09")).not.toBeNull();
+    expect(dockButtons[7]?.getAttribute("aria-current")).toBe("true");
   });
 
   it("switches project slides from the HUD tabs and updates the fallback screen", async () => {

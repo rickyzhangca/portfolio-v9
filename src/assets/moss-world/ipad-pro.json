@@ -1,0 +1,9 @@
+{
+  "spriteHalf": [368, 286],
+  "bodyHalf": [352.0, 269.37],
+  "glassHalf": [351.77, 269.15],
+  "screenHalf": [327.71, 245.08],
+  "screenCornerPx": 18.0,
+  "glassCornerPx": 38.0,
+  "texSize": [1766, 1373]
+}

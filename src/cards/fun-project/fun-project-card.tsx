@@ -17,6 +17,7 @@ import {
 } from "@/components/lighting/lamp-sheen";
 import { deskLampAtom } from "@/context/atoms";
 import { useItemEntrance } from "@/context/canvas-entrance";
+import { useCanvasSession } from "@/context/canvas-session";
 import { SPRING_PRESETS } from "@/lib/animation";
 import { ENTRANCE_LANDED_MS } from "@/lib/canvas-entrance";
 import { computeMagneticLift, type IconLiftEffect } from "@/lib/magnetic-lift";
@@ -115,6 +116,7 @@ export const FunProjectCard = ({
   // each icon casts its own shadow, as high as it is lifted, and catches the
   // lamp's glint.
   const isLampOn = useAtomValue(deskLampAtom);
+  const { mossWorldOpen } = useCanvasSession();
   const [isLitReady, setLitReady] = useState(false);
   const isLit = isLampOn && isLitReady;
   const handleLitReady = useCallback(() => setLitReady(true), []);
@@ -128,6 +130,22 @@ export const FunProjectCard = ({
       setLitReady(false);
     }
   }, [isLampOn]);
+
+  // Clear hover lift & pressed state while Sky covers the desk so keycaps are
+  // already cleanly at rest before Descent reveals the desk again.
+  useEffect(() => {
+    if (!mossWorldOpen) {
+      return;
+    }
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    pendingPointerRef.current = null;
+    pressStartRef.current = null;
+    setLiftEffects(new Map());
+    setPressedIndex(null);
+  }, [mossWorldOpen]);
 
   const entrance = useItemEntrance();
   const iconsDelay = (entrance.delayMs + ENTRANCE_LANDED_MS) / 1000;
@@ -312,7 +330,7 @@ export const FunProjectCard = ({
       {content.items.map((item, index) => {
         const effect = liftEffects.get(index);
         const isPressed = pressedIndex === index;
-        const y = isPressed && !isLit ? 1.5 : (effect?.y ?? 0);
+        const y = isPressed && !isLit ? 0.8 : (effect?.y ?? 0);
         const shadowIntensity =
           isPressed && !isLit ? 0 : (effect?.shadowIntensity ?? 0);
         const shadow = getShadowStyle(shadowIntensity);
@@ -383,6 +401,7 @@ export const FunProjectCard = ({
             onReady={handleLitReady}
             popAt={popAt}
             pressedIndex={pressedIndex}
+            resetToRest={Boolean(mossWorldOpen)}
           />
         </Suspense>
       ) : null}

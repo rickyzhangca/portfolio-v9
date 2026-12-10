@@ -5,7 +5,10 @@ export const KEYCAP_PRESS_DURATION_S = 0.055;
 export const KEYCAP_RELEASE_DURATION_S = 0.11;
 
 /** Downward travel into the switch housing at full bottom-out, in local px. */
-export const KEYCAP_PRESS_TRAVEL_PX = 2.8;
+export const KEYCAP_PRESS_TRAVEL_PX = 1.1;
+
+/** Share of magnetic hover lift compressed on press (keeps clicks crisp instead of plunging to 0). */
+export const KEYCAP_LIFT_COMPRESS = 0.28;
 
 /** Residual release envelope below which the cap snaps cleanly to 0. */
 export const KEYCAP_PRESS_EPSILON = 0.003;
@@ -182,10 +185,13 @@ export const applyKeycapPress = (
   const press = Math.max(0, Math.min(1, travel));
   const sink = Math.min(
     press * KEYCAP_PRESS_TRAVEL_PX * scale,
-    thickness * 0.35
+    thickness * 0.16
   );
   const reboundLift = travel < 0 ? -travel * KEYCAP_PRESS_TRAVEL_PX * scale : 0;
-  const compressedLift = Math.max(0, lift * (1 - travel) + reboundLift);
+  const compressedLift = Math.max(
+    0,
+    lift * (1 - KEYCAP_LIFT_COMPRESS * press) + reboundLift
+  );
 
   return {
     lift: compressedLift,
