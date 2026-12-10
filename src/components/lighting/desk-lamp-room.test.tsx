@@ -22,6 +22,8 @@ type LampListener = (
 const lamp = vi.hoisted(() => ({
   early: new Set<LampListener>(),
   heightPx: 240,
+  held: false,
+  hidden: false,
   nocturneMix: 0,
   normal: new Set<LampListener>(),
   setLightingMode: vi.fn(),
@@ -29,7 +31,7 @@ const lamp = vi.hoisted(() => ({
 }));
 
 vi.mock("./desk-lamp", () => ({
-  areLampShadowsHeld: () => false,
+  areLampShadowsHeld: () => lamp.held,
   getEffectiveLampHeight: () => lamp.heightPx,
   getFrameTransformCache: () => createTransformCache(),
   getLampConfig: () => DEFAULT_LAMP_CONFIG,
@@ -37,7 +39,7 @@ vi.mock("./desk-lamp", () => ({
   getLampPointer: () => ({ x: 400, y: 200 }),
   getLampResumeGeneration: () => 0,
   getNocturneMix: () => lamp.nocturneMix,
-  isLampSceneHidden: () => false,
+  isLampSceneHidden: () => lamp.hidden,
   setLampConfig: vi.fn(),
   setRenderPass: vi.fn(),
   setLightingMode: lamp.setLightingMode,
@@ -115,6 +117,8 @@ describe("DeskLampRoom shadow loop", () => {
     lamp.early.clear();
     lamp.normal.clear();
     lamp.heightPx = DEFAULT_LAMP_CONFIG.heightPx;
+    lamp.held = false;
+    lamp.hidden = false;
     lamp.nocturneMix = 0;
     lamp.setLightingMode.mockClear();
     lamp.wake.mockClear();
@@ -178,6 +182,30 @@ describe("DeskLampRoom shadow loop", () => {
     unmount();
     camera.remove();
     wrapper.remove();
+  });
+
+  it("brings an initially distant folder's shadow into view on a pan during the entrance", () => {
+    const camera = createCamera();
+    const { caster } = createCaster({ y: 4000 });
+    caster.setAttribute("data-lamp-shape", "folder");
+    setDeskShadowPlaneReady(true);
+    lamp.hidden = true;
+    render(<DeskLampRoom />);
+    stepFrame();
+    stepFrame();
+    expect(caster.style.filter).toBe("none");
+    expect(getDeskProxies()[0]).toMatchObject({ cy: 4040, planeOwned: true });
+
+    lamp.hidden = false;
+    lamp.held = true;
+    camera.getBoundingClientRect = () => DOMRect.fromRect({ y: -3900 });
+    stepFrame();
+    expect(getDeskProxies()[0]).toMatchObject({ cy: 140, planeOwned: true });
+
+    lamp.held = false;
+    camera.getBoundingClientRect = () => DOMRect.fromRect({ y: 0 });
+    stepFrame();
+    expect(getDeskProxies()).toHaveLength(0);
   });
 
   it("hands planeOwned state to claimed sprites and flips it when above a DOF backdrop", () => {

@@ -155,7 +155,7 @@ const LitPaper = ({
   const coveredRef = useRef(covered);
   const glossRef = useRef<HTMLCanvasElement | null>(null);
   const shadowRef = useRef<HTMLCanvasElement | null>(null);
-  const [isReady, setReady] = useState(false);
+  const [isGlossReady, setGlossReady] = useState(false);
   const stock = PAPER_STOCKS[kind];
   const isPhotoOnly = !stock.shade && stock.gloss > 0;
   // Tucked coated prints keep their 2D shadow sprite but skip the WebGPU
@@ -169,7 +169,7 @@ const LitPaper = ({
 
   useEffect(() => {
     if (!shouldMountSurface) {
-      setReady(false);
+      setGlossReady(false);
       return;
     }
     const canvas = canvasRef.current;
@@ -238,17 +238,23 @@ const LitPaper = ({
           width,
         }),
       element,
+      holdsEntrance: stock.shade,
       label: "Paper lighting",
       // Grain, curl and photo gloss are soft overlays while DOM text and
       // images stay native resolution; capping at 1x avoids Retina overdraw.
       maxPixelScale: 1,
       motionScale: 0.5,
-      onReady: () => setReady(true),
+      onReady: () => {
+        if (isPhotoOnly) {
+          setGlossReady(true);
+        }
+      },
       overhang: SHADOW_MARGIN,
       prominence: () => (coveredRef.current ? COVERED_PROMINENCE : 1),
       receiverHeight: readReceiverHeight,
+      warmOffscreen: stock.shade,
     });
-  }, [radius, shouldMountSurface, stock]);
+  }, [isPhotoOnly, radius, shouldMountSurface, stock]);
 
   // A covered print relights only once the folder opens, but its shadow,
   // which shows past the cover, keeps following the lamp.
@@ -269,7 +275,9 @@ const LitPaper = ({
     );
   }, [isShadowDrawn, radius]);
 
-  const visible = isReady && !hidden;
+  // Shaded paper is transparent until its first GPU draw; showing that
+  // canvas from mount avoids replaying the reader-return fade on first sight.
+  const visible = (stock.shade || isGlossReady) && !hidden;
   const style = {
     height: `calc(100% + ${SHADOW_MARGIN * 2}px)`,
     left: -SHADOW_MARGIN,

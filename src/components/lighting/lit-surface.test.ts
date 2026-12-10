@@ -7,6 +7,7 @@ import { computeScreenStudioRig, type LocalStudioRig } from "./lighting-rig";
 const lamp = vi.hoisted(() => ({
   catchingUp: false,
   heightPx: 240,
+  hidden: false,
   listeners: new Set<
     (position: LampPosition, time: number, elapsed: number) => void
   >(),
@@ -47,7 +48,7 @@ vi.mock("./desk-lamp", () => ({
       viewportWidth: window.innerWidth || 1440,
     }),
   isLampCatchingUp: () => lamp.catchingUp,
-  isLampSceneHidden: () => false,
+  isLampSceneHidden: () => lamp.hidden,
   subscribeLamp: (
     listener: (position: LampPosition, time: number, elapsed: number) => void
   ) => {
@@ -84,6 +85,7 @@ const startSurface = ({
   maxPixelScale,
   motionScale,
   prominence,
+  receiverHeight,
   step,
   top = 0,
   warmOffscreen,
@@ -94,6 +96,7 @@ const startSurface = ({
   maxPixelScale?: number;
   motionScale?: number;
   prominence?: () => number;
+  receiverHeight?: number;
   step?: () => readonly number[];
   top?: number;
   warmOffscreen?: boolean;
@@ -110,6 +113,7 @@ const startSurface = ({
     motionScale,
     onReady,
     prominence,
+    receiverHeight,
     step,
     warmOffscreen,
   });
@@ -143,6 +147,7 @@ describe("runLitSurface", () => {
     vi.resetModules();
     litSurface = await import("./lit-surface");
     clock = 0;
+    lamp.hidden = false;
     lamp.wake.mockClear();
     vi.spyOn(performance, "now").mockImplementation(() => clock);
     // Each 100 px surface fills 500 x 500 backing pixels, so the starting
@@ -382,6 +387,56 @@ describe("runLitSurface", () => {
     for (const [, view] of warmed.draw.mock.calls) {
       expect(view.intensity).toBe(1);
     }
+  });
+
+  it("warms distant paper with its resting receiver shadow and relights it before it enters view", async () => {
+    const { setDeskProxies } = await import("./desk-proxies");
+    const paper = createElement(0, 5000);
+    const caster = createElement(0, 5000);
+    setDeskProxies([
+      {
+        bottomZ: 12,
+        cosA: 1,
+        cx: 50,
+        cy: 5050,
+        depth: 1,
+        element: caster,
+        extraLift: 0,
+        halfH: 50,
+        halfW: 50,
+        itemRoot: caster,
+        opacity: 1,
+        planeOwned: true,
+        radius: 4,
+        shape: "folder",
+        sinA: 0,
+        topZ: 15,
+        zIndex: 1,
+      },
+    ]);
+    lamp.hidden = true;
+    const warmed = startSurface({
+      element: paper,
+      receiverHeight: 4,
+      warmOffscreen: true,
+    });
+    await settle();
+    await frame({ x: 50, y: 50 }, 100);
+    expect(warmed.draw.mock.calls[0]?.[1].shadows).toHaveLength(1);
+
+    lamp.hidden = false;
+    setDeskProxies([]);
+    await frame({ x: 20, y: 10 }, PAUSE_MS);
+    expect(warmed.draw).toHaveBeenCalledTimes(1);
+    paper.getBoundingClientRect = () =>
+      DOMRect.fromRect({
+        height: 100,
+        width: 100,
+        y: window.innerHeight + 50,
+      });
+    await frame({ x: 20, y: 10 }, 2 * PAUSE_MS);
+    expect(warmed.draw).toHaveBeenCalledTimes(2);
+    expect(warmed.draw.mock.calls[1]?.[1].shadows).toHaveLength(0);
   });
 
   it("draws the stalest surface even when it alone exceeds the budget", async () => {

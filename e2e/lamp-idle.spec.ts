@@ -9,6 +9,7 @@ interface LampWork {
 declare global {
   interface Window {
     __lampWork: LampWork;
+    __presentedSurfaces: WeakSet<HTMLCanvasElement>;
   }
 }
 
@@ -32,6 +33,65 @@ test.use({
   deviceScaleFactor: 2,
   enableLamp: true,
   viewport: { height: 900, width: 1440 },
+});
+
+test("offscreen folders have their desk and paper shadows before the first pan", async ({
+  browserName,
+  isMobile,
+  page,
+}) => {
+  test.skip(browserName !== "chromium" || isMobile, "requires desktop WebGPU");
+  await page.setViewportSize({ height: 480, width: 900 });
+  await page.addInitScript(() => {
+    window.__presentedSurfaces = new WeakSet();
+    if (typeof GPUCanvasContext === "undefined") {
+      return;
+    }
+    const present = GPUCanvasContext.prototype.getCurrentTexture;
+    GPUCanvasContext.prototype.getCurrentTexture = function () {
+      const texture = present.call(this);
+      if (this.canvas instanceof HTMLCanvasElement) {
+        window.__presentedSurfaces.add(this.canvas);
+      }
+      return texture;
+    };
+  });
+  await page.goto("/");
+  await waitForCanvasEntrance(page);
+  test.skip(
+    !(await page.getByRole("radiogroup", { name: "Color scheme" }).count()),
+    "WebGPU adapter unavailable"
+  );
+  const company = page.getByRole("button", {
+    name: "Toggle Mosaic",
+    exact: true,
+  });
+  await expect(company).not.toBeInViewport();
+  await expect(company).toHaveCSS("filter", "none");
+
+  const folder = page.locator('[data-card-stack-id="writing-stack"]');
+  const cover = folder.locator('[data-lamp-shape="folder"]');
+  const paper = folder.locator("[data-paper-frame] > canvas.z-10");
+  await expect(cover).not.toBeInViewport();
+  await expect
+    .poll(() =>
+      paper.evaluateAll(
+        (layers) =>
+          layers.length > 0 &&
+          layers.every(
+            (layer) =>
+              layer instanceof HTMLCanvasElement &&
+              window.__presentedSurfaces.has(layer) &&
+              getComputedStyle(layer).opacity === "1"
+          )
+      )
+    )
+    .toBe(true);
+
+  await page.mouse.move(5, 5);
+  await page.mouse.wheel(0, 760);
+  await expect(cover).toBeInViewport();
+  await expect(paper.first()).toHaveCSS("opacity", "1");
 });
 
 test("the lamp sleeps, wakes for interaction and sleeps with a reader open", async ({

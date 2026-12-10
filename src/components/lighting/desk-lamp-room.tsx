@@ -509,6 +509,12 @@ const startLampShadows = (
 
     const cache = getFrameTransformCache();
     const { camera, cameraOrigin, cameraScale } = readCamera();
+    // The entrance freezes this snapshot and can be panned before it ends.
+    // Include the whole desk while preparing it, not just the first viewport.
+    const casterMargin =
+      isLampSceneHidden() || !hasCast
+        ? Number.POSITIVE_INFINITY
+        : LAMP_SHADOW_MARGIN * 3 * cameraScale;
     const heightPx = getEffectiveLampHeight();
     const nocturneMix = getNocturneMix();
     const intensity = getLampIntensity();
@@ -541,10 +547,7 @@ const startLampShadows = (
     for (const element of cachedCasters) {
       let state = states.get(element);
       const rect = screenBounds(element, cache);
-      if (
-        !isLampVisible(rect, LAMP_SHADOW_MARGIN * 3 * cameraScale) ||
-        cameraScale === 0
-      ) {
+      if (cameraScale === 0 || !isLampVisible(rect, casterMargin)) {
         if (state) {
           if (state.metadataVersion !== metadataVersion) {
             Object.assign(state, readCasterMetadata(element));
@@ -810,7 +813,7 @@ const startLampShadows = (
         continue;
       }
       const rect = screenBounds(element, cache);
-      if (!isLampVisible(rect, LAMP_SHADOW_MARGIN * 3 * cameraScale)) {
+      if (!isLampVisible(rect, casterMargin)) {
         continue;
       }
       const linear = screenLinear(element, cache);

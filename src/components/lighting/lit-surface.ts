@@ -20,7 +20,7 @@ import {
 } from "./desk-proxies";
 import { holdFolderReadiness } from "./folder-readiness";
 import { withGpuFrame } from "./gpu-frame";
-import { screenBounds, screenLinear } from "./lamp-shadows";
+import { isLampVisible, screenBounds, screenLinear } from "./lamp-shadows";
 import {
   type LocalStudioRig,
   projectStudioRigToLocal,
@@ -108,10 +108,8 @@ interface LitSurfaceOptions<Surface extends { destroy: () => void }> {
   step?: (elapsed: number) => readonly number[];
   /**
    * Draws the first frame even while the element lies off screen, at full
-   * lamp intensity, then culls it as usual. Without it an off-screen surface
-   * is never drawn, so it scrolls in showing its CSS look and swaps to the
-   * lit one in view. It also counts as ready (`onReady`) once that frame is on
-   * the canvas, rather than only after it first shows.
+   * lamp intensity, then relights it as it approaches the viewport so the
+   * camera and receiver shadows are current by the time its edge appears.
    */
   warmOffscreen?: boolean;
 }
@@ -484,7 +482,8 @@ const measure = (
   motionScale: number,
   maxPixelScale: number,
   receiverTopZ: number | undefined,
-  allowOffscreen: boolean
+  warmOffscreen: boolean,
+  firstDraw: boolean
 ): {
   /** True while an overlapping caster's entrance shadow is still fading in. */
   entrancePending: boolean;
@@ -499,13 +498,11 @@ const measure = (
   const width = element.offsetWidth;
   const height = element.offsetHeight;
   const rect = screenBounds(element, getFrameTransformCache());
-  const isOffscreen =
-    rect.right < 0 ||
-    rect.bottom < 0 ||
-    rect.left > window.innerWidth ||
-    rect.top > window.innerHeight;
-  // Surfaces off screen keep their last frame.
-  if (!(width && height) || (isOffscreen && !allowOffscreen)) {
+  const isOffscreen = !isLampVisible(rect, 0);
+  if (
+    !(width && height) ||
+    (isOffscreen && !(warmOffscreen && (firstDraw || isLampVisible(rect))))
+  ) {
     return null;
   }
   const linear = screenLinear(element, getFrameTransformCache());
@@ -557,9 +554,10 @@ const measure = (
   const entranceStart = getLampEntranceStart();
   const now = performance.now();
   let entranceAlpha: ((itemRoot: Element | null) => number) | undefined;
-  if (sceneHidden) {
+  if (sceneHidden && !isOffscreen) {
     entranceAlpha = () => 0;
   } else if (
+    !isOffscreen &&
     entranceStart !== null &&
     now - entranceStart < MAX_RECEIVER_ENTRANCE_MS
   ) {
@@ -710,7 +708,8 @@ export const runLitSurface = <Surface extends { destroy: () => void }>({
         shown > 0 ? motionScale : 1,
         maxPixelScale,
         shown > 0 ? receiverZ : undefined,
-        warmOffscreen && !announced
+        warmOffscreen,
+        !announced
       );
       if (!measured) {
         pending.delete(owner);
