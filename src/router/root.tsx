@@ -178,6 +178,7 @@ export default function Root() {
   >(() => new Map());
   const triggerRef = useRef<HTMLElement | null>(null);
   const [isTimeMachineOpen, setTimeMachineOpen] = useState(false);
+  const [isTimeMachineReturning, setTimeMachineReturning] = useState(false);
   // Closing, the camera is nearly home: the toolbar can fade back in.
   const [isTimeMachineLanding, setTimeMachineLanding] = useState(false);
   // Held in state rather than React.lazy, which suspends once even for a
@@ -295,6 +296,7 @@ export default function Root() {
       .then((module) => {
         timeMachineTriggerRef.current = trigger;
         setTimeMachine(() => module.TimeMachine);
+        setTimeMachineReturning(false);
         setTimeMachineLanding(false);
         setTimeMachineOpen(true);
       })
@@ -305,6 +307,10 @@ export default function Root() {
 
   const handleTimeMachineClosed = useCallback(
     () => setTimeMachineOpen(false),
+    []
+  );
+  const handleTimeMachineApproaching = useCallback(
+    () => setTimeMachineReturning(true),
     []
   );
   const handleTimeMachineLanding = useCallback(
@@ -522,6 +528,7 @@ export default function Root() {
       restoreArticleFocus,
       suppressArticleFocusRing,
       timeMachineOpen: showTimeMachine && !isTimeMachineLanding,
+      timeMachineReturning: isTimeMachineReturning,
     }),
     [
       articleLocales,
@@ -539,6 +546,7 @@ export default function Root() {
       mossHidesControls,
       showTimeMachine,
       isTimeMachineLanding,
+      isTimeMachineReturning,
       restoreArticleFocus,
       suppressArticleFocusRing,
     ]
@@ -570,6 +578,7 @@ export default function Root() {
       {showTimeMachine && TimeMachine ? (
         <TimeMachine
           canvasWindow={canvasWindowRef}
+          onApproaching={handleTimeMachineApproaching}
           onClosed={handleTimeMachineClosed}
           onLanding={handleTimeMachineLanding}
         />

@@ -7,8 +7,8 @@
  * middle of the screen and how far it has zoomed out:
  *
  * - closed: scale 1 on the present, whose window then fills the screen;
- * - timeline: zoomed out, the present in the middle, earlier versions to its
- *   right, scrolled by sliding the camera;
+ * - timeline: zoomed out on a window in the row, scrolled by sliding the
+ *   camera between the present on the left and earlier versions to its right;
  * - an earlier version open: scale 1 on its window, inset by the padding.
  *
  * Moving between these is moving the camera, so neighbours slide in and out

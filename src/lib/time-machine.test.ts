@@ -82,9 +82,18 @@ describe("time machine geometry", () => {
     const camera = getTimelineCamera(geometry, 0);
     expect(isWindowInView(geometry, camera, 0)).toBe(true);
     expect(isWindowInView(geometry, camera, 1)).toBe(false);
-    const scrolled = getTimelineCamera(geometry, geometry.step);
-    expect(isWindowInView(geometry, scrolled, 0)).toBe(false);
-    expect(isWindowInView(geometry, scrolled, 1)).toBe(true);
+    const entry = getTimelineCamera(geometry, geometry.step);
+    expect(isWindowInView(geometry, entry, 0)).toBe(false);
+    expect(isWindowInView(geometry, entry, 1)).toBe(true);
+    expect(isWindowInView(geometry, entry, 2)).toBe(false);
+    const now = screenRect(geometry, entry, 0);
+    const nextEra = screenRect(geometry, entry, 2);
+    expect(now.x).toBeLessThan(0);
+    expect(nextEra.x + nextEra.width).toBeGreaterThan(LAPTOP.width);
+    expect(getWindowAt(geometry, entry, { x: 10, y: 400 }, 4)).toBe(0);
+    expect(
+      getWindowAt(geometry, entry, { x: LAPTOP.width - 10, y: 400 }, 4)
+    ).toBe(2);
   });
 
   it("scrolls a past window to the middle", () => {

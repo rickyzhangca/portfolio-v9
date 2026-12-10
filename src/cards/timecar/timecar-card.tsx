@@ -51,15 +51,15 @@ interface TimecarCardProps {
 /**
  * A toy time machine, seen from above and a little from its side. Resting
  * the pointer on it (or focusing it) charges it up; clicking it sends it off
- * in a flash on burning tyres and opens the time machine, as the canvas
- * controls' clock does, and it comes back when that closes. A drag only
- * moves it. Under the desk lamp it is relit with WebGPU.
+ * in a flash on burning tyres and opens the time machine. It comes back as
+ * the camera approaches the desk. A drag only moves it. Under the desk lamp
+ * it is relit with WebGPU.
  */
 export const TimecarCard = ({
   content,
   obscured = false,
 }: TimecarCardProps) => {
-  const { openTimeMachine, timeMachineOpen } = useCanvasSession();
+  const { openTimeMachine, timeMachineReturning } = useCanvasSession();
   const [isLampOn, setLampOn] = useAtom(deskLampAtom);
   const [isLitReady, setLitReady] = useState(false);
   const [isCharging, setCharging] = useState(false);
@@ -70,7 +70,6 @@ export const TimecarCard = ({
   const [FluxCharge, setFluxCharge] = useState<FluxChargeType | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
-  const wasOpenRef = useRef<boolean>(false);
   // Set when the window, not the car, lost focus: switching back to the tab
   // focuses the car again, wherever the pointer is.
   const windowBlurredRef = useRef<boolean>(false);
@@ -96,17 +95,12 @@ export const TimecarCard = ({
     }
   }, [isLampOn]);
 
-  // The car comes back as the time machine lands on the desk again.
+  // Start the arrival flashes before the desk is back at full size.
   useEffect(() => {
-    if (timeMachineOpen) {
-      wasOpenRef.current = true;
-      return;
-    }
-    if (wasOpenRef.current) {
-      wasOpenRef.current = false;
+    if (timeMachineReturning) {
       setTrip((current) => (current === "away" ? "returning" : current));
     }
-  }, [timeMachineOpen]);
+  }, [timeMachineReturning]);
 
   // Nothing opened (no session): bring the car back anyway.
   useEffect(() => {

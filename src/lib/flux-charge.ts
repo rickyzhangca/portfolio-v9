@@ -253,8 +253,8 @@ export const DEPARTURE = {
   igniteMs: 60,
   /** The squat on launch: the nose lifts this far, local px. */
   launchLiftPx: 2,
-  /** The time machine opens this long after the slice has shut. */
-  openDelayMs: 1700,
+  /** The camera pulls back this long after the tail clears the slice. */
+  openDelayMs: 420,
   /** The ball of light moves out to its lead over this long, ms. */
   orbLeadMs: 260,
   /** The ball of light rides this far ahead of the nose once grown, px. */

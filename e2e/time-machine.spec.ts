@@ -7,10 +7,12 @@ const DATE_LABEL = /^[A-Z][a-z]{2} \d{4}$/u;
 
 // The toy car on the desk is the way in. It parks below the first view, so
 // the desk is wheeled until it is in view and then clicked, as a person
-// would: script focus without a real press first counts as keyboard focus
-// in Chrome, which lifts the present's window. Where an open stack covers
-// the car, a test that has pressed something already can `dispatch` it.
-const openTimeMachine = async (page: Page, { dispatch = false } = {}) => {
+// would. Where an open stack covers the car, a test that has pressed
+// something already can `dispatch` it.
+const openTimeMachine = async (
+  page: Page,
+  { cinematic = false, dispatch = false } = {}
+) => {
   const car = page.getByRole("button", {
     name: "Time travel to earlier portfolios",
   });
@@ -40,6 +42,12 @@ const openTimeMachine = async (page: Page, { dispatch = false } = {}) => {
         : 1e9;
     })
     .toBeLessThan(viewport.height / 4);
+  if (cinematic) {
+    await car.hover();
+    await expect(
+      page.locator(".canvas-entrance-item[data-time-travel]")
+    ).toBeAttached();
+  }
   await car.click();
   await expect(
     page.getByRole("dialog", { name: "Time machine" })
@@ -57,6 +65,20 @@ const canvasScale = async (page: Page) => {
     (element) => element.style.transform
   );
   return Number(SCALE_PATTERN.exec(transform)?.[1] ?? 1);
+};
+
+const currentWindow = (page: Page) =>
+  page.locator("[data-time-machine-current]");
+const versionWindow = (page: Page, id: string) =>
+  page.locator(`[data-time-machine-window="${id}"]`);
+const centerOffset = async (
+  page: Page,
+  window: ReturnType<typeof versionWindow>
+) => {
+  const box = await window.boundingBox();
+  return box
+    ? Math.abs(box.x + box.width / 2 - (page.viewportSize()?.width ?? 0) / 2)
+    : Number.POSITIVE_INFINITY;
 };
 
 test.beforeEach(async ({ page }) => {
@@ -134,18 +156,17 @@ test("the time machine shrinks the canvas, opens an earlier version and restores
   await expect.poll(() => canvasScale(page)).toBeLessThan(0.6);
 
   // The canvas controls belong to the desk, so they hide.
-  const controls = page.locator('[aria-label="Canvas controls"]');
-  await expect(controls).toBeHidden();
+  const controls = page.locator(".canvas-entrance-chrome");
+  await expect(controls).toHaveCSS("visibility", "hidden");
 
-  // The present sits in the middle; the arrow key slides v8 there.
-  const viewportWidth = page.viewportSize()?.width ?? 0;
-  const centerOf = async (selector: string) => {
-    const box = await page.locator(selector).boundingBox();
-    return box ? box.x + box.width / 2 : Number.NaN;
-  };
-  await expect
-    .poll(() => centerOf("[data-time-machine-current]"))
-    .toBeCloseTo(viewportWidth / 2, 0);
+  // January 2025 opens centred and focused; the desk peeks in from the left.
+  const v8 = versionWindow(page, "v8");
+  await expect.poll(() => centerOffset(page, v8)).toBeLessThan(1.5);
+  await expect(v8.locator("button")).toBeFocused();
+  await expect(
+    dialog.getByRole("button", { name: "Newer version" })
+  ).toBeEnabled();
+  expect((await currentWindow(page).boundingBox())?.x).toBeLessThan(0);
   // Every window settles to the same size, labelled by when it went live.
   await expect
     .poll(async () => {
@@ -161,25 +182,12 @@ test("the time machine shrinks the canvas, opens an earlier version and restores
   await expect(dialog.getByText("Now", { exact: true })).toBeAttached();
   await expect(dialog.getByText(DATE_LABEL).first()).toBeAttached();
 
-  await page.keyboard.press("ArrowRight");
-  const openV8 = page.locator('[data-time-machine-window="v8"] button');
-  await expect(openV8).toBeFocused();
-  // Within a pixel: WebKit scrolls by whole pixels.
-  await expect
-    .poll(async () =>
-      Math.abs(
-        (await centerOf('[data-time-machine-window="v8"]')) - viewportWidth / 2
-      )
-    )
-    .toBeLessThan(1.5);
-
   // An earlier version opens inset by the same padding at its sides and top,
   // with more below it for its controls.
   await page.keyboard.press("Enter");
-  const versionWindow = page.locator('[data-time-machine-window="v8"]');
   await expect
     .poll(async () => {
-      const box = await versionWindow.boundingBox();
+      const box = await v8.boundingBox();
       const viewport = page.viewportSize();
       if (!(box && viewport)) {
         return Number.POSITIVE_INFINITY;
@@ -188,7 +196,7 @@ test("the time machine shrinks the canvas, opens an earlier version and restores
       return Math.max(...gaps) - Math.min(...gaps);
     })
     .toBeLessThan(1);
-  const openBox = await versionWindow.boundingBox();
+  const openBox = await v8.boundingBox();
   const viewportHeight = page.viewportSize()?.height ?? 0;
   expect(
     viewportHeight - (openBox?.y ?? 0) - (openBox?.height ?? 0)
@@ -208,12 +216,14 @@ test("the time machine shrinks the canvas, opens an earlier version and restores
   );
   await expect(canvasWindow(page)).not.toHaveAttribute("inert", "");
   await expect(trigger).toBeFocused();
-  await expect(controls).toBeVisible();
+  await expect(controls).toHaveCSS("visibility", "visible");
 
   // The canvas kept its state and still responds.
   await expect(cover).toHaveAttribute("aria-expanded", "true");
+  await expect(controls).toHaveAttribute("inert", "");
   await page.keyboard.press("Escape");
   await expect(cover).toHaveAttribute("aria-expanded", "false");
+  await expect(controls).not.toHaveAttribute("inert", "");
 });
 
 test("the wheel scrolls the timeline and a click opens the window under it", async ({
@@ -265,8 +275,8 @@ test("a click on a window cut by the screen's edge slides it to the middle first
   );
   await openTimeMachine(page);
   const viewportWidth = page.viewportSize()?.width ?? 0;
-  const v8 = page.locator('[data-time-machine-window="v8"]');
-  // Once the zoom has settled, v8 peeks in from the right edge.
+  const nextEra = versionWindow(page, "2022-12");
+  // Once the zoom has settled, Dec 2022 peeks in from the right edge.
   const present = page.locator("[data-time-machine-current]");
   let lastWidth = 0;
   await expect
@@ -279,25 +289,19 @@ test("a click on a window cut by the screen's edge slides it to the middle first
     .toBeLessThan(0.01);
   await expect
     .poll(async () => {
-      const box = await v8.boundingBox();
+      const box = await nextEra.boundingBox();
       return box ? box.x + box.width : 0;
     })
     .toBeGreaterThan(viewportWidth);
-  const peek = await v8.boundingBox();
+  const peek = await nextEra.boundingBox();
   if (!peek) {
-    throw new Error("v8 has no box");
+    throw new Error("Dec 2022 has no box");
   }
   await page.mouse.click(
     (peek.x + viewportWidth) / 2,
     peek.y + peek.height / 2
   );
-  const centerOffset = async () => {
-    const box = await v8.boundingBox();
-    return box
-      ? Math.abs(box.x + box.width / 2 - viewportWidth / 2)
-      : Number.POSITIVE_INFINITY;
-  };
-  await expect.poll(centerOffset).toBeLessThan(1.5);
+  await expect.poll(() => centerOffset(page, nextEra)).toBeLessThan(1.5);
   const close = page.getByRole("button", { name: "Back to all versions" });
   await expect(close).not.toBeFocused();
   await expect(page.locator("[data-time-machine-scroller]")).toHaveCSS(
@@ -306,9 +310,9 @@ test("a click on a window cut by the screen's edge slides it to the middle first
   );
 
   // Wholly in view now, the same window opens.
-  const centred = await v8.boundingBox();
+  const centred = await nextEra.boundingBox();
   if (!centred) {
-    throw new Error("v8 has no box");
+    throw new Error("Dec 2022 has no box");
   }
   await page.mouse.click(
     centred.x + centred.width / 2,
@@ -325,11 +329,15 @@ test("the step buttons slide the timeline and close only shows when open", async
     "phones have no time machine"
   );
   await openTimeMachine(page);
-  const viewportWidth = page.viewportSize()?.width ?? 0;
   const newer = page.getByRole("button", { name: "Newer version" });
   const older = page.getByRole("button", { name: "Older version" });
   const close = page.getByRole("button", { name: "Back to all versions" });
-  // The present is the newest; nothing to close yet.
+  // From Jan 2025, Newer slides to the present without closing it.
+  await expect(newer).toBeEnabled();
+  await expect(older).toBeEnabled();
+  await newer.click();
+  const present = currentWindow(page);
+  await expect.poll(() => centerOffset(page, present)).toBeLessThan(1.5);
   await expect(newer).toBeDisabled();
   await expect(older).toBeEnabled();
   await expect(close.locator("..")).toHaveCSS("opacity", "0");
@@ -338,7 +346,6 @@ test("the step buttons slide the timeline and close only shows when open", async
 
   // The arrows flank the window in the middle, under its corners. The
   // disabled one has shrunk inside its slot, so measure the slot.
-  const present = page.locator("[data-time-machine-current]");
   await expect
     .poll(async () => {
       const box = await present.boundingBox();
@@ -347,27 +354,128 @@ test("the step buttons slide the timeline and close only shows when open", async
     })
     .toBeLessThan(1);
 
-  const centerOffset = async (id: string) => {
-    const box = await page
-      .locator(`[data-time-machine-window="${id}"]`)
-      .boundingBox();
-    return box
-      ? Math.abs(box.x + box.width / 2 - viewportWidth / 2)
-      : Number.POSITIVE_INFINITY;
-  };
   await older.click();
-  await expect.poll(() => centerOffset("v8")).toBeLessThan(1.5);
+  await expect
+    .poll(() => centerOffset(page, versionWindow(page, "v8")))
+    .toBeLessThan(1.5);
   await expect(newer).toBeEnabled();
   // Still the timeline: the step only scrolled.
   await expect(close.locator("..")).toHaveCSS("opacity", "0");
   await newer.click();
-  await expect
-    .poll(async () => {
-      const box = await present.boundingBox();
-      return box ? Math.abs(box.x + box.width / 2 - viewportWidth / 2) : 1e9;
-    })
-    .toBeLessThan(1.5);
+  await expect.poll(() => centerOffset(page, present)).toBeLessThan(1.5);
   await expect(newer).toBeDisabled();
+});
+
+test("clear room glass reflects moving windows in real time", async ({
+  browserName,
+  page,
+}) => {
+  test.skip(
+    browserName !== "chromium" || (page.viewportSize()?.width ?? 0) < 640,
+    "samples desktop Chromium's WebGL output"
+  );
+  await openTimeMachine(page, { dispatch: true });
+
+  // Give consecutive archive screenshots distinct solid colours so the test
+  // reads real WebGL glass pixels without depending on screenshot artwork.
+  await Promise.all(
+    [
+      ["v8", "#ff3200"],
+      ["2022-12", "#0080ff"],
+    ].map(([id, color]) =>
+      versionWindow(page, id)
+        .locator("img")
+        .evaluate(async (element, fill) => {
+          if (!(element instanceof HTMLImageElement)) {
+            throw new Error("window screenshot is not an img");
+          }
+          const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="${fill}"/></svg>`;
+          element.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+          await element.decode();
+        }, color)
+    )
+  );
+
+  const sampleTopRim = (button: ReturnType<typeof page.getByRole>) =>
+    button.locator("canvas").evaluate((element) => {
+      if (!(element instanceof HTMLCanvasElement)) {
+        throw new Error("the glass surface is not a canvas");
+      }
+      const ctx = element.getContext("2d");
+      if (!(ctx && element.parentElement) || element.width < 2) {
+        return { luma: 0, redMinusBlue: 0 };
+      }
+      const glassBox = element.getBoundingClientRect();
+      const buttonBox = element.parentElement.getBoundingClientRect();
+      if (glassBox.width < 2 || buttonBox.width < 2) {
+        return { luma: 0, redMinusBlue: 0 };
+      }
+      const scale = element.width / glassBox.width;
+      const x = (buttonBox.left + buttonBox.width / 2 - glassBox.left) * scale;
+      const y = (buttonBox.top - glassBox.top) * scale;
+      const { data } = ctx.getImageData(
+        Math.round(x - 6 * scale),
+        Math.round(y + 2 * scale),
+        Math.round(12 * scale),
+        Math.round(8 * scale)
+      );
+      let redMinusBlue = 0;
+      let luma = 0;
+      const count = data.length / 4;
+      for (let i = 0; i < data.length; i += 4) {
+        redMinusBlue += data[i] - data[i + 2];
+        luma += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+      }
+      return { luma: luma / count, redMinusBlue: redMinusBlue / count };
+    });
+
+  const older = page.getByRole("button", { name: "Older version" });
+  const back = page.getByRole("button", { name: "Back to all versions" });
+
+  // On the timeline, v8 lights the rim red, stepping right updates promptly to
+  // blue, and stepping back to Now still reflects the bright desk.
+  await expect(versionWindow(page, "v8").locator("button")).toBeFocused();
+  await expect
+    .poll(async () => (await sampleTopRim(older)).redMinusBlue)
+    .toBeGreaterThan(8);
+
+  await page.keyboard.press("ArrowRight");
+  await expect
+    .poll(async () => (await sampleTopRim(older)).redMinusBlue, {
+      timeout: 700,
+    })
+    .toBeLessThan(-8);
+
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await expect
+    .poll(async () => (await sampleTopRim(older)).luma, { timeout: 900 })
+    .toBeGreaterThan(40);
+
+  // Opening v8 updates the emerging Back button promptly, and stepping while
+  // open switches its rim to blue without waiting for spring rest or cooldown.
+  await page.keyboard.press("ArrowRight");
+  await expect
+    .poll(() => centerOffset(page, versionWindow(page, "v8")))
+    .toBeLessThan(2);
+  await page.keyboard.press("Enter");
+  await expect(back).toBeFocused();
+  await expect(back).toHaveCSS("outline-style", "solid");
+  await expect
+    .poll(async () => (await sampleTopRim(back)).redMinusBlue, {
+      timeout: 700,
+    })
+    .toBeGreaterThan(8);
+
+  await page.keyboard.press("ArrowRight");
+  await expect
+    .poll(async () => (await sampleTopRim(back)).redMinusBlue, {
+      timeout: 700,
+    })
+    .toBeLessThan(-8);
+  await expect(back).toHaveCSS("backdrop-filter", "none");
+  await page.keyboard.press("Space");
+  await expect(versionWindow(page, "2022-12").locator("button")).toBeFocused();
 });
 
 test("the step buttons go away while the wheel leaves the row between windows", async ({
@@ -393,15 +501,16 @@ test("the step buttons go away while the wheel leaves the row between windows", 
   await expect(older).toHaveCSS("opacity", "0");
   await expect(older.locator("..")).toHaveAttribute("inert", "");
   // A click on the window the screen's edge cuts glides to it: they return.
-  const v8 = await page
-    .locator('[data-time-machine-window="v8"]')
-    .boundingBox();
-  if (!v8) {
-    throw new Error("v8's window is missing");
+  const nextEra = await versionWindow(page, "2022-12").boundingBox();
+  if (!nextEra) {
+    throw new Error("Dec 2022's window is missing");
   }
   await page.mouse.click(
-    Math.min(v8.x + v8.width / 2, (page.viewportSize()?.width ?? 0) - 20),
-    v8.y + v8.height / 2
+    Math.min(
+      nextEra.x + nextEra.width / 2,
+      (page.viewportSize()?.width ?? 0) - 20
+    ),
+    nextEra.y + nextEra.height / 2
   );
   await expect(older).toHaveCSS("opacity", "1");
 });
@@ -414,35 +523,72 @@ test("a window one click opens lights up under the pointer", async ({
     "phones have no time machine"
   );
   await openTimeMachine(page);
-  const presentVeil = page.locator(
-    "[data-time-machine-current] [data-time-machine-veil]"
-  );
-  const pastVeil = page.locator(
+  const focusedVeil = page.locator(
     '[data-time-machine-window="v8"] [data-time-machine-veil]'
   );
-  const veilOf = (veil: typeof presentVeil) =>
+  const pastVeil = versionWindow(page, "2022-12").locator(
+    "[data-time-machine-veil]"
+  );
+  const veilOf = (veil: typeof focusedVeil) =>
     veil.evaluate((element) => Number((element as HTMLElement).style.opacity));
-  await expect.poll(() => veilOf(presentVeil)).toBeGreaterThan(0.01);
+  await expect
+    .poll(() => centerOffset(page, versionWindow(page, "v8")))
+    .toBeLessThan(1.5);
+  // Safari can show keyboard focus after a programmatic focus from a click.
+  // Read only the pointer lift here.
+  await versionWindow(page, "v8").locator("button").blur();
+  await page.mouse.move(10, 10);
+  await expect.poll(() => veilOf(focusedVeil)).toBeGreaterThan(0.01);
 
-  // The present lies wholly on screen: it rises and its veil clears.
-  const present = await page
-    .locator("[data-time-machine-current]")
-    .boundingBox();
-  if (!present) {
-    throw new Error("the present's window is missing");
+  // Jan 2025 lies wholly on screen: it rises and its veil clears.
+  const focused = await versionWindow(page, "v8").boundingBox();
+  if (!focused) {
+    throw new Error("Jan 2025's window is missing");
   }
   await page.mouse.move(
-    present.x + present.width / 2,
-    present.y + present.height / 2
+    focused.x + focused.width / 2,
+    focused.y + focused.height / 2
   );
-  await expect.poll(() => veilOf(presentVeil)).toBeLessThan(0.001);
+  await expect.poll(() => veilOf(focusedVeil)).toBeLessThan(0.001);
 
   // The screen's edge cuts the next window: a click only slides it, so it
-  // stays down, and the present settles back.
+  // stays down, and Jan 2025 settles back.
   const viewportWidth = page.viewportSize()?.width ?? 0;
-  await page.mouse.move(viewportWidth - 10, present.y + present.height / 2);
-  await expect.poll(() => veilOf(presentVeil)).toBeGreaterThan(0.01);
+  await page.mouse.move(viewportWidth - 10, focused.y + focused.height / 2);
+  await expect.poll(() => veilOf(focusedVeil)).toBeGreaterThan(0.01);
   await expect.poll(() => veilOf(pastVeil)).toBeGreaterThan(0.01);
+
+  // Hovering and clicking the date label behaves like hovering and clicking
+  // its window: it lifts Jan 2025 and opens it on click.
+  const label = page
+    .getByRole("dialog", { name: "Time machine" })
+    .getByText("Jan 2025", { exact: true });
+  const labelBox = await label.boundingBox();
+  if (!labelBox) {
+    throw new Error("Jan 2025's date label is missing");
+  }
+  await page.mouse.move(
+    labelBox.x + labelBox.width / 2,
+    labelBox.y + labelBox.height / 2
+  );
+  await expect.poll(() => veilOf(focusedVeil)).toBeLessThan(0.001);
+  await expect(page.locator("[data-time-machine-scroller]")).toHaveCSS(
+    "cursor",
+    "pointer"
+  );
+  await page.mouse.click(
+    labelBox.x + labelBox.width / 2,
+    labelBox.y + labelBox.height / 2
+  );
+  const close = page.getByRole("button", { name: "Back to all versions" });
+  await expect(close).toBeFocused();
+  // Empty dark space around an open window is non-interactive.
+  await page.mouse.click(10, 10);
+  await expect(page.locator("[data-time-machine-scroller]")).toHaveCSS(
+    "pointer-events",
+    "none"
+  );
+  await expect(close.locator("..")).toHaveCSS("opacity", "1");
 });
 
 test("the timeline's sides go soft and clear when a version opens", async ({
@@ -488,7 +634,6 @@ test("the timeline's sides go soft and clear when a version opens", async ({
       expect(layer).toHaveCSS("opacity", "1")
     )
   );
-  await page.getByRole("button", { name: "Older version" }).click();
   // The scroller covers the windows: open the middle one by position.
   const v8 = page.locator('[data-time-machine-window="v8"]');
   const viewportWidth = page.viewportSize()?.width ?? 0;
@@ -531,7 +676,7 @@ test("quick presses of a step button add up", async ({ page }) => {
   await expect
     .poll(async () => {
       const box = await page
-        .locator('[data-time-machine-window="2022-05"]')
+        .locator('[data-time-machine-window="2019"]')
         .boundingBox();
       return box
         ? Math.abs(box.x + box.width / 2 - viewportWidth / 2)
@@ -549,7 +694,6 @@ test("an open version steps to its neighbours", async ({ page }) => {
   await expect(
     page.getByRole("dialog", { name: "Time machine" })
   ).toBeAttached();
-  await page.keyboard.press("ArrowRight");
   await expect(
     page.locator('[data-time-machine-window="v8"] button')
   ).toBeFocused();
@@ -600,30 +744,201 @@ test("an open version steps to its neighbours", async ({ page }) => {
   await expect(older).toBeFocused();
 });
 
-test("clicking the current window returns to it", async ({ page }) => {
+test("clicking the clipped current window centres it before a second click closes", async ({
+  page,
+}) => {
   test.skip(
     (page.viewportSize()?.width ?? 0) < 640,
     "phones have no time machine"
   );
   await openTimeMachine(page);
-  const present = page.locator("[data-time-machine-current]");
+  const present = currentWindow(page);
   const viewportWidth = page.viewportSize()?.width ?? 0;
   await expect
-    .poll(async () => {
-      const box = await present.boundingBox();
-      return box ? box.width : Number.POSITIVE_INFINITY;
-    })
-    .toBeLessThan(viewportWidth * 0.6);
+    .poll(() => centerOffset(page, versionWindow(page, "v8")))
+    .toBeLessThan(1.5);
+  const clipped = await present.boundingBox();
+  if (!clipped) {
+    throw new Error("the present has no box");
+  }
+  expect(clipped.x).toBeLessThan(0);
+  await page.mouse.click(
+    (clipped.x + clipped.width) / 2,
+    clipped.y + clipped.height / 2
+  );
+  await expect.poll(() => centerOffset(page, present)).toBeLessThan(1.5);
   const box = await present.boundingBox();
   if (!box) {
     throw new Error("the present has no box");
   }
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.click(viewportWidth / 2, box.y + box.height / 2);
   await expect(page.getByRole("dialog", { name: "Time machine" })).toHaveCount(
     0
   );
   await expect(canvasWindow(page)).not.toHaveAttribute("inert", "");
 });
+
+test("reduced motion lands on the first past era without moving the car", async ({
+  page,
+}) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 0) < 640,
+    "phones have no time machine"
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const car = await openTimeMachine(page, { dispatch: true });
+  const v8 = versionWindow(page, "v8");
+  await expect(v8.locator("button")).toBeFocused();
+  expect(await centerOffset(page, v8)).toBeLessThan(1.5);
+  const step = await page
+    .locator("[data-time-machine-scroller]")
+    .evaluate((element) => {
+      const current = document
+        .querySelector("[data-time-machine-current]")
+        ?.getBoundingClientRect();
+      const newest = document
+        .querySelector('[data-time-machine-window="v8"]')
+        ?.getBoundingClientRect();
+      if (!(current && newest)) {
+        throw new Error("The timeline windows are missing");
+      }
+      return (
+        element.scrollTop -
+        (newest.x + newest.width / 2 - current.x - current.width / 2)
+      );
+    });
+  expect(Math.abs(step)).toBeLessThan(1);
+  // Empty dark space on the timeline is non-interactive; Escape closes directly.
+  await page.mouse.click(10, 10);
+  await expect(
+    page.getByRole("dialog", { name: "Time machine" })
+  ).toBeAttached();
+  await page.keyboard.press("Escape");
+  await expect(car).toBeFocused();
+  await expect(
+    page.locator(".canvas-entrance-item[data-time-travel]")
+  ).toHaveCount(0);
+  expect(await canvasScale(page)).toBe(1);
+});
+
+test("the opening zoom and sideways glide follow the same spring", async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== "desktop",
+    "samples mid-flight compositor frames on desktop Chromium"
+  );
+  const sampling = page.evaluate(
+    () =>
+      new Promise<{ left: number; scale: number }[]>((resolve) => {
+        const wrapper = document
+          .querySelector(".react-transform-wrapper")
+          ?.closest<HTMLElement>("div.fixed.inset-0");
+        const started = performance.now();
+        const samples: { left: number; scale: number }[] = [];
+        const sample = () => {
+          if (wrapper?.style.transform) {
+            const matrix = new DOMMatrixReadOnly(wrapper.style.transform);
+            samples.push({ left: matrix.e, scale: matrix.a });
+            if (matrix.a < 0.61) {
+              resolve(samples);
+              return;
+            }
+          }
+          if (performance.now() - started > 10_000) {
+            resolve(samples);
+          } else {
+            requestAnimationFrame(sample);
+          }
+        };
+        requestAnimationFrame(sample);
+      })
+  );
+  await openTimeMachine(page, { cinematic: true });
+  const samples = await sampling;
+  const width = page.viewportSize()?.width ?? 0;
+  const early = samples.find(({ scale }) => scale > 0.8 && scale < 0.96);
+  expect(early).toBeDefined();
+  if (!early) {
+    return;
+  }
+  const earlyCenter = early.left + (early.scale * width) / 2;
+  // A native scroll jump would send the desk offscreen at this scale.
+  expect(earlyCenter).toBeGreaterThan(0);
+  expect(earlyCenter).toBeLessThan(width / 2 - 10);
+  await expect
+    .poll(() => centerOffset(page, versionWindow(page, "v8")))
+    .toBeLessThan(1.5);
+});
+
+for (const origin of ["v8", "2018"]) {
+  test(`the car starts returning before the desk lands from ${origin}`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== "desktop",
+      "samples mid-flight compositor frames on desktop Chromium"
+    );
+    const car = await openTimeMachine(page, { cinematic: true });
+    if (origin === "2018") {
+      await page.locator("[data-time-machine-scroller]").evaluate((element) => {
+        element.scrollTop = element.scrollHeight;
+      });
+    }
+    await expect
+      .poll(() => centerOffset(page, versionWindow(page, origin)))
+      .toBeLessThan(1.5);
+    const travelling = page.locator(".canvas-entrance-item[data-time-travel]");
+    await expect(travelling).toHaveCount(0);
+    const sampling = page.evaluate(
+      () =>
+        new Promise<{ approach: number; toolbar: number }>((resolve) => {
+          const wrapper = document
+            .querySelector(".react-transform-wrapper")
+            ?.closest<HTMLElement>("div.fixed.inset-0");
+          const controls = document.querySelector(".canvas-entrance-chrome");
+          const scroller = document.querySelector(
+            "[data-time-machine-scroller]"
+          );
+          const started = performance.now();
+          let approach = 0;
+          let toolbar = 0;
+          const sample = () => {
+            if (
+              !(wrapper && scroller?.isConnected) ||
+              performance.now() - started > 3000
+            ) {
+              resolve({ approach, toolbar });
+              return;
+            }
+            if (wrapper.style.transform) {
+              const scale = new DOMMatrixReadOnly(wrapper.style.transform).a;
+              if (
+                !approach &&
+                document.querySelector(
+                  ".canvas-entrance-item[data-time-travel]"
+                )
+              ) {
+                approach = scale;
+              }
+              if (!toolbar && controls && !controls.hasAttribute("inert")) {
+                toolbar = scale;
+              }
+            }
+            requestAnimationFrame(sample);
+          };
+          requestAnimationFrame(sample);
+        })
+    );
+    await page.keyboard.press("Escape");
+    const { approach, toolbar } = await sampling;
+    expect(approach).toBeGreaterThanOrEqual(0.68);
+    expect(approach).toBeLessThan(0.99);
+    expect(toolbar).toBeGreaterThanOrEqual(0.99);
+    await expect(car).toBeFocused();
+    await expect(car.locator("> div").first()).not.toHaveCSS("opacity", "0");
+  });
+}
 
 test("the toy time machine on the desk opens it, and phones have none", async ({
   page,

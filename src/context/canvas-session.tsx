@@ -45,6 +45,8 @@ export interface CanvasSession {
   suppressArticleFocusRing?: () => void;
   /** True while the time machine shows the canvas as a scaled window. */
   timeMachineOpen?: boolean;
+  /** The closing camera is approaching the desk; the car can start returning. */
+  timeMachineReturning?: boolean;
 }
 
 export const CanvasSessionContext = createContext<CanvasSession>({

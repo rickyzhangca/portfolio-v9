@@ -3,6 +3,7 @@ import carLightUrl from "@/assets/timecar/car-light.avif";
 import type { CarGlow } from "@/components/lighting/car-glow";
 import {
   getLampConfig,
+  isLampPaused,
   type LampPosition,
   setLampFlare,
   subscribeLamp,
@@ -130,9 +131,9 @@ const LAMPS = {
  * to `outer` in a cool night tone, `parked` of that at full charge while it
  * still stands, eased in over `inSeconds` and out over `outSeconds`; on the
  * return it holds for `returnMs`, through the flashes, then the light comes
- * back up as the steam pours; leaving, it lifts over `liftSeconds` from
- * `liftLeadMs` before the time machine opens, so the present's window there
- * is the desk and not a black card. Two layers make it: one with a pool of clear
+ * back up as the steam pours; leaving, it lifts over `liftSeconds` as the
+ * camera pulls back, so the fire stays bright against the shrinking desk.
+ * Two layers make it: one with a pool of clear
  * desk (none within `clearPx`, full by `fullPx`, in px of the desk, eased
  * through many stops and dithered against 8-bit steps), which follows the
  * plasma, and a flat one under it. The pool is as open as the plasma
@@ -147,7 +148,6 @@ const ROOM_DIM = {
   clearPx: 50,
   fullPx: 400,
   inSeconds: 0.22,
-  liftLeadMs: 380,
   liftSeconds: 0.3,
   outer: 0.9,
   outSeconds: 1.1,
@@ -790,6 +790,7 @@ export const FluxCharge = ({
     let lastBurning: TripTrails[] = [];
     let shaderDrawn = false;
     let shaderBounds = "";
+    let returnReserved = false;
     // The bolts' light on the body, masked to the car before it is drawn.
     const lightCanvas = document.createElement("canvas");
     const lightContext = lightCanvas.getContext("2d");
@@ -2003,12 +2004,18 @@ export const FluxCharge = ({
       if (!(zoom > 0)) {
         return;
       }
-      setLampFlare({
-        brightness: plasma.energy ** PLASMA_LAMP.curve * pulse,
-        weight: PLASMA_LAMP.weight * plasma.energy ** PLASMA_LAMP.curve,
-        x: rect.left + plasma.x * zoom,
-        y: rect.top + height * ORB_Y * zoom,
-      });
+      // The local wash follows the scaled desk, but the lamp samples in
+      // viewport px and must not take a flare from a moving window.
+      if (isLampPaused()) {
+        setLampFlare(null);
+      } else {
+        setLampFlare({
+          brightness: plasma.energy ** PLASMA_LAMP.curve * pulse,
+          weight: PLASMA_LAMP.weight * plasma.energy ** PLASMA_LAMP.curve,
+          x: rect.left + plasma.x * zoom,
+          y: rect.top + height * ORB_Y * zoom,
+        });
+      }
       if (!plasmaLayer) {
         const { radiusPx } = PLASMA_LIGHT;
         plasmaLayer = document.createElement("div");
@@ -2213,6 +2220,25 @@ export const FluxCharge = ({
         MAX_SHADER_PX / bounds.height
       );
 
+    const reserveReturn = (departure?: TripFrame) => {
+      const bounds = getBounds(lastBurning, true, false);
+      const scale = getShaderScale(bounds);
+      renderer?.reserve(
+        Math.round(
+          Math.max(
+            bounds.width * scale,
+            departure ? departure.bounds.width * departure.scale : 0
+          )
+        ),
+        Math.round(
+          Math.max(
+            bounds.height * scale,
+            departure ? departure.bounds.height * departure.scale : 0
+          )
+        )
+      );
+    };
+
     // The frame fills the bottom-left of the backing store, which may be
     // larger (see `reserve` in trip-renderer.ts): the canvas is laid out so
     // that corner covers the frame's bounds.
@@ -2237,6 +2263,16 @@ export const FluxCharge = ({
       const tripFrame = renderer ? getTripFrame(now, offset) : undefined;
       if (renderer && tripFrame) {
         tripFrame.scale = getShaderScale(tripFrame.bounds);
+        if (
+          !returnReserved &&
+          tripSeen === "departing" &&
+          now - departedAt >= slice.igniteAt - 30
+        ) {
+          // Grow the backing for both trips when the fire first enters its
+          // bounds: an immediate close can beat the later away reservation.
+          reserveReturn(tripFrame);
+          returnReserved = true;
+        }
         placeShaderCanvas(tripFrame, renderer.render(tripFrame));
         shaderDrawn = true;
         return true;
@@ -2503,9 +2539,7 @@ export const FluxCharge = ({
         return 0;
       }
       if (tripSeen === "departing") {
-        // The lights come back just before the time machine opens: the
-        // present's window on its timeline is the desk, not a black card.
-        return now - departedAt < OPEN_MS - ROOM_DIM.liftLeadMs ? 1 : 0;
+        return now - departedAt < OPEN_MS ? 1 : 0;
       }
       if (tripSeen === "away") {
         return 0;
@@ -2728,12 +2762,7 @@ export const FluxCharge = ({
           // The return's canvas, while the time machine covers the desk and
           // the lamp is paused: growing it as the car lands waited on a GPU
           // busy relighting the desk.
-          const bounds = getBounds(lastBurning, true, false);
-          const scale = getShaderScale(bounds);
-          renderer?.reserve(
-            Math.round(bounds.width * scale),
-            Math.round(bounds.height * scale)
-          );
+          reserveReturn();
         }, STEAM_UPLOAD_DELAY_MS);
       }
       if (next === "departing") {
@@ -2745,6 +2774,7 @@ export const FluxCharge = ({
         renderer?.prepareSteam(false);
         departedAt = now;
         departedCalled = false;
+        returnReserved = false;
         sliceBolts = [];
         trails = [
           {

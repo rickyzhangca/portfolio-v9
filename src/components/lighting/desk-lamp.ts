@@ -374,6 +374,7 @@ export const hideLampScene = (hidden: boolean) => {
 export const isLampSceneHidden = () => sceneHidden;
 
 const pauses = new Set<string>();
+export const isLampPaused = () => pauses.size > 0;
 let resumeGeneration = 0;
 
 /** Incremented every time the lamp resumes from a pause (e.g. reader close). */

@@ -11,11 +11,9 @@ import {
   DRIVE_END_MS,
   findEdgePoints,
   getArcRate,
-  getBumperLevel,
-  getMotePoint,
-  getMoteRate,
   getArrivalLift,
   getArrivalOffset,
+  getBumperLevel,
   getChargeOrb,
   getCutBlend,
   getDriveDistance,
@@ -27,22 +25,25 @@ import {
   getFrost,
   getLaunchLift,
   getLightBlend,
+  getMotePoint,
+  getMoteRate,
   getOrb,
   getReach,
   getScorch,
   getSliceTimes,
   getSmoke,
   getSteam,
-  type LightShare,
-  RETURN_MS,
-  STEAM_MS,
-  STEAM_SHEET,
   getTrailsOutMs,
   getVelocity,
   isCoilColor,
+  type LightShare,
   MOTES,
   makeArc,
+  OPEN_MS,
   pickArcEnds,
+  RETURN_MS,
+  STEAM_MS,
+  STEAM_SHEET,
   stepCharge,
 } from "./flux-charge";
 
@@ -197,6 +198,18 @@ describe("flux charge", () => {
     expect(getFirePass(DEPARTURE.fireSpeed, 600)).toBe(1600);
     expect(getFirePass(-20, 600)).toBe(600);
     expect(getTrailsOutMs(1800)).toBeGreaterThan(getTrailsOutMs(0) + 999);
+  });
+
+  it("pulls the desk back while its tracks are at full burn", () => {
+    const { goneAt, igniteAt } = getSliceTimes(248, 196);
+    expect(OPEN_MS - goneAt).toBeGreaterThanOrEqual(400);
+    const nearAge = OPEN_MS - igniteAt;
+    const farAge = OPEN_MS - getFirePass(500, igniteAt);
+    expect(getFlameIntensity(nearAge)).toBe(1);
+    expect(getFlameIntensity(farAge)).toBe(1);
+    expect(getFlameBlue(nearAge)).toBe(0);
+    // The part nearest the slice starts turning blue during the zoom.
+    expect(getFlameBlue(nearAge + 350)).toBeGreaterThan(0);
   });
 
   it("squats on launch, then settles a little", () => {

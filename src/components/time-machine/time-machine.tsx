@@ -19,8 +19,9 @@ import {
   useState,
 } from "react";
 import { pauseLamp } from "@/components/lighting/desk-lamp";
-import { springCss } from "@/lib/spring-css";
+import { getGlassEngine } from "@/components/liquid-glass/engine";
 import { AnalyticsEvents, track } from "@/lib/analytics";
+import { springCss } from "@/lib/spring-css";
 import {
   type Camera,
   clampScroll,
@@ -41,6 +42,7 @@ import {
   WINDOW_RADIUS_PX,
 } from "@/lib/time-machine";
 import { tw } from "@/lib/utils";
+import { createRoomGlassScene, RoomButtonGlass } from "./room-button-glass";
 import {
   CURRENT_VERSION_LABEL,
   EARLIER_VERSIONS,
@@ -48,7 +50,7 @@ import {
 } from "./versions";
 
 /**
- * - timeline: zoomed out, the present in the middle, the past to its right.
+ * - timeline: zoomed out, initially centred on the newest earlier version.
  * - open: zoomed in on an earlier version, inset by the padding.
  * - closing: zoomed in on the present until it fills the screen again.
  */
@@ -87,7 +89,7 @@ const CAMERA_SPRING = {
 } as const;
 const LINE_HEIGHT_PX = 16;
 /**
- * The room is dark grey from the first frame the canvas shrinks away from,
+ * The room is cool charcoal from the first frame the canvas shrinks away from,
  * then deepens into its vignette: fading in from transparent showed the
  * desk's near-white first, a jump from almost white to almost black.
  */
@@ -100,6 +102,8 @@ const FRAME_SETTLE_MS = 150;
  * window by then: its screenshot fades out once the window has landed.
  */
 const FRAME_REVEAL_AFTER_OPEN_MS = 450;
+/** Start the arrival flashes roughly 320ms ahead of landing. */
+const APPROACH_SCALE = 0.68;
 /** Closing past this zoom, the canvas is close enough to hand back. */
 const LANDING_SCALE = 0.99;
 
@@ -168,26 +172,36 @@ const STEP_BUTTON_PX = 56;
  */
 const TIMELINE_CONTROLS_GAP_PX = 18;
 /**
- * The close button rests this far up behind the window's bottom edge while
- * no version is open, and slides out from under it as one opens.
+ * Starting horizontal pill half-width (88×56px, full button height kept
+ * constant) for the close button's liquid morph out of and back into the
+ * centred date label slot.
  */
-const CLOSE_TUCK_PX = STEP_BUTTON_PX + 8;
+const CLOSE_PILL_HX = 44;
+/** Extra hit padding around a window's date label, in CSS px. */
+const LABEL_HIT_PAD_X = 4;
+const LABEL_HIT_PAD_Y = 6;
+
+const smoothstep = (edge0: number, edge1: number, value: number) => {
+  const t = Math.min(1, Math.max(0, (value - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+};
 
 /**
  * The step and close buttons. A step that has run out shrinks away rather
  * than dimming, and every press gives under the finger.
  */
 const STEP_BUTTON_CLASS =
-  "pointer-events-auto flex size-14 cursor-pointer items-center justify-center rounded-full bg-white/15 text-white outline-none hover:bg-white/25 active:scale-90 disabled:pointer-events-none disabled:scale-50 disabled:opacity-0 data-[away]:pointer-events-none data-[away]:scale-50 data-[away]:opacity-0";
+  "pointer-events-auto flex size-14 cursor-pointer items-center justify-center rounded-full border border-white/35 bg-white/5 text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white data-[morphing]:outline-transparent motion-safe:active:scale-90 disabled:pointer-events-none disabled:scale-50 disabled:opacity-0 data-[away]:pointer-events-none data-[away]:scale-50 data-[away]:opacity-0";
 /** A little overshoot as a button comes back or is let go. */
 const BUTTON_SPRING = springCss(620, 26);
 const STEP_BUTTON_STYLE = {
-  transition: `background-color 150ms ease, opacity 160ms ease, scale ${BUTTON_SPRING.duration}ms ${BUTTON_SPRING.easing}`,
+  transition: `background-color 150ms ease, opacity 160ms ease, outline-color 120ms ease, scale ${BUTTON_SPRING.duration}ms ${BUTTON_SPRING.easing}`,
 } as const;
 
 /** Newest first: the timeline runs from the present into the past. */
 const TIMELINE = [...EARLIER_VERSIONS].reverse();
 const WINDOW_COUNT = TIMELINE.length + 1;
+const INITIAL_INDEX = TIMELINE.length > 0 ? 1 : 0;
 
 let warmed = false;
 
@@ -197,6 +211,7 @@ export const warmTimeMachine = () => {
     return;
   }
   warmed = true;
+  getGlassEngine();
   for (const version of EARLIER_VERSIONS) {
     const image = new Image();
     image.src = version.screenshot;
@@ -297,6 +312,8 @@ interface TimeMachineProps {
    * the present's window and restores its style when unmounted.
    */
   canvasWindow: RefObject<HTMLElement | null>;
+  /** Called while closing, early enough for the car's arrival flashes. */
+  onApproaching: () => void;
   /** Called once the canvas fills the screen again. */
   onClosed: () => void;
   /**
@@ -309,9 +326,9 @@ interface TimeMachineProps {
 /**
  * Mission Control for the portfolio's versions, as one camera over a row of
  * windows (`src/lib/time-machine.ts`). Opening zooms out from the live
- * canvas, which becomes the present's window, with the past sliding in from
- * the right; opening an earlier version flies the camera onto it; closing
- * flies back until the present fills the screen.
+ * canvas onto the newest earlier version, with the present's window
+ * sliding left; opening a version flies the camera onto it; closing flies
+ * back until the present fills the screen.
  *
  * Every value springs with the same spring, and each frame writes transforms
  * and squircle `clip-path`s straight to the elements: the corners grow with
@@ -321,6 +338,7 @@ interface TimeMachineProps {
  */
 export const TimeMachine = ({
   canvasWindow,
+  onApproaching,
   onClosed,
   onLanding,
 }: TimeMachineProps) => {
@@ -333,11 +351,14 @@ export const TimeMachine = ({
   const [deskColor] = useState(
     () => getComputedStyle(document.body).backgroundColor
   );
+  const [glassScene] = useState(() =>
+    createRoomGlassScene(WINDOW_COUNT, viewport, deskColor)
+  );
   const [phase, setPhase] = useState<Phase>("timeline");
   /** The open window, or the last one opened; the present is 0. */
-  const [openIndex, setOpenIndex] = useState(0);
+  const [openIndex, setOpenIndex] = useState(INITIAL_INDEX);
   /** The window nearest the middle of the timeline. */
-  const [timelineIndex, setTimelineIndex] = useState(0);
+  const [timelineIndex, setTimelineIndex] = useState(INITIAL_INDEX);
   /**
    * The wheel has left the timeline between windows. The step buttons go
    * away until it rests on one again (a glide, a click, or the wheel
@@ -361,16 +382,23 @@ export const TimeMachine = ({
   const [openedFrames, setOpenedFrames] = useState<ReadonlySet<string>>(
     () => new Set()
   );
-  // Closed: the camera rests on the present, which fills the screen.
+  // Start fullscreen, unless the user asks to skip the opening flight.
   const [camera] = useState<CameraValues>(() => {
-    const closed = getPose(geometry, "closing", 0, 0);
+    const start = reducedMotion
+      ? getPose(
+          geometry,
+          "timeline",
+          INITIAL_INDEX,
+          INITIAL_INDEX * geometry.step
+        )
+      : getPose(geometry, "closing", 0, 0);
     return {
-      crop: motionValue(closed.crop),
-      open: motionValue(closed.open),
-      push: motionValue(closed.push),
-      scale: motionValue(closed.scale),
-      x: motionValue(closed.x),
-      y: motionValue(closed.y),
+      crop: motionValue(start.crop),
+      open: motionValue(start.open),
+      push: motionValue(start.push),
+      scale: motionValue(start.scale),
+      x: motionValue(start.x),
+      y: motionValue(start.y),
     };
   });
   /** The window the others are pushed away from. */
@@ -380,7 +408,7 @@ export const TimeMachine = ({
     Array.from({ length: WINDOW_COUNT }, () => motionValue(0))
   );
   /** Unclamped: stretches past the ends while the wheel is still turning. */
-  const scrollRef = useRef(0);
+  const scrollRef = useRef(INITIAL_INDEX * geometry.step);
   const windowsRef = useRef<(HTMLDivElement | null)[]>([]);
   const labelsRef = useRef<(HTMLParagraphElement | null)[]>([]);
   const buttonsRef = useRef<(HTMLButtonElement | null)[]>([]);
@@ -402,6 +430,7 @@ export const TimeMachine = ({
   const roomRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const closeIconRef = useRef<HTMLSpanElement>(null);
   const closeRef = useRef<HTMLDivElement>(null);
   const newerRef = useRef<HTMLDivElement>(null);
   const olderRef = useRef<HTMLDivElement>(null);
@@ -412,12 +441,15 @@ export const TimeMachine = ({
   /** The scroller position the glide last wrote, to tell from the user's. */
   const writtenTopRef = useRef<number | null>(null);
   const frameTimersRef = useRef(new Set<ReturnType<typeof setTimeout>>());
+  const closeProgressRef = useRef<"approaching" | "landed" | null>(null);
+  const onApproachingRef = useRef(onApproaching);
   const onClosedRef = useRef(onClosed);
   const onLandingRef = useRef(onLanding);
   useEffect(() => {
+    onApproachingRef.current = onApproaching;
     onClosedRef.current = onClosed;
     onLandingRef.current = onLanding;
-  }, [onClosed, onLanding]);
+  }, [onApproaching, onClosed, onLanding]);
 
   // The canvas becomes a window: a fixed desk colour behind it, its own
   // layer, above the backdrop. Restored as it was when the stage unmounts,
@@ -449,6 +481,7 @@ export const TimeMachine = ({
   useLayoutEffect(() => {
     const canvas = canvasWindow.current;
     const write = () => {
+      glassScene.viewport = viewport;
       const scale = camera.scale.get();
       const crop = Math.min(1, Math.max(0, camera.crop.get()));
       const push = camera.push.get();
@@ -505,28 +538,38 @@ export const TimeMachine = ({
       const canvasOrigin = presentLift.place(
         toScreen(viewport, view, { x: presentShift, y: 0 })
       );
+      const presentInset = crop * geometry.padding;
+      const presentBottomInset = crop * geometry.bottomPadding;
+      const presentScale = scale * presentLift.grow;
       if (canvas) {
         canvas.style.transform = toTransform(
           canvasOrigin.x,
           canvasOrigin.y,
-          scale * presentLift.grow
+          presentScale
         );
-        const inset = crop * geometry.padding;
-        const bottomInset = crop * geometry.bottomPadding;
         canvas.style.clipPath =
           crop <= 0 && Math.abs(scale - 1) < 1e-4
             ? ""
             : `path("${getSquirclePath(
                 {
-                  height: viewport.height - inset - bottomInset,
-                  width: viewport.width - inset * 2,
-                  x: inset,
-                  y: inset,
+                  height: viewport.height - presentInset - presentBottomInset,
+                  width: viewport.width - presentInset * 2,
+                  x: presentInset,
+                  y: presentInset,
                 },
                 // Grows with the crop, so the corners round in as it shrinks.
                 crop * radius
               )}")`;
       }
+      const [presentGlass] = glassScene.windows;
+      presentGlass.x = canvasOrigin.x + presentInset * presentScale;
+      presentGlass.y = canvasOrigin.y + presentInset * presentScale;
+      presentGlass.width = (viewport.width - presentInset * 2) * presentScale;
+      presentGlass.height =
+        (viewport.height - presentInset - presentBottomInset) * presentScale;
+      presentGlass.radius = crop * WINDOW_RADIUS_PX * presentLift.grow;
+      presentGlass.veilOpacity =
+        VEIL_OPACITY * timelineLight * (1 - presentLift.light);
 
       const windowPath = getSquirclePath(
         { ...geometry.window, x: 0, y: 0 },
@@ -541,6 +584,15 @@ export const TimeMachine = ({
         const { grow, light, place } =
           index === 0 ? presentLift : getLift(index, origin, { height, width });
         const lifted = place(origin);
+        if (index > 0) {
+          const windowGlass = glassScene.windows[index];
+          windowGlass.x = lifted.x;
+          windowGlass.y = lifted.y;
+          windowGlass.width = width * grow;
+          windowGlass.height = height * grow;
+          windowGlass.radius = WINDOW_RADIUS_PX * grow;
+          windowGlass.veilOpacity = VEIL_OPACITY * timelineLight * (1 - light);
+        }
         const element = windowsRef.current[index];
         if (element) {
           element.style.transform = toTransform(
@@ -612,6 +664,20 @@ export const TimeMachine = ({
             1
           );
           label.style.setProperty("--lift", String(light));
+          const span = label.firstElementChild as HTMLElement | null;
+          if (span) {
+            // Softly dissolves the date label out before the close glass
+            // gathers in its slot, and brings it back as the glass widens away.
+            const labelT = 1 - smoothstep(0, 0.34, opened);
+            span.style.opacity = String(labelT);
+            const activeMorph = labelT > 1e-3 && labelT < 0.999;
+            span.style.filter = activeMorph
+              ? `blur(${((1 - labelT) * 4).toFixed(2)}px)`
+              : "";
+            span.style.transform = activeMorph
+              ? `scale(${(0.88 + 0.12 * labelT).toFixed(4)})`
+              : "";
+          }
         }
       }
 
@@ -640,28 +706,54 @@ export const TimeMachine = ({
         (viewport.width -
           (geometry.window.width + (1 - crop) * geometry.padding * 2) * scale) /
         2;
+      const olderLeft = viewport.width - left - STEP_BUTTON_PX;
+      const closeLeft = (viewport.width - STEP_BUTTON_PX) / 2;
+      // Close shares the centre slot with the date label: it morphs in from
+      // a fading horizontal glass pill into the 56px circle as the version
+      // opens, and stretches back out while fading away to leave clean text.
+      const closeFade = smoothstep(0.06, 0.48, opened);
+      const closeIconT = smoothstep(0.32, 0.78, opened);
       if (newerRef.current) {
         newerRef.current.style.transform = toTransform(left, stepTop, 1);
       }
       if (olderRef.current) {
-        olderRef.current.style.transform = toTransform(
-          viewport.width - left - STEP_BUTTON_PX,
-          stepTop,
-          1
-        );
+        olderRef.current.style.transform = toTransform(olderLeft, stepTop, 1);
       }
-      // Close slides out from behind the window's bottom edge as a version
-      // opens, and back under it as the version shrinks into the row.
       if (closeRef.current) {
-        closeRef.current.style.transform = toTransform(
-          (viewport.width - STEP_BUTTON_PX) / 2,
-          bottom - CLOSE_TUCK_PX + (roomGap + CLOSE_TUCK_PX) * opened,
-          1
-        );
-        // Out of sight as it sets off, in case a gap between windows is
-        // passing over it.
-        closeRef.current.style.opacity = String(Math.min(1, opened * 3));
+        closeRef.current.style.transform = toTransform(closeLeft, stepTop, 1);
+        closeRef.current.style.opacity = String(closeFade);
       }
+      if (closeButtonRef.current) {
+        if (opened < 0.92) {
+          closeButtonRef.current.dataset.morphing = "";
+        } else {
+          delete closeButtonRef.current.dataset.morphing;
+        }
+      }
+      if (closeIconRef.current) {
+        closeIconRef.current.style.opacity = String(closeIconT);
+        const activeIcon = closeIconT > 1e-3 && closeIconT < 0.999;
+        closeIconRef.current.style.filter = activeIcon
+          ? `blur(${((1 - closeIconT) * 4).toFixed(2)}px)`
+          : "";
+        closeIconRef.current.style.transform = activeIcon
+          ? `scale(${(0.74 + 0.26 * closeIconT).toFixed(4)})`
+          : "";
+      }
+
+      const stepsOnScreen = stepTop < viewport.height;
+      glassScene.buttons.newer.x = left;
+      glassScene.buttons.newer.y = stepTop;
+      glassScene.buttons.newer.visible = stepsOnScreen;
+      glassScene.buttons.older.x = olderLeft;
+      glassScene.buttons.older.y = stepTop;
+      glassScene.buttons.older.visible = stepsOnScreen;
+      glassScene.buttons.close.x = closeLeft;
+      glassScene.buttons.close.y = stepTop;
+      glassScene.buttons.close.hx =
+        CLOSE_PILL_HX + (STEP_BUTTON_PX / 2 - CLOSE_PILL_HX) * opened;
+      glassScene.buttons.close.visible = closeFade > 1e-3 && stepsOnScreen;
+      glassScene.notify();
     };
     write();
     const schedule = () => frame.render(write);
@@ -680,13 +772,14 @@ export const TimeMachine = ({
     camera,
     canvasWindow,
     geometry,
+    glassScene,
     lifts,
     pushFrom,
     reducedMotion,
     viewport,
   ]);
 
-  // The room deepens from flat dark grey into its vignette.
+  // The room deepens from flat cool charcoal into its vignette.
   useLayoutEffect(() => {
     roomRef.current?.animate([{ opacity: 0 }, { opacity: 1 }], {
       duration: reducedMotion ? 0 : ROOM_FADE_MS,
@@ -718,12 +811,22 @@ export const TimeMachine = ({
       openIndex,
       clampScroll(scrollRef.current, geometry.maxScroll)
     );
+    const advanceClose = (scale: number) => {
+      if (scale >= APPROACH_SCALE && closeProgressRef.current === null) {
+        closeProgressRef.current = "approaching";
+        onApproachingRef.current();
+      }
+      if (scale >= LANDING_SCALE && closeProgressRef.current !== "landed") {
+        closeProgressRef.current = "landed";
+        onLandingRef.current();
+      }
+    };
     if (reducedMotion) {
       for (const key of CAMERA_KEYS) {
         camera[key].jump(pose[key]);
       }
       if (phase === "closing") {
-        onLandingRef.current();
+        advanceClose(pose.scale);
         onClosedRef.current();
       }
       return;
@@ -731,20 +834,21 @@ export const TimeMachine = ({
     const animations = CAMERA_KEYS.map((key) =>
       animate(camera[key], pose[key], CAMERA_SPRING)
     );
-    let stopLanding: (() => void) | undefined;
+    let stopCloseProgress: (() => void) | undefined;
+    let cancelled = false;
     if (phase === "closing") {
-      // The spring's last few px take as long again as the flight: the
-      // toolbar starts back as the canvas reaches the screen's edges.
-      stopLanding = camera.scale.on("change", (scale) => {
-        if (scale >= LANDING_SCALE) {
-          stopLanding?.();
-          onLandingRef.current();
+      advanceClose(camera.scale.get());
+      stopCloseProgress = camera.scale.on("change", advanceClose);
+      Promise.all(animations).then(() => {
+        if (!cancelled) {
+          advanceClose(pose.scale);
+          onClosedRef.current();
         }
       });
-      Promise.all(animations).then(() => onClosedRef.current());
     }
     return () => {
-      stopLanding?.();
+      cancelled = true;
+      stopCloseProgress?.();
       pushFromAnimation?.stop();
       for (const animation of animations) {
         animation.stop();
@@ -880,21 +984,49 @@ export const TimeMachine = ({
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
     if (scroller) {
-      scroller.scrollTop =
+      const top =
         clampScroll(scrollRef.current, geometry.maxScroll) *
         geometry.timelineScale;
+      writtenTopRef.current = top;
+      scroller.scrollTop = top;
     }
   }, [geometry]);
 
-  /** The window under a pointer on the scroller, which covers them all. */
+  /**
+   * The window under a pointer on the scroller, which covers them all. A
+   * window's date label counts as part of its hit target so hovering or
+   * clicking the date behaves identically to hovering or clicking the window.
+   */
   const getPointerWindow = useCallback(
-    (clientX: number, clientY: number) =>
-      getWindowAt(
+    (clientX: number, clientY: number) => {
+      const windowIndex = getWindowAt(
         geometry,
         { scale: camera.scale.get(), x: camera.x.get(), y: camera.y.get() },
         { x: clientX, y: clientY },
         WINDOW_COUNT
-      ),
+      );
+      if (windowIndex !== null) {
+        return windowIndex;
+      }
+      for (let index = 0; index < WINDOW_COUNT; index += 1) {
+        const span = labelsRef.current[index]?.firstElementChild;
+        if (!span) {
+          continue;
+        }
+        const box = span.getBoundingClientRect();
+        if (
+          box.width > 0 &&
+          box.height > 0 &&
+          clientX >= box.left - LABEL_HIT_PAD_X &&
+          clientX <= box.right + LABEL_HIT_PAD_X &&
+          clientY >= box.top - LABEL_HIT_PAD_Y &&
+          clientY <= box.bottom + LABEL_HIT_PAD_Y
+        ) {
+          return index;
+        }
+      }
+      return null;
+    },
     [camera, geometry]
   );
 
@@ -969,7 +1101,9 @@ export const TimeMachine = ({
     scrollRef.current = scroll;
     glideRef.current = null;
     if (scrollerRef.current) {
-      scrollerRef.current.scrollTop = scroll * geometry.timelineScale;
+      const top = scroll * geometry.timelineScale;
+      writtenTopRef.current = top;
+      scrollerRef.current.scrollTop = top;
     }
     setTimelineIndex(openIndex);
     setAdrift(false);
@@ -1018,14 +1152,14 @@ export const TimeMachine = ({
   );
   const showNewer = useCallback(() => showSibling(-1), [showSibling]);
   const showOlder = useCallback(() => showSibling(1), [showSibling]);
-  // The scroller takes the timeline's pointer: a click on a window the
-  // screen's edge cuts slides it to the middle; on one wholly in view it
-  // opens it (the present closes). Empty space steps back.
+  // The scroller takes the timeline's pointer: a click on a window (or its
+  // date label) cut by the screen's edge slides it to the middle; on one
+  // wholly in view it opens it (the present closes). Empty dark space does
+  // nothing.
   const handleScrollerClick = useCallback(
     (event: MouseEvent<HTMLDivElement>) => {
       const index = getPointerWindow(event.clientX, event.clientY);
       if (index === null) {
-        close();
         return;
       }
       const view = {
@@ -1160,7 +1294,11 @@ export const TimeMachine = ({
         return;
       }
       setKeyboardIndex(index);
-      glideTo(index * geometry.step);
+      const target = index * geometry.step;
+      // Stage-driven focus follows the camera's existing destination.
+      if (target !== (glideRef.current ?? scrollRef.current)) {
+        glideTo(target);
+      }
     },
     [geometry, glideTo]
   );
@@ -1186,6 +1324,15 @@ export const TimeMachine = ({
     },
     []
   );
+  const registerImage = useCallback(
+    (index: number, element: HTMLImageElement | null) => {
+      glassScene.images[index] = element;
+    },
+    [glassScene]
+  );
+  const handleImageLoad = useCallback(() => {
+    glassScene.notify();
+  }, [glassScene]);
   const registerLabel = useCallback(
     (index: number, element: HTMLParagraphElement | null) => {
       labelsRef.current[index] = element;
@@ -1275,16 +1422,14 @@ export const TimeMachine = ({
 
   return (
     <div aria-label="Time machine" aria-modal="true" role="dialog">
-      {/* Behind every window. Clicking empty space steps back, as Mission
-          Control does; the inert canvas lets clicks through. */}
+      {/* Behind every window. Empty dark room space is non-interactive. */}
       <div
         aria-hidden
-        className="fixed inset-0 z-0 bg-[#323235]"
+        className="fixed inset-0 z-0 bg-[#17191f]"
         data-time-machine-backdrop=""
-        onClick={phase === "open" ? showTimeline : close}
       >
         <div
-          className="absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_35%,#3b3b3e_0%,#1c1c1e_70%)]"
+          className="absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_35%,#22252e_0%,#0d0f13_70%)]"
           ref={roomRef}
         />
       </div>
@@ -1356,8 +1501,10 @@ export const TimeMachine = ({
           onBlur={handleWindowBlur}
           onFocus={handleWindowFocus}
           onFrameLoad={handleFrameLoad}
+          onImageLoad={handleImageLoad}
           onOpen={openVersion}
           registerButton={registerButton}
+          registerImage={registerImage}
           registerRim={registerRim}
           registerVeil={registerVeil}
           registerWindow={registerWindow}
@@ -1384,7 +1531,7 @@ export const TimeMachine = ({
           <WindowLabel
             index={index}
             isHighlighted={keyboardIndex === index}
-            isShown={phase === "timeline"}
+            isShown={phase !== "closing"}
             key={version?.id ?? "now"}
             register={registerLabel}
           >
@@ -1405,13 +1552,15 @@ export const TimeMachine = ({
           aria-label="Newer version"
           className={STEP_BUTTON_CLASS}
           data-away={stepsAway ? "" : undefined}
+          data-glass-host=""
           disabled={!hasNewer}
           onClick={showNewer}
           ref={newerButtonRef}
           style={STEP_BUTTON_STYLE}
           type="button"
         >
-          <CaretLeftIcon size={20} weight="bold" />
+          <RoomButtonGlass id="newer" scene={glassScene} />
+          <CaretLeftIcon aria-hidden size={20} weight="bold" />
         </button>
       </div>
       <div
@@ -1423,33 +1572,42 @@ export const TimeMachine = ({
           aria-label="Older version"
           className={STEP_BUTTON_CLASS}
           data-away={stepsAway ? "" : undefined}
+          data-glass-host=""
           disabled={!hasOlder}
           onClick={showOlder}
           ref={olderButtonRef}
           style={STEP_BUTTON_STYLE}
           type="button"
         >
-          <CaretRightIcon size={20} weight="bold" />
+          <RoomButtonGlass id="older" scene={glassScene} />
+          <CaretRightIcon aria-hidden size={20} weight="bold" />
         </button>
       </div>
 
       {/* Back to the timeline, only while a version is open: centred in the
-          room below it. It sits behind every window (above the backdrop
-          alone), so it can slide out from under the opening one. */}
+          same slot as the date label below the window, morphing in from a
+          fading horizontal pill and dissolving back out to clean text. */}
       <div
-        className="pointer-events-none fixed top-0 left-0 z-0"
+        className="pointer-events-none fixed top-0 left-0 z-[5]"
         inert={phase !== "open"}
         ref={closeRef}
       >
         <button
           aria-label="Back to all versions"
-          className={STEP_BUTTON_CLASS}
+          className={tw(
+            STEP_BUTTON_CLASS,
+            phase !== "open" && "pointer-events-none"
+          )}
+          data-glass-host=""
           onClick={showTimeline}
           ref={closeButtonRef}
           style={STEP_BUTTON_STYLE}
           type="button"
         >
-          <XIcon size={20} weight="bold" />
+          <RoomButtonGlass id="close" scene={glassScene} />
+          <span className="inline-flex" ref={closeIconRef}>
+            <XIcon aria-hidden size={20} weight="bold" />
+          </span>
         </button>
       </div>
     </div>
@@ -1519,8 +1677,10 @@ interface VersionWindowProps {
   onBlur: () => void;
   onFocus: (index: number, event: FocusEvent<HTMLButtonElement>) => void;
   onFrameLoad: (id: string) => void;
+  onImageLoad: () => void;
   onOpen: (index: number, version: PortfolioVersion) => void;
   registerButton: (index: number, element: HTMLButtonElement | null) => void;
+  registerImage: (index: number, element: HTMLImageElement | null) => void;
   registerRim: (index: number, element: SVGSVGElement | null) => void;
   registerVeil: (index: number, element: HTMLDivElement | null) => void;
   registerWindow: (index: number, element: HTMLDivElement | null) => void;
@@ -1545,8 +1705,10 @@ const VersionWindow = ({
   onBlur,
   onFocus,
   onFrameLoad,
+  onImageLoad,
   onOpen,
   registerButton,
+  registerImage,
   registerRim,
   registerVeil,
   registerWindow,
@@ -1555,6 +1717,7 @@ const VersionWindow = ({
 }: VersionWindowProps) => {
   const { id } = version;
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const imageRef = useRef<HTMLImageElement>(null);
   const handleOpen = useCallback(
     () => onOpen(index, version),
     [index, onOpen, version]
@@ -1569,6 +1732,13 @@ const VersionWindow = ({
     (element: HTMLButtonElement | null) => registerButton(index, element),
     [registerButton, index]
   );
+  const handleImage = useCallback(
+    (element: HTMLImageElement | null) => {
+      imageRef.current = element;
+      registerImage(index, element);
+    },
+    [registerImage, index]
+  );
   const handleWindow = useCallback(
     (element: HTMLDivElement | null) => registerWindow(index, element),
     [registerWindow, index]
@@ -1581,6 +1751,15 @@ const VersionWindow = ({
     (element: SVGSVGElement | null) => registerRim(index, element),
     [registerRim, index]
   );
+
+  useEffect(() => {
+    const image = imageRef.current;
+    if (!image) {
+      return;
+    }
+    image.addEventListener("load", onImageLoad);
+    return () => image.removeEventListener("load", onImageLoad);
+  }, [onImageLoad]);
 
   useEffect(() => {
     const element = frameRef.current;
@@ -1610,6 +1789,7 @@ const VersionWindow = ({
         decoding="async"
         draggable={false}
         height={size.height}
+        ref={handleImage}
         src={version.screenshot}
         width={size.width}
       />
