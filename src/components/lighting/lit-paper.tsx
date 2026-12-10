@@ -104,11 +104,13 @@ const PAPER_STOCKS: Record<PaperKind, PaperStock> = {
 };
 
 /**
- * A print tucked in a closed folder barely shows past the cover, so it keeps
- * the light it had while the lamp moves, and is relit when the folder opens.
- * Relighting them took a quarter of the pixels redrawn in a fast sweep.
+ * A tucked writing sheet shows only its right edge past the closed cover, so
+ * it waits for more lamp travel than sheets in full view, while still keeping
+ * live receiver shadows from the folder cover resting on top of it (coated
+ * photo prints unmount when covered, so only the two peeking article cards
+ * use this).
  */
-const COVERED_PROMINENCE = 0;
+const COVERED_PROMINENCE = 0.25;
 
 /** Curl heights are tuned for a 240 px sheet; smaller paper curls less. */
 const CURL_REFERENCE_SIZE = 240;

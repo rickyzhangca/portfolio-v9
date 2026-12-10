@@ -134,6 +134,11 @@ export function PaperCardProjection({
       articleSource !== null &&
       layoutId ===
         getDocumentLayoutId(articleSource.itemId, articleSource.cardId));
+  // Only remeasure/project when opening or closing the reader (or when the
+  // caller supplies an explicit dependency); unrelated re-renders during
+  // folder flights or Time Machine returns must never FLIP the paper away
+  // from its frame, lighting canvas and shadow.
+  const effectiveLayoutDependency = layoutDependency ?? isOpening;
   // The shared paper exceeds the fixed hit area while returning.
   return (
     <div
@@ -166,7 +171,7 @@ export function PaperCardProjection({
         className={tw(
           "pointer-events-none absolute inset-0 bg-[color-mix(in_oklab,var(--day-paper),#161616_var(--night-amount))] transition-[filter,background-color] duration-300",
           covered
-            ? "[--day-paper:#f4f4f1]"
+            ? "[--day-paper:#eaeae6]"
             : "outline-1 outline-[rgb(255_255_255/calc(0.08*var(--night)))] -outline-offset-1 [--day-paper:#fff]",
           shadow === "soft"
             ? "drop-shadow-[0_6px_10px_rgba(0,0,0,0.06)]"
@@ -177,7 +182,7 @@ export function PaperCardProjection({
           shadow === "soft" ? LAMP_LIFT.flatPaper : LAMP_LIFT.card
         }
         data-paper-surface
-        layoutDependency={layoutDependency}
+        layoutDependency={effectiveLayoutDependency}
         layoutId={reducedMotion || !layoutId ? undefined : layoutId}
         onLayoutAnimationComplete={label ? stopCorrectingLabel : undefined}
         onLayoutAnimationStart={label ? startCorrectingLabel : undefined}
@@ -208,7 +213,7 @@ export function PaperCardProjection({
       <motion.div
         className="pointer-events-none absolute"
         data-paper-content
-        layoutDependency={layoutDependency}
+        layoutDependency={effectiveLayoutDependency}
         layoutId={
           reducedMotion || !layoutId
             ? undefined

@@ -1,10 +1,11 @@
 import { expect, type Page } from "@playwright/test";
-import { test } from "./fixtures";
+import { test, waitForCanvasEntrance } from "./fixtures";
 
 const FOLDER = "Toggle Thoughts folder";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
+  await waitForCanvasEntrance(page);
   await expect(
     page.getByRole("button", { name: FOLDER, exact: true })
   ).toBeVisible();
@@ -66,6 +67,22 @@ const readRecording = (page: Page) =>
         }
       ).__folderFrames
   );
+
+test("opening the folder never shifts a paper inside its flying card", async ({
+  page,
+}) => {
+  const cover = page.getByRole("button", { name: FOLDER, exact: true });
+  await startRecording(page, 1200);
+  await cover.focus();
+  await cover.press("Enter");
+  await expect(cover).toHaveAttribute("aria-expanded", "true");
+  await page.waitForTimeout(1400);
+  const frames = await readRecording(page);
+  expect(frames.length).toBeGreaterThan(20);
+  // Toggling layoutId on expand used to trigger a layout projection delta
+  // against the tucked 0.9x scale, tearing the paper surface from its frame.
+  expect(Math.max(...frames.map((frame) => frame.paperOffset))).toBeLessThan(2);
+});
 
 test("closing the folder never shifts a paper inside its tucked card", async ({
   page,

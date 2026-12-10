@@ -53,7 +53,14 @@ const ProjectCardComponent = ({
   const isLampOn = useAtomValue(deskLampAtom);
 
   return (
-    <div className="flex h-full flex-col gap-1.5 [--print-frame:color-mix(in_oklab,#f4f4f1,#2b2b2a_var(--night-amount))]">
+    <div
+      className={tw(
+        "flex h-full flex-col gap-1.5",
+        isExpanded
+          ? "[--print-frame:color-mix(in_oklab,#f4f4f1,#2b2b2a_var(--night-amount))]"
+          : "[--print-frame:color-mix(in_oklab,#eaeae6,#2b2b2a_var(--night-amount))]"
+      )}
+    >
       {/*
        * One print: the label is a tab of the print's own frame, part of the
        * same sheet, so the two cast one shadow and move as one. The shadows
@@ -74,7 +81,7 @@ const ProjectCardComponent = ({
         <div className="relative w-full rounded-[4px]">
           <div
             className={tw(
-              "no-pan rounded-[4px] border-[5px] border-(--print-frame) bg-[color-mix(in_oklab,#f4f4f1,#161616_var(--night-amount))]",
+              "no-pan rounded-[4px] border-[5px] border-(--print-frame) bg-[color-mix(in_oklab,#f4f4f1,#161616_var(--night-amount))] transition-[border-color] duration-300",
               isExpanded && !isLampOn && PRINT_SHADOW
             )}
           >
@@ -91,7 +98,7 @@ const ProjectCardComponent = ({
                   "aspect-square w-full rounded-xs object-cover transition-[opacity,filter] duration-300",
                   isExpanded
                     ? "brightness-[calc(1_-_0.14*var(--night))] contrast-[calc(1_+_0.03*var(--night))]"
-                    : "brightness-[calc(1_-_0.2*var(--night))] saturate-[calc(1_-_0.08*var(--night))]",
+                    : "brightness-[calc(0.92_-_0.14*var(--night))] saturate-[calc(0.96_-_0.08*var(--night))]",
                   imageLoaded ? "opacity-100" : "opacity-0"
                 )}
                 height="200"

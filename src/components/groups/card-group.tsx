@@ -34,6 +34,7 @@ import {
 } from "@/components/lighting/lit-folder";
 import { deskLampAtom, fanConfigAtom } from "@/context/atoms";
 import { useCanvasEnvironment } from "@/context/canvas-layout";
+import { useCanvasSession } from "@/context/canvas-session";
 import { useDraggable } from "@/hooks/use-draggable";
 import { AnalyticsEvents, track } from "@/lib/analytics";
 import {
@@ -242,6 +243,7 @@ export const CardStack = ({
   const fanConfig = useAtomValue(fanConfigAtom);
   const isLampOn = useAtomValue(deskLampAtom);
   const { layout } = useCanvasEnvironment();
+  const { articleOpen, articleSource } = useCanvasSession();
   const stackPage = useMemo(() => getStackPage(stack, page), [stack, page]);
   const [retainExpandedCards, setRetainExpandedCards] = useState(isExpanded);
   useEffect(() => {
@@ -1119,10 +1121,14 @@ export const CardStack = ({
                       onActivate={onActivateCard}
                     >
                       <PaperCardProjection
-                        covered={!isExpanded}
+                        covered={!(isExpanded || flight !== null)}
                         inset={ARTICLE_CARD_PREVIEW_INSET}
                         layoutId={
-                          isExpanded
+                          isExpanded &&
+                          (flight === null ||
+                            (articleOpen &&
+                              articleSource?.itemId === stack.id &&
+                              articleSource?.cardId === card.id))
                             ? getDocumentLayoutId(stack.id, card.id)
                             : undefined
                         }

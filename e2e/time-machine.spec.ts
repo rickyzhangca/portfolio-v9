@@ -818,6 +818,54 @@ test("reduced motion lands on the first past era without moving the car", async 
   await expect(
     page.locator(".canvas-entrance-item[data-time-travel]")
   ).toHaveCount(0);
+});
+
+test("returning from the time machine never slides resume or about away from their frames", async ({
+  page,
+}) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 0) < 640,
+    "phones have no time machine"
+  );
+  await openTimeMachine(page, { dispatch: true });
+  await expect
+    .poll(() => centerOffset(page, versionWindow(page, "v8")))
+    .toBeLessThan(1.5);
+
+  const recording = page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        let maxOffset = 0;
+        const start = performance.now();
+        const sample = () => {
+          for (const id of ["resume-item", "about-item"]) {
+            const item = document.querySelector(`[data-card-item-id="${id}"]`);
+            const frame = item?.querySelector("[data-paper-frame]");
+            const surface = item?.querySelector("[data-paper-surface]");
+            if (frame && surface) {
+              const fb = frame.getBoundingClientRect();
+              const sb = surface.getBoundingClientRect();
+              maxOffset = Math.max(
+                maxOffset,
+                Math.hypot(sb.x - fb.x, sb.y - fb.y)
+              );
+            }
+          }
+          if (performance.now() - start < 1500) {
+            requestAnimationFrame(sample);
+          } else {
+            resolve(maxOffset);
+          }
+        };
+        requestAnimationFrame(sample);
+      })
+  );
+
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Time machine" })).toHaveCount(
+    0
+  );
+  expect(await recording).toBeLessThan(2);
   expect(await canvasScale(page)).toBe(1);
 });
 

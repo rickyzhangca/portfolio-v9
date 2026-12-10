@@ -29,6 +29,7 @@ vi.mock("./desk-lamp", () => ({
     nocturneElevationPx: lamp.nocturneElevationPx,
     nocturneGlow: lamp.nocturneGlow,
   }),
+  getLampEntranceStart: () => null,
   getLampPointer: () => lamp.pointer,
   getNocturneMix: () => lamp.nocturne,
   getStudioRig: () =>

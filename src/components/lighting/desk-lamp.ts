@@ -339,6 +339,7 @@ const cancelScheduledFrame = () => {
 let transformCache = createTransformCache();
 
 let shadowsHeld = false;
+let entranceStartedAt: number | null = null;
 
 /**
  * While the canvas's entrance plays, the lamp's DOM shadows keep the frame
@@ -351,10 +352,16 @@ export const holdLampShadows = (held: boolean) => {
     return;
   }
   shadowsHeld = held;
+  if (held) {
+    entranceStartedAt = performance.now();
+  }
   wakeLamp();
 };
 
 export const areLampShadowsHeld = () => shadowsHeld;
+
+/** Timestamp when the current canvas entrance wave began, or null before it starts. */
+export const getLampEntranceStart = () => entranceStartedAt;
 
 let sceneHidden = false;
 
@@ -368,6 +375,9 @@ export const hideLampScene = (hidden: boolean) => {
     return;
   }
   sceneHidden = hidden;
+  if (hidden) {
+    entranceStartedAt = null;
+  }
   wakeLamp();
 };
 

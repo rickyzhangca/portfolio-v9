@@ -22,6 +22,7 @@ vi.mock("framer-motion", () => ({
     div: ({
       animate,
       children,
+      layoutDependency,
       layoutId,
       onLayoutAnimationComplete,
       onLayoutAnimationStart,
@@ -30,6 +31,7 @@ vi.mock("framer-motion", () => ({
     }: {
       animate?: { opacity?: number };
       children?: ReactNode;
+      layoutDependency?: boolean;
       layoutId?: string;
       onLayoutAnimationComplete?: () => void;
       onLayoutAnimationStart?: () => void;
@@ -49,6 +51,11 @@ vi.mock("framer-motion", () => ({
           }
           data-fade-opacity={
             animate?.opacity === undefined ? undefined : String(animate.opacity)
+          }
+          data-layout-dependency={
+            layoutDependency === undefined
+              ? undefined
+              : String(layoutDependency)
           }
           data-layout-id={layoutId}
           {...elementProps}
@@ -302,5 +309,29 @@ describe("paper card projection", () => {
     const label = screen.getByText("Resume");
     expect(preview?.style.opacity).toBe("");
     expect(label.parentElement?.style.opacity).toBe("0");
+  });
+
+  it("gates layout projection on opening state so unrelated re-renders do not FLIP the paper", () => {
+    const { container, rerender } = render(
+      <PaperCardProjection {...props}>
+        <p>Preview body</p>
+      </PaperCardProjection>
+    );
+    const surface = container.querySelector<HTMLElement>(
+      "[data-paper-surface]"
+    );
+    const content = container.querySelector<HTMLElement>(
+      "[data-paper-content]"
+    );
+    expect(surface?.getAttribute("data-layout-dependency")).toBe("false");
+    expect(content?.getAttribute("data-layout-dependency")).toBe("false");
+
+    rerender(
+      <PaperCardProjection {...props} open>
+        <p>Preview body</p>
+      </PaperCardProjection>
+    );
+    expect(surface?.getAttribute("data-layout-dependency")).toBe("true");
+    expect(content?.getAttribute("data-layout-dependency")).toBe("true");
   });
 });

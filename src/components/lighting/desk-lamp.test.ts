@@ -333,6 +333,21 @@ describe("demand-driven lamp", () => {
       4
     );
   });
+
+  it("tracks the entrance start timestamp across hide and hold transitions", () => {
+    lamp.hideLampScene(true);
+    expect(lamp.getLampEntranceStart()).toBeNull();
+    lamp.hideLampScene(false);
+    lamp.holdLampShadows(true);
+    const started = lamp.getLampEntranceStart();
+    expect(started).not.toBeNull();
+    // Releasing the hold preserves the start timestamp so shadows finish deepening.
+    lamp.holdLampShadows(false);
+    expect(lamp.getLampEntranceStart()).toBe(started);
+    lamp.hideLampScene(true);
+    expect(lamp.getLampEntranceStart()).toBeNull();
+    lamp.hideLampScene(false);
+  });
 });
 
 const SAFARI_MAC =

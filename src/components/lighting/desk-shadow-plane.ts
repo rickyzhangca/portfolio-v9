@@ -3,6 +3,7 @@ import {
   areLampShadowsHeld,
   getEffectiveLampHeight,
   getLampConfig,
+  getLampEntranceStart,
   getNocturneMix,
   getStudioRig,
   isLampSceneHidden,
@@ -35,10 +36,63 @@ const TOTAL_FLOATS = HEADER_FLOATS + MAX_CASTERS * CASTER_FLOATS;
 const PLANE_SCALE = 0.5;
 const MAX_PLANE_DIM = 2048;
 const FADE_IN_MS = 700;
-const ENTRANCE_FADE_MS = 360;
+/** Matches `canvas-item-rise` (820ms) and `canvas-item-fade` (360ms) in index.css. */
 const ENTRANCE_RISE_MS = 820;
+const ENTRANCE_RISE_OFFSET_PX = 28;
+const ENTRANCE_RISE_SCALE_DELTA = 0.06;
+/**
+ * DeskShadowPlane fills the entire footprint behind each card; delaying its
+ * shadow until the card's opacity fade (~95% opaque at 220ms) keeps solid
+ * shadows from bleeding through translucent rising papers, then deepens them
+ * smoothly as the card settles onto the desk.
+ */
+const ENTRANCE_SHADOW_DELAY_MS = 220;
+const ENTRANCE_SHADOW_FADE_MS = 380;
+const ENTRANCE_REDUCED_DELAY_MS = 140;
+const ENTRANCE_REDUCED_FADE_MS = 260;
 
 const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
+const smoothstep = (t: number) => {
+  const c = Math.min(1, Math.max(0, t));
+  return c * c * (3 - 2 * c);
+};
+
+/** Exact solver for CSS `cubic-bezier(0.16, 1, 0.3, 1)` used by `canvas-item-rise`. */
+const easeOutRise = (t: number) => {
+  if (t <= 0) {
+    return 0;
+  }
+  if (t >= 1) {
+    return 1;
+  }
+  let u = t ** 0.4;
+  for (let i = 0; i < 4; i += 1) {
+    const inv = 1 - u;
+    const x = 3 * inv * inv * u * 0.16 + 3 * inv * u * u * 0.3 + u * u * u;
+    const dx =
+      3 * inv * inv * 0.16 + 6 * inv * u * (0.3 - 0.16) + 3 * u * u * 0.7;
+    u = Math.min(1, Math.max(0, u - (x - t) / dx));
+  }
+  return 1 - (1 - u) ** 3;
+};
+
+interface EntranceMeta {
+  delayMs: number;
+  hasOrigin: boolean;
+  originX: number;
+  originY: number;
+  tiltRad: number;
+}
+
+const WHITESPACE_RE = /\s+/u;
+
+const DEFAULT_ENTRANCE_META: EntranceMeta = {
+  delayMs: 0,
+  hasOrigin: false,
+  originX: 0,
+  originY: 0,
+  tiltRad: 0,
+};
 
 const getPipeline = cachePerDevice(async (gpu) =>
   createQuadPipeline(
@@ -47,24 +101,39 @@ const getPipeline = cachePerDevice(async (gpu) =>
   )
 );
 
-const readEntranceDelay = (
+const readEntranceMeta = (
   itemRoot: Element | null,
-  cache: WeakMap<Element, number>
-) => {
+  cache: WeakMap<Element, EntranceMeta>
+): EntranceMeta => {
   if (!itemRoot) {
-    return 0;
+    return DEFAULT_ENTRANCE_META;
   }
   const cached = cache.get(itemRoot);
   if (cached !== undefined) {
     return cached;
   }
-  const raw =
-    itemRoot instanceof HTMLElement
-      ? itemRoot.style.getPropertyValue("--entrance-delay")
-      : "";
-  const ms = Number.parseFloat(raw) || 0;
-  cache.set(itemRoot, ms);
-  return ms;
+  let meta = DEFAULT_ENTRANCE_META;
+  if (itemRoot instanceof HTMLElement) {
+    const delayMs =
+      Number.parseFloat(itemRoot.style.getPropertyValue("--entrance-delay")) ||
+      0;
+    const tiltDeg =
+      Number.parseFloat(itemRoot.style.getPropertyValue("--entrance-tilt")) ||
+      0;
+    const parts = itemRoot.style.transformOrigin.trim().split(WHITESPACE_RE);
+    const ox = Number.parseFloat(parts[0] ?? "");
+    const oy = Number.parseFloat(parts[1] ?? "");
+    const hasOrigin = Number.isFinite(ox) && Number.isFinite(oy);
+    meta = {
+      delayMs,
+      hasOrigin,
+      originX: hasOrigin ? ox : 0,
+      originY: hasOrigin ? oy : 0,
+      tiltRad: (tiltDeg * Math.PI) / 180,
+    };
+  }
+  cache.set(itemRoot, meta);
+  return meta;
 };
 
 /**
@@ -100,9 +169,10 @@ export const runDeskShadowPlane = (
     });
     const context = configureCanvas(canvas, gpu);
     const data = new Float32Array(TOTAL_FLOATS);
-    const delayCache = new WeakMap<Element, number>();
+    const metaCache = new WeakMap<Element, EntranceMeta>();
+    const reducedMotion =
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     const mountAt = performance.now();
-    let entranceStartedAt: number | null = null;
     let lastSignature = "";
 
     cleanupGpu = () => {
@@ -123,11 +193,7 @@ export const runDeskShadowPlane = (
       const now = performance.now();
       const hidden = isLampSceneHidden();
       const held = areLampShadowsHeld();
-      if (held && entranceStartedAt === null) {
-        entranceStartedAt = now;
-      } else if (!held) {
-        entranceStartedAt = null;
-      }
+      const entranceStartedAt = getLampEntranceStart();
 
       const intensity = hidden
         ? 0
@@ -169,7 +235,9 @@ export const runDeskShadowPlane = (
       const writeCaster = (
         proxy: DeskProxy,
         fadeAlpha: number,
-        riseLift: number
+        riseLift: number,
+        riseRemaining: number,
+        meta: EntranceMeta
       ) => {
         if (count >= MAX_CASTERS || fadeAlpha <= 0.002) {
           return;
@@ -197,13 +265,40 @@ export const runDeskShadowPlane = (
           [causticR, causticG, causticB] = DEFAULT_GLASS_CAUSTIC;
           causticStrength = 1;
         }
-        data[base] = proxy.cx;
-        data[base + 1] = proxy.cy;
-        data[base + 2] = proxy.halfW;
-        data[base + 3] = proxy.halfH;
-        data[base + 4] = proxy.cosA;
-        data[base + 5] = proxy.sinA;
-        data[base + 6] = proxy.radius;
+        let { cx, cy, halfW, halfH, cosA, sinA, radius } = proxy;
+        if (riseRemaining > 1e-4) {
+          const s = 1 - ENTRANCE_RISE_SCALE_DELTA * riseRemaining;
+          const theta = meta.tiltRad * riseRemaining;
+          const c = Math.cos(theta);
+          const sn = Math.sin(theta);
+          const ox = meta.hasOrigin
+            ? cameraOrigin.left + meta.originX * cameraScale
+            : cx;
+          const oy = meta.hasOrigin
+            ? cameraOrigin.top + meta.originY * cameraScale
+            : cy;
+          const dx = cx - ox;
+          const dy = cy - oy;
+          cx = ox + (dx * c - dy * sn) * s;
+          cy =
+            oy +
+            (dx * sn + dy * c) * s +
+            ENTRANCE_RISE_OFFSET_PX * riseRemaining * cameraScale;
+          halfW *= s;
+          halfH *= s;
+          radius *= s;
+          const nextCos = cosA * c - sinA * sn;
+          const nextSin = cosA * sn + sinA * c;
+          cosA = nextCos;
+          sinA = nextSin;
+        }
+        data[base] = cx;
+        data[base + 1] = cy;
+        data[base + 2] = halfW;
+        data[base + 3] = halfH;
+        data[base + 4] = cosA;
+        data[base + 5] = sinA;
+        data[base + 6] = radius;
         data[base + 7] = depthOpacity;
         data[base + 8] = bottomZ;
         data[base + 9] = topZ;
@@ -214,9 +309,10 @@ export const runDeskShadowPlane = (
         data[base + 14] = causticB;
         data[base + 15] = causticStrength;
         count += 1;
-        sig += `${Math.round(proxy.cx * 4)},${Math.round(proxy.cy * 4)},${Math.round(proxy.halfW * 4)},${Math.round(proxy.halfH * 4)},${Math.round(proxy.cosA * 100)},${Math.round(bottomZ * 4)},${Math.round(topZ * 4)},${Math.round(depthOpacity * 100)},${glass},${Math.round(causticR * 255)},${Math.round(causticG * 255)},${Math.round(causticB * 255)};`;
+        sig += `${Math.round(cx * 4)},${Math.round(cy * 4)},${Math.round(halfW * 4)},${Math.round(halfH * 4)},${Math.round(cosA * 100)},${Math.round(bottomZ * 4)},${Math.round(topZ * 4)},${Math.round(depthOpacity * 100)},${glass},${Math.round(causticR * 255)},${Math.round(causticG * 255)},${Math.round(causticB * 255)};`;
       };
 
+      let anyEntranceActive = false;
       if (!hidden) {
         for (const proxy of proxies) {
           if (!proxy.planeOwned || proxy.opacity <= 0.005) {
@@ -224,15 +320,32 @@ export const runDeskShadowPlane = (
           }
           let fadeAlpha = 1;
           let riseLift = 0;
+          let riseRemaining = 0;
+          let meta = DEFAULT_ENTRANCE_META;
           if (entranceStartedAt !== null) {
-            const delay = readEntranceDelay(proxy.itemRoot, delayCache);
+            meta = readEntranceMeta(proxy.itemRoot, metaCache);
+            const delay = reducedMotion ? 0 : meta.delayMs;
             const age = Math.max(0, now - entranceStartedAt - delay);
-            fadeAlpha = easeOutCubic(Math.min(1, age / ENTRANCE_FADE_MS));
-            const land = easeOutCubic(Math.min(1, age / ENTRANCE_RISE_MS));
-            riseLift = (1 - land) * 20 * cameraScale;
+            const shadowDelay = reducedMotion
+              ? ENTRANCE_REDUCED_DELAY_MS
+              : ENTRANCE_SHADOW_DELAY_MS;
+            const shadowFade = reducedMotion
+              ? ENTRANCE_REDUCED_FADE_MS
+              : ENTRANCE_SHADOW_FADE_MS;
+            fadeAlpha = smoothstep((age - shadowDelay) / shadowFade);
+            if (!reducedMotion && held && age < ENTRANCE_RISE_MS) {
+              riseRemaining = 1 - easeOutRise(age / ENTRANCE_RISE_MS);
+              riseLift = riseRemaining * 14 * cameraScale;
+            }
+            if (fadeAlpha < 1 || riseRemaining > 1e-4) {
+              anyEntranceActive = true;
+            }
           }
-          writeCaster(proxy, fadeAlpha, riseLift);
+          writeCaster(proxy, fadeAlpha, riseLift, riseRemaining, meta);
         }
+      }
+      if (anyEntranceActive) {
+        wakeLamp();
       }
 
       if (sig === lastSignature) {

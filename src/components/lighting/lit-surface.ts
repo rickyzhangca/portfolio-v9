@@ -3,6 +3,7 @@ import {
   getEffectiveLampHeight,
   getFrameTransformCache,
   getLampConfig,
+  getLampEntranceStart,
   getLampPointer,
   getNocturneMix,
   getStudioRig,
@@ -119,6 +120,38 @@ const FADE_IN_MS = 700;
 const MAX_CANVAS_PIXELS = 2048;
 /** Backing-store scale steps, so zooming does not reallocate every frame. */
 const PIXEL_SCALE_STEP = 0.25;
+/**
+ * Receiver shadows wait until the overlapping caster is nearly opaque and
+ * within a few pixels of its resting place, then deepen smoothly as it lands
+ * instead of baking a full resting-position shadow before the entrance starts.
+ */
+const RECEIVER_ENTRANCE_DELAY_MS = 260;
+const RECEIVER_ENTRANCE_FADE_MS = 380;
+const MAX_RECEIVER_ENTRANCE_MS = 1600;
+const entranceDelayCache = new WeakMap<Element, number>();
+
+const readEntranceDelayMs = (itemRoot: Element | null) => {
+  if (!itemRoot) {
+    return 0;
+  }
+  const cached = entranceDelayCache.get(itemRoot);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const ms =
+    itemRoot instanceof HTMLElement
+      ? Number.parseFloat(
+          itemRoot.style.getPropertyValue("--entrance-delay")
+        ) || 0
+      : 0;
+  entranceDelayCache.set(itemRoot, ms);
+  return ms;
+};
+
+const smoothstep = (t: number) => {
+  const c = Math.min(1, Math.max(0, t));
+  return c * c * (3 - 2 * c);
+};
 
 const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
 
@@ -453,6 +486,8 @@ const measure = (
   receiverTopZ: number | undefined,
   allowOffscreen: boolean
 ): {
+  /** True while an overlapping caster's entrance shadow is still fading in. */
+  entrancePending: boolean;
   /** Off screen, or the whole scene still hidden before its first view. */
   isUnseen: boolean;
   origin: { x: number; y: number };
@@ -518,6 +553,26 @@ const measure = (
           ) * PIXEL_SCALE_STEP
         )
       : fullScale;
+  const sceneHidden = isLampSceneHidden();
+  const entranceStart = getLampEntranceStart();
+  const now = performance.now();
+  let entranceAlpha: ((itemRoot: Element | null) => number) | undefined;
+  if (sceneHidden) {
+    entranceAlpha = () => 0;
+  } else if (
+    entranceStart !== null &&
+    now - entranceStart < MAX_RECEIVER_ENTRANCE_MS
+  ) {
+    const reducedMotion =
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    entranceAlpha = (itemRoot) => {
+      const delay = reducedMotion ? 0 : readEntranceDelayMs(itemRoot);
+      const age = Math.max(0, now - entranceStart - delay);
+      return smoothstep(
+        (age - RECEIVER_ENTRANCE_DELAY_MS) / RECEIVER_ENTRANCE_FADE_MS
+      );
+    };
+  }
   const shadowQuery =
     receiverTopZ === undefined
       ? EMPTY_RECEIVER_SHADOWS
@@ -532,11 +587,13 @@ const measure = (
           lamp,
           heightPx,
           undefined,
-          1.6 + nocturne * 2.2
+          1.6 + nocturne * 2.2,
+          entranceAlpha
         );
   const origin = { x: rect.left, y: rect.top };
-  const isUnseen = isOffscreen || isLampSceneHidden();
+  const isUnseen = isOffscreen || sceneHidden;
   return {
+    entrancePending: Boolean(shadowQuery.entrancePending) && !sceneHidden,
     isUnseen,
     origin,
     rigSignature: screenRigSignature(screenRig),
@@ -550,9 +607,7 @@ const measure = (
       // MacBook and ID-9 dimming in front of you at night.
       intensity: isUnseen
         ? 1
-        : easeOutCubic(
-            Math.min(1, (performance.now() - fadeStart) / FADE_IN_MS)
-          ),
+        : easeOutCubic(Math.min(1, (now - fadeStart) / FADE_IN_MS)),
       light: {
         x: width / 2 + (linear.d * awayX - linear.c * awayY) / det,
         y: height / 2 + (-linear.b * awayX + linear.a * awayY) / det,
@@ -661,10 +716,18 @@ export const runLitSurface = <Surface extends { destroy: () => void }>({
         pending.delete(owner);
         return;
       }
-      const { isUnseen, origin, rigSignature, screenScale, shadowKey, view } =
-        measured;
+      const {
+        entrancePending,
+        isUnseen,
+        origin,
+        rigSignature,
+        screenScale,
+        shadowKey,
+        view,
+      } = measured;
       const motionKey = own.map((value) => value.toFixed(4)).join();
       if (
+        entrancePending ||
         motionKey !== previousOwn ||
         now - fadeStart < FADE_IN_MS ||
         (motionScale < 1 && time < movingUntil)
