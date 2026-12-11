@@ -83,6 +83,39 @@ it("switches between the Lighting and Render tabs, with no presets", () => {
   expect(screen.queryByRole("slider", { name: "Lamp position" })).toBeNull();
 });
 
+it("keeps the selected tab when the panel remounts in the same session", () => {
+  const store = createStore();
+  store.set(lightingModeAtom, "lamp");
+  const panel = (isMounted: boolean) => (
+    <Provider store={store}>
+      <InPopover>{isMounted ? <CanvasControlPanel /> : null}</InPopover>
+    </Provider>
+  );
+  const { rerender } = render(panel(true));
+  expect(
+    screen.getByRole("radio", { checked: true, name: "Lighting" })
+  ).toBeDefined();
+  fireEvent.click(screen.getByRole("radio", { name: "Render" }));
+
+  rerender(panel(false));
+  expect(screen.queryByRole("radio", { name: "Render" })).toBeNull();
+  act(() => store.set(lightingModeAtom, "nocturne"));
+  rerender(panel(true));
+  expect(
+    screen.getByRole("radio", { checked: true, name: "Render" })
+  ).toBeDefined();
+  expect(screen.getByRole("checkbox", { name: "Normals" })).toBeDefined();
+  expect(screen.queryByRole("slider", { name: "Height" })).toBeNull();
+
+  fireEvent.click(screen.getByRole("radio", { name: "Lighting" }));
+  rerender(panel(false));
+  rerender(panel(true));
+  expect(
+    screen.getByRole("radio", { checked: true, name: "Lighting" })
+  ).toBeDefined();
+  expect(screen.getByRole("slider", { name: "Height" })).toBeDefined();
+});
+
 it("tunes the daytime lamp through its sliders and resets it", async () => {
   const store = renderPanel("lamp");
   for (const label of [

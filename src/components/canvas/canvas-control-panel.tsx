@@ -7,6 +7,7 @@ import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
 import {
   lampConfigAtom,
   lightingModeAtom,
+  playgroundTabAtom,
   renderOverlaysAtom,
   renderPassAtom,
 } from "@/context/atoms";
@@ -34,8 +35,6 @@ import { CanvasControlActions } from "./canvas-control-actions";
 import { LightDirectionDial } from "./canvas-control-light-dial";
 import { CanvasControlSlider } from "./canvas-control-slider";
 
-type PlaygroundTab = "lighting" | "render";
-
 /** The playground's controls speak at medium weight, the kit's tabs included. */
 const PANEL_TABS = "[&_[role=radio]]:!font-medium dark:!bg-black/50";
 /**
@@ -52,7 +51,7 @@ const PANEL_TAB_HIGHLIGHT =
 const TAB_OPTIONS = [
   { label: "Lighting", value: "lighting" },
   { label: "Render", value: "render" },
-] as const satisfies readonly { label: string; value: PlaygroundTab }[];
+] as const;
 
 const PASS_OPTIONS = [
   { label: "Final", value: "final" },
@@ -403,7 +402,7 @@ const RenderPanel = () => {
  */
 export const CanvasControlPanel = () => {
   const lightingMode = useAtomValue(lightingModeAtom);
-  const [tab, setTab] = useState<PlaygroundTab>("lighting");
+  const [tab, setTab] = useAtom(playgroundTabAtom);
 
   if (lightingMode === "off") {
     return null;
