@@ -98,6 +98,7 @@ export interface MossRenderFrameState {
   dtSeconds?: number;
   /** Up to 2 live screen-space glass lenses (0: HUD card, 1: Back button). */
   glassLenses?: readonly [MossGlassLens | null, MossGlassLens | null];
+  night?: boolean;
   /** True when pointer is actively swirling clouds (not dragging / over screen / over HUD). */
   pointerActive?: boolean;
   /** Smoothed pointer velocity in world px/sec for parting cloud vapor. */
@@ -1423,6 +1424,7 @@ export const createMossRenderer = async (
       f[FRAME.asciiGrid + 1] = rt.cellRows;
       f[FRAME.asciiGrid + 2] = atlas.glyphCount;
       f[FRAME.asciiGrid + 3] = atlas.rampCount;
+      f[FRAME.theme] = state.night ? 1 : 0;
 
       const lens0Active = writeLens(
         f,

@@ -58,6 +58,7 @@ struct Frame {
   lens0Style: vec4f,       // radius, bevelWidth, refractStrength, active
   lens1Rect: vec4f,        // x, y, w, h (CSS px)
   lens1Style: vec4f,       // radius, bevelWidth, refractStrength, active
+  theme: vec4f,            // night, reserved.xyz
 };
 `;
 
@@ -82,12 +83,13 @@ export const FRAME = {
   screenStyle: 64,
   slide: 56,
   transition: 48,
+  theme: 88,
   viewportCam: 0,
   windDt: 12,
   worldSun: 8,
 } as const;
 
-export const FRAME_FLOATS = 88;
+export const FRAME_FLOATS = 92;
 
 const COMMON_MATH = /* wgsl */ `
 const PI = 3.14159265359;
@@ -623,6 +625,7 @@ fn fs_main(in: VOut) -> CloudMrtOut {
   let world = cam + (worldBase - cam) * worldSpan;
   let t = frame.scaleTime.y;
   let sun3 = sunDir3(t);
+  let night = frame.theme.x;
 
   // Close-up aerial lens perspective + strong dynamic wide-angle FOV rush during high-speed climb/dive!
   let flightSpeed = sin(clamp(alt, 0.0, 1.0) * PI);
@@ -636,9 +639,9 @@ fn fs_main(in: VOut) -> CloudMrtOut {
   let skyUv = (world - frame.windDt.xy * t * 6.0) / 3400.0;
   let skySweep = fbm2(skyUv * 2.2 + vec2f(1.4, 3.8));
   let radial = clamp(length((world - cam) / 1200.0), 0.0, 1.0);
-  let deepAzure = vec3f(0.032, 0.175, 0.62);
-  let brightCerulean = vec3f(0.095, 0.38, 0.92);
-  let paleHaze = vec3f(0.24, 0.56, 1.05);
+  let deepAzure = mix(vec3f(0.032, 0.175, 0.62), vec3f(0.0008, 0.0016, 0.007), night);
+  let brightCerulean = mix(vec3f(0.095, 0.38, 0.92), vec3f(0.003, 0.007, 0.024), night);
+  let paleHaze = mix(vec3f(0.24, 0.56, 1.05), vec3f(0.014, 0.026, 0.065), night);
   var skyCol = mix(brightCerulean, deepAzure, clamp(radial * 0.55 + (1.0 - skySweep) * 0.42, 0.0, 1.0));
   let distantVeil = textureSampleLevel(cloudVol, repeatSamp, vec3f((world - frame.windDt.xy * t * 9.0) / 2600.0, 0.18), 0.0).g;
   skyCol = mix(skyCol, paleHaze, smoothstep(0.56, 0.90, distantVeil) * 0.18);
@@ -658,9 +661,9 @@ fn fs_main(in: VOut) -> CloudMrtOut {
   let cosTheta = dot(-rayDir, sun3);
 
   // Sunlit snow-white crowns paired with crisp cerulean-cobalt 3D cloud shadows (high volumetric relief!).
-  let sunLightCol = vec3f(2.68, 2.60, 2.48);
-  let skyAmbientTop = vec3f(0.24, 0.48, 0.92);
-  let skyAmbientBot = vec3f(0.045, 0.15, 0.44);
+  let sunLightCol = mix(vec3f(2.68, 2.60, 2.48), vec3f(0.085, 0.125, 0.24), night);
+  let skyAmbientTop = mix(vec3f(0.24, 0.48, 0.92), vec3f(0.012, 0.024, 0.065), night);
+  let skyAmbientBot = mix(vec3f(0.045, 0.15, 0.44), vec3f(0.002, 0.004, 0.016), night);
   let ipadShadowActive = frame.ipadTilt.w;
 
   var transmittance = 1.0;
@@ -757,7 +760,7 @@ fn fs_main(in: VOut) -> CloudMrtOut {
     dist += fineStep;
   }
 
-  let wispLight = vec3f(1.25, 1.32, 1.42);
+  let wispLight = mix(vec3f(1.25, 1.32, 1.42), vec3f(0.045, 0.075, 0.15), night);
   if (wispDepth > 0.0) {
     let wispTrans = exp(-wispDepth);
     scattered += transmittance * (1.0 - wispTrans) * wispLight;
@@ -792,7 +795,11 @@ fn fs_main(in: VOut) -> CloudMrtOut {
   let edgeWeight = clamp(gradLen * 4.8, 0.0, 1.0) * smoothstep(0.06, 0.45, cloudAlpha) * (1.0 - smoothstep(0.72, 0.98, cloudAlpha));
 
   // Restrained sunlit pierce highlight (never washes sculpted clouds into a flat white frame!).
-  let mistCol = mix(vec3f(0.88, 0.95, 1.0), vec3f(1.0, 1.0, 1.0), 0.55 + 0.45 * cloudAlpha);
+  let mistCol = mix(
+    mix(vec3f(0.88, 0.95, 1.0), vec3f(1.0, 1.0, 1.0), 0.55 + 0.45 * cloudAlpha),
+    vec3f(0.17, 0.23, 0.36),
+    night
+  );
   var finalRgb = mix(graded, mistCol, pierceMist * (0.12 + 0.14 * cloudAlpha));
   var combinedCloudAlpha = cloudAlpha;
 
@@ -812,7 +819,11 @@ fn fs_main(in: VOut) -> CloudMrtOut {
     let fgAlpha = smoothstep(0.46 - fgBias, 0.78 - fgBias * 0.5, fgRaw) * flightEnv * water * 0.78;
     // Directional sunlit crown vs soft cool-cerulean underside on the foreground rushing wisps.
     let fgLight = smoothstep(0.35, 0.85, fgDet.g * 0.65 + (0.5 - (in.uv.x + in.uv.y - 1.0) * 0.35) * 0.35);
-    let fgCol = mix(vec3f(0.76, 0.86, 0.98), vec3f(0.99, 0.995, 1.0), fgLight);
+    let fgCol = mix(
+      mix(vec3f(0.76, 0.86, 0.98), vec3f(0.99, 0.995, 1.0), fgLight),
+      mix(vec3f(0.09, 0.14, 0.25), vec3f(0.28, 0.36, 0.51), fgLight),
+      night
+    );
     finalRgb = mix(finalRgb, fgCol, fgAlpha);
     combinedCloudAlpha = max(combinedCloudAlpha, fgAlpha);
   }
@@ -967,8 +978,9 @@ fn fs_main(in: VOut) -> @location(0) vec4f {
   let rampCount = frame.asciiGrid.w;
   // Wide 3D tonal distribution + unsharp local relief: only highest sunlit cauliflower crowns hit @,
   // sunlit slopes flow through # * o =, and shaded cerulean cloud pockets read vividly as + - :!
-  let vBase = smoothstep(0.14, 0.96, l);
-  let v = clamp(vBase + localContrast * 2.1, 0.0, 1.0);
+  let night = frame.theme.x;
+  let vBase = smoothstep(mix(0.14, 0.055, night), mix(0.96, 0.44, night), l);
+  let v = clamp(vBase + localContrast * mix(2.1, 4.0, night), 0.0, 1.0);
 
   var idx = 1.0;
   if (texel.a >= 0.0 && v > 0.12 && v < 0.86) {
@@ -1002,7 +1014,8 @@ fn fs_main(in: VOut) -> @location(0) vec4f {
     vec3f(1.0, 1.0, 1.0),
     sunLit
   );
-  let ink = clamp(mix(skyInk, cloudInk, isCloud), vec3f(0.0), vec3f(1.0));
+  let moonInk = mix(c * vec3f(1.18, 1.22, 1.30), vec3f(0.48, 0.58, 0.75), v * 0.26);
+  let ink = clamp(mix(mix(skyInk, cloudInk, isCloud), moonInk, night), vec3f(0.0), vec3f(1.0));
 
   let skyBg = c * vec3f(0.88, 0.94, 1.02);
   let cloudBg = mix(
@@ -1010,7 +1023,7 @@ fn fs_main(in: VOut) -> @location(0) vec4f {
     mix(c * vec3f(0.84, 0.91, 1.0), vec3f(0.84, 0.91, 0.99), 0.28),
     sunLit
   );
-  let bg = clamp(mix(skyBg, cloudBg, isCloud), vec3f(0.0), vec3f(1.0));
+  let bg = clamp(mix(mix(skyBg, cloudBg, isCloud), c * vec3f(0.72, 0.78, 0.90), night), vec3f(0.0), vec3f(1.0));
   var col = select(bg, ink, m > 0.5);
   col = mix(col, ink, m * (1.0 - f) * 0.06);
 
@@ -1240,6 +1253,7 @@ fn fs_main(in: VOut) -> @location(0) vec4f {
     sideCol += vec3f(0.46, 0.52, 0.62) * keySpec * (0.40 + 0.60 * layerFrac);
     sideCol += vec3f(0.20, 0.34, 0.56) * (1.0 - layerFrac) * 0.28;
     sideCol += vec3f(0.80, 0.88, 0.98) * (topChamfer + botChamfer);
+    sideCol *= mix(vec3f(1.0), vec3f(0.35, 0.43, 0.62), frame.theme.x);
     let a = chassisAlpha * sideFade;
     return vec4f(clamp(sideCol, vec3f(0.0), vec3f(1.0)) * a, a);
   }
@@ -1247,12 +1261,17 @@ fn fs_main(in: VOut) -> @location(0) vec4f {
   // --- Front face: Cycles-baked Space Black chassis fused physically into the live sky & clouds! ---
   let fallbackChassis = mix(vec3f(0.14, 0.15, 0.17), OBSIDIAN, 1.0 - smoothstep(-aa, aa, dGlass));
   var chassisCol = mix(fallbackChassis, bakedIpad.rgb, frame.screenStyle.w);
+  chassisCol *= mix(vec3f(1.0), vec3f(0.38, 0.46, 0.65), frame.theme.x);
 
   // 1. Real-time sky & sunlit-cloud ambient bounce + optical light-wrap kissing the Space Black aluminum chamfer!
   let rimBand = smoothstep(-9.0, 0.0, dBody);
   let outerHalation = smoothstep(-4.0, 0.5, dBody);
   let envLuma = luminance(envCloud);
-  let skyTint = mix(vec3f(0.32, 0.58, 0.96), vec3f(0.96, 0.98, 1.0), smoothstep(0.45, 0.92, envLuma));
+  let skyTint = mix(
+    mix(vec3f(0.32, 0.58, 0.96), vec3f(0.96, 0.98, 1.0), smoothstep(0.45, 0.92, envLuma)),
+    envCloud,
+    frame.theme.x
+  );
   chassisCol += envCloud * rimBand * 0.16 + skyTint * outerHalation * (0.08 + 0.18 * envLuma);
 
   let inScreen = 1.0 - smoothstep(-aa, aa, dScreen);
@@ -1490,7 +1509,7 @@ fn applyGlassLens(
   let verticalFrac = clamp(p.y / max(halfSize.y, 1.0) * 0.5 + 0.5, 0.0, 1.0);
   let baseVeil = select(mix(0.60, 0.50, verticalFrac), mix(0.30, 0.20, verticalFrac) + hoverGlow * 0.16, isClearButton);
   let veilAlpha = baseVeil * (1.0 - 0.62 * meniscus);
-  let whiteCrystal = vec3f(0.985, 0.992, 1.0);
+  let whiteCrystal = mix(vec3f(0.985, 0.992, 1.0), vec3f(0.025, 0.04, 0.075), frame.theme.x);
   glassCol = mix(glassCol, whiteCrystal, clamp(veilAlpha, 0.0, 0.78));
 
   // Crisp directional Fresnel specular rim + upper glass sheen (pure white & cool alpine highlight, ZERO black outline!).

@@ -322,7 +322,7 @@ export const FunProjectCard = ({
 
   return (
     <div
-      className="relative grid grid-cols-5 gap-2"
+      className="relative flex flex-wrap justify-center gap-2"
       onPointerEnter={onWarmProjects}
       onPointerLeave={handlePointerLeave}
       onPointerMove={handlePointerMove}
@@ -340,6 +340,7 @@ export const FunProjectCard = ({
           <motion.div
             // Icons pop onto the card once it has landed.
             animate={entrance.started ? { scale: 1, opacity: 1 } : undefined}
+            className="w-[calc((100%_-_2rem)/5)]"
             data-keycap-index={index}
             data-lamp-shadow={
               isLampOn && !isLit ? Math.max(0, LAMP_LIFT.keycap - y) : undefined

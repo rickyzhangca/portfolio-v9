@@ -9,6 +9,7 @@ import { createStore, Provider } from "jotai";
 import { type ReactNode, type Ref, useImperativeHandle } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fanConfigAtom } from "@/context/atoms";
+import { CanvasSessionContext } from "@/context/canvas-session";
 import { getAutoPanTarget, getSwagStackAutoPanTarget } from "@/lib/auto-pan";
 import { getCanvasLayout } from "@/lib/canvas-layout";
 import { initialItems } from "@/scenes/home-scene";
@@ -222,6 +223,31 @@ afterEach(() => {
 });
 
 describe("Canvas interaction contracts", () => {
+  it("fades individual controls for Moss flight without hiding their ancestor", () => {
+    const scene = (mossWorldOpen: boolean) => (
+      <CanvasSessionContext.Provider
+        value={{
+          articleOpen: false,
+          articleSource: null,
+          canvasVisible: !mossWorldOpen,
+          hasCanvas: true,
+          mossWorldOpen,
+        }}
+      >
+        <Canvas initialItems={[]} />
+      </CanvasSessionContext.Provider>
+    );
+    const { container, rerender } = render(scene(false));
+    const chrome = container.querySelector(".canvas-entrance-chrome");
+    expect(chrome?.hasAttribute("data-controls-hidden")).toBe(false);
+    rerender(scene(true));
+    expect(chrome?.hasAttribute("data-controls-hidden")).toBe(true);
+    expect(chrome?.classList.contains("invisible")).toBe(false);
+    expect(chrome?.hasAttribute("inert")).toBe(true);
+    rerender(scene(false));
+    expect(chrome?.hasAttribute("data-controls-hidden")).toBe(false);
+  });
+
   it("cancels a measured correction queued just before pointer input", () => {
     render(<Canvas initialItems={[createMockFunStack("fun", 1400, 500)]} />);
     fireEvent.click(screen.getByText("fun"));

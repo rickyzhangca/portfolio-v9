@@ -6,8 +6,10 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { createStore, Provider } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FunProjectGroup } from "@/components/groups/fun-project-group";
+import { lightingModeAtom } from "@/context/atoms";
 import { CanvasSessionContext } from "@/context/canvas-session";
 import { mossProjects } from "@/scenes/data/moss-projects";
 import {
@@ -88,6 +90,25 @@ describe("MossWorld", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("opens in the desk's night mode and redraws when the scheme changes", async () => {
+    const frame = mockFrameClock();
+    const { draw, renderer } = mockAnimatedRenderer();
+    const store = createStore();
+    store.set(lightingModeAtom, "nocturne");
+    render(
+      <Provider store={store}>
+        <MossWorld initialIndex={0} onRequestClose={vi.fn()} />
+      </Provider>
+    );
+    await waitFor(() => expect(renderer.resize).toHaveBeenCalled());
+    frame(0);
+    expect(draw.mock.lastCall?.[0].night).toBe(true);
+    act(() => store.set(lightingModeAtom, "lamp"));
+    frame(16);
+    expect(draw.mock.lastCall?.[0].night).toBe(false);
+    expect(createMossRendererMock).toHaveBeenCalledTimes(1);
   });
 
   it("links the project title to its destination and preserves stats and fallback glass", async () => {

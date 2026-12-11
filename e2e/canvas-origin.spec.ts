@@ -1,6 +1,34 @@
 import { expect } from "@playwright/test";
 import { test, waitForCanvasEntrance } from "./fixtures";
 
+test("the incomplete keycap row is centered without changing cap sizes", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await waitForCanvasEntrance(page);
+  await expect
+    .poll(() =>
+      page.locator("[data-keycap-index]").evaluateAll((keys) => {
+        const boxes = keys.map((key) => key.getBoundingClientRect());
+        const first = boxes.slice(0, 5);
+        const second = boxes.slice(5);
+        const firstCenter = (first[0].left + first[4].right) / 2;
+        const secondCenter = (second[0].left + second[3].right) / 2;
+        return {
+          centered: Math.abs(firstCenter - secondCenter) < 1,
+          equalSize: boxes.every(
+            (box) => Math.abs(box.width - first[0].width) < 1
+          ),
+          twoRows:
+            first.every((box) => Math.abs(box.top - first[0].top) < 1) &&
+            second.every((box) => Math.abs(box.top - second[0].top) < 1) &&
+            second[0].top > first[0].bottom,
+        };
+      })
+    )
+    .toEqual({ centered: true, equalSize: true, twoRows: true });
+});
+
 test("the receding desk reveals objects beyond its original viewport during Moss flight", async ({
   page,
 }) => {

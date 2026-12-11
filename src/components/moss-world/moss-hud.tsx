@@ -78,7 +78,7 @@ export const MossHud = ({
       <button
         aria-label="Back to desk"
         className={tw(
-          "absolute bottom-6 left-1/2 z-20 flex h-14 w-14 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full text-neutral-900 transition-[transform,opacity,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.08] hover:text-black active:scale-[0.93]",
+          "absolute bottom-6 left-1/2 z-20 flex h-14 w-14 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full text-neutral-900 transition-[transform,opacity,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.08] hover:text-black active:scale-[0.93] dark:text-neutral-100 dark:hover:text-white",
           isFallback ? "moss-hud-fallback" : "bg-transparent",
           !uiVisible && "pointer-events-none opacity-0"
         )}
@@ -109,7 +109,7 @@ export const MossHud = ({
       >
         {/* Title, summary & optional stats floating directly over the open sky */}
         <div className="flex flex-col gap-2">
-          <h2 className="text-[24px] leading-tight font-semibold tracking-tight text-neutral-950 [text-shadow:0_1px_14px_rgba(255,255,255,0.55)]">
+          <h2 className="text-[24px] leading-tight font-semibold tracking-tight text-neutral-950 [text-shadow:0_1px_14px_rgba(255,255,255,0.55)] dark:text-neutral-100 dark:[text-shadow:0_1px_14px_rgba(0,0,0,0.8)]">
             <a
               className="inline-flex min-h-6 max-w-full items-center gap-1.5 rounded-xs hover:underline focus-visible:outline-2 focus-visible:outline-offset-4"
               href={project.url}
@@ -125,11 +125,11 @@ export const MossHud = ({
               />
             </a>
           </h2>
-          <p className="text-[14.5px] leading-relaxed text-neutral-900/90 [text-shadow:0_1px_12px_rgba(255,255,255,0.5)]">
+          <p className="text-[14.5px] leading-relaxed text-neutral-900/90 [text-shadow:0_1px_12px_rgba(255,255,255,0.5)] dark:text-slate-200 dark:[text-shadow:0_1px_12px_rgba(0,0,0,0.8)]">
             {project.summary}
           </p>
           {project.stats ? (
-            <p className="text-[12.5px] font-medium text-sky-950/85 [text-shadow:0_1px_10px_rgba(255,255,255,0.55)]">
+            <p className="text-[12.5px] font-medium text-sky-950/85 [text-shadow:0_1px_10px_rgba(255,255,255,0.55)] dark:text-slate-300 dark:[text-shadow:0_1px_10px_rgba(0,0,0,0.8)]">
               {project.stats}
             </p>
           ) : null}
@@ -137,7 +137,7 @@ export const MossHud = ({
 
         {project.slides.length > 1 ? (
           <button
-            className="sr-only focus:not-sr-only focus:mt-3 focus:rounded-sm focus:bg-white focus:px-2 focus:py-1 focus:outline-2 focus:outline-offset-2"
+            className="sr-only focus:not-sr-only focus:mt-3 focus:rounded-sm focus:bg-white focus:px-2 focus:py-1 focus:text-neutral-950 focus:outline-2 focus:outline-offset-2 dark:focus:bg-neutral-900 dark:focus:text-white"
             onClick={onNextSlide}
             type="button"
           >
@@ -169,7 +169,7 @@ export const MossHud = ({
                 >
                   <span
                     className={tw(
-                      "block aspect-square w-full max-w-[32px] overflow-hidden rounded-[9px] transition-transform duration-150 group-focus-visible:ring-2 group-focus-visible:ring-neutral-950",
+                      "block aspect-square w-full max-w-[32px] overflow-hidden rounded-[9px] transition-transform duration-150 group-focus-visible:ring-2 group-focus-visible:ring-neutral-950 dark:group-focus-visible:ring-white dark:group-focus-visible:ring-offset-2 dark:group-focus-visible:ring-offset-slate-950",
                       isActive
                         ? "-translate-y-0.5 scale-108 shadow-[0_6px_16px_rgba(10,25,50,0.34)] ring-[1.5px] ring-white"
                         : "shadow-[0_3px_10px_rgba(10,25,50,0.18)] ring-1 ring-white/45 group-hover:scale-105 group-active:scale-95"
@@ -188,7 +188,7 @@ export const MossHud = ({
                     className={tw(
                       "mt-1 h-1 w-1 rounded-full transition-all duration-150",
                       isActive
-                        ? "scale-100 bg-neutral-950"
+                        ? "scale-100 bg-neutral-950 dark:bg-white"
                         : "scale-0 bg-neutral-950/0"
                     )}
                   />

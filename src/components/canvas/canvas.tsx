@@ -388,6 +388,7 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
   // writing or swag stack, a focused card, a reader) fades it out.
   const isContentOpen =
     overlays.length > 0 || activeDocument !== null || session.articleOpen;
+  const controlsHidden = isContentOpen || session.mossWorldOpen;
   let toolbarHideReason: typeof toolbarHiddenBy = null;
   if (isMapUnfolded) {
     toolbarHideReason = "map";
@@ -682,13 +683,14 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
                 <div
                   className={tw(
                     "canvas-entrance-chrome relative z-50",
-                    isContentOpen && "pointer-events-none",
-                    (session.timeMachineOpen || session.mossWorldOpen) &&
-                      "invisible"
+                    controlsHidden && "pointer-events-none",
+                    session.timeMachineOpen && "invisible"
                   )}
-                  data-controls-hidden={isContentOpen ? "" : undefined}
+                  data-controls-hidden={controlsHidden ? "" : undefined}
                   data-controls-map-return={
-                    !isContentOpen && toolbarHiddenBy === "map" ? "" : undefined
+                    !controlsHidden && toolbarHiddenBy === "map"
+                      ? ""
+                      : undefined
                   }
                   inert={
                     entrance === "waiting" ||

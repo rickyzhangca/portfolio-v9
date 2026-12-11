@@ -1,3 +1,4 @@
+import { useAtomValue } from "jotai";
 import {
   type RefObject,
   useCallback,
@@ -7,6 +8,7 @@ import {
   useState,
 } from "react";
 import { pauseLamp, syncPausedLampNow } from "@/components/lighting/desk-lamp";
+import { lightingModeAtom } from "@/context/atoms";
 import {
   getMossFlightPose,
   getMossFlightProgress,
@@ -193,6 +195,8 @@ export const MossWorld = ({
   const [isDragging, setIsDragging] = useState(false);
   const [tapPulse, setTapPulse] = useState(0);
   const [hudShown, setHudShown] = useState(deskHidden);
+  const night = useAtomValue(lightingModeAtom) === "nocturne";
+  const nightRef = useRef(night);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -496,6 +500,7 @@ export const MossWorld = ({
         camera: currentCameraRef.current,
         dtSeconds: lastDtRef.current,
         glassLenses: allowLenses ? [hudLens, backLens] : [null, null],
+        night: nightRef.current,
         pointerActive: brushLive,
         pointerVelWorldX: brushLive ? brush.velX : 0,
         pointerVelWorldY: brushLive ? brush.velY : 0,
@@ -732,6 +737,11 @@ export const MossWorld = ({
   );
 
   useEffect(() => resetDeskWindowStyle, [resetDeskWindowStyle]);
+
+  useEffect(() => {
+    nightRef.current = night;
+    wakeLoop();
+  }, [night, wakeLoop]);
 
   useEffect(() => {
     if (deskHidden) {

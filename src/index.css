@@ -409,6 +409,13 @@ html,
     -webkit-backdrop-filter: blur(18px) saturate(1.7) brightness(1.04);
     backdrop-filter: blur(18px) saturate(1.7) brightness(1.04);
   }
+  .dark .moss-hud-fallback {
+    background: linear-gradient(
+      155deg,
+      rgb(15 23 42 / 0.78),
+      rgb(9 15 30 / 0.7)
+    );
+  }
   .moss-hud-fallback::after {
     position: absolute;
     inset: 0;
