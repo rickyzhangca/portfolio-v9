@@ -171,9 +171,10 @@ const getUpperTopFlapTriangle = (): {
         vertexIndex,
         vertexIndex + triCount * 3
       );
-      let vNose = panelVerts[0];
-      let vTip = panelVerts[0];
-      let vNotch = panelVerts[0];
+      const [firstVert] = panelVerts;
+      let vNose = firstVert;
+      let vTip = firstVert;
+      let vNotch = firstVert;
       for (const v of panelVerts) {
         if (v.position[0] > vNose.position[0]) {
           vNose = v;
