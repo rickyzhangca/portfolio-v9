@@ -82,6 +82,7 @@ uniform float uEnv;
 uniform float uFill;
 /** How far each zip segment has parted, 0..1 of the slit's depth. */
 uniform float uZipProfile[ZIP_SEGMENTS];
+uniform float uZipOpen;
 /** fingertip x, y and how hard it presses (0..1) */
 uniform vec3 uFinger;
 uniform vec4 uWindow;
@@ -123,8 +124,10 @@ const float FOLD_GAIN = 1.6;
  * part down and toward the viewer, bending from about this far below the
  * zip (px), and lifts its lip this much per px of drop.
  */
-const float LIP_REACH = 150.0;
+const float LIP_REACH = 55.0;
 const float LIP_LIFT = 2.4;
+/** A bend spreads sideways as it travels away from the narrow zip. */
+const float LIP_SPREAD = 0.55;
 /**
  * The room's window: a softbox fixed high to the upper left. It stays put
  * whatever the lamp does; the lamp itself is the key.
@@ -238,6 +241,16 @@ float parting(float x) {
   return max(value, 0.0) * uZip.z;
 }
 
+float panelParting(vec2 p) {
+  if (uZipOpen <= 0.0) {
+    return 0.0;
+  }
+  float spread = max(p.y - bandBottom(), 0.0) * LIP_SPREAD;
+  return parting(p.x) * 0.375 +
+    (parting(p.x - spread) + parting(p.x + spread)) * 0.25 +
+    (parting(p.x - 2.0 * spread) + parting(p.x + 2.0 * spread)) * 0.0625;
+}
+
 /** Where the slit ends and the parted front half begins. */
 float splitY(float x) {
   return zipMid() + parting(x);
@@ -253,16 +266,16 @@ float follow(float y) {
 
 /**
  * The film's own coordinates under a point on the parted front panel:
- * inverts y = m + drop * follow(m) with a few fixed-point steps.
+ * inverts y = m + panelParting(m) * follow(m) with fixed-point steps.
  */
 vec2 toFilm(vec2 p) {
-  float drop = parting(p.x);
-  if (drop <= 0.0 || p.y <= zipMid()) {
+  if (uZipOpen <= 0.0 || p.y <= zipMid() || p.y >= zipMid() + LIP_REACH) {
     return p;
   }
-  float m = p.y - drop;
+  float m = p.y;
   for (int k = 0; k < 3; k++) {
-    m = p.y - drop * follow(max(m, zipMid()));
+    vec2 material = vec2(p.x, max(m, zipMid()));
+    m = p.y - panelParting(material) * follow(material.y);
   }
   return vec2(p.x, max(m, zipMid()));
 }
@@ -357,7 +370,6 @@ float headerHeight(vec2 p) {
  */
 float macroHeight(vec2 p) {
   float split = splitY(p.x);
-  float drop = split - zipMid();
   bool isFront = p.y >= split;
   vec2 m = isFront ? toFilm(p) : p;
   float free = freeMask(m);
@@ -381,9 +393,10 @@ float macroHeight(vec2 p) {
     smoothstep(uSeals.x - 1.0, uSeals.x + 1.0, uSize.x - p.x);
   h += bandHeight(m.y) * mix(0.6, 1.0, across);
 
-  if (isFront && drop > 0.0) {
-    // The parted front lifts toward the viewer, most at its lip.
-    h += drop * LIP_LIFT * follow(m.y) * across;
+  if (isFront && uZipOpen > 0.0 && m.y < zipMid() + LIP_REACH) {
+    // The lip follows the track exactly; deeper film shares the bend
+    // sideways rather than carrying a vertical crease down the panel.
+    h += panelParting(m) * LIP_LIFT * follow(m.y) * across;
   }
 
   // A pressing fingertip: the simulation dents the film; this rounds it.

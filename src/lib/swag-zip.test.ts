@@ -63,7 +63,7 @@ describe("swag zip", () => {
     run(zip, 0.8);
     zip.setPull(0);
     // Partway: the left end is shut while the right still gapes.
-    run(zip, 0.2);
+    run(zip, 0.3);
     const left = zip.profile.slice(0, ZIP_SEGMENTS / 4);
     const right = zip.profile.slice((ZIP_SEGMENTS * 3) / 4);
     expect(Math.max(...left)).toBe(0);
@@ -81,5 +81,42 @@ describe("swag zip", () => {
     expect(zip.open).toBeGreaterThan(0.85);
     zip.jump(0);
     expect(zip.open).toBe(0);
+  });
+
+  it("eases the closing stroke without reversing or extending its duration", () => {
+    const zip = createZip(ZIP_OPEN_PULL);
+    zip.setPull(0);
+    const positions: number[] = [];
+    run(zip, 0.6, () => {
+      if (zip.slider >= 0) {
+        positions.push(zip.slider);
+      }
+    });
+    const distances = positions
+      .slice(1)
+      .map((position, index) => position - (positions[index] ?? 0));
+    expect(distances.every((distance) => distance >= 0)).toBe(true);
+    const peak = Math.max(...distances);
+    expect(distances[0]).toBeLessThan(peak * 0.5);
+    expect(distances.at(-1)).toBeLessThan(peak * 0.6);
+    run(zip, 0.1);
+    expect(zip.slider).toBe(-1);
+    expect(zip.open).toBe(0);
+    expect(zip.isActive()).toBe(false);
+  });
+
+  it("can reopen and restart an interrupted closing stroke", () => {
+    const zip = createZip(ZIP_OPEN_PULL);
+    zip.setPull(0);
+    run(zip, 0.3);
+    zip.setPull(ZIP_OPEN_PULL);
+    expect(zip.slider).toBe(-1);
+    run(zip, 0.5);
+    expect(zip.open).toBeGreaterThan(0.85);
+    zip.setPull(0);
+    expect(zip.slider).toBe(0);
+    run(zip, 0.8);
+    expect(zip.open).toBe(0);
+    expect(zip.isActive()).toBe(false);
   });
 });

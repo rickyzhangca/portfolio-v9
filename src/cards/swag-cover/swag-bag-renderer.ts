@@ -339,6 +339,7 @@ export const createSwagBagRenderer = (
     look: uniform("uLook"),
     layer: uniform("uLayer"),
     pixel: uniform("uPixel"),
+    zipOpen: uniform("uZipOpen"),
     zipProfile: uniform("uZipProfile"),
   };
 
@@ -528,6 +529,7 @@ export const createSwagBagRenderer = (
         frame.finger.amount
       );
       gl.uniform1fv(locations.zipProfile, frame.zipProfile);
+      gl.uniform1f(locations.zipOpen, Math.max(...frame.zipProfile));
       gl.uniform3f(locations.ambient, ...light.ambient);
       const { strip } = light;
       gl.uniform4f(

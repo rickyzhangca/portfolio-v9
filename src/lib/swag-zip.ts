@@ -41,7 +41,7 @@ const REST_GAPE = 0.16;
 const STIFFNESS = 420;
 const BEAM = 2600;
 const DAMPING = 24;
-/** Closing: the fingertip's speed (shares of the zip per second). */
+/** Closing: average fingertip speed, with a gentle start and landing. */
 const SLIDE_SPEED_OPEN = 1.7;
 const SLIDE_SPEED_PEEK = 2.6;
 const SLIDE_WIDTH = 0.06;
@@ -119,6 +119,7 @@ export const createZip = (open = 0): Zip => {
   let isSliding = false;
   let slider = -1;
   let slideSpeed = SLIDE_SPEED_OPEN;
+  let slideProgress = 0;
   let peakPull = 0;
   let active = false;
   let open_ = 0;
@@ -137,6 +138,7 @@ export const createZip = (open = 0): Zip => {
     peakPull = next;
     slider = -1;
     isSliding = false;
+    slideProgress = 0;
     for (let index = 0; index < ZIP_SEGMENTS; index += 1) {
       const target = next * pullShape(zipSegmentAt(index));
       const pops = next >= ZIP_PEEK_PULL || target > (grip[index] ?? 0);
@@ -150,7 +152,10 @@ export const createZip = (open = 0): Zip => {
 
   const substep = (dt: number) => {
     if (isSliding) {
-      slider += slideSpeed * dt;
+      const travel = 1 + 2 * SLIDE_WIDTH;
+      slideProgress = Math.min(1, slideProgress + (slideSpeed * dt) / travel);
+      const eased = slideProgress * slideProgress * (3 - 2 * slideProgress);
+      slider = -SLIDE_WIDTH + travel * eased;
     }
     load =
       pull < load
@@ -212,7 +217,7 @@ export const createZip = (open = 0): Zip => {
         moving = true;
       }
     }
-    if (isSliding && slider > 1 + SLIDE_WIDTH) {
+    if (isSliding && slideProgress === 1) {
       isSliding = false;
       slider = -1;
       for (let index = 0; index < ZIP_SEGMENTS; index += 1) {
@@ -245,6 +250,7 @@ export const createZip = (open = 0): Zip => {
         slideSpeed =
           peakPull > ZIP_PEEK_PULL ? SLIDE_SPEED_OPEN : SLIDE_SPEED_PEEK;
         slider = -SLIDE_WIDTH;
+        slideProgress = 0;
         isSliding = true;
         peakPull = 0;
       } else if (next > 0) {
