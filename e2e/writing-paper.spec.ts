@@ -23,6 +23,61 @@ async function expandWriting(page: Page) {
   return { first, folder };
 }
 
+for (const kind of ["about", "resume", "writing"] as const) {
+  test(`${kind} stays open when text selection ends outside the paper`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "Requires a mouse text-selection gesture");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    if (kind === "writing") {
+      const { first } = await expandWriting(page);
+      await first.press("Enter");
+    } else {
+      await page.goto("/");
+      await waitForCanvasEntrance(page);
+      await page
+        .getByRole("button", { exact: true, name: `Open ${kind}` })
+        .press("Enter");
+    }
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    const start = await dialog
+      .locator("article p")
+      .first()
+      .evaluate((paragraph) => {
+        const walker = document.createTreeWalker(
+          paragraph,
+          NodeFilter.SHOW_TEXT
+        );
+        const text = walker.nextNode();
+        if (!text || (text.textContent?.length ?? 0) < 3) {
+          throw new Error("Reader paragraph has no selectable text");
+        }
+        const range = document.createRange();
+        range.setStart(text, 2);
+        range.setEnd(text, 3);
+        const bounds = range.getBoundingClientRect();
+        return { x: bounds.x, y: bounds.y + bounds.height / 2 };
+      });
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(5, start.y, { steps: 10 });
+    await page.mouse.up();
+
+    await expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(
+      await page.evaluate(() => window.getSelection()?.toString().length ?? 0)
+    ).toBeGreaterThan(0);
+
+    await page.mouse.click(5, start.y);
+    await expect(dialog).toHaveCount(0);
+    if (kind === "writing") {
+      await expect(page).toHaveURL("/");
+    }
+  });
+}
+
 test("bounded previews stay on the card without loading full MDX", async ({
   page,
 }) => {

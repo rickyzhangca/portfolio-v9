@@ -163,6 +163,8 @@ describe("modal accessibility", () => {
         throw new TypeError("Expected the modal backdrop");
       }
       vi.spyOn(backdrop, "clientWidth", "get").mockReturnValue(1000);
+      fireEvent.pointerDown(backdrop, { button: 0, clientX: 10 });
+      fireEvent.pointerUp(backdrop, { clientX: 10 });
       fireEvent.click(backdrop, { clientX: 10 });
       expect(onClose).toHaveBeenCalledTimes(1);
     }

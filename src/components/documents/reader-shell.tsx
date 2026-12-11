@@ -13,6 +13,7 @@ import {
 } from "framer-motion";
 import {
   type MouseEvent,
+  type PointerEvent,
   type ReactNode,
   useCallback,
   useLayoutEffect,
@@ -86,6 +87,7 @@ function ReaderDialog({
   const viewportRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const documentRef = useRef<HTMLDivElement>(null);
+  const backgroundPressRef = useRef<{ x: number; y: number } | null>(null);
   const spreadRef = useRef(reducedMotion ? 1 : 0);
   const returnScrollRef = useRef(0);
   const wasPresentRef = useRef(isPresent);
@@ -229,12 +231,47 @@ function ReaderDialog({
     },
     [beginClose, isPresent]
   );
+  const handleBackgroundPointerDown = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      backgroundPressRef.current =
+        event.button === 0 &&
+        (event.target === event.currentTarget ||
+          event.target === contentRef.current)
+          ? { x: event.clientX, y: event.clientY }
+          : null;
+    },
+    []
+  );
+  const cancelBackgroundPress = useCallback(() => {
+    backgroundPressRef.current = null;
+  }, []);
+  const trackBackgroundPress = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      const press = backgroundPressRef.current;
+      if (
+        press &&
+        ((event.target !== event.currentTarget &&
+          event.target !== contentRef.current) ||
+          Math.hypot(event.clientX - press.x, event.clientY - press.y) >= 6)
+      ) {
+        backgroundPressRef.current = null;
+      }
+    },
+    []
+  );
   const handleBackgroundClick = useCallback(
     (event: MouseEvent<HTMLDivElement>) => {
+      const press = backgroundPressRef.current;
+      backgroundPressRef.current = null;
       const isBackdropTarget =
         event.target === event.currentTarget ||
         event.target === contentRef.current;
-      if (isPresent && isBackdropTarget) {
+      if (
+        isPresent &&
+        isBackdropTarget &&
+        press &&
+        Math.hypot(event.clientX - press.x, event.clientY - press.y) < 6
+      ) {
         beginClose("outside_click");
       }
     },
@@ -316,6 +353,10 @@ function ReaderDialog({
                 className="hide-scrollbar h-full w-full overscroll-contain outline-none"
                 data-reader-viewport
                 onClick={handleBackgroundClick}
+                onPointerCancelCapture={cancelBackgroundPress}
+                onPointerDownCapture={handleBackgroundPointerDown}
+                onPointerMoveCapture={trackBackgroundPress}
+                onPointerUpCapture={trackBackgroundPress}
                 ref={viewportRef}
                 render={<motion.div layoutScroll />}
                 tabIndex={-1}
