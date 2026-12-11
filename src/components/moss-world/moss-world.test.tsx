@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -164,6 +165,60 @@ describe("MossWorld", () => {
     expect(
       screen.getByAltText("Mirror Actual Size — Actual size wrapper")
     ).not.toBeNull();
+  });
+
+  it("uses one loop, pacing ambient ASCII but rendering camera input on the next refresh", async () => {
+    let id = 0;
+    const pending = new Map<number, FrameRequestCallback>();
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+      id += 1;
+      pending.set(id, callback);
+      return id;
+    });
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation((key) => {
+      pending.delete(key);
+    });
+    const advance = (tick: number) => {
+      const callbacks = [...pending.values()];
+      pending.clear();
+      act(() => {
+        for (const callback of callbacks) {
+          callback((tick * 1000) / 120);
+        }
+      });
+    };
+    const draw = vi.fn<(state: MossRenderFrameState) => void>();
+    const renderer: MossRenderer = {
+      animated: true,
+      canvas: document.createElement("canvas"),
+      captureFrameBitmap: vi.fn().mockResolvedValue(null),
+      destroy: vi.fn(),
+      hitTestScreen: vi.fn(() => null),
+      render: draw,
+      resize: vi.fn(),
+      setActiveMedia: vi.fn(),
+    };
+    createMossRendererMock.mockResolvedValue(renderer);
+    const { unmount } = render(
+      <MossWorld initialIndex={0} onRequestClose={vi.fn()} />
+    );
+    await waitFor(() => expect(renderer.resize).toHaveBeenCalled());
+
+    for (let tick = 0; tick < 120; tick += 1) {
+      advance(tick);
+    }
+    expect(draw).toHaveBeenCalledTimes(30);
+    advance(120);
+    draw.mockClear();
+    fireEvent.keyDown(window, { key: "+" });
+    for (let tick = 121; tick <= 128; tick += 1) {
+      advance(tick);
+    }
+    expect(draw).toHaveBeenCalledTimes(8);
+    expect(draw.mock.calls[0]?.[0].camera.zoom).toBeGreaterThan(1);
+    unmount();
+    advance(129);
+    expect(draw).toHaveBeenCalledTimes(8);
   });
 
   it("handles wheel zoom, drag pan, screen tap vs drag, and keyboard zoom/reset with WebGPU renderer", async () => {

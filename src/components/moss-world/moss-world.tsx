@@ -91,6 +91,7 @@ const DOUBLE_CLICK_INSPECT_ZOOM = 1.3;
 const WHEEL_LINE_PX = 16;
 /** Maximum WebGPU canvas DPR for crisp yet fluid 120Hz rendering. */
 const MAX_STAGE_DPR = 2;
+const AMBIENT_ASCII_FRAME_MS = 1000 / 30;
 /** Window after mount during which a late-decoding initial slide refreshes the sweep texture. */
 const INITIAL_CAPTURE_WINDOW_MS = 600;
 /** Close (x) button corner radius matching CSS `h-14 w-14 rounded-full`. */
@@ -290,6 +291,7 @@ export const MossWorld = ({
   const timeSecondsRef = useRef(0);
   const lastFrameMsRef = useRef<number | null>(null);
   const rafIdRef = useRef<number | null>(null);
+  const ambientDeadlineRef = useRef<number | null>(null);
   const mountedAtRef = useRef(performance.now());
   const firstFrameSentRef = useRef<boolean>(false);
   const closingRef = useRef<boolean>(false);
@@ -570,12 +572,18 @@ export const MossWorld = ({
 
   const tickRef = useRef<(now: number) => void>(() => undefined);
 
-  const wakeLoop = useCallback(() => {
-    if (rafIdRef.current !== null || closingRef.current) {
-      return;
+  const scheduleFrame = useCallback(() => {
+    if (rafIdRef.current === null) {
+      rafIdRef.current = requestAnimationFrame((now) => tickRef.current(now));
     }
-    rafIdRef.current = requestAnimationFrame((now) => tickRef.current(now));
   }, []);
+
+  const wakeLoop = useCallback(() => {
+    ambientDeadlineRef.current = null;
+    if (!closingRef.current) {
+      scheduleFrame();
+    }
+  }, [scheduleFrame]);
 
   const resetDeskWindowStyle = useCallback(() => {
     const desk = canvasWindowRef.current?.current;
@@ -738,6 +746,12 @@ export const MossWorld = ({
   tickRef.current = (now: number) => {
     rafIdRef.current = null;
     if (closingRef.current && transitionPhaseRef.current !== "descent") {
+      return;
+    }
+
+    const deadline = ambientDeadlineRef.current;
+    if (deadline !== null && now + 0.5 < deadline) {
+      scheduleFrame();
       return;
     }
 
@@ -958,8 +972,9 @@ export const MossWorld = ({
     const videoPlaying = syncVideoPlayback();
 
     const renderer = rendererRef.current;
-    if (renderer) {
-      renderer.render(getFrameState());
+    const frame = renderer ? getFrameState() : null;
+    if (renderer && frame) {
+      renderer.render(frame);
       if (!firstFrameSentRef.current) {
         firstFrameSentRef.current = true;
         captureForSweep();
@@ -972,25 +987,39 @@ export const MossWorld = ({
       Math.abs(tgt.zoom - cur.zoom) < SETTLE_EPSILON &&
       Math.abs(tgt.centerX - cur.centerX) < CENTER_SETTLE_EPSILON &&
       Math.abs(tgt.centerY - cur.centerY) < CENTER_SETTLE_EPSILON &&
-      Math.abs(pointerTargetRef.current.x - pointerCurrentRef.current.x) <
-        SETTLE_EPSILON &&
-      Math.abs(pointerTargetRef.current.y - pointerCurrentRef.current.y) <
-        SETTLE_EPSILON &&
-      Math.abs(backHoverTargetRef.current - backHoverCurRef.current) < 0.002 &&
-      Math.abs(backPressTargetRef.current - backPressCurRef.current) < 0.002 &&
+      (reduced ||
+        (Math.abs(pointerTargetRef.current.x - pointerCurrentRef.current.x) <
+          SETTLE_EPSILON &&
+          Math.abs(pointerTargetRef.current.y - pointerCurrentRef.current.y) <
+            SETTLE_EPSILON &&
+          Math.abs(backHoverTargetRef.current - backHoverCurRef.current) <
+            0.002 &&
+          Math.abs(backPressTargetRef.current - backPressCurRef.current) <
+            0.002)) &&
       slideAnimStartRef.current === null &&
       transitionPhaseRef.current === "open" &&
-      !videoPlaying &&
-      !(renderer?.animated ?? false);
+      !videoPlaying;
 
-    if (isSettled) {
+    if (isSettled && !renderer?.animated) {
       lastFrameMsRef.current = null;
       return;
     }
 
-    rafIdRef.current = requestAnimationFrame((nextNow) =>
-      tickRef.current(nextNow)
-    );
+    if (
+      isSettled &&
+      frame?.renderMode === "ascii" &&
+      !frame.pointerActive &&
+      !frame.ripple
+    ) {
+      // Pace only unattended cloud drift. Carry the deadline across vsyncs so
+      // non-divisors of 30 Hz don't round down; never catch up missed frames.
+      const next = (deadline ?? now) + AMBIENT_ASCII_FRAME_MS;
+      ambientDeadlineRef.current =
+        next > now ? next : now + AMBIENT_ASCII_FRAME_MS;
+    } else {
+      ambientDeadlineRef.current = null;
+    }
+    scheduleFrame();
   };
 
   // Re-measure HUD & Back button rects synchronously whenever project/slide layout changes.
@@ -1083,7 +1112,7 @@ export const MossWorld = ({
         if (transitionPhaseRef.current === "ascent") {
           transitionStartMsRef.current = readyNow;
         }
-        tickRef.current(readyNow);
+        wakeLoop();
       })
       .catch(() => {
         if (!destroyed) {
@@ -1416,11 +1445,8 @@ export const MossWorld = ({
         onDescentStartRef.current?.();
         transitionPhaseRef.current = "descent";
         transitionStartMsRef.current = performance.now();
-        if (rafIdRef.current === null) {
-          rafIdRef.current = requestAnimationFrame((now) =>
-            tickRef.current(now)
-          );
-        }
+        ambientDeadlineRef.current = null;
+        scheduleFrame();
         return;
       }
 
@@ -1431,7 +1457,12 @@ export const MossWorld = ({
       resetDeskWindowStyle();
       onRequestCloseRef.current(captureDeskSnapshot(), closeOrigin);
     },
-    [applyDeskFlightStyle, measureGlassLenses, resetDeskWindowStyle]
+    [
+      applyDeskFlightStyle,
+      measureGlassLenses,
+      resetDeskWindowStyle,
+      scheduleFrame,
+    ]
   );
 
   // Global keyboard shortcuts: Escape closes, arrows step, 1-9 jump, +/- zoom, 0 resets.
