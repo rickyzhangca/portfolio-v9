@@ -377,7 +377,6 @@ fn lit(
   own: i32,
   occlusion: f32,
   thinness: f32,
-  dishRimMask: f32,
 ) -> vec3f {
   let lamp = scene.light.xyz;
   let nocturne = clamp(scene.rig.stripA.w, 0.0, 1.0);
@@ -408,11 +407,10 @@ fn lit(
     lampColor = toSrgb(light * (1.0 + light / (WHITE_POINT * WHITE_POINT)) / (1.0 + light));
   }
 
-  // Nocturne 2-light dark-studio Linear-HDR + AgX path: concave top dish and
+  // Nocturne 2-light dark-studio Linear-HDR + AgX path: domed tops and
   // printed glyphs sit at vivid ~62-72% studio exposure with tactile PBT
   // micro-texture, side-wall highlights stay proportional to the cap's plastic
-  // colour (zero harsh white ring), a refined 0.8px catch-light traces the
-  // horizon-facing dish rim, and coloured skirts glow softly on the lit side.
+  // colour, and coloured skirts glow softly on the lit side.
   var nocturneColor = lampColor;
   if (nocturne > 0.001) {
     let albedoLin = rigSrgbToLinear(albedo);
@@ -452,18 +450,6 @@ fn lit(
     let sssLinear = sssTint * litSkirt * chromaWeight * stripAtten * (0.34 * nocturneGlow)
       * (0.25 + 0.75 * shadow);
 
-    // Refined 0.8px concave dish-rim catch-light strictly on the horizon-lit arc.
-    let capCenter = footprint(own).xy + footprint(own).zw * 0.5;
-    let fromCenter = p.xy - capCenter;
-    let outRadial = fromCenter / max(length(fromCenter), 1e-4);
-    let dishFacing = max(dot(outRadial, toStrip.xy), 0.0);
-    let dishCatch = (mix(RIG_STRIP_COOL, RIG_STRIP_WARM, 0.5) * rigStripTint(scene.rig))
-      * mix(vec3f(1.0), albedoLin, 0.28)
-      * dishRimMask
-      * (0.06 + 0.20 * dishFacing)
-      * stripAtten
-      * (0.35 + 0.65 * shadow);
-
     let topAmbientLift = mix(vec3f(1.02, 1.00, 0.97) * 1.58, vec3f(0.86), rimEdge);
     let directScale = mix(1.22, 0.66, rimEdge);
     let plasticSpecTint = mix(vec3f(1.0), albedoLin * 0.50 + vec3f(0.50), 0.42);
@@ -472,7 +458,6 @@ fn lit(
       + studio.directDiffuse * directScale
     )
       + studio.specular * plasticSpecTint * mix(0.68, 0.46, rimEdge) * (0.40 + 0.60 * occlusion)
-      + dishCatch
       + sssLinear;
     nocturneColor = rigToneMapLinearToSrgb(hdr);
   }
@@ -524,8 +509,6 @@ fn shadeCap(p: vec3f, i: i32, pixel: f32, drawnY: f32) -> vec3f {
   // rolled top shoulder and upper sidewalls, and tapering towards the foot.
   let dishSd = sdRoundRect(p.xy, outline(i, roll), outlineRadius(i, roll));
   let topRim = smoothstep(-roll * 1.5, 0.0, dishSd);
-  let dishRimMask = exp(-(dishSd * dishSd) / (0.8 * 0.8))
-    * smoothstep(top - roll * 0.35, top - 0.05, p.z);
   var thinness = mix(0.16, 0.85, topRim);
   if (p.z < top - 0.01) {
     let inset = insetAt(i, p.z);
@@ -570,7 +553,7 @@ fn shadeCap(p: vec3f, i: i32, pixel: f32, drawnY: f32) -> vec3f {
   if (rigIsDebugPass(scene.rig)) {
     return rigDebugColor(scene.rig, albedo, occlusion, p.z);
   }
-  return lit(p, n, albedo, i, occlusion, thinness, dishRimMask);
+  return lit(p, n, albedo, i, occlusion, thinness);
 }
 
 // The caps' shadow on the desk at p: the lamp's, and the soft dark where a
