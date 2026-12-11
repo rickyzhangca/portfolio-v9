@@ -88,7 +88,7 @@ export interface MossTransitionState {
   ipadOpacity: number;
   /** Scale multiplier of the floating 3D iPad Pro during arrival/departure. */
   ipadScale: number;
-  /** Overall sky visibility [0..1] (0 = transparent over live desk, 1 = full sky). */
+  /** Height above cloud base [0..1]; zero throughout the clear-air leg. */
   skyProgress: number;
 }
 

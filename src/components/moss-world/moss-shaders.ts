@@ -1,3 +1,5 @@
+import { MOSS_CLOUD_SEAL } from "@/lib/moss-flight";
+
 /**
  * WGSL shaders for Moss World's Real-Time WebGPU 3D Volumetric Rolling Cloud Sea
  * (Nubis 3D Perlin-Worley raymarching in 90-deg straight-down close-up view) +
@@ -187,23 +189,9 @@ fn agx(c: vec3f) -> vec3f {
   return clamp(outset * v, vec3f(0.0), vec3f(1.0));
 }
 
-// Shared full-screen multi-layer cloud transition alpha (ZERO keyhole/hole mask!).
-//   - alt in [0.00, 0.16]: instant clear-air launch/landing over the unclipped whole desk
-//   - alt in [0.16, 0.82]: high-speed flight through 3 stacked cloud strata + fast foreground wisps
-//   - alt in [0.82, 1.00]: crisp breakout into high stratosphere above the rolling cumulus sea
-fn computeTransitionAlpha(uv: vec2f, cloudAlpha: f32, alt: f32, pierceMist: f32) -> f32 {
-  let _unused = uv;
-  if (alt >= 0.999) {
-    return 1.0;
-  }
-  if (alt <= 0.001) {
-    return 0.0;
-  }
-  let cloudAppear = smoothstep(0.08, 0.24, alt);
-  let cloudLayer = pow(clamp(cloudAlpha, 0.0, 1.0), 1.30) * cloudAppear;
-  let deckSeal = smoothstep(0.36, 0.48, alt);
-  let mistSeal = pierceMist * (0.28 + 0.72 * cloudAlpha);
-  return clamp(max(cloudLayer, max(deckSeal, mistSeal)), 0.0, 1.0);
+// Below the deck, gaps reveal the live desk. Above it, those gaps show sky.
+fn skyBehindCloud(alt: f32) -> f32 {
+  return smoothstep(0.32, ${MOSS_CLOUD_SEAL}, alt);
 }
 `;
 
@@ -619,6 +607,9 @@ fn fs_main(in: VOut) -> CloudMrtOut {
   let frag = in.pos.xy;
   let cam = frame.viewportCam.zw;
   let alt = clamp(frame.transition.x, 0.0, 1.0);
+  if (alt <= 0.0) {
+    return CloudMrtOut(vec4f(0.0), vec4f(0.0));
+  }
   let pierceMist = clamp(frame.transition.y, 0.0, 1.0);
   let ascentZ = frame.transition.z;
 
@@ -652,16 +643,11 @@ fn fs_main(in: VOut) -> CloudMrtOut {
   let distantVeil = textureSampleLevel(cloudVol, repeatSamp, vec3f((world - frame.windDt.xy * t * 9.0) / 2600.0, 0.18), 0.0).g;
   skyCol = mix(skyCol, paleHaze, smoothstep(0.56, 0.90, distantVeil) * 0.18);
 
-  // Multi-deck cloud traversal: 3 stacked cloud strata on Ascent, ~4.5 denser strata on Descent
-  // (derived from ascentZ depth rate) so diving past the iPad still delivers rich multi-layer flight!
-  let depthRate = abs(ascentZ) / max(1.0 - alt, 0.02);
-  let descentBoost = clamp((depthRate - 2600.0) / 1300.0, 0.0, 1.0);
-  let strataCount = mix(3.0, 4.5, descentBoost);
   let flightEnv = smoothstep(0.08, 0.20, alt) * (1.0 - smoothstep(0.78, 0.95, alt));
   let strataPhase = clamp((alt - 0.16) / 0.66, 0.0, 1.0);
-  let strataWave = sin(strataPhase * PI * strataCount);
+  let strataWave = sin(strataPhase * PI * 3.0);
   let strataSurge = strataWave * strataWave * flightEnv;
-  let edgeRush = strataSurge * mix(0.36, 0.44, descentBoost) + pierceMist * 0.34;
+  let edgeRush = strataSurge * 0.36 + pierceMist * 0.34;
 
   let jitter = ign(frag);
   let slabDist = (CLOUD_Z_MAX - CLOUD_Z_MIN) / max(-rayDir.z, 0.5);
@@ -686,7 +672,24 @@ fn fs_main(in: VOut) -> CloudMrtOut {
   let sDists = array<f32, 6>(12.0, 28.0, 58.0, 104.0, 172.0, 272.0);
   let sWeights = array<f32, 6>(0.44, 0.54, 0.72, 0.92, 1.12, 1.32);
 
-  var dist = jitter * coarseStep;
+  // Looking down from the cloud base sees only its lowest slice. As the
+  // camera climbs, both the column below it and the drop concentration grow.
+  let column = smoothstep(0.0, ${MOSS_CLOUD_SEAL}, alt);
+  var water = 1.0;
+  var wispDepth = 0.0;
+  if (alt < ${MOSS_CLOUD_SEAL}) {
+    // Break the underside into streaks with clear air between them. The
+    // camera passes the wisps before it can see the broad cumulus above.
+    let baseXY = (worldBase - cam) * (0.25 + 0.35 * alt) + cam - frame.windDt.xy * t * 9.0;
+    let wisp = textureSampleLevel(cloudDetail, repeatSamp, vec3f(baseXY / vec2f(850.0, 360.0), 0.23 + alt * 0.6), 0.0).r;
+    let filaments = smoothstep(0.32, 0.65, wisp);
+    let underside = mix(0.025, 1.0, filaments);
+    let core = smoothstep(0.40, ${MOSS_CLOUD_SEAL}, alt);
+    water = (mix(0.002, 0.052, column * column) + 0.948 * core * core) * mix(underside, 1.0, core);
+    wispDepth = filaments * smoothstep(0.0, 0.28, alt) * (1.0 - column) * 0.70;
+  }
+  let rayStart = (1.0 - column) * slabDist;
+  var dist = rayStart + jitter * coarseStep;
   var inCloud = false;
   var zeroRun = 0;
 
@@ -701,7 +704,7 @@ fn fs_main(in: VOut) -> CloudMrtOut {
       if (coarseD > 0.002) {
         inCloud = true;
         zeroRun = 0;
-        dist = max(0.0, dist - coarseStep * 0.7);
+        dist = max(rayStart, dist - coarseStep * 0.7);
         continue;
       }
       dist += coarseStep;
@@ -723,10 +726,11 @@ fn fs_main(in: VOut) -> CloudMrtOut {
         shadowOptical += sampleCloudDensity(sp, t, wake, j == 0, edgeRush, ascentZ) * sWeights[j];
       }
 
+      shadowOptical *= water;
       let msSun = multiScatterSun(shadowOptical * 2.65, cosTheta);
       // Upward sky hemisphere occlusion: high exposed crowns catch bright sky, deep troughs turn cool cobalt.
       let skyOccl = sampleCloudDensity(p + vec3f(0.0, 0.0, 46.0), t, wake, false, edgeRush, ascentZ);
-      let skyVis = exp(-skyOccl * 2.6) * (0.34 + 0.66 * exp(-shadowOptical * 0.75));
+      let skyVis = exp(-skyOccl * water * 2.6) * (0.34 + 0.66 * exp(-shadowOptical * 0.75));
 
       let ipadShad = mix(1.0, ipadCloudShadow(p, sun3), ipadShadowActive);
       let direct = sunLightCol * msSun * mix(0.52, 1.0, ipadShad);
@@ -734,7 +738,7 @@ fn fs_main(in: VOut) -> CloudMrtOut {
       let stepLight = mix(direct + ambient, paleHaze * 0.55, (1.0 - h) * 0.12);
 
       // Denser liquid-water extinction gives crisp, sculptural cumulus edges instead of soft smoke.
-      let sigmaT = density * 0.23;
+      let sigmaT = density * 0.23 * water;
       let stepTrans = exp(-sigmaT * fineStep);
       let integ = (1.0 - stepTrans) / max(sigmaT, 1e-4);
       let prevTrans = transmittance;
@@ -753,13 +757,19 @@ fn fs_main(in: VOut) -> CloudMrtOut {
     dist += fineStep;
   }
 
+  let wispLight = vec3f(1.25, 1.32, 1.42);
+  if (wispDepth > 0.0) {
+    let wispTrans = exp(-wispDepth);
+    scattered += transmittance * (1.0 - wispTrans) * wispLight;
+    transmittance *= wispTrans;
+  }
   let skyIpadShad = mix(1.0, ipadCloudShadow(vec3f(world, 80.0), sun3), ipadShadowActive);
   let cloudAlpha = 1.0 - transmittance;
   // Below the cloud deck (over the live shrinking/expanding whole desk), composite pure sunlit
   // cloud radiance with soft white wispy fringes (zero dark outline or blue sky halo).
-  let skyBlend = smoothstep(0.36, 0.50, alt);
+  let skyBlend = skyBehindCloud(alt);
   let pureCloudLin = mix(
-    vec3f(1.25, 1.32, 1.42),
+    wispLight,
     scattered / max(cloudAlpha, 0.12),
     smoothstep(0.02, 0.35, cloudAlpha)
   );
@@ -792,14 +802,14 @@ fn fs_main(in: VOut) -> CloudMrtOut {
   if (flightEnv > 0.002) {
     let fgSpan = exp(-4.8 * (1.0 - alt));
     let fgWorld = cam + (worldBase - cam) * fgSpan;
-    let fgZ = alt * mix(3.4, 5.2, descentBoost) + 0.29;
+    let fgZ = alt * 3.4 + 0.29;
     let fgBase = textureSampleLevel(cloudVol, repeatSamp, vec3f((fgWorld - frame.windDt.xy * t * 30.0) / 1450.0, fgZ), 0.0);
     let fgDet = textureSampleLevel(cloudDetail, repeatSamp, vec3f(fgWorld / 420.0, fgZ * 1.9 + 0.51), 0.0);
     let fgRaw = fgBase.r * 0.72 + fgDet.r * 0.28;
     let radLen = length((in.uv - vec2f(0.5)) * vec2f(1.6, 1.2));
     // Stronger foreground cloud billows whipping past the periphery, plus wispy puffs crossing center.
-    let fgBias = 0.06 * smoothstep(0.35, 1.15, radLen) + mix(0.08, 0.12, descentBoost) * strataSurge;
-    let fgAlpha = smoothstep(0.46 - fgBias, 0.78 - fgBias * 0.5, fgRaw) * flightEnv * mix(0.78, 0.86, descentBoost);
+    let fgBias = 0.06 * smoothstep(0.35, 1.15, radLen) + 0.08 * strataSurge;
+    let fgAlpha = smoothstep(0.46 - fgBias, 0.78 - fgBias * 0.5, fgRaw) * flightEnv * water * 0.78;
     // Directional sunlit crown vs soft cool-cerulean underside on the foreground rushing wisps.
     let fgLight = smoothstep(0.35, 0.85, fgDet.g * 0.65 + (0.5 - (in.uv.x + in.uv.y - 1.0) * 0.35) * 0.35);
     let fgCol = mix(vec3f(0.76, 0.86, 0.98), vec3f(0.99, 0.995, 1.0), fgLight);
@@ -807,7 +817,7 @@ fn fs_main(in: VOut) -> CloudMrtOut {
     combinedCloudAlpha = max(combinedCloudAlpha, fgAlpha);
   }
 
-  let outAlpha = computeTransitionAlpha(in.uv, combinedCloudAlpha, alt, pierceMist);
+  let outAlpha = mix(combinedCloudAlpha, 1.0, skyBlend);
 
   var out: CloudMrtOut;
   out.color = vec4f(finalRgb, outAlpha);
@@ -881,9 +891,8 @@ fn fs_main(in: VOut) -> @location(0) vec4f {
   // Pack cloud presence & contour coherence cleanly:
   //   if edgeConf > 0.36 -> curling directional stroke; else density ramp weighted by cloudAlpha!
   let edgeConf = clamp(coh * smoothstep(0.10, 0.44, avgEdge), 0.0, 1.0);
-  // Encode bin in [0..7], cloudAlpha + edge flag in fractional part:
-  //   Wait: keep simple & exact: alpha = bin + 0.9 * edgeConf when edgeConf > 0.35, else -(avgAlpha)
-  let packed = select(-clamp(avgAlpha, 0.0, 1.0) - 0.01, bin + 0.9 * edgeConf, edgeConf > 0.35);
+  // Keep the contour direction and the actual cloud coverage in one f16.
+  let packed = select(-avgAlpha - 0.01, bin + 0.5 * avgAlpha, edgeConf > 0.35);
 
   return vec4f(meanCol, packed);
 }
@@ -1012,10 +1021,8 @@ fn fs_main(in: VOut) -> @location(0) vec4f {
   let alt = clamp(frame.transition.x, 0.0, 1.0);
   var outAlpha = 1.0;
   if (alt < 0.999) {
-    let uvCss = fcCss / viewportCss;
-    let cloudMask = select(clamp(-texel.a - 0.01, 0.0, 1.0), 0.72, texel.a >= 0.0);
-    let pierceMist = clamp(frame.transition.y, 0.0, 1.0);
-    outAlpha = computeTransitionAlpha(uvCss, cloudMask, alt, pierceMist);
+    let cloudMask = select(-texel.a - 0.01, 2.0 * fract(texel.a), texel.a >= 0.0);
+    outAlpha = mix(clamp(cloudMask, 0.0, 1.0), 1.0, skyBehindCloud(alt));
   }
   return vec4f(clamp(col, vec3f(0.0), vec3f(1.0)) * outAlpha, outAlpha);
 }

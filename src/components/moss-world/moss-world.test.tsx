@@ -38,6 +38,47 @@ vi.mock("./moss-sweep", () => ({
 
 import { MossWorld } from "./moss-world";
 
+const mockFrameClock = () => {
+  let now = 0;
+  let id = 0;
+  const pending = new Map<number, FrameRequestCallback>();
+  vi.spyOn(performance, "now").mockImplementation(() => now);
+  vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+    id += 1;
+    pending.set(id, callback);
+    return id;
+  });
+  vi.spyOn(window, "cancelAnimationFrame").mockImplementation((key) => {
+    pending.delete(key);
+  });
+  return (ms: number) => {
+    now = ms;
+    const callbacks = [...pending.values()];
+    pending.clear();
+    act(() => {
+      for (const callback of callbacks) {
+        callback(now);
+      }
+    });
+  };
+};
+
+const mockAnimatedRenderer = () => {
+  const draw = vi.fn<(state: MossRenderFrameState) => void>();
+  const renderer: MossRenderer = {
+    animated: true,
+    canvas: document.createElement("canvas"),
+    captureFrameBitmap: vi.fn().mockResolvedValue(null),
+    destroy: vi.fn(),
+    hitTestScreen: vi.fn(() => null),
+    render: draw,
+    resize: vi.fn(),
+    setActiveMedia: vi.fn(),
+  };
+  createMossRendererMock.mockResolvedValue(renderer);
+  return { draw, renderer };
+};
+
 describe("MossWorld", () => {
   beforeEach(() => {
     pauseLampMock.mockReset();
@@ -168,37 +209,9 @@ describe("MossWorld", () => {
   });
 
   it("uses one loop, pacing ambient ASCII but rendering camera input on the next refresh", async () => {
-    let id = 0;
-    const pending = new Map<number, FrameRequestCallback>();
-    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
-      id += 1;
-      pending.set(id, callback);
-      return id;
-    });
-    vi.spyOn(window, "cancelAnimationFrame").mockImplementation((key) => {
-      pending.delete(key);
-    });
-    const advance = (tick: number) => {
-      const callbacks = [...pending.values()];
-      pending.clear();
-      act(() => {
-        for (const callback of callbacks) {
-          callback((tick * 1000) / 120);
-        }
-      });
-    };
-    const draw = vi.fn<(state: MossRenderFrameState) => void>();
-    const renderer: MossRenderer = {
-      animated: true,
-      canvas: document.createElement("canvas"),
-      captureFrameBitmap: vi.fn().mockResolvedValue(null),
-      destroy: vi.fn(),
-      hitTestScreen: vi.fn(() => null),
-      render: draw,
-      resize: vi.fn(),
-      setActiveMedia: vi.fn(),
-    };
-    createMossRendererMock.mockResolvedValue(renderer);
+    const frame = mockFrameClock();
+    const advance = (tick: number) => frame((tick * 1000) / 120);
+    const { draw, renderer } = mockAnimatedRenderer();
     const { unmount } = render(
       <MossWorld initialIndex={0} onRequestClose={vi.fn()} />
     );
@@ -219,6 +232,51 @@ describe("MossWorld", () => {
     unmount();
     advance(129);
     expect(draw).toHaveBeenCalledTimes(8);
+  });
+
+  it("moves through clear air, then retraces the current altitude if takeoff is interrupted inside cloud", async () => {
+    const frame = mockFrameClock();
+    const { draw, renderer } = mockAnimatedRenderer();
+    const desk = document.createElement("div");
+    const wrapper = desk.appendChild(document.createElement("div"));
+    wrapper.className = "react-transform-wrapper";
+    const onAscentComplete = vi.fn();
+    const onRequestClose = vi.fn();
+    render(
+      <MossWorld
+        canvasWindow={{ current: desk }}
+        deskHidden={false}
+        initialIndex={0}
+        onAscentComplete={onAscentComplete}
+        onRequestClose={onRequestClose}
+      />
+    );
+    await waitFor(() => expect(renderer.resize).toHaveBeenCalled());
+    const cloud = () => draw.mock.lastCall?.[0].transition?.skyProgress;
+    frame(0);
+    const ground = wrapper.style.transform;
+    frame(450);
+    expect(cloud()).toBe(0);
+    expect(wrapper.style.transform).not.toBe(ground);
+    frame(1150);
+    const inCloud = cloud();
+    const midFlight = wrapper.style.transform;
+    expect(inCloud).toBeGreaterThan(0);
+    expect(inCloud).toBeLessThan(1);
+    fireEvent.keyDown(window, { key: "Escape" });
+    frame(1150);
+    expect(cloud()).toBe(inCloud);
+    expect(wrapper.style.transform).toBe(midFlight);
+    expect(wrapper.style.opacity).toBe("1");
+    frame(2000);
+    expect(cloud()).toBe(0);
+    expect(wrapper.style.transform).not.toBe(ground);
+    expect(onRequestClose).not.toHaveBeenCalled();
+    // Only the rest of the descent remains (a full one would end at 3550).
+    frame(2600);
+    expect(onRequestClose).toHaveBeenCalledOnce();
+    expect(onAscentComplete).not.toHaveBeenCalled();
+    expect(desk.hasAttribute("data-moss-flight")).toBe(false);
   });
 
   it("handles wheel zoom, drag pan, screen tap vs drag, and keyboard zoom/reset with WebGPU renderer", async () => {

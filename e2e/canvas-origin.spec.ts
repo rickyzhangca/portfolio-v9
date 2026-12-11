@@ -1,5 +1,29 @@
 import { expect } from "@playwright/test";
-import { test } from "./fixtures";
+import { test, waitForCanvasEntrance } from "./fixtures";
+
+test("the receding desk reveals objects beyond its original viewport during Moss flight", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto("/");
+  await waitForCanvasEntrance(page);
+  const wrapper = page.locator(".react-transform-wrapper");
+  const desk = page.locator(".fixed.inset-0").filter({ has: wrapper });
+  const cover = page.getByRole("button", {
+    name: "Toggle Mosaic",
+    exact: true,
+  });
+
+  // Hold a mid-flight pose so the clip is tested even without a WebGPU adapter.
+  await wrapper.evaluate((el) => {
+    el.style.transform = "scale(0.45)";
+  });
+  await expect(cover).not.toBeInViewport();
+  await desk.evaluate((el) => el.setAttribute("data-moss-flight", ""));
+  await expect(cover).toBeInViewport({ ratio: 0.99 });
+  await desk.evaluate((el) => el.removeAttribute("data-moss-flight"));
+  await expect(cover).not.toBeInViewport();
+});
 
 test("initial canvas and resize preserve the scene origin", async ({
   page,
