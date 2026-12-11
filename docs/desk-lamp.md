@@ -4,7 +4,7 @@ Read this before changing the desk lamp (`desk-lamp.ts`, `DeskLampRoom`), lit su
 
 ## Current state
 
-Night keycaps no longer add an artificial inset dish-rim catch-light. That rounded-rectangle mask drew a white ring around every logo, including on black plastic, despite the top having no matching concave geometry. Their rolled shoulders and sidewalls still receive the studio rig's normal specular and subsurface lighting; day shading is unchanged.
+Night keycaps no longer add an artificial inset dish-rim catch-light. That rounded-rectangle mask drew a white ring around every logo, including on black plastic, despite the top having no matching concave geometry. The rolled shoulders and sidewalls are rougher than the tops at night, so the studio rig's specular reflection reads as a soft highlight rather than a thin white stripe along the lower edge. Subsurface lighting and day shading are unchanged.
 
 First pan to a folder: while the desk prepares, the lamp measures shadow casters across the scene, including offscreen folders. A pan during the entrance carries that complete snapshot with the camera. Shaded paper (including the label and the exposed sheets in a closed folder) prepares a GPU frame too, with its resting receiver shadows when offscreen; its delayed opacity transition is for returning from a reader, not its first paint. Warm surfaces refresh within the shadow culling margin before reaching the viewport, but distant ones keep their frame. This does not mount gloss canvases for tucked project photos or change image loading or the 1.2s entrance cap.
 

@@ -419,7 +419,8 @@ fn lit(
     let pbtCell = floor(capLocal);
     let pbtJitter = (vec2f(hash(pbtCell), hash(pbtCell + vec2f(17.3, 9.1))) - 0.5) * 0.045;
     let nPbt = normalize(n + vec3f(pbtJitter * (1.0 - rimEdge * 0.5), 0.0));
-    let roughness = mix(0.42, 0.32, rimEdge);
+    // Keep the curved shoulder matte so the studio lights don't resolve into a white stripe.
+    let roughness = mix(0.42, 0.64, rimEdge);
     let studio = evalNocturneIrradiance(
       p.xy,
       p.z,
