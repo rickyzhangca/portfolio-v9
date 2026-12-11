@@ -4,6 +4,7 @@ import { ArticleCard } from "@/cards/article/article-card";
 import { CoverCard } from "@/cards/cover/cover-card";
 import { FolderCoverCard } from "@/cards/folder-cover/folder-cover-card";
 import { FunProjectCard } from "@/cards/fun-project/fun-project-card";
+import { PaperPlaneCard } from "@/cards/fun-project/paper-plane-card";
 import { Id1Card } from "@/cards/id1/id1-card";
 import { MacbookCard } from "@/cards/macbook/macbook-card";
 import { ProfilePicCard } from "@/cards/profilepic/profilepic-card";
@@ -17,12 +18,14 @@ import { TimecarCard } from "@/cards/timecar/timecar-card";
 import { tw } from "@/lib/utils";
 
 interface RenderCardProps {
+  canvasScale?: number;
   captionDelay?: number;
   card: CardInstance;
   className?: string;
   isExpanded?: boolean;
   isFlying?: boolean;
   isFocused?: boolean;
+  launchTick?: number;
   obscured?: boolean;
   onMeasure?: (height: number) => void;
   onSelectProject?: (
@@ -40,12 +43,14 @@ interface RenderCardProps {
  * based on the card kind from the registry.
  */
 const RenderCardComponent = ({
+  canvasScale = 1,
   captionDelay,
   card,
   className,
   isExpanded = true,
   isFlying = false,
   isFocused = false,
+  launchTick,
   obscured = false,
   onMeasure,
   onSelectProject,
@@ -109,6 +114,16 @@ const RenderCardComponent = ({
       case "macbook":
         return <MacbookCard content={card.content} isFocused={isFocused} />;
       case "funproject":
+        if (card.content.entry === "plane") {
+          return (
+            <PaperPlaneCard
+              canvasScale={canvasScale}
+              launchTick={launchTick}
+              onMeasure={onMeasure}
+              onWarmProjects={onWarmProjects}
+            />
+          );
+        }
         return (
           <FunProjectCard
             content={card.content}

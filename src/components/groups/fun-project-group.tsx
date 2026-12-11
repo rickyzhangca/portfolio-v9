@@ -26,6 +26,7 @@ import {
   TRANSITIONS,
 } from "@/lib/animation";
 import { FUN_STACK_LAYOUT } from "@/lib/card-layout";
+import { PLANE_LAUNCH_HANDOFF_MS } from "@/lib/plane-flight";
 import { tw } from "@/lib/utils";
 import type { CanvasFunStackItem, Position } from "@/types/canvas";
 
@@ -115,6 +116,18 @@ export const FunProjectGroup = ({
   > | null>(null);
 
   const hasPrewarmedMarkdownRef = useRef(false);
+  const [planeLaunchTick, setPlaneLaunchTick] = useState(0);
+  const launchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isPlaneEntry = item.card.content.entry === "plane";
+
+  const clearLaunchTimeout = useCallback(() => {
+    if (launchTimeoutRef.current !== null) {
+      clearTimeout(launchTimeoutRef.current);
+      launchTimeoutRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => clearLaunchTimeout, [clearLaunchTimeout]);
 
   const cardWithSize = useMemo(
     () => ({
@@ -132,17 +145,36 @@ export const FunProjectGroup = ({
     if (!(openMossWorld && trigger)) {
       return;
     }
-    const rect = trigger.getBoundingClientRect();
-    openMossWorld(
-      0,
-      {
-        x: rect.left + rect.width / 2,
-        y: rect.top + rect.height / 2,
-      },
-      null,
-      trigger
-    );
-  }, [openMossWorld]);
+    const openNow = () => {
+      const rect = trigger.getBoundingClientRect();
+      openMossWorld(
+        0,
+        {
+          x: rect.left + rect.width / 2,
+          y: rect.top + rect.height / 2,
+        },
+        null,
+        trigger
+      );
+    };
+    const reduced =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!isPlaneEntry || reduced) {
+      openNow();
+      return;
+    }
+    if (launchTimeoutRef.current !== null) {
+      return;
+    }
+    warmMossWorld();
+    setPlaneLaunchTick((count) => count + 1);
+    launchTimeoutRef.current = setTimeout(() => {
+      launchTimeoutRef.current = null;
+      openNow();
+    }, PLANE_LAUNCH_HANDOFF_MS);
+  }, [isPlaneEntry, openMossWorld]);
 
   const handleSelectProject = useCallback(
     (
@@ -465,9 +497,11 @@ export const FunProjectGroup = ({
           tabIndex={0}
         >
           <RenderCard
+            canvasScale={scale}
             card={cardWithSize}
             isExpanded={isExpanded}
             isFocused={isExpanded}
+            launchTick={planeLaunchTick}
             onMeasure={handleCardMeasure}
             onSelectProject={openMossWorld ? handleSelectProject : undefined}
             onWarmProjects={openMossWorld ? warmMossWorld : undefined}

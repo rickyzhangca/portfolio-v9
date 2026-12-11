@@ -223,6 +223,8 @@ export interface FunProjectItem {
 }
 
 export interface FunProjectCardContent {
+  /** How the desk shows the way in: one keycap per project, or a paper plane. */
+  entry?: "keycaps" | "plane";
   items: FunProjectItem[];
   /**
    * Loads the icons' keycaps for the desk lamp, by item title, outside the

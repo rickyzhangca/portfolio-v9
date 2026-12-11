@@ -9,6 +9,8 @@ export interface CanvasSession {
   hasCanvas: boolean;
   /** True while Moss World is covering the desk. */
   mossWorldOpen?: boolean;
+  /** Current transition phase of Moss World, so the plane can coordinate takeoff and landing. */
+  mossWorldPhase?: "entering" | "open" | "exiting" | null;
   /**
    * Called when the canvas starts its entrance, so the shell can fade out the
    * loading placeholder it has shown since the first paint.
