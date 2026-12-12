@@ -45,7 +45,10 @@ export const READER_BUTTON_GROUP_ITEM_CLASS = "!h-full !px-4";
 /** A static toolbar for pages that are not opened from the canvas. */
 export function ReaderToolbar({ children }: { children: ReactNode }) {
   return (
-    <div className={tw(READER_TOOLBAR_CLASS, "z-10 -translate-x-1/2")}>
+    <div
+      className={tw(READER_TOOLBAR_CLASS, "z-10 -translate-x-1/2")}
+      data-reader-toolbar
+    >
       {children}
     </div>
   );

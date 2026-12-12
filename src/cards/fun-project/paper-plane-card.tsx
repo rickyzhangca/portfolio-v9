@@ -70,6 +70,12 @@ const prefersReducedMotion = (): boolean =>
   typeof window.matchMedia === "function" &&
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+// Resting nudge (card px) applied to the whole plane. Positive x is right,
+// positive y is down. Tuned so the plane sits in the open space between the
+// "Make designs happen" card and the right edge of the desk.
+const PLANE_NUDGE_X = 67;
+const PLANE_NUDGE_Y = 78;
+
 // Exact plan-view fallback polygons in local (416 × 232, cy = 116) card px.
 const FALLBACK_SHAPES: Record<
   PaperPlaneVariant,
@@ -480,7 +486,11 @@ export const PaperPlaneCard = ({
     <div
       className="relative"
       ref={ref}
-      style={{ height: outerH, width: outerW }}
+      style={{
+        height: outerH,
+        transform: `translate(${PLANE_NUDGE_X}px, ${PLANE_NUDGE_Y}px)`,
+        width: outerW,
+      }}
     >
       <div
         className="origin-top-left"

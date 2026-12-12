@@ -75,14 +75,15 @@ jobs:
       - name: Generate candidates without comparison
         env:
           PW_VISUAL: "1"
-        run: pnpm exec playwright test --project=visual-chromium --update-snapshots
+        run: pnpm exec playwright test --project=visual-chromium --project=visual-phone --update-snapshots=all
       - name: Upload visual baseline candidates
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: visual-baseline-candidates-linux-chromium
           path: |
-            e2e/visual/canvas.spec.ts-snapshots/*-visual-chromium-linux.png
+            e2e/visual/*-snapshots/*-linux.png
+            e2e/visual/__aria__/
             test-results
           if-no-files-found: warn
       - name: Explain visual baseline review
@@ -92,6 +93,6 @@ jobs:
             echo "## Linux visual baseline review"
             echo "Download the visual-baseline-candidates-linux-chromium artifact and manually inspect each screenshot."
             echo "This job only creates and uploads candidate files; it never approves, commits, or enables comparisons."
-            echo "If reviewed and accepted, commit the six \`*-visual-chromium-linux.png\` files under \`e2e/visual/canvas.spec.ts-snapshots/\` in a separate reviewed change."
-            echo "Do not create Linux-named baselines on macOS. Normal CI requires all six reviewed snapshots and never updates them automatically."
+            echo "If reviewed and accepted, commit the \`*-linux.png\` files under \`e2e/visual/*-snapshots/\` and the \`.aria.yml\` files under \`e2e/visual/__aria__/\` in a separate reviewed change."
+            echo "Do not create Linux-named baselines on macOS. Normal CI requires every reviewed snapshot and never updates them automatically."
           } >> "$GITHUB_STEP_SUMMARY"

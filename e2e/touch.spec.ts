@@ -57,8 +57,7 @@ test("the first screen is a single column that fits the phone", async ({
     "Toggle Wealthsimple",
     "Open resume",
     "Open about",
-    "Toggle fun projects",
-    "Toggle swag collection",
+    "Toggle Thoughts folder",
   ]) {
     // biome-ignore lint/performance/noAwaitInLoops: each step depends on the browser state left by the previous one
     const bounds = await page
@@ -70,6 +69,17 @@ test("the first screen is a single column that fits the phone", async ({
       viewport.width
     );
   }
+  // Phones leave out the desk toys (src/scenes/compact-scene.ts).
+  await Promise.all(
+    [
+      "Toggle fun projects",
+      "Toggle swag collection",
+      "Open macbook",
+      "Time travel to earlier portfolios",
+    ].map((name) =>
+      expect(page.getByRole("button", { name, exact: true })).toHaveCount(0)
+    )
+  );
   // The folders start on the first screen, not behind a desktop-sized scene.
   const github = await page
     .getByRole("button", { name: "Toggle GitHub", exact: true })
@@ -161,17 +171,17 @@ test("an opened folder keeps its first card on screen", async ({ page }) => {
 });
 
 test("the close button leaves touch users a way out", async ({ page }) => {
-  const swag = page.getByRole("button", {
-    name: "Toggle swag collection",
+  const stack = page.getByRole("button", {
+    name: "Toggle GitHub",
     exact: true,
   });
   await expect(
     page.getByRole("button", { name: "Close", exact: true })
   ).toHaveCount(0);
-  await swag.press("Enter");
-  await expect(swag).toHaveAttribute("aria-expanded", "true");
+  await stack.press("Enter");
+  await expect(stack).toHaveAttribute("aria-expanded", "true");
   await page.getByRole("button", { name: "Close", exact: true }).tap();
-  await expect(swag).toHaveAttribute("aria-expanded", "false");
+  await expect(stack).toHaveAttribute("aria-expanded", "false");
   await expect(
     page.getByRole("button", { name: "Close", exact: true })
   ).toHaveCount(0);
@@ -180,6 +190,10 @@ test("the close button leaves touch users a way out", async ({ page }) => {
 test("a tapped swag item names itself and a second tap elsewhere hides it", async ({
   page,
 }) => {
+  // Phones hide the swag; a tablet-sized touch screen keeps the desk layout.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.reload();
+  await waitForCanvasEntrance(page);
   await page
     .getByRole("button", { name: "Toggle swag collection", exact: true })
     .press("Enter");
@@ -389,63 +403,21 @@ test.describe("chromium touch gestures", () => {
       await swipe(page, { x: 200, y: viewport.height - 40 }, { x: 200, y: 60 });
     }
     // The last card is still on screen, not scrolled away into empty canvas.
-    const swag = page.getByRole("button", {
-      name: "Toggle swag collection",
+    const last = page.getByRole("button", {
+      name: "Toggle Thoughts folder",
       exact: true,
     });
     await expect
       .poll(async () => {
-        const bounds = await swag.boundingBox();
+        const bounds = await last.boundingBox();
         return bounds ? bounds.y + bounds.height : Number.POSITIVE_INFINITY;
       })
       .toBeLessThan(viewport.height);
     await expect
       .poll(async () => {
-        const bounds = await swag.boundingBox();
+        const bounds = await last.boundingBox();
         return bounds ? bounds.y + bounds.height : 0;
       })
       .toBeGreaterThan(viewport.height / 2);
-  });
-
-  test("the focused laptop cannot be dragged out of view sideways", async ({
-    page,
-  }) => {
-    const viewport = page.viewportSize();
-    if (!viewport) {
-      throw new Error("Phone projects use a fixed viewport");
-    }
-    const laptop = page.getByRole("button", {
-      name: "Open macbook",
-      exact: true,
-    });
-    await laptop.press("Enter");
-    await expect
-      .poll(async () => (await laptop.boundingBox())?.width)
-      .toBeGreaterThan(viewport.width);
-    for (let attempt = 0; attempt < 6; attempt += 1) {
-      // biome-ignore lint/performance/noAwaitInLoops: each drag starts where the last one ended
-      await swipe(page, { x: 20, y: 300 }, { x: viewport.width - 20, y: 300 });
-    }
-    // Dragged as far right as it goes: the laptop's left edge is near the screen edge.
-    await expect
-      .poll(
-        async () => (await laptop.boundingBox())?.x ?? Number.NEGATIVE_INFINITY
-      )
-      .toBeLessThanOrEqual(24);
-    await expect
-      .poll(
-        async () => (await laptop.boundingBox())?.x ?? Number.NEGATIVE_INFINITY
-      )
-      .toBeGreaterThan(-8);
-    for (let attempt = 0; attempt < 6; attempt += 1) {
-      // biome-ignore lint/performance/noAwaitInLoops: each drag starts where the last one ended
-      await swipe(page, { x: viewport.width - 20, y: 300 }, { x: 20, y: 300 });
-    }
-    await expect
-      .poll(async () => {
-        const bounds = await laptop.boundingBox();
-        return bounds ? bounds.x + bounds.width : 0;
-      })
-      .toBeGreaterThanOrEqual(viewport.width - 24);
   });
 });

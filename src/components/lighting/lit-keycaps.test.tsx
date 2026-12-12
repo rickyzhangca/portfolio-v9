@@ -117,7 +117,7 @@ describe("LitKeycaps", () => {
     expect(frame.caps[1]?.scale).toBe(0);
   });
 
-  it("forwards StudioRig nocturne parameters and registers a Nocturne desk caustic caster", async () => {
+  it("forwards StudioRig nocturne parameters and keeps keycap shadows off the desk plane", async () => {
     const { container } = renderKeycaps({ First: CAP, Second: CAP });
     await waitFor(() => {
       expect(surface.run).toHaveBeenCalledTimes(1);
@@ -155,9 +155,9 @@ describe("LitKeycaps", () => {
     setLightingMode("lamp");
     expect(readCaster?.()?.planeOwned).toBe(false);
 
+    // The keycap shader draws each cap's own shadow in both modes; the grid
+    // container must never reach DeskShadowPlane (its empty cell would cast).
     setLightingMode("nocturne");
-    const nocturneCaster = readCaster?.();
-    expect(nocturneCaster?.planeOwned).toBe(true);
-    expect(nocturneCaster?.caustic).toBe("#7c6ef6");
+    expect(readCaster?.()?.planeOwned).toBe(false);
   });
 });

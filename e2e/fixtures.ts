@@ -86,5 +86,11 @@ export const test = base.extend<E2EOptions>({
  */
 export const waitForCanvasEntrance = async (page: Page) => {
   await expect(page.locator(".react-transform-component")).toBeAttached();
-  await expect(page.locator("[data-entrance]")).toHaveCount(0);
+  // Headless Chromium without a GPU draws WebGL in software, and the swag
+  // bag's first frames then hold the main thread for ~3s, so the entrance
+  // ends ~5s after load: right at the default timeout, which failed about
+  // half the canvas specs at random.
+  await expect(page.locator("[data-entrance]")).toHaveCount(0, {
+    timeout: 15_000,
+  });
 };

@@ -217,9 +217,9 @@ describe("parseSimpleMarkdown", () => {
     const list = blocks.find((block) => block.type === "list");
     expect(list?.type).toBe("list");
     if (list?.type === "list") {
-      expect(list.items).toHaveLength(6);
+      expect(list.items).toHaveLength(4);
       expect(list.items[0][0]).toEqual({
-        children: [{ type: "text", value: "Ship things" }],
+        children: [{ type: "text", value: "Iterate in small steps" }],
         type: "strong",
       });
     }

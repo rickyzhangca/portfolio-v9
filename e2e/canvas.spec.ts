@@ -20,116 +20,29 @@ test("keyboard expansion and Escape preserve a usable canvas", async ({
   await expect(cover).toHaveAttribute("aria-expanded", "false");
 });
 
-test("keyboard activation keeps an oversized collection at its reading anchor", async ({
+test("keyboard activation keeps a tall collection at its reading anchor", async ({
   page,
 }) => {
+  test.skip(
+    (page.viewportSize()?.width ?? Number.POSITIVE_INFINITY) < 640,
+    "Phones hide the swag collection (src/scenes/compact-scene.ts)"
+  );
   const cover = page.getByRole("button", {
     name: "Toggle swag collection",
     exact: true,
   });
   await cover.press("Enter");
   await expect(cover).toHaveAttribute("aria-expanded", "true");
-  if ((page.viewportSize()?.width ?? Number.POSITIVE_INFINITY) < 640) {
-    // Phones slide the camera onto the swag grid and leave the cover behind.
-    const firstSwag = page
-      .locator('[data-swag-stack-id] [data-slot="tooltip-trigger"]')
-      .first();
-    await expect
-      .poll(async () => {
-        const bounds = await firstSwag.boundingBox();
-        return bounds
-          ? Math.max(
-              bounds.x < 0 ? 1000 : bounds.x,
-              bounds.y < 0 ? 1000 : bounds.y
-            )
-          : Number.POSITIVE_INFINITY;
-      })
-      .toBeLessThan(60);
-    return;
-  }
+  // The grid is taller than the screen, so the camera pins the cover 40px
+  // (AUTO_PAN_MARGIN) from the top; it fits across, so it is centred there.
   await expect
     .poll(async () => {
       const bounds = await cover.boundingBox();
-      return bounds
-        ? Math.max(Math.abs(bounds.x - 40), Math.abs(bounds.y - 40))
-        : Number.POSITIVE_INFINITY;
+      return bounds ? Math.abs(bounds.y - 40) : Number.POSITIVE_INFINITY;
     })
     .toBeLessThan(1);
-});
-
-test("project videos stay unloaded offscreen and activate when panned into view", async ({
-  page,
-  browserName,
-  isMobile,
-}) => {
-  test.skip(
-    browserName === "webkit" && isMobile,
-    "This pan scenario requires wheel input, which mobile WebKit does not support"
-  );
-  await expect(page.locator("video")).toHaveCount(0);
-  const projects = page.getByRole("button", {
-    name: "Toggle fun projects",
-    exact: true,
-  });
-  await projects.focus();
-  await projects.press("Enter");
-  const video = page.locator("video").first();
-  await expect(video).toBeAttached();
-  await expect(page.locator('[data-fun-content-card-index="0"]')).toBeVisible();
-  let lastBounds = "";
-  await expect
-    .poll(async () => {
-      const bounds = await video.boundingBox();
-      const current = JSON.stringify(
-        bounds && {
-          x: Math.round(bounds.x),
-          y: Math.round(bounds.y),
-          width: Math.round(bounds.width),
-          height: Math.round(bounds.height),
-        }
-      );
-      const stable = current === lastBounds && bounds !== null;
-      lastBounds = current;
-      return stable;
-    })
-    .toBe(true);
-  const center = await video.evaluate((element) => {
-    const bounds = element.getBoundingClientRect();
-    return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
-  });
-  const viewport = page.viewportSize();
-  if (!viewport) {
-    throw new Error("Browser regression requires a fixed viewport");
-  }
-  await page.mouse.move(5, 5);
-  await page.mouse.wheel(
-    center.x - viewport.width / 2,
-    center.y - viewport.height / 2
-  );
-  await expect
-    .poll(() =>
-      video.evaluate(
-        (element) =>
-          !!element.getAttribute("src") ||
-          !!element.querySelector("source[src]")
-      )
-    )
-    .toBe(true);
-  await page.mouse.wheel(0, 10_000);
-  await expect
-    .poll(() =>
-      video.evaluate(
-        (element) =>
-          !!element.getAttribute("src") ||
-          !!element.querySelector("source[src]")
-      )
-    )
-    .toBe(false);
-  await expect
-    .poll(() =>
-      video.evaluate((element) => (element as HTMLVideoElement).paused)
-    )
-    .toBe(true);
+  const bounds = await cover.boundingBox();
+  expect(bounds?.x ?? -1).toBeGreaterThanOrEqual(40);
 });
 
 test("document dialogs contain focus, close with Escape and restore the opener", async ({

@@ -18,7 +18,11 @@
     "test": "pnpm content:generate && vitest run",
     "test:e2e": "playwright test",
     "test:perf": "playwright test --config=playwright.performance.config.ts",
-    "test:perf:lamp": "node perf/lamp-gpu-bench.ts"
+    "test:perf:lamp": "node perf/lamp-gpu-bench.ts",
+    "verify": "node scripts/verify.mjs",
+    "visual:baseline": "node scripts/visual-baseline.mjs",
+    "visual:check": "pnpm build && PW_VISUAL=local playwright test --project=visual-*",
+    "visual:report": "playwright show-report"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

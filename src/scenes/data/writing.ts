@@ -27,7 +27,7 @@ export const writingStack: CanvasStackItem = {
   id: "writing-stack",
   kind: "stack",
   pageSize: 6,
-  position: { x: 550, y: 857 },
+  position: { x: 550, y: 881 },
   stack: articles.map((article) => ({
     content: { slug: article.slug },
     id: `article-${article.slug}`,

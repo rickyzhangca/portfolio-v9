@@ -177,7 +177,8 @@ describe("TimecarCard", () => {
     await frames.ready();
     const departure = performance.now() + 20;
     frames.advance(departure);
-    frames.advance(departure + OPEN_MS);
+    // One ms past: (departure + OPEN_MS) - departure can round below OPEN_MS.
+    frames.advance(departure + OPEN_MS + 1);
     expect(openTimeMachine).toHaveBeenCalledOnce();
 
     rerender(renderScene(true));

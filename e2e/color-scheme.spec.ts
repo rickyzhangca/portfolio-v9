@@ -377,7 +377,8 @@ test("Thoughts keeps the same night paper when tucked, opened and tucked again",
   expect(await paperColors()).toEqual(night);
   await scheme.getByRole("radio", { name: "Light" }).click();
   await expect(page.locator("html")).toHaveCSS("--night-surface", "0");
-  expect(await paperColors()).toEqual(day);
+  // Tucked papers turn grey again only once the closing flight has landed.
+  await expect.poll(paperColors).toEqual(day);
 });
 
 test("a folder below the fold is already lit when it scrolls into view", async ({

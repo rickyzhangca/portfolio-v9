@@ -9,13 +9,9 @@ const COMPACT_ORDER = [
   "mintlify-stack",
   "rbc-stack",
   "mosaic-stack",
-  "writing-stack",
   "resume-item",
   "about-item",
-  "macbook-item",
-  "streetmap-item",
-  "fun-projects-stack",
-  "swag-stack",
+  "writing-stack",
 ] as const;
 
 const FUN_COVER_HEIGHT_ESTIMATE = 156;
@@ -28,18 +24,15 @@ const TOP_MARGIN_PX = 32;
 const ROW_GAP_PX = 40;
 /** Small header cards sit closer together than the large folders below. */
 const SMALL_ROW_GAP_PX = 24;
-/** Extra room above items that something above reaches toward: swag pours out of the bag's mouth, over the row above. */
-const OVERHANG_ABOVE_PX: Readonly<Record<string, number>> = {
-  // The street map lies tilted, so its corner reaches past its footprint.
-  "fun-projects-stack": 36,
-  "swag-stack": 80,
-};
-/** Optical corrections: the street map's tilt makes it read left of centre. */
-const NUDGE_X_PX: Readonly<Record<string, number>> = {
-  "streetmap-item": 14,
-};
 const SMALL_CARD_MAX_HEIGHT_PX = 120;
-const DESKTOP_ONLY_ITEMS: ReadonlySet<string> = new Set(["timecar-item"]);
+/** Items left out of the phone scene: the time machine is desktop only, and the rest are hidden on phones. */
+const HIDDEN_ON_PHONE_ITEMS: ReadonlySet<string> = new Set([
+  "timecar-item",
+  "macbook-item",
+  "streetmap-item",
+  "fun-projects-stack",
+  "swag-stack",
+]);
 /** How far alternating cards drift off the centre line. */
 const MAX_SWAY_PX = 20;
 const PROFILE_INSET_PX = 24;
@@ -142,8 +135,7 @@ export const createCompactScene = (
   viewportWidth: number
 ): CanvasItem[] => {
   const ordered = items
-    // The time machine is desktop only, and so is the car that opens it.
-    .filter((item) => !DESKTOP_ONLY_ITEMS.has(item.id))
+    .filter((item) => !HIDDEN_ON_PHONE_ITEMS.has(item.id))
     .map((item, index) => ({ index, item: adaptItem(item, viewportWidth) }))
     .sort(
       (a, b) => getOrderRank(a.item) - getOrderRank(b.item) || a.index - b.index
@@ -161,8 +153,6 @@ export const createCompactScene = (
       const sway = Math.min(MAX_SWAY_PX, slack / 2);
       x = SIDE_MARGIN_PX + slack / 2 + (position % 2 === 0 ? -sway : sway);
     }
-    y += OVERHANG_ABOVE_PX[item.id] ?? 0;
-    x += NUDGE_X_PX[item.id] ?? 0;
     const placed = { ...item, position: { x: Math.round(x), y } };
     y +=
       height +

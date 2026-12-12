@@ -16,14 +16,29 @@ const footprint = (item: CanvasItem) => {
 };
 
 describe("createCompactScene", () => {
-  it("keeps every card of the desktop scene but the time machine's car", () => {
+  it("keeps every card of the desktop scene except the phone-hidden ones", () => {
+    const hidden = new Set([
+      "timecar-item",
+      "macbook-item",
+      "streetmap-item",
+      "fun-projects-stack",
+      "swag-stack",
+    ]);
     const scene = createCompactScene(initialItems, 390);
     expect(scene.map((item) => item.id).sort()).toEqual(
       initialItems
         .map((item) => item.id)
-        .filter((id) => id !== "timecar-item")
+        .filter((id) => !hidden.has(id))
         .sort()
     );
+  });
+
+  it("reads resume and about before the Thoughts folder", () => {
+    const ids = createCompactScene(initialItems, 390).map((item) => item.id);
+    const writing = ids.indexOf("writing-stack");
+    expect(ids.indexOf("resume-item")).toBeLessThan(writing);
+    expect(ids.indexOf("about-item")).toBeLessThan(writing);
+    expect(ids.indexOf("resume-item")).toBeLessThan(ids.indexOf("about-item"));
   });
 
   it("does not mutate the desktop scene", () => {
@@ -100,19 +115,5 @@ describe("createCompactScene", () => {
         }
       }
     }
-  });
-
-  it("leaves room above the swag cover for the items that fan out over it", () => {
-    const scene = createCompactScene(initialItems, 390);
-    const swagIndex = scene.findIndex((item) => item.id === "swag-stack");
-    const swag = scene[swagIndex];
-    const above = scene[swagIndex - 1];
-    if (!(swag && above)) {
-      throw new Error("Swag must follow another card");
-    }
-    // Stickers pour out of the bag's mouth above it; keep that clear of the row above.
-    expect(
-      swag.position.y - (above.position.y + footprint(above).height)
-    ).toBeGreaterThanOrEqual(40 + 40);
   });
 });

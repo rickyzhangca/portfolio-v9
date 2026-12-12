@@ -2,6 +2,7 @@ import { cancelFrame, frame, motion, useReducedMotion } from "framer-motion";
 import { type ReactNode, useCallback, useEffect, useRef } from "react";
 import { LAMP_LIFT } from "@/components/lighting/lamp-shadows";
 import { PaperLighting } from "@/components/lighting/lit-paper";
+import { useCanvasEnvironment } from "@/context/canvas-layout";
 import { useCanvasSession } from "@/context/canvas-session";
 import { SPRING_PRESETS } from "@/lib/animation";
 import {
@@ -29,8 +30,18 @@ const DOCUMENT_LABEL_OVERLAP = 12;
 
 /** How far up from the card's bottom edge its preview fades out, in card px. */
 const PREVIEW_FADE = 48;
+/** Compact cards fade over less and keep their side inset at the bottom too. */
+const COMPACT_PREVIEW_FADE = 28;
 /** The least room left under the preview's fade, in card px. */
 const PREVIEW_BOTTOM = 10;
+
+/**
+ * Below Tailwind's `sm` the reader paper keeps only a 4px gutter (the reader's
+ * viewport padding supplies the rest), so the desktop insets, which bleed the
+ * page's 56px blank margins past the card, would push the text over its edges.
+ * Compact cards inset the page instead, leaving ~22px around the text.
+ */
+export const COMPACT_PAPER_PREVIEW_INSET = 20;
 
 /** Crisp cotton-bond sheet corner radius (px), shared by DOM and lit paper shader. */
 const PAPER_CORNER_RADIUS = 3;
@@ -83,6 +94,7 @@ export function PaperCardProjection({
   stock = "fibre",
 }: PaperCardProjectionProps) {
   const reducedMotion = useReducedMotion();
+  const { layout } = useCanvasEnvironment();
   const { articleOpen, articleSource } = useCanvasSession();
   const frameRef = useRef<HTMLDivElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
@@ -115,7 +127,10 @@ export function PaperCardProjection({
     frame.postRender(correct, true);
   }, [stopCorrectingLabel]);
   useEffect(() => stopCorrectingLabel, [stopCorrectingLabel]);
-  const preview = getPaperPreviewLayout(size, inset);
+  const preview = getPaperPreviewLayout(
+    size,
+    layout.compact ? COMPACT_PAPER_PREVIEW_INSET : inset
+  );
   // The shared content box keeps the paper's proportions so Motion scales it
   // uniformly, as it does the reader's, and carries any offset: the reader
   // text crossfades with the preview, and a box stretched under the label or a
@@ -124,8 +139,11 @@ export function PaperCardProjection({
   const contentTop =
     previewTop ??
     (label ? DOCUMENT_LABEL_BLOCK - DOCUMENT_LABEL_OVERLAP : preview.y);
-  const visibleHeight =
-    size.height - Math.max(preview.y, PREVIEW_BOTTOM) - contentTop;
+  const previewBottom = layout.compact
+    ? COMPACT_PAPER_PREVIEW_INSET
+    : Math.max(preview.y, PREVIEW_BOTTOM);
+  const previewFade = layout.compact ? COMPACT_PREVIEW_FADE : PREVIEW_FADE;
+  const visibleHeight = size.height - previewBottom - contentTop;
   const previewHeight = visibleHeight / preview.scale;
   const isOpening =
     open ||
@@ -239,7 +257,7 @@ export function PaperCardProjection({
             height: previewHeight,
             // The card draws a page taller than what shows: the preview ends
             // here, fading out, wherever the card's own content stops.
-            maskImage: `linear-gradient(to bottom, black calc(100% - ${PREVIEW_FADE / preview.scale}px), transparent)`,
+            maskImage: `linear-gradient(to bottom, black calc(100% - ${previewFade / preview.scale}px), transparent)`,
             overflow: "hidden",
             transform: `scale(${preview.scale})`,
             transformOrigin: "top left",

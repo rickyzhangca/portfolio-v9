@@ -1,4 +1,5 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { useCanvasEnvironment } from "@/context/canvas-layout";
 import { PaperPreviewFrame } from "./paper-preview-frame";
 import { useReaderPaperWidth } from "./reader-paper-layout";
 
@@ -23,6 +24,11 @@ export function ScaledPaperPreview({
   width,
 }: ScaledPaperPreviewProps) {
   const paperWidth = useReaderPaperWidth();
+  // Compact cards shrink the page inside the card, so the card's fixed-height
+  // box ends above the projection's preview: let the page run past it and
+  // leave clipping and the (shorter) fade to `PaperCardProjection`. Two
+  // stacked fades plus that early cut left the bottom third blank.
+  const { layout } = useCanvasEnvironment();
   const clipRef = useRef<HTMLDivElement>(null);
   const paperRef = useRef<HTMLDivElement>(null);
   const [previewSize, setPreviewSize] = useState<PreviewSize>({
@@ -58,12 +64,16 @@ export function ScaledPaperPreview({
     return () => observer.disconnect();
   }, [width]);
   return (
-    <PaperPreviewFrame>
+    <PaperPreviewFrame overflow={layout.compact}>
       <div
-        className="h-full overflow-hidden"
+        className={
+          layout.compact ? "h-full overflow-visible" : "h-full overflow-hidden"
+        }
         ref={clipRef}
         style={{
-          maskImage: `linear-gradient(to bottom, black ${Math.max(0, previewSize.fadeEnd - PREVIEW_FADE_GAP - PREVIEW_FADE)}px, transparent ${Math.max(0, previewSize.fadeEnd - PREVIEW_FADE_GAP)}px)`,
+          maskImage: layout.compact
+            ? undefined
+            : `linear-gradient(to bottom, black ${Math.max(0, previewSize.fadeEnd - PREVIEW_FADE_GAP - PREVIEW_FADE)}px, transparent ${Math.max(0, previewSize.fadeEnd - PREVIEW_FADE_GAP)}px)`,
         }}
       >
         <div

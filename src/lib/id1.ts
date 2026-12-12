@@ -14,6 +14,7 @@ export const ID1_WALL = 11;
 /** Vertical gap between the two stacked TX-6 circular bores. */
 export const ID1_BUTTON_GAP = 6;
 
+const TRAILING_SLASHES = /\/+$/u;
 const TX6_HOLE_RADIUS = 15;
 const TX6_BUTTON_RADIUS = 14.55;
 const TX6_PROUD = 2.5;
@@ -199,7 +200,7 @@ export const getId1Handle = (paddle: Id1Paddle, url: string): string => {
   } catch {
     path = url;
   }
-  const trimmed = path.replace(/\/+$/u, "");
+  const trimmed = path.replace(TRAILING_SLASHES, "");
   if (paddle === "linkedin") {
     return trimmed;
   }

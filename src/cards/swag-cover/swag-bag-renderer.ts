@@ -565,30 +565,30 @@ export const createSwagBagRenderer = (
         // The whole bag in the strip above the zip, copied into the canvas
         // under the loose stickers while this frame's buffer is current,
         // below room for what comes out of the zip.
-        const strip = Math.round(BAG_BACK_STRIP * frame.pixelScale);
+        const backStrip = Math.round(BAG_BACK_STRIP * frame.pixelScale);
         const overhang = Math.round(BAG_BACK_OVERHANG * frame.pixelScale);
-        if (back.width !== width || back.height !== overhang + strip) {
+        if (back.width !== width || back.height !== overhang + backStrip) {
           back.width = width;
-          back.height = overhang + strip;
+          back.height = overhang + backStrip;
         }
         gl.enable(gl.SCISSOR_TEST);
-        gl.scissor(0, height - strip, width, strip);
+        gl.scissor(0, height - backStrip, width, backStrip);
         gl.clear(gl.COLOR_BUFFER_BIT);
         draw(0);
         gl.disable(gl.SCISSOR_TEST);
         const backContext = context2d(back);
         backContext.setTransform(1, 0, 0, 1, 0, 0);
-        backContext.clearRect(0, 0, width, overhang + strip);
+        backContext.clearRect(0, 0, width, overhang + backStrip);
         backContext.drawImage(
           canvas,
           0,
           0,
           width,
-          strip,
+          backStrip,
           0,
           overhang,
           width,
-          strip
+          backStrip
         );
         // Stickers drawn up into the slit and out of the zip lie over the
         // back panel; the front lip, on the bag's own canvas, covers the

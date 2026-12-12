@@ -9,6 +9,9 @@ const PROJECTION_ARTICLES = [
   "verification-asymmetry",
 ] as const;
 
+// Below 640px the canvas picks its compact layout (src/lib/canvas-layout.ts).
+const isCompact = (page: Page) => (page.viewportSize()?.width ?? 1440) < 640;
+
 async function expandWriting(page: Page) {
   await page.goto("/");
   await waitForCanvasEntrance(page);
@@ -113,7 +116,7 @@ interface ProjectionFrame {
   insetY: number;
   scaleX: number;
   scaleY: number;
-  sourceContentFitsSurface: boolean;
+  sourceContentSideBleed: number;
   sourceFrameClipsProjection: boolean;
   sourceFrameWidth: number;
   sourceSurfaceOpacity: number;
@@ -195,11 +198,13 @@ async function recordProjection(
               insetY: contentBounds.top - surfaceBounds.top,
               scaleX: headingBounds.width / heading.offsetWidth,
               scaleY: headingBounds.height / heading.offsetHeight,
-              sourceContentFitsSurface:
-                sourceContentBounds.left >= sourceSurfaceBounds.left - 0.5 &&
-                sourceContentBounds.top >= sourceSurfaceBounds.top - 0.5 &&
-                sourceContentBounds.right <= sourceSurfaceBounds.right + 0.5 &&
-                sourceContentBounds.bottom <= sourceSurfaceBounds.bottom + 0.5,
+              // Sideways only: the content box keeps the paper's proportions
+              // and runs past the card's foot, where the preview fades out.
+              sourceContentSideBleed:
+                Math.max(
+                  sourceSurfaceBounds.left - sourceContentBounds.left,
+                  sourceContentBounds.right - sourceSurfaceBounds.right
+                ) / sourceSurfaceBounds.width,
               sourceFrameClipsProjection:
                 ["hidden", "clip"].includes(sourceFrameStyle.overflowX) ||
                 ["hidden", "clip"].includes(sourceFrameStyle.overflowY),
@@ -270,11 +275,20 @@ for (const slug of PROJECTION_ARTICLES) {
     // layout hands off, after it has faded out completely, so only frames where
     // the content can be seen constrain its inset.
     const seen = frames.filter((frame) => frame.contentOpacity > 0.01);
-    expect(Math.max(...seen.map((frame) => frame.insetX))).toBeGreaterThan(8);
-    expect(Math.min(...seen.map((frame) => frame.insetX))).toBeGreaterThan(
-      -0.5
-    );
-    expect(Math.max(...seen.map((frame) => frame.insetX))).toBeLessThan(16.5);
+    const maxInsetX = Math.max(...seen.map((frame) => frame.insetX));
+    const minInsetX = Math.min(...seen.map((frame) => frame.insetX));
+    if (isCompact(page)) {
+      // Phones inset the page inside the card (COMPACT_PAPER_PREVIEW_INSET),
+      // and the projection carries that inset into the reader and back.
+      expect(minInsetX).toBeGreaterThan(-0.5);
+      expect(maxInsetX).toBeGreaterThan(8);
+      expect(maxInsetX).toBeLessThan(20.5);
+    } else {
+      // Desktop cards bleed the page 8px past their sides; the shared content
+      // box moves from there to flush with the reader's paper, never further.
+      expect(minInsetX).toBeGreaterThan(-8.5);
+      expect(maxInsetX).toBeLessThan(0.5);
+    }
     expect(Math.max(...seen.map((frame) => frame.insetY))).toBeLessThan(24.5);
     expect(Math.min(...seen.map((frame) => frame.insetY))).toBeGreaterThan(
       -0.5
@@ -303,7 +317,10 @@ for (const slug of PROJECTION_ARTICLES) {
     expect(
       returningPaper.every(
         (frame) =>
-          !frame.sourceFrameClipsProjection && frame.sourceContentFitsSurface
+          !frame.sourceFrameClipsProjection &&
+          // Desktop cards bleed the page's blank margins 8px past each side
+          // of a 240px card, and the bleed scales with the paper.
+          frame.sourceContentSideBleed < (isCompact(page) ? 0.002 : 8.5 / 240)
       )
     ).toBe(true);
 
@@ -349,14 +366,16 @@ test("inset previews preserve reader typography, scroll reachability and return 
       width: surface.offsetWidth,
     };
   });
-  // The reader's page bleeds 8px past the card's sides (only its blank
-  // margins overhang) and starts at the card's top edge; the shared box keeps
-  // the paper's proportions, so the reader text lands on the preview's.
+  // Desktop: the reader's page bleeds 8px past the card's sides (only its
+  // blank margins overhang) and starts at the card's top edge. Phones inset it
+  // 20px instead (COMPACT_PAPER_PREVIEW_INSET). Either way the shared box
+  // keeps the paper's proportions, so the reader text lands on the preview's.
+  const expectedContent = isCompact(page)
+    ? { contentHeight: 300, contentLeft: 20, contentWidth: 200 }
+    : { contentHeight: 384, contentLeft: -8, contentWidth: 256 };
   expect(preview).toMatchObject({
-    contentHeight: 384,
-    contentLeft: -8,
+    ...expectedContent,
     contentTop: 0,
-    contentWidth: 256,
     height: 360,
     width: 240,
   });
@@ -421,8 +440,11 @@ test("inset previews preserve reader typography, scroll reachability and return 
   await expect(folder).toHaveAttribute("aria-expanded", "true");
   await expect(first).toBeFocused();
   const content = first.locator("[data-paper-content]");
-  await expect(content).toHaveCSS("width", "256px");
-  await expect(content).toHaveCSS("height", "384px");
+  await expect(content).toHaveCSS("width", `${expectedContent.contentWidth}px`);
+  await expect(content).toHaveCSS(
+    "height",
+    `${expectedContent.contentHeight}px`
+  );
 });
 
 test("closing and immediately opening a sibling keeps both projections and the folder usable", async ({
