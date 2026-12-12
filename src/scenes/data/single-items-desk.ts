@@ -18,7 +18,6 @@ import type {
   CanvasSingleItem,
   CanvasSwagStackItem,
 } from "@/types/canvas";
-import { funProjects, loadFunProjectKeycaps } from "./fun-projects";
 
 export const macbookItem: CanvasSingleItem = {
   id: "macbook-item",
@@ -103,8 +102,7 @@ export const funProjectsItem: CanvasFunStackItem = {
     size: { width: 416, height: 232 },
     content: {
       entry: "plane",
-      items: funProjects,
-      loadKeycaps: loadFunProjectKeycaps,
+      items: [],
     },
   },
 };

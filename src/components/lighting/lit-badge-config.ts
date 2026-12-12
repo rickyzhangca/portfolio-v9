@@ -1,12 +1,14 @@
 import type { MotionValue } from "framer-motion";
 import type { RefObject } from "react";
-import type { BadgeShape } from "./badge-renderer";
+import type { BadgeShape, BadgeSurface } from "./badge-renderer";
 
 export interface LitBadgeProps {
   /** The photo on the front face; the next one is on the back. */
   indexRef: RefObject<number>;
   onReady: () => void;
   photos: string[];
+  preparePhotoRef: RefObject<BadgeSurface["preparePhoto"] | null>;
+  requestedPhotoRef: RefObject<number>;
   /** The flip, in degrees, as CSS rotateY. */
   rotation: MotionValue<number>;
 }

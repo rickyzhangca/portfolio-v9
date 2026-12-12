@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { discoverArticles, PROJECT_ROOT } from "./articles.ts";
+import { getCanvasPreloads } from "./canvas-preloads.ts";
 
 const output = path.join(PROJECT_ROOT, "dist/client");
 const sitemap = readFileSync(path.join(output, "sitemap.xml"), "utf8");
@@ -86,12 +87,17 @@ const manifest = JSON.parse(
   readFileSync(path.join(output, ".vite/manifest.json"), "utf8")
 );
 const homeHtml = readFileSync(path.join(output, "index.html"), "utf8");
-assert.ok(
-  homeHtml.includes(
-    `<link rel="modulepreload" href="/${manifest["src/app.tsx"].file}"/>`
-  ),
-  "Home must preload the canvas App chunk"
-);
+const canvasPreloads = getCanvasPreloads(manifest);
+assert.ok(canvasPreloads.shared.length > 0, "Expected shared canvas chunks");
+for (const file of canvasPreloads.shared) {
+  assert.ok(homeHtml.includes(`href="/${file}"`), `Home must preload ${file}`);
+}
+for (const file of canvasPreloads.viewportOnly) {
+  assert.ok(
+    !homeHtml.includes(`href="/${file}"`),
+    `Home must not preload ${file}`
+  );
+}
 for (const tag of [
   '<link href="https://rickyzhang.me/" rel="canonical"/>',
   'property="og:image"',

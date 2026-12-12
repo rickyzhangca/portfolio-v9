@@ -20,24 +20,16 @@ import {
 } from "./lit-badge-config";
 import { runLitSurface } from "./lit-surface";
 
-/**
- * Draws the profile picture as a round pin badge with WebGPU: thick, domed
- * and glossy, turning in 3D as it flips, with its own shadow on the desk.
- * It sits beside the flipping DOM faces, inside the element that scales on
- * hover, so it follows the camera and the hover but turns only in the shader.
- */
+/** Draws the turning badge and its shadow beside the fallback DOM faces. */
 export const LitBadge = ({
   indexRef,
   onReady,
   photos,
+  preparePhotoRef,
+  requestedPhotoRef,
   rotation,
 }: LitBadgeProps) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const onReadyRef = useRef(onReady);
-
-  useEffect(() => {
-    onReadyRef.current = onReady;
-  }, [onReady]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -80,7 +72,24 @@ export const LitBadge = ({
     const stop = runLitSurface({
       attach: async (signal) => {
         const { attachBadge } = await import("./badge-renderer");
-        return attachBadge(canvas, photos, signal);
+        const surface = await attachBadge(
+          canvas,
+          photos,
+          indexRef.current,
+          signal
+        );
+        try {
+          signal.throwIfAborted();
+          preparePhotoRef.current = surface.preparePhoto;
+          await surface.preparePhoto(requestedPhotoRef.current);
+          return surface;
+        } catch (error) {
+          if (!signal.aborted) {
+            preparePhotoRef.current = null;
+          }
+          surface.destroy();
+          throw error;
+        }
       },
       draw: (
         surface,
@@ -111,7 +120,7 @@ export const LitBadge = ({
       element,
       holdsEntrance: true,
       label: "Badge lighting",
-      onReady: () => onReadyRef.current(),
+      onReady,
       overhang: SHADOW_MARGIN,
       receiverHeight: () => lift + 5 + wobble.extraLift,
       step: (elapsed) => {
@@ -166,13 +175,14 @@ export const LitBadge = ({
     });
 
     return () => {
+      preparePhotoRef.current = null;
       unsubscribeRotation();
       unregisterCaster();
       stop();
       element.removeEventListener("pointerenter", handleEnter);
       element.removeEventListener("pointerleave", handleLeave);
     };
-  }, [indexRef, photos, rotation]);
+  }, [indexRef, onReady, photos, preparePhotoRef, requestedPhotoRef, rotation]);
 
   return (
     <canvas

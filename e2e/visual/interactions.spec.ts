@@ -16,8 +16,6 @@ import {
  * resting states, and the invariants that must land on them, live in
  * canvas.spec.ts.
  */
-test.use({ pinVisualFonts: true });
-
 test.describe("hover and press", () => {
   test.beforeEach(async ({ page }) => {
     await openDesk(page);

@@ -1,5 +1,6 @@
 import { Provider } from "jotai";
 import { vi } from "vitest";
+import { DesktopCanvasContentProvider } from "@/components/canvas/desktop-canvas-content";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { createMockSwagStack } from "@/test-utils/test-helpers";
 
@@ -28,6 +29,8 @@ export const props = () => ({
 
 export const Providers = ({ children }: { children: React.ReactNode }) => (
   <Provider>
-    <TooltipProvider>{children}</TooltipProvider>
+    <DesktopCanvasContentProvider>
+      <TooltipProvider>{children}</TooltipProvider>
+    </DesktopCanvasContentProvider>
   </Provider>
 );

@@ -40,5 +40,6 @@ export interface BadgeFrame {
 
 export interface BadgeSurface {
   destroy: () => void;
+  preparePhoto: (index: number) => Promise<void>;
   render: (frame: BadgeFrame) => void;
 }

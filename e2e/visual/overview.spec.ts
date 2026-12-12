@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { test, waitForCanvasEntrance } from "../fixtures";
 import {
   expectVisualSnapshot,
-  waitForPinnedFonts,
+  waitForVisualFonts,
   waitForVisualStability,
 } from "./helpers";
 
@@ -12,14 +12,13 @@ import {
  * time machine, the street map) included.
  */
 test.use({
-  pinVisualFonts: true,
   viewport: { width: 3000, height: 2200 },
 });
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
-  await waitForPinnedFonts(page);
   await waitForCanvasEntrance(page);
+  await waitForVisualFonts(page);
 });
 
 test("captures the whole resting desk", async ({ page }) => {

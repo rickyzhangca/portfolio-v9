@@ -24,24 +24,32 @@ let cachedDocumentModals: DocumentModalsComponent | null = null;
 const loadDocumentModals = () => {
   documentModalsPromise ??= import(
     "@/components/documents/document-modals"
-  ).then((module) => {
-    cachedDocumentModals = module.DocumentModals;
-    return module.DocumentModals;
-  });
+  ).then(
+    (module) => {
+      cachedDocumentModals = module.DocumentModals;
+      return module.DocumentModals;
+    },
+    (error: unknown) => {
+      documentModalsPromise = undefined;
+      throw error;
+    }
+  );
   return documentModalsPromise;
 };
 
 export const useDocumentModals = (
   activeDocument: ActiveDocument,
-  articleOpen: boolean
+  articleOpen: boolean,
+  entranceSettled: boolean
 ) => {
   const [DocumentModals, setDocumentModals] =
     useState<DocumentModalsComponent | null>(() => cachedDocumentModals);
 
-  // Prewarm document modals once the first view settles (or immediately if a
-  // modal opens before idle), keeping `@base-ui/react/dialog` out of initial JS.
+  // Idle alone can fire during the entrance hold. Wait for the wave to end,
+  // but start immediately if someone opens a document sooner.
   useEffect(() => {
-    if (DocumentModals) {
+    const neededNow = activeDocument !== null || articleOpen;
+    if (DocumentModals || !(neededNow || entranceSettled)) {
       return;
     }
     let cancelled = false;
@@ -52,24 +60,24 @@ export const useDocumentModals = (
             setDocumentModals(() => component);
           }
         })
-        .catch(() => {
-          // Retried if a modal opens later.
+        .catch((error: unknown) => {
+          if (!cancelled) {
+            console.error("Could not load the document reader", error);
+          }
         });
     };
-    if (activeDocument !== null || articleOpen) {
+    if (neededNow) {
       warm();
     } else {
-      whenPageIdle()
-        .then(() => {
-          if (!cancelled) {
-            warm();
-          }
-        })
-        .catch(() => undefined);
+      whenPageIdle().then(() => {
+        if (!cancelled) {
+          warm();
+        }
+      });
     }
     return () => {
       cancelled = true;
     };
-  }, [DocumentModals, activeDocument, articleOpen]);
+  }, [DocumentModals, activeDocument, articleOpen, entranceSettled]);
   return DocumentModals;
 };

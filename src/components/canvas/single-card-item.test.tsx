@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { initialItems } from "@/scenes/home-scene";
+import { renderWithDesktopCanvas } from "@/test-utils/render-desktop-canvas";
 import type { CanvasSingleItem } from "@/types/canvas";
 import { SingleCardItem } from "./single-card-item";
 
@@ -33,7 +34,9 @@ describe("SingleCardItem", () => {
     (kind) => {
       const actions = props();
       const item = findItem(kind);
-      const { rerender } = render(<SingleCardItem {...actions} item={item} />);
+      const { rerender } = renderWithDesktopCanvas(
+        <SingleCardItem {...actions} item={item} />
+      );
       const trigger = screen.getByRole("button", { name: `Open ${kind}` });
       fireEvent.keyDown(trigger, { key: "Enter" });
       fireEvent.keyDown(trigger, { key: " " });

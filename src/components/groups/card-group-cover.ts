@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { getCoverLogoRect } from "@/cards/cover/cover-layout";
-import { getResponsiveImageSources } from "@/cards/responsive-image";
+import { getProjectPreview } from "@/cards/responsive-image";
 import type { FolderCardPreview } from "@/components/lighting/folder-renderer";
 import {
   getArticle,
@@ -87,9 +87,7 @@ export function useStackCover(
         });
       } else if (card.kind === "project") {
         items.push({
-          imageSrc: card.content.image
-            ? getResponsiveImageSources(card.content.image).src
-            : "",
+          imageSrc: getProjectPreview(card.content.image),
           kind: "project",
           title: card.content.title,
         });

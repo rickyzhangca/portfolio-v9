@@ -1,16 +1,18 @@
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup } from "@testing-library/react";
 import { createStore, Provider } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { deskLampAtom } from "@/context/atoms";
+import { renderWithDesktopCanvas } from "@/test-utils/render-desktop-canvas";
 import { createMockSwagStack } from "@/test-utils/test-helpers";
 import { SwagGroup } from "./swag-group";
 import { props } from "./swag-group-test-helpers";
 
 beforeEach(() => vi.useFakeTimers());
-afterEach(() => {
+afterEach(async () => {
   cleanup();
   vi.useRealTimers();
+  await vi.dynamicImportSettled();
 });
 
 describe("SwagGroup below-fold sprites", () => {
@@ -59,7 +61,7 @@ describe("SwagGroup below-fold sprites", () => {
     vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
     try {
       const actions = { ...props(), item: largeItem };
-      const { rerender } = render(
+      const { rerender } = renderWithDesktopCanvas(
         <Provider store={store}>
           <TooltipProvider>
             <SwagGroup {...actions} isExpanded={true} />
@@ -134,7 +136,7 @@ describe("SwagGroup below-fold sprites", () => {
     vi.stubGlobal("IntersectionObserver", undefined);
     try {
       const actions = { ...props(), item: largeItem };
-      render(
+      renderWithDesktopCanvas(
         <Provider store={store}>
           <TooltipProvider>
             <SwagGroup {...actions} isExpanded={true} />

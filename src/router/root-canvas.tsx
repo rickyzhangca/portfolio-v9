@@ -1,8 +1,19 @@
 import { lazy, type RefObject, Suspense } from "react";
+import { isCompactViewport } from "@/lib/canvas-layout";
 
-const CanvasApp = lazy(() =>
-  import("../app").then((module) => ({ default: module.App }))
-);
+const CanvasApp = lazy(() => {
+  const viewportWidth = window.innerWidth;
+  // Choose before importing the canvas so Vite preloads the shared and
+  // desktop-only dependencies in parallel rather than from item renders.
+  if (isCompactViewport(viewportWidth)) {
+    return import("../app-compact").then(({ CompactApp }) => ({
+      default: () => <CompactApp viewportWidth={viewportWidth} />,
+    }));
+  }
+  return import("../app-desktop").then(({ DesktopApp }) => ({
+    default: DesktopApp,
+  }));
+});
 
 interface RootCanvasProps {
   articleOpen: boolean;

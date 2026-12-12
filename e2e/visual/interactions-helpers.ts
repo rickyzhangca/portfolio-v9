@@ -1,14 +1,14 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { waitForCanvasEntrance } from "../fixtures";
-import { waitForPinnedFonts, waitForVisualStability } from "./helpers";
+import { waitForVisualFonts, waitForVisualStability } from "./helpers";
 
 // The archived portfolios' hosts (src/components/time-machine/versions.ts).
 const ARCHIVE_HOSTS = new Set(["archive.rickyzhang.me", "v8.rickyzhang.me"]);
 
 export const openDesk = async (page: Page) => {
   await page.goto("/");
-  await waitForPinnedFonts(page);
   await waitForCanvasEntrance(page);
+  await waitForVisualFonts(page);
 };
 
 export const button = (page: Page, name: string) =>

@@ -30,6 +30,7 @@ test("initial canvas and resize preserve the scene origin", async ({
 }) => {
   await page.setViewportSize({ width: 2000, height: 1080 });
   await page.goto("/");
+  await waitForCanvasEntrance(page);
   const content = page.locator(".react-transform-component");
   const cover = page.getByRole("button", {
     name: "Toggle GitHub",

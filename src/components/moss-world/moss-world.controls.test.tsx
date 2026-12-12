@@ -2,10 +2,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FunProjectGroup } from "@/components/groups/fun-project-group";
 import { CanvasSessionContext } from "@/context/canvas-session";
-import {
-  createMockFunStack,
-  renderWithProviders,
-} from "@/test-utils/test-helpers";
+import { renderWithDesktopCanvas } from "@/test-utils/render-desktop-canvas";
+import { createMockFunStack } from "@/test-utils/test-helpers";
 
 const pauseLampMock = vi.hoisted(() => vi.fn());
 const syncPausedLampNowMock = vi.hoisted(() => vi.fn());
@@ -59,7 +57,7 @@ describe("MossWorld", () => {
     expect(onRequestCloseBack).toHaveBeenCalledTimes(1);
   });
 
-  it("launches Moss World from FunProjectGroup keycaps while ignoring drags", () => {
+  it("launches Moss World from FunProjectGroup keycaps while ignoring drags", async () => {
     const openMossWorld = vi.fn();
     const onToggleExpanded = vi.fn();
     const item = createMockFunStack("fun-moss");
@@ -68,7 +66,7 @@ describe("MossWorld", () => {
       { ...item.card.content.items[0], title: "Third project" }
     );
 
-    const { container } = renderWithProviders(
+    renderWithDesktopCanvas(
       <CanvasSessionContext.Provider
         value={{
           articleOpen: false,
@@ -91,21 +89,22 @@ describe("MossWorld", () => {
       </CanvasSessionContext.Provider>
     );
 
-    const keycap2 = container.querySelector<HTMLElement>(
-      '[data-keycap-index="2"]'
-    );
-    expect(keycap2).not.toBeNull();
-    vi.spyOn(keycap2 as HTMLElement, "getBoundingClientRect").mockReturnValue(
+    const icon = await screen.findByAltText("Third project");
+    const keycap2 = icon.closest('[data-keycap-index="2"]');
+    if (!keycap2) {
+      throw new Error("Missing third project keycap");
+    }
+    vi.spyOn(keycap2, "getBoundingClientRect").mockReturnValue(
       new DOMRect(100, 200, 40, 40)
     );
 
     // Dragging past 6px must not open Moss World.
-    fireEvent.pointerDown(keycap2 as HTMLElement, {
+    fireEvent.pointerDown(keycap2, {
       button: 0,
       clientX: 120,
       clientY: 220,
     });
-    fireEvent.pointerUp(keycap2 as HTMLElement, {
+    fireEvent.pointerUp(keycap2, {
       button: 0,
       clientX: 140,
       clientY: 220,
@@ -113,12 +112,12 @@ describe("MossWorld", () => {
     expect(openMossWorld).not.toHaveBeenCalled();
 
     // Tapping keycap index 2 opens project 2 at its center.
-    fireEvent.pointerDown(keycap2 as HTMLElement, {
+    fireEvent.pointerDown(keycap2, {
       button: 0,
       clientX: 120,
       clientY: 220,
     });
-    fireEvent.pointerUp(keycap2 as HTMLElement, {
+    fireEvent.pointerUp(keycap2, {
       button: 0,
       clientX: 121,
       clientY: 221,

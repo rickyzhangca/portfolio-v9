@@ -36,14 +36,12 @@ export const useCanvasScene = (initialItems: CanvasItem[]) => {
   const [activeDocument, setActiveDocument] = useState<ActiveDocument>(null);
   const session = useCanvasSession();
 
-  const DocumentModals = useDocumentModals(activeDocument, session.articleOpen);
   useIgnoreSyntheticMouseEvents();
   const fanConfig = useAtomValue(fanConfigAtom);
   const repulsionConfig = useAtomValue(repulsionConfigAtom);
   const isLampOn = useAtomValue(deskLampAtom);
   const lightingMode = useAtomValue(lightingModeAtom);
-  // Phones show one column and reveal content at its own width, so sideways
-  // drags only reach empty canvas. The focused laptop is wider than the screen.
+  // The compact desk is one column; sideways drags only reach empty canvas.
   const lockAxisX = layout.compact && state.focusedItemId === null;
   // The bounds depend on interaction state that is created after the viewport.
   const panBoundsRef = useRef<() => PanBounds | null>(() => null);
@@ -64,6 +62,11 @@ export const useCanvasScene = (initialItems: CanvasItem[]) => {
       lightingMode,
       onCanvasEntrance: session.onCanvasEntrance,
     });
+  const DocumentModals = useDocumentModals(
+    activeDocument,
+    session.articleOpen,
+    entrance === "done"
+  );
   const getViewport = useCallback(
     () => viewport.viewportRef.current,
     [viewport.viewportRef]
@@ -113,16 +116,13 @@ export const useCanvasScene = (initialItems: CanvasItem[]) => {
       : state.items.get(state.focusedItemId);
   const isMapUnfolded =
     focusedItem?.kind === "single" && focusedItem.card.kind === "streetmap";
-  // What last hid the toolbar: it waits for the map to fold out of its
-  // corner, but comes straight back after the time machine.
+  // Wait for the map to clear the toolbar's corner before showing it again.
   const [toolbarHiddenBy, setToolbarHiddenBy] = useState<
     "map" | "time-machine" | "content" | null
   >(null);
   const overlays = [state.expandedStackId, state.focusedItemId].filter(
     (id): id is string => id !== null
   );
-  // The toolbar belongs to the bare desk: anything opened (a folder, the
-  // writing or swag stack, a focused card, a reader) fades it out.
   const isContentOpen =
     overlays.length > 0 || activeDocument !== null || session.articleOpen;
   const controlsHidden = isContentOpen || session.mossWorldOpen;

@@ -1,17 +1,15 @@
 import { expect, type Page } from "@playwright/test";
 import { test, waitForCanvasEntrance } from "../fixtures";
-import { expectVisualSnapshot, waitForPinnedFonts } from "./helpers";
+import { expectVisualSnapshot, waitForVisualFonts } from "./helpers";
 
 /**
  * The compact layout: one column, a bounded camera and Close pills. Phones
  * have no fun projects, swag, laptop, street map or time machine.
  */
-test.use({ pinVisualFonts: true });
-
 const openDesk = async (page: Page) => {
   await page.goto("/");
-  await waitForPinnedFonts(page);
   await waitForCanvasEntrance(page);
+  await waitForVisualFonts(page);
 };
 
 const expandByKeyboard = async (page: Page, name: string) => {
@@ -73,7 +71,7 @@ test("captures the compact resume reader", async ({ page }) => {
 
 test("captures the compact article page", async ({ page }) => {
   await page.goto("/writing/en/ephemeral-design");
-  await waitForPinnedFonts(page);
+  await waitForVisualFonts(page);
   await expect(page.locator("h1")).toHaveText("Ephemeral Design");
   await expectVisualSnapshot(page, "phone-article.png");
 });

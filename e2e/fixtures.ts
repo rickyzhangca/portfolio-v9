@@ -1,14 +1,12 @@
 import { test as base, expect, type Page } from "@playwright/test";
-import { PINNED_FONT_STYLESHEET } from "./visual/font-stylesheet";
 
 interface E2EOptions {
   enableLamp: boolean;
-  pinVisualFonts: boolean;
 }
 
 export const test = base.extend<E2EOptions>({
   enableLamp: [false, { option: true }],
-  page: async ({ baseURL, enableLamp, page, pinVisualFonts }, use) => {
+  page: async ({ baseURL, enableLamp, page }, use) => {
     if (!baseURL) {
       throw new Error("E2E tests require a configured baseURL");
     }
@@ -60,23 +58,11 @@ export const test = base.extend<E2EOptions>({
         return;
       }
 
-      if (
-        pinVisualFonts &&
-        requestUrl.origin === "https://fonts.googleapis.com"
-      ) {
-        await route.fulfill({
-          body: PINNED_FONT_STYLESHEET,
-          contentType: "text/css; charset=utf-8",
-        });
-        return;
-      }
-
       await route.abort("blockedbyclient");
     });
 
     await use(page);
   },
-  pinVisualFonts: [false, { option: true }],
 });
 
 /**

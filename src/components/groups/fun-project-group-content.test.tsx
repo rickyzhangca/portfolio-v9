@@ -1,12 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { createStore, Provider } from "jotai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LAMP_LIFT } from "@/components/lighting/lamp-shadows";
 import { deskLampAtom } from "@/context/atoms";
-import {
-  createMockFunStack,
-  renderWithProviders,
-} from "@/test-utils/test-helpers";
+import { renderWithDesktopCanvas } from "@/test-utils/render-desktop-canvas";
+import { createMockFunStack } from "@/test-utils/test-helpers";
 import { FunProjectGroup } from "./fun-project-group";
 
 vi.mock("../markdown-renderer", () => ({
@@ -29,7 +27,7 @@ describe("fun project content", () => {
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(500);
     const onContentLayoutMeasured = vi.fn();
     const item = createMockFunStack("fun-1");
-    const { rerender } = renderWithProviders(
+    const { rerender } = renderWithDesktopCanvas(
       <FunProjectGroup
         {...baseProps}
         isExpanded
@@ -51,7 +49,7 @@ describe("fun project content", () => {
 
   it("does not mount detail cards while collapsed", () => {
     const item = createMockFunStack("fun-1", 0, 0);
-    renderWithProviders(
+    renderWithDesktopCanvas(
       <FunProjectGroup {...baseProps} isExpanded={false} item={item} />
     );
     expect(screen.queryByText("Test Project")).toBeNull();
@@ -59,7 +57,7 @@ describe("fun project content", () => {
 
   it("mounts detail cards when expanded", async () => {
     const item = createMockFunStack("fun-1", 0, 0);
-    renderWithProviders(
+    renderWithDesktopCanvas(
       <FunProjectGroup {...baseProps} isExpanded item={item} />
     );
     await screen.findByText("A test fun project");
@@ -69,7 +67,7 @@ describe("fun project content", () => {
   it("lays detail cards on the desk under the lamp", async () => {
     const store = createStore();
     store.set(deskLampAtom, true);
-    const { container } = render(
+    const { container } = renderWithDesktopCanvas(
       <Provider store={store}>
         <FunProjectGroup
           {...baseProps}

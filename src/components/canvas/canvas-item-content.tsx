@@ -1,8 +1,7 @@
-import { useCallback } from "react";
+import { useCallback, useContext } from "react";
 import { SingleCardItem } from "@/components/canvas/single-card-item";
 import { CardStack } from "@/components/groups/card-group";
-import { FunProjectGroup } from "@/components/groups/fun-project-group";
-import { SwagGroup } from "@/components/groups/swag-group";
+import { DesktopCanvasContentContext } from "@/context/desktop-canvas-content";
 import type { CanvasItem, Position } from "@/types/canvas";
 
 export interface CanvasItemRendererProps {
@@ -57,6 +56,7 @@ export const CanvasItemContent = ({
   page,
   setRootRef: registerElement,
 }: CanvasItemRendererProps) => {
+  const desktop = useContext(DesktopCanvasContentContext);
   const onBringToFront = useCallback(
     () => bringToFront(item.id),
     [bringToFront, item.id]
@@ -120,6 +120,10 @@ export const CanvasItemContent = ({
   }
 
   if (item.kind === "funstack") {
+    if (!desktop) {
+      throw new Error(`Missing desktop renderer for ${item.kind}`);
+    }
+    const { FunProjectGroup } = desktop;
     return (
       <FunProjectGroup
         dragDisabled={dragDisabled}
@@ -140,6 +144,10 @@ export const CanvasItemContent = ({
   }
 
   if (item.kind === "swagstack") {
+    if (!desktop) {
+      throw new Error(`Missing desktop renderer for ${item.kind}`);
+    }
+    const { SwagGroup } = desktop;
     return (
       <SwagGroup
         dragDisabled={dragDisabled}

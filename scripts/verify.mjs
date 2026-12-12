@@ -33,6 +33,7 @@ const steps = [
   step("lint", "pnpm", ["lint"]),
   step("unit tests", "pnpm", ["test"]),
   step("build", "pnpm", ["build"]),
+  step("bundle budgets", "pnpm", ["check:bundle"]),
 ];
 if (!args.has("--skip-browser")) {
   steps.push(

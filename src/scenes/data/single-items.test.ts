@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ID1_SIZE } from "@/lib/id1";
 import { initialItems } from "../home-scene";
-import { id1Item, profilePicItem } from "./single-items";
+import { id1Item, profilePicItem } from "./single-items-profile";
 
 describe("ID-1 on the desk", () => {
   it("replaces the email and socials cards", () => {

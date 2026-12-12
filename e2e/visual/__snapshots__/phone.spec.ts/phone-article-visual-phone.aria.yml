@@ -50,8 +50,7 @@
     - paragraph: "Design has always been about planning and solving problems. Maintaining full sets of high-fidelity mockups used to be a necessary way to reduce engineering risk. Now that code is fast and cheap, and Figma keeps getting more complex, the marginal value of that process is close to zero, and often negative. Once designers let go of the idea that the design file is the truth, they can give their time back to what matters: understanding users, and deciding what to build and what to cut."
 - link "Back to portfolio":
   - /url: /
-  - img
-- toolbar "Article language":
+- navigation "Article language":
   - link "EN":
     - /url: /writing/en/ephemeral-design
   - link "中文":

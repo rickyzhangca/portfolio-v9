@@ -1,9 +1,7 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  createMockFunStack,
-  renderWithProviders,
-} from "@/test-utils/test-helpers";
+import { renderWithDesktopCanvas } from "@/test-utils/render-desktop-canvas";
+import { createMockFunStack } from "@/test-utils/test-helpers";
 
 vi.mock("../markdown-renderer", () => ({
   MarkdownRenderer: ({ content }: { content: string }) => <div>{content}</div>,
@@ -79,7 +77,7 @@ describe("FunProjectGroup", () => {
       title: "Second project",
     });
     const onContentLayoutMeasured = vi.fn();
-    renderWithProviders(
+    renderWithDesktopCanvas(
       <FunProjectGroup
         {...baseProps}
         isExpanded
@@ -97,7 +95,7 @@ describe("FunProjectGroup", () => {
       .spyOn(HTMLElement.prototype, "offsetHeight", "get")
       .mockReturnValue(500);
     const onContentLayoutMeasured = vi.fn();
-    renderWithProviders(
+    renderWithDesktopCanvas(
       <FunProjectGroup
         {...baseProps}
         isExpanded
@@ -131,7 +129,7 @@ describe("FunProjectGroup", () => {
     const onContentLayoutMeasured = vi.fn();
     await act(async () => {
       await import("../markdown-renderer");
-      renderWithProviders(
+      renderWithDesktopCanvas(
         <FunProjectGroup
           {...baseProps}
           isExpanded
@@ -166,7 +164,7 @@ describe("FunProjectGroup", () => {
   it("keeps content cards hidden until measurement pass completes", async () => {
     const item = createMockFunStack("fun-1", 0, 0);
 
-    const { container } = renderWithProviders(
+    const { container } = renderWithDesktopCanvas(
       <FunProjectGroup {...baseProps} isExpanded={true} item={item} />
     );
 

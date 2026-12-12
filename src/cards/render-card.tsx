@@ -1,23 +1,18 @@
-import { memo, useLayoutEffect, useRef } from "react";
+import { memo, useContext, useLayoutEffect, useRef } from "react";
 import { AboutCard } from "@/cards/about/about-card";
 import { ArticleCard } from "@/cards/article/article-card";
 import { CoverCard } from "@/cards/cover/cover-card";
 import { FolderCoverCard } from "@/cards/folder-cover/folder-cover-card";
-import { FunProjectCard } from "@/cards/fun-project/fun-project-card";
-import { PaperPlaneCard } from "@/cards/fun-project/paper-plane-card";
 import { Id1Card } from "@/cards/id1/id1-card";
-import { MacbookCard } from "@/cards/macbook/macbook-card";
 import { ProfilePicCard } from "@/cards/profilepic/profilepic-card";
 import { ProjectCard } from "@/cards/project/project-card";
 import type { CardInstance } from "@/cards/registry";
 import { ResumeCard } from "@/cards/resume/resume-card";
 import { StickyNoteCard } from "@/cards/stickynote/stickynote-card";
-import { StreetmapCard } from "@/cards/streetmap/streetmap-card";
-import { SwagCoverCard } from "@/cards/swag-cover/swag-cover-card";
-import { TimecarCard } from "@/cards/timecar/timecar-card";
+import { DesktopCanvasContentContext } from "@/context/desktop-canvas-content";
 import { tw } from "@/lib/utils";
 
-interface RenderCardProps {
+export interface RenderCardProps {
   canvasScale?: number;
   captionDelay?: number;
   card: CardInstance;
@@ -42,21 +37,17 @@ interface RenderCardProps {
  * Generic card renderer that routes to the appropriate card component
  * based on the card kind from the registry.
  */
-const RenderCardComponent = ({
-  canvasScale = 1,
-  captionDelay,
-  card,
-  className,
-  isExpanded = true,
-  isFlying = false,
-  isFocused = false,
-  launchTick,
-  obscured = false,
-  onMeasure,
-  onSelectProject,
-  onWarmProjects,
-  priority,
-}: RenderCardProps) => {
+const RenderCardComponent = (props: RenderCardProps) => {
+  const {
+    captionDelay,
+    card,
+    className,
+    isExpanded = true,
+    isFlying = false,
+    onMeasure,
+    priority,
+  } = props;
+  const desktop = useContext(DesktopCanvasContentContext);
   const ref = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -111,40 +102,11 @@ const RenderCardComponent = ({
         return <StickyNoteCard content={card.content} />;
       case "profilepic":
         return <ProfilePicCard content={card.content} />;
-      case "macbook":
-        return <MacbookCard content={card.content} isFocused={isFocused} />;
-      case "funproject":
-        if (card.content.entry === "plane") {
-          return (
-            <PaperPlaneCard
-              canvasScale={canvasScale}
-              launchTick={launchTick}
-              onMeasure={onMeasure}
-              onWarmProjects={onWarmProjects}
-              size={card.size}
-            />
-          );
-        }
-        return (
-          <FunProjectCard
-            content={card.content}
-            isExpanded={isExpanded}
-            isFocused={isFocused}
-            onMeasure={onMeasure}
-            onSelectProject={onSelectProject}
-            onWarmProjects={onWarmProjects}
-          />
-        );
-      case "swagcover":
-        return <SwagCoverCard content={card.content} />;
-      case "streetmap":
-        return <StreetmapCard content={card.content} isFocused={isFocused} />;
-      case "timecar":
-        return <TimecarCard content={card.content} obscured={obscured} />;
       default: {
-        // Exhaustiveness check - if we get here, we have a bug
-        const _exhaustive: never = card;
-        return _exhaustive;
+        if (!desktop) {
+          throw new Error(`Missing desktop renderer for ${card.kind}`);
+        }
+        return desktop.renderCard({ ...props, card });
       }
     }
   };

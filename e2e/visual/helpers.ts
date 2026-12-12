@@ -1,9 +1,9 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { waitForCanvasEntrance } from "../fixtures";
-import { waitForMotionToSettle } from "./motion-helpers";
 import { waitForVisibleImages } from "./image-helpers";
+import { waitForMotionToSettle } from "./motion-helpers";
 
-export { waitForPinnedFonts } from "./fonts-helper";
+export { waitForVisualFonts } from "./fonts-helper";
 export { freezeVisibleVideosAtStart } from "./video-helpers";
 
 export const waitForVisualStability = async (page: Page) => {

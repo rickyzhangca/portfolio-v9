@@ -50,8 +50,7 @@
     - paragraph: 设计一直是关于规划和解决问题的。维护全套高保真稿，曾经是降低工程风险的必要手段；当代码变得又快又便宜，Figma 里的复杂度又越来越高，这套流程的边际价值已经接近零，很多时候甚至是负的。放下“设计稿是真相”这个想法之后，设计师就能把时间还给真正重要的事：理解用户，决定做什么、不做什么。
 - link "返回主页":
   - /url: /
-  - img
-- toolbar "Article language":
+- navigation "Article language":
   - link "EN":
     - /url: /writing/en/ephemeral-design
   - link "中文":

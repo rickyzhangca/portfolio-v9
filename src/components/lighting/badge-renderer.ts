@@ -10,6 +10,7 @@ import {
   drawQuad,
   UNIFORM_USAGE,
 } from "./gpu";
+import { uploadMipmappedTextureLayer } from "./gpu-textures";
 import { packStudioRig, STUDIO_RIG_FLOATS } from "./lighting-rig";
 import { buildLitShaderCode } from "./receiver-shadows";
 
@@ -68,23 +69,25 @@ const rasterizePhoto = async (src: string, signal: AbortSignal) => {
 };
 
 /**
- * Prepares the canvas that draws the badge and its shadow, with every photo
- * it can show. The context is configured only once nothing can cancel the
- * attachment.
+ * The first frame needs only the current photo. Reserve the other layers
+ * without fetching their photos or building their mipmaps yet.
  */
 export const attachBadge = async (
   canvas: HTMLCanvasElement,
   photos: string[],
+  firstIndex: number,
   signal: AbortSignal
 ): Promise<BadgeSurface> => {
   const {
     gpu,
     value: { pipeline, sampler },
   } = await getPipeline();
-  const bitmaps = await Promise.all(
-    photos.map((src) => rasterizePhoto(src, signal))
+  const first = await rasterizePhoto(photos[firstIndex], signal);
+  const texture = await createMipmappedTextureArray(
+    gpu.device,
+    [first],
+    photos.length
   );
-  const texture = await createMipmappedTextureArray(gpu.device, bitmaps);
   if (signal.aborted) {
     texture.destroy();
     signal.throwIfAborted();
@@ -107,6 +110,33 @@ export const attachBadge = async (
   });
   const context = configureCanvas(canvas, gpu);
   const data = new Float32Array(BADGE_FLOATS);
+  const loaded = new Map([[firstIndex, 0]]);
+  const pending = new Map<number, Promise<void>>();
+  const preparePhoto = async (index: number) => {
+    if (loaded.has(index)) {
+      return;
+    }
+    let task = pending.get(index);
+    if (!task) {
+      const layer = (index - firstIndex + photos.length) % photos.length;
+      task = rasterizePhoto(photos[index], signal)
+        .then((bitmap) =>
+          uploadMipmappedTextureLayer(
+            gpu.device,
+            texture,
+            bitmap,
+            layer,
+            signal
+          )
+        )
+        .then(() => {
+          loaded.set(index, layer);
+        })
+        .finally(() => pending.delete(index));
+      pending.set(index, task);
+    }
+    await task;
+  };
 
   return {
     destroy: () => {
@@ -114,6 +144,7 @@ export const attachBadge = async (
       buffer.destroy();
       texture.destroy();
     },
+    preparePhoto,
     render: (frame) => {
       const { rotX, rotY, rotZ } = frame.rotation;
       data.set([
@@ -131,8 +162,8 @@ export const attachBadge = async (
         frame.shape.rim,
         frame.lift,
         frame.perspective,
-        frame.front,
-        frame.back,
+        loaded.get(frame.front) ?? 0,
+        loaded.get(frame.back) ?? loaded.get(frame.front) ?? 0,
         frame.drawDeskShadow ? 1 : 0,
         0,
         0,
@@ -161,7 +192,7 @@ export const attachBadge = async (
   };
 };
 export type {
-  BadgeShape,
   BadgeFrame,
+  BadgeShape,
   BadgeSurface,
 } from "./badge-renderer-types";

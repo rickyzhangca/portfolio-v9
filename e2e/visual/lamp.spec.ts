@@ -1,21 +1,21 @@
 import { expect, type Page } from "@playwright/test";
 import { test, waitForCanvasEntrance } from "../fixtures";
-import { expectVisualSnapshot, waitForPinnedFonts } from "./helpers";
+import { expectVisualSnapshot, waitForVisualFonts } from "./helpers";
 
 /**
  * The desk as desktop Chromium and Safari show it: lit by the WebGPU lamp, by
  * day and by night. Its shots come from this machine's GPU: another GPU
  * draws differently, so they are retaken there rather than compared.
  */
-test.use({ enableLamp: true, pinVisualFonts: true });
+test.use({ enableLamp: true });
 
 const openLitDesk = async (page: Page, scheme: "light" | "dark") => {
   await page.addInitScript((saved) => {
     localStorage.setItem("color-scheme", JSON.stringify(saved));
   }, scheme);
   await page.goto("/");
-  await waitForPinnedFonts(page);
   await waitForCanvasEntrance(page);
+  await waitForVisualFonts(page);
   const hasAdapter = await page.evaluate(
     async () => !!(await navigator.gpu?.requestAdapter())
   );

@@ -1,21 +1,18 @@
-import { useState } from "react";
 import { Canvas } from "@/components/canvas/canvas";
 import { ReaderPaperLayout } from "@/components/documents/reader-paper-layout";
 import { ErrorBoundary } from "@/components/error-boundary";
-import { getCanvasLayout } from "@/lib/canvas-layout";
-import { getHomeScene } from "@/scenes/home-scene";
+import type { CanvasLayout } from "@/lib/canvas-layout";
+import type { CanvasItem } from "@/types/canvas";
 
-export const App = () => {
-  // Fixed for the session: the scene and the layout rules must agree.
-  const [{ items, layout }] = useState(() => ({
-    items: getHomeScene(window.innerWidth),
-    layout: getCanvasLayout(window.innerWidth),
-  }));
-  return (
-    <ErrorBoundary>
-      <ReaderPaperLayout>
-        <Canvas initialItems={items} layout={layout} />
-      </ReaderPaperLayout>
-    </ErrorBoundary>
-  );
-};
+interface AppProps {
+  initialItems: CanvasItem[];
+  layout: CanvasLayout;
+}
+
+export const App = ({ initialItems, layout }: AppProps) => (
+  <ErrorBoundary>
+    <ReaderPaperLayout>
+      <Canvas initialItems={initialItems} layout={layout} />
+    </ReaderPaperLayout>
+  </ErrorBoundary>
+);

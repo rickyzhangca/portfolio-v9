@@ -1,11 +1,14 @@
 import { getFrameEncoder } from "./gpu-frame";
 
 export { getFrameEncoder, withGpuFrame } from "./gpu-frame";
+export {
+  createMipmappedTexture,
+  createMipmappedTextureArray,
+  TEXTURE_USAGE,
+} from "./gpu-textures";
 
 // TypeScript's DOM lib types the WebGPU interfaces but not the usage flag
 // namespaces, so these are the spec's values, pre-combined.
-/** GPUTextureUsage.COPY_DST | TEXTURE_BINDING | RENDER_ATTACHMENT */
-export const TEXTURE_USAGE = 0x16;
 /** GPUBufferUsage.COPY_DST | UNIFORM */
 export const UNIFORM_USAGE = 0x48;
 
@@ -137,72 +140,3 @@ export const drawQuad = (
     gpu.device.queue.submit([encoder.finish()]);
   }
 };
-
-/**
- * Uploads equally sized bitmaps as the layers of one texture, each with a
- * full mip chain. WebGPU has no generateMipmap; the browser's high-quality
- * resize builds each level instead. The bitmaps are closed afterwards.
- */
-export const createMipmappedTextureArray = async (
-  device: GPUDevice,
-  bitmaps: ImageBitmap[]
-) => {
-  const [first] = bitmaps;
-  if (!first) {
-    throw new Error("No bitmaps to upload");
-  }
-  const { width, height } = first;
-  const levels = Math.floor(Math.log2(Math.max(width, height))) + 1;
-  const texture = device.createTexture({
-    format: "rgba8unorm",
-    mipLevelCount: levels,
-    size: [width, height, bitmaps.length],
-    usage: TEXTURE_USAGE,
-  });
-  const levelSizes = Array.from({ length: levels }, (_, level) => ({
-    height: Math.max(1, Math.floor(height / 2 ** level)),
-    width: Math.max(1, Math.floor(width / 2 ** level)),
-  }));
-  const layers = await Promise.all(
-    bitmaps.map((bitmap) =>
-      Promise.all(
-        levelSizes.map((size, level) =>
-          level === 0
-            ? bitmap
-            : createImageBitmap(bitmap, {
-                colorSpaceConversion: "none",
-                premultiplyAlpha: "premultiply",
-                resizeHeight: size.height,
-                resizeQuality: "high",
-                resizeWidth: size.width,
-              })
-        )
-      )
-    )
-  );
-  for (const [layer, sources] of layers.entries()) {
-    for (const [level, source] of sources.entries()) {
-      const size = levelSizes[level];
-      if (size) {
-        device.queue.copyExternalImageToTexture(
-          { source },
-          {
-            mipLevel: level,
-            origin: [0, 0, layer],
-            premultipliedAlpha: true,
-            texture,
-          },
-          [size.width, size.height]
-        );
-      }
-      source.close();
-    }
-  }
-  return texture;
-};
-
-/** Uploads a bitmap with a full mip chain. */
-export const createMipmappedTexture = (
-  device: GPUDevice,
-  bitmap: ImageBitmap
-) => createMipmappedTextureArray(device, [bitmap]);

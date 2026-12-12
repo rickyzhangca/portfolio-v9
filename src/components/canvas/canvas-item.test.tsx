@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { renderWithDesktopCanvas } from "@/test-utils/render-desktop-canvas";
 import {
   createMockFunStack,
   createMockSingle,
@@ -127,7 +128,7 @@ describe("CanvasItemRenderer", () => {
   it("renders a fun stack with expansion props", () => {
     const item = createMockFunStack("fun-1");
 
-    render(<CanvasItemRenderer {...baseProps} item={item} />);
+    renderWithDesktopCanvas(<CanvasItemRenderer {...baseProps} item={item} />);
 
     expect(screen.getByTestId("fun-project-group")).toBeDefined();
     expect(funProjectGroupMock).toHaveBeenCalledWith(
@@ -143,7 +144,7 @@ describe("CanvasItemRenderer", () => {
   it("renders a swag stack", () => {
     const item = createMockSwagStack("swag-1");
 
-    render(<CanvasItemRenderer {...baseProps} item={item} />);
+    renderWithDesktopCanvas(<CanvasItemRenderer {...baseProps} item={item} />);
 
     expect(screen.getByTestId("swag-group")).toBeDefined();
     expect(swagGroupMock).toHaveBeenCalledWith(

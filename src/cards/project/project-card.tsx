@@ -3,7 +3,10 @@ import { motion } from "framer-motion";
 import { useAtomValue } from "jotai";
 import { memo, useCallback, useState } from "react";
 import type { ProjectCardContent } from "@/cards/registry";
-import { getResponsiveImageSources } from "@/cards/responsive-image";
+import {
+  getProjectPreview,
+  getResponsiveImageSources,
+} from "@/cards/responsive-image";
 import { LAMP_LIFT } from "@/components/lighting/lamp-shadows";
 import { LampSprite } from "@/components/lighting/lamp-sprite";
 import { PaperLighting } from "@/components/lighting/lit-paper";
@@ -47,7 +50,10 @@ const ProjectCardComponent = ({
   const [imageLoaded, setImageLoaded] = useState(false);
   const handleImageError = useCallback(() => setImageError(true), []);
   const handleImageLoad = useCallback(() => setImageLoaded(true), []);
-  const { src, srcSet } = getResponsiveImageSources(content.image);
+  const showFullImage = isExpanded || isFlying || priority;
+  const { src, srcSet } = showFullImage
+    ? getResponsiveImageSources(content.image)
+    : { src: getProjectPreview(content.image), srcSet: undefined };
   // Under the lamp every screenshot casts the lamp's shadow, laid out or
   // tucked; the fixed downward shadow would point a different way.
   const isLampOn = useAtomValue(deskLampAtom);
@@ -101,6 +107,7 @@ const ProjectCardComponent = ({
                     : "brightness-[calc(0.92_-_0.14*var(--night))] saturate-[calc(0.96_-_0.08*var(--night))]",
                   imageLoaded ? "opacity-100" : "opacity-0"
                 )}
+                fetchPriority={showFullImage ? "auto" : "low"}
                 height="200"
                 loading={priority ? "eager" : "lazy"}
                 onError={handleImageError}

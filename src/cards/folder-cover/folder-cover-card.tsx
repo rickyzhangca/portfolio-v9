@@ -4,6 +4,7 @@ import { getResponsiveImageSources } from "@/cards/responsive-image";
 import { LAMP_LIFT } from "@/components/lighting/lamp-shadows";
 import { FolderSurfaceReadyContext } from "@/components/lighting/lit-folder";
 import { PaperLighting } from "@/components/lighting/lit-paper";
+import { useCanvasEnvironment } from "@/context/canvas-layout";
 import { tw } from "@/lib/utils";
 
 /** The label's corner radius, in CSS px. */
@@ -14,6 +15,7 @@ export function FolderCoverCard({
 }: {
   content: FolderCoverCardContent;
 }) {
+  const { layout } = useCanvasEnvironment();
   const isLitSurfaceActive = useContext(FolderSurfaceReadyContext);
   const suppressCssSurface = Boolean(content.optics) && isLitSurfaceActive;
   return (
@@ -41,7 +43,7 @@ export function FolderCoverCard({
             data-snapshot-hidden={suppressCssSurface ? "" : undefined}
             height={1020}
             width={720}
-            {...getResponsiveImageSources(content.image)}
+            {...getResponsiveImageSources(content.image, !layout.compact)}
           />
         ) : null}
       </div>

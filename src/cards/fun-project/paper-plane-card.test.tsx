@@ -18,6 +18,7 @@ import { deskLampAtom } from "@/context/atoms";
 import { CanvasSessionContext } from "@/context/canvas-session";
 import { PLANE_LAUNCH_HANDOFF_MS } from "@/lib/plane-flight";
 import { MockProvider } from "@/test-utils/mock-provider";
+import { renderWithDesktopCanvas } from "@/test-utils/render-desktop-canvas";
 import {
   createMockFunStack,
   renderWithProviders,
@@ -63,7 +64,7 @@ describe("PaperPlaneCard", () => {
     const item = createMockFunStack("fun-plane");
     item.card.content.entry = "plane";
 
-    renderWithProviders(
+    renderWithDesktopCanvas(
       <CanvasSessionContext.Provider
         value={{
           articleOpen: false,

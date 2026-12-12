@@ -20,7 +20,7 @@ import { tw } from "@/lib/utils";
 import { FunContentCard } from "./fun-project-group-content-card";
 import { usePlaneLaunch } from "./fun-project-group-launch";
 import { useFunContentLayout } from "./fun-project-group-layout";
-import { usePrewarmMarkdown } from "./fun-project-group-markdown";
+import { prewarmMarkdownRenderer } from "./fun-project-group-markdown";
 import { useFunCardPress } from "./fun-project-group-press";
 import type { FunProjectGroupProps } from "./fun-project-group-types";
 
@@ -95,8 +95,6 @@ export const FunProjectGroup = ({
     },
     [measuredHeight, onCardHeightMeasured, item.card.id]
   );
-
-  const prewarmMarkdownRenderer = usePrewarmMarkdown();
 
   const {
     allContentCardsMeasured,

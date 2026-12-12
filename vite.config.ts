@@ -16,9 +16,14 @@ export default defineConfig({
   build: {
     manifest: true,
   },
-  // The glass controls' lazy playground imports these; pre-bundled up front,
-  // a first dev visit does not re-optimize mid-session and reject the chunk.
   optimizeDeps: {
+    // Both lazy canvas entries must be scanned before the first dev visit.
+    // Discovering their dependencies during hydration reloads the document.
+    entries: [
+      "src/router/root.tsx",
+      "src/app-compact.tsx",
+      "src/app-desktop.tsx",
+    ],
     include: [
       "@ui-sdk/react/button",
       "@ui-sdk/react/field",

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ID1_SIZE } from "@/lib/id1";
 import type { CanvasItem } from "@/types/canvas";
 import { createCompactScene } from "./compact-scene";
+import { createHomeItems } from "./home-items";
 import { initialItems } from "./home-scene";
 
 const footprint = (item: CanvasItem) => {
@@ -32,6 +33,15 @@ describe("createCompactScene", () => {
         .sort()
     );
   });
+
+  it.each([360, 390, 639])(
+    "keeps the existing %ipx geometry without desktop scene data",
+    (width) => {
+      expect(createCompactScene(createHomeItems(), width)).toEqual(
+        createCompactScene(initialItems, width)
+      );
+    }
+  );
 
   it("reads resume and about before the Thoughts folder", () => {
     const ids = createCompactScene(initialItems, 390).map((item) => item.id);

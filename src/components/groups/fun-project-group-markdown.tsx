@@ -1,6 +1,6 @@
-import { lazy, useCallback, useEffect, useRef } from "react";
+import { lazy, useEffect } from "react";
 
-export const loadMarkdownRenderer = () => import("../markdown-renderer");
+const loadMarkdownRenderer = () => import("../markdown-renderer");
 const MarkdownRenderer = lazy(() =>
   loadMarkdownRenderer().then((module) => ({
     default: module.MarkdownRenderer,
@@ -20,41 +20,8 @@ export const ProjectDescription = ({
   return <MarkdownRenderer content={content} />;
 };
 
-export function usePrewarmMarkdown() {
-  "use no memo";
-
-  const hasPrewarmedMarkdownRef = useRef(false);
-  const prewarmMarkdownRenderer = useCallback(() => {
-    // biome-ignore lint/suspicious/noUnnecessaryConditions: Biome narrows the ref's initial false, but loading flips it
-    if (hasPrewarmedMarkdownRef.current) {
-      return;
-    }
-    hasPrewarmedMarkdownRef.current = true;
-    loadMarkdownRenderer();
-  }, []);
-
-  useEffect(() => {
-    let timeoutId: ReturnType<typeof setTimeout> | null = null;
-    let idleId: number | null = null;
-
-    if ("requestIdleCallback" in window) {
-      idleId = window.requestIdleCallback(() => {
-        prewarmMarkdownRenderer();
-      });
-    } else {
-      timeoutId = setTimeout(() => {
-        prewarmMarkdownRenderer();
-      }, 200);
-    }
-
-    return () => {
-      if (idleId !== null && "cancelIdleCallback" in window) {
-        window.cancelIdleCallback(idleId);
-      }
-      if (timeoutId !== null) {
-        clearTimeout(timeoutId);
-      }
-    };
-  }, [prewarmMarkdownRenderer]);
-  return prewarmMarkdownRenderer;
+export function prewarmMarkdownRenderer() {
+  loadMarkdownRenderer().catch((error: unknown) => {
+    console.error("Could not prewarm the project descriptions", error);
+  });
 }

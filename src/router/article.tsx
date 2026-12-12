@@ -1,21 +1,13 @@
-import { ArrowLeftIcon } from "@phosphor-icons/react";
 import { useEffect } from "react";
 import {
   type ClientLoaderFunctionArgs,
-  Link,
   type LoaderFunctionArgs,
   type MetaFunction,
   useLocation,
 } from "react-router";
 import { loadArticle } from "@/components/articles/article-content";
-import { ArticleLanguageSwitch } from "@/components/articles/article-language-switch";
+import { ArticlePageToolbar } from "@/components/articles/article-page-toolbar";
 import { ArticleSheet } from "@/components/articles/article-sheet";
-import {
-  READER_BACK_BUTTON_CLASS,
-  READER_GLASS_MATERIAL,
-  ReaderToolbar,
-} from "@/components/documents/reader-toolbar";
-import { GlassButton } from "@/components/liquid-glass/glass-button";
 import { useCanvasSession } from "@/context/canvas-session";
 import {
   getArticle,
@@ -173,21 +165,7 @@ export default function ArticleRoute({
       <main className="min-h-screen bg-white px-5 pt-12 pb-48">
         <ArticleSheet article={article} locale={locale} />
       </main>
-      <ReaderToolbar>
-        <GlassButton
-          asChild
-          className={READER_BACK_BUTTON_CLASS}
-          material={READER_GLASS_MATERIAL}
-        >
-          <Link
-            aria-label={locale === "cn" ? "返回主页" : "Back to portfolio"}
-            to="/"
-          >
-            <ArrowLeftIcon weight="bold" />
-          </Link>
-        </GlassButton>
-        <ArticleLanguageSwitch article={article} locale={locale} />
-      </ReaderToolbar>
+      <ArticlePageToolbar article={article} locale={locale} />
     </>
   );
 }

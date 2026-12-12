@@ -3,18 +3,16 @@ import { test, waitForCanvasEntrance } from "../fixtures";
 import {
   expectVisualSnapshot,
   freezeVisibleVideosAtStart,
-  waitForPinnedFonts,
+  waitForVisualFonts,
   waitForVisualStability,
 } from "./helpers";
 
 const STREET_MAP_NAME = /Tiny Toronto street map/u;
 
-test.use({ pinVisualFonts: true });
-
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
-  await waitForPinnedFonts(page);
   await waitForCanvasEntrance(page);
+  await waitForVisualFonts(page);
 });
 
 test("captures the initial canvas", async ({ page }) => {
@@ -160,8 +158,8 @@ test.describe("invariants", () => {
   test("reduced motion lands on the same first view", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.reload();
-    await waitForPinnedFonts(page);
     await waitForCanvasEntrance(page);
+    await waitForVisualFonts(page);
     await expectVisualSnapshot(page, "canvas-initial.png");
   });
 });

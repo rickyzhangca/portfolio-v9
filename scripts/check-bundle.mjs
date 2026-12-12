@@ -13,14 +13,20 @@ const entries = Object.entries(manifest).filter(
 assert(entries.length === 1, "Expected one Router client entry");
 const [[clientEntry]] = entries;
 const root = "src/router/root.tsx?__react-router-build-client-route";
+const home = [
+  clientEntry,
+  root,
+  "src/router/home.tsx?__react-router-build-client-route",
+];
 const profiles = [
   {
-    entries: [
-      clientEntry,
-      root,
-      "src/router/home.tsx?__react-router-build-client-route",
-      "src/app.tsx",
+    deferred: [
+      "app-compact",
+      "document-modals",
+      "fun-project-card",
+      "markdown-renderer",
     ],
+    entries: [...home, "src/app-desktop.tsx"],
     // Raised from 300 KB for the socials keyboard's lamp-only third stop and
     // the lamp hooks of the lit cards (their renderers load lazily), then to
     // 303 KB for the lit surfaces' adaptive redraw queue and the lamp's
@@ -30,17 +36,27 @@ const profiles = [
     // (shadow canvases and outline sprites; their renderers load lazily),
     // leaving room for further lamp work.
     gzipBudget: 330_000,
-    name: "Home",
+    name: "Desktop home",
     rawBudget: 990_000,
   },
   {
+    deferred: ["app-desktop", "canvas-controls", "document-modals"],
+    entries: [...home, "src/app-compact.tsx"],
+    gzipBudget: 300_000,
+    name: "Compact home",
+    rawBudget: 900_000,
+  },
+  {
+    deferred: ["glass-layer", "glass-button"],
     entries: [
       clientEntry,
       root,
       "src/router/article.tsx?__react-router-build-client-route",
       "src/router/article.tsx?route-chunk=clientLoader",
     ],
+    gzipBudget: 170_000,
     name: "Article",
+    rawBudget: 500_000,
   },
   {
     entries: [
@@ -70,6 +86,12 @@ const checkBudget = async (profile) => {
   for (const key of profile.entries) {
     collect(key);
   }
+  for (const name of profile.deferred ?? []) {
+    assert(
+      ![...initialFiles].some((file) => file.startsWith(`assets/${name}-`)),
+      `${profile.name} eagerly imports ${name}`
+    );
+  }
   const contents = await Promise.all(
     Array.from(initialFiles, (file) => readFile(path.join(dist, file)))
   );
@@ -84,7 +106,7 @@ const checkBudget = async (profile) => {
   console.log(
     `${profile.name} JS: ${rawBytes} bytes raw, ${gzipBytes} bytes gzip (${initialFiles.size} files)`
   );
-  // Preserve the original canvas budget for each route, including Home's lazy App.
+  // The chosen home entry loads on every visit even though the root imports it dynamically.
   const rawBudget = profile.rawBudget ?? 950_000;
   assert(
     rawBytes <= rawBudget,
