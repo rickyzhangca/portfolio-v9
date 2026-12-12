@@ -20,7 +20,7 @@ struct PlaneUniforms {
   light: vec4f,
   // x: body opacity (0..1), y: shadow opacity (0..1), z: shadow margin edge fade (> 0 on card), w: foldProgress (0..1).
   params: vec4f,
-  // Orthonormal 3x3 local-to-world rotation matrix R (row-major in xyz).
+  // Orthonormal rotation rows in xyz; rotX.w is the mesh's maximum world height.
   rotX: vec4f,
   rotY: vec4f,
   rotZ: vec4f,
@@ -196,6 +196,43 @@ fn vsShadow(@builtin(vertex_index) index: u32) -> ShadowVertexOut {
   return out;
 }
 
+// Reconstruct each light sample before averaging: bilinear filtering alone
+// leaves sixteen distinct silhouette steps across a wide penumbra.
+fn filterShadowTile(pixel: vec2f, axis: vec2f) -> f32 {
+  let atlasDim = vec2f(textureDimensions(shadowAtlasTex));
+  let tileDim = atlasDim * 0.25;
+  let tileOrigin = floor(pixel / tileDim) * tileDim;
+  let lo = tileOrigin + vec2f(0.5);
+  let hi = tileOrigin + tileDim - vec2f(0.5);
+  let scale = max(u.camera.w, 0.1);
+  let height = max(u.rotX.w, 0.0);
+  let nocturne = clamp(u.rig.stripA.w, 0.0, 1.0);
+  let radius = mix(64.0, 96.0, nocturne) * scale;
+  let spread = radius * height / max(u.light.z - height, 28.0) + 1.8 * scale;
+  // Sample spacing grows with projected source size, not output resolution.
+  let sigma = max(vec2f(0.65), spread * 0.25 * tileDim / u.viewport.zw);
+  var coverage = 0.0;
+  var weightSum = 0.0;
+  for (var i = -4; i <= 4; i++) {
+    let distance = f32(i) * 0.75;
+    let weight = exp(-0.5 * distance * distance);
+    let uv = clamp(pixel + axis * sigma * distance, lo, hi) / atlasDim;
+    coverage += textureSampleLevel(shadowAtlasTex, sheetSampler, uv, 0.0).r * weight;
+    weightSum += weight;
+  }
+  return coverage / weightSum;
+}
+
+@fragment
+fn fsShadowFilterX(@builtin(position) pixel: vec4f) -> @location(0) f32 {
+  return filterShadowTile(pixel.xy, vec2f(1.0, 0.0));
+}
+
+@fragment
+fn fsShadowFilterY(@builtin(position) pixel: vec4f) -> @location(0) f32 {
+  return filterShadowTile(pixel.xy, vec2f(0.0, 1.0));
+}
+
 @fragment
 fn fsShadow(in: ShadowVertexOut) -> @location(0) vec4f {
   let hideShadow = rigIsNormalsPass(u.rig)
@@ -213,15 +250,11 @@ fn fsShadow(in: ShadowVertexOut) -> @location(0) vec4f {
     pad,
     vec2f(1.0) - pad,
   );
-  let halfTexel = vec2f(0.45) / atlasDim;
-
   var occ = 0.0;
   for (var i = 0u; i < 16u; i++) {
     let tileOrigin = vec2f(f32(i & 3u), f32(i >> 2u)) * 0.25;
     let uv = tileOrigin + localUv * 0.25;
-    let s0 = textureSampleLevel(shadowAtlasTex, sheetSampler, uv - halfTexel, 0.0).r;
-    let s1 = textureSampleLevel(shadowAtlasTex, sheetSampler, uv + halfTexel, 0.0).r;
-    occ += (s0 + s1) * 0.5;
+    occ += textureSampleLevel(shadowAtlasTex, sheetSampler, uv, 0.0).r;
   }
   occ *= 1.0 / 16.0;
 

@@ -563,6 +563,20 @@ const getSharedResources = cachePerDevice(async (gpu) => {
   const mainPipelineLayout = gpu.device.createPipelineLayout({
     bindGroupLayouts: [group0Layout, group1Layout],
   });
+  const shadowFilterPipelines = await Promise.all(
+    ["fsShadowFilterX", "fsShadowFilterY"].map((entryPoint) =>
+      gpu.device.createRenderPipelineAsync({
+        fragment: {
+          entryPoint,
+          module,
+          targets: [{ format: "r16float" }],
+        },
+        layout: mainPipelineLayout,
+        primitive: { topology: "triangle-strip" },
+        vertex: { entryPoint: "vsShadow", module },
+      })
+    )
+  );
 
   const vertexBufferLayout: GPUVertexBufferLayout = {
     arrayStride: VERTEX_STRIDE,
@@ -657,6 +671,7 @@ const getSharedResources = cachePerDevice(async (gpu) => {
     meshPipeline,
     sampler,
     shadowAtlasPipeline,
+    shadowFilterPipelines,
     shadowPipeline,
     sheetTexture,
   };
@@ -679,6 +694,7 @@ export const attachPaperPlane = async (
       meshPipeline,
       sampler,
       shadowAtlasPipeline,
+      shadowFilterPipelines,
       shadowPipeline,
       sheetTexture,
     },
@@ -711,10 +727,24 @@ export const attachPaperPlane = async (
   const shadowAtlasView = shadowAtlasTexture.createView();
   const shadowDepthView = shadowDepthTexture.createView();
 
-  const shadowReadBindGroup = gpu.device.createBindGroup({
-    entries: [{ binding: 0, resource: shadowAtlasView }],
-    layout: group1Layout,
-  });
+  const filteredShadowTextures = shadowFilterPipelines.map(() =>
+    gpu.device.createTexture({
+      format: "r16float",
+      size: [SHADOW_ATLAS_W, SHADOW_ATLAS_H],
+      usage: SHADOW_ATLAS_USAGE,
+    })
+  );
+  const filteredShadowViews = filteredShadowTextures.map((texture) =>
+    texture.createView()
+  );
+  const shadowReadBindGroups = [shadowAtlasView, ...filteredShadowViews].map(
+    (view) =>
+      gpu.device.createBindGroup({
+        entries: [{ binding: 0, resource: view }],
+        layout: group1Layout,
+      })
+  );
+  const [, , shadowReadBindGroup] = shadowReadBindGroups;
 
   const sheetArrayView = sheetTexture.createView({ dimension: "2d-array" });
   const makeGroup0 = (bake: VariantBakeTextures) =>
@@ -785,6 +815,9 @@ export const attachPaperPlane = async (
       msaaTexture?.destroy();
       depthTexture?.destroy();
       shadowAtlasTexture.destroy();
+      for (const texture of filteredShadowTextures) {
+        texture.destroy();
+      }
       shadowDepthTexture.destroy();
       vertexBuffer.destroy();
       uniformBuffer.destroy();
@@ -851,7 +884,18 @@ export const attachPaperPlane = async (
       data[20] = rotation[0];
       data[21] = rotation[1];
       data[22] = rotation[2];
-      data[23] = 0;
+      let maxShadowHeight = 0;
+      for (let i = 0; i < vertexCount; i += 1) {
+        const offset = i * VERTEX_FLOATS;
+        const height =
+          frame.planePos.z +
+          frame.scale *
+            (rotation[6] * vertexScratch[offset] +
+              rotation[7] * vertexScratch[offset + 1] +
+              rotation[8] * vertexScratch[offset + 2]);
+        maxShadowHeight = Math.max(maxShadowHeight, height);
+      }
+      data[23] = maxShadowHeight;
 
       data[24] = rotation[3];
       data[25] = rotation[4];
@@ -903,6 +947,22 @@ export const attachPaperPlane = async (
           shadowPass.draw(vertexCount, 1, 0, i);
         }
         shadowPass.end();
+        for (let i = 0; i < shadowFilterPipelines.length; i += 1) {
+          const filterPass = encoder.beginRenderPass({
+            colorAttachments: [
+              {
+                loadOp: "clear",
+                storeOp: "store",
+                view: filteredShadowViews[i],
+              },
+            ],
+          });
+          filterPass.setPipeline(shadowFilterPipelines[i]);
+          filterPass.setBindGroup(0, activeBindGroup);
+          filterPass.setBindGroup(1, shadowReadBindGroups[i]);
+          filterPass.draw(4);
+          filterPass.end();
+        }
       }
 
       // Pass 1 & 2: Composite filtered area-light shadow + 4x MSAA 3D origami mesh.

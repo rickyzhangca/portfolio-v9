@@ -4,6 +4,8 @@ Read this before changing the desk lamp (`desk-lamp.ts`, `DeskLampRoom`), lit su
 
 ## Current state
 
+The paper airplane reconstructs its 16 projected area-light silhouettes with a separable Gaussian filter before averaging them. The filter footprint follows the live mesh's maximum transformed height and the projected light-source radius, with sampling clamped inside each atlas tile. Bilinear filtering alone exposed the individual samples as concentric penumbra bands, especially while hovering. Intermediate coverage uses `r16float` to avoid adding quantization steps; the folded mesh, unfolding and flight share this path.
+
 The playground retains its Lighting/Render selection across panel unmounts and day/night changes in `playgroundTabAtom`. This is page-session state only: a reload starts on Lighting again, without writing to browser storage.
 
 Night keycaps no longer add an artificial inset dish-rim catch-light. That rounded-rectangle mask drew a white ring around every logo, including on black plastic, despite the top having no matching concave geometry. The rolled shoulders and sidewalls are rougher than the tops at night, so the studio rig's specular reflection reads as a soft highlight rather than a thin white stripe along the lower edge. Subsurface lighting and day shading are unchanged.
