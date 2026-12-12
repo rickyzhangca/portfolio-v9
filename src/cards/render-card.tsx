@@ -121,6 +121,7 @@ const RenderCardComponent = ({
               launchTick={launchTick}
               onMeasure={onMeasure}
               onWarmProjects={onWarmProjects}
+              size={card.size}
             />
           );
         }

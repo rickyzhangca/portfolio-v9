@@ -225,7 +225,8 @@ export const sampleTakeoffFlight = (
   elapsedMs: number,
   start: ScreenPoint,
   viewport: ViewportSize,
-  initialPose: LocalPlanePose = HOVER_LOCAL_POSE
+  initialPose: LocalPlanePose = HOVER_LOCAL_POSE,
+  scale = 1
 ): FlightFramePose => {
   const rawT = clamp(elapsedMs / PLANE_TAKEOFF_DURATION_MS, 0, 1);
   // Brisk aerodynamic throw: snappy immediate launch that glides steadily
@@ -257,11 +258,13 @@ export const sampleTakeoffFlight = (
   // Waypoints trace the sweeping counter-clockwise climbing loop cleanly
   // inside the viewport while approaching the lens (z: 24 -> 430px, ~1.75x).
   const leadDist = Math.min(vw * 0.2, 230);
+  const startGlide = initialPose.glide * scale;
+  const startLift = Math.max(0, initialPose.lift * scale);
   const waypoints: Waypoint3D[] = [
     {
-      x: start.x + initialPose.glide * dirX,
-      y: start.y + initialPose.glide * dirY,
-      z: Math.max(0, initialPose.lift),
+      x: start.x + startGlide * dirX,
+      y: start.y + startGlide * dirY,
+      z: startLift,
     },
     fromScreen(
       Math.min(vw * 0.82, start.x + leadDist * dirX),

@@ -15,6 +15,8 @@ import {
 import {
   lampConfigAtom,
   lightingModeAtom,
+  paperPlaneVariantAtom,
+  playgroundTabAtom,
   renderOverlaysAtom,
   renderPassAtom,
 } from "@/context/atoms";
@@ -71,13 +73,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("switches between the Lighting and Render tabs, with no presets", () => {
+it("switches between the Lighting, Render and Variants tabs, with no presets", () => {
   renderPanel("lamp");
   const tabs = screen
     .getAllByRole("radio")
     .filter((tab) => !tab.closest("[inert]"))
     .map((tab) => tab.textContent);
-  expect(tabs).toEqual(["Lighting", "Render"]);
+  expect(tabs).toEqual(["Lighting", "Render", "Variants"]);
   expect(screen.queryByRole("radio", { name: "Golden hour" })).toBeNull();
   expect(screen.queryByRole("radio", { name: "Orbit" })).toBeNull();
   expect(screen.queryByRole("slider", { name: "Lamp position" })).toBeNull();
@@ -224,4 +226,30 @@ it("picks one shading pass, toggles overlays and resets both", () => {
   fireEvent.click(reset);
   expect(store.get(renderPassAtom)).toBe("final");
   expect(store.get(renderOverlaysAtom)).toEqual(NO_RENDER_OVERLAYS);
+});
+
+it("switches paper airplane variants in the Variants tab and resets to Arrowhead", () => {
+  const store = renderPanel("lamp");
+  expect(store.get(paperPlaneVariantAtom)).toBe("arrowhead");
+
+  fireEvent.click(screen.getByRole("radio", { name: "Variants" }));
+  expect(store.get(playgroundTabAtom)).toBe("variants");
+
+  const arrowhead = screen.getByRole("checkbox", { name: "Arrowhead" });
+  const basicDart = screen.getByRole("checkbox", { name: "Basic dart" });
+  expect(arrowhead.getAttribute("aria-checked")).toBe("true");
+  expect(basicDart.getAttribute("aria-checked")).toBe("false");
+
+  // Exclusive selection: clicking Basic dart switches, unchecking it is refused.
+  fireEvent.click(basicDart);
+  expect(store.get(paperPlaneVariantAtom)).toBe("basic-dart");
+  fireEvent.click(screen.getByRole("checkbox", { name: "Basic dart" }));
+  expect(store.get(paperPlaneVariantAtom)).toBe("basic-dart");
+
+  const reset = resetButton();
+  if (!reset) {
+    throw new Error("No visible Reset");
+  }
+  fireEvent.click(reset);
+  expect(store.get(paperPlaneVariantAtom)).toBe("arrowhead");
 });

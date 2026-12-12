@@ -12,6 +12,10 @@ import {
   type LightingMode,
 } from "@/lib/lamp-config";
 import {
+  DEFAULT_PAPER_PLANE_VARIANT,
+  type PaperPlaneVariant,
+} from "@/lib/origami-plane";
+import {
   NO_RENDER_OVERLAYS,
   type RenderOverlays,
   type RenderPass,
@@ -70,7 +74,14 @@ export const lampConfigAtom = atom<LampConfig>({
 export const renderPassAtom = atom<RenderPass>("final");
 
 /** Selected playground panel, retained across opens for this page session. */
-export const playgroundTabAtom = atom<"lighting" | "render">("lighting");
+export const playgroundTabAtom = atom<"lighting" | "render" | "variants">(
+  "lighting"
+);
+
+/** Active paper airplane fold model on the desk, from the playground's Variants tab. */
+export const paperPlaneVariantAtom = atom<PaperPlaneVariant>(
+  DEFAULT_PAPER_PLANE_VARIANT
+);
 
 /** What the playground's Render tab draws over the desk, any together. */
 export const renderOverlaysAtom = atom<RenderOverlays>(NO_RENDER_OVERLAYS);

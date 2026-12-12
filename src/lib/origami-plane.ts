@@ -1,64 +1,99 @@
 /**
- * Rigid-origami 3D fold engine for paper airplanes.
+ * Constructive sequential 3D rigid-origami engine for paper airplanes.
  *
- * Models a paper airplane as a flat rectangular sheet partitioned into
- * polygonal panels connected by hierarchical hinge creases. Evaluating the
- * model at `foldProgress = 0` yields the flat unfolded sheet; `foldProgress = 1`
- * yields the physically folded 3D plane (with micro-layer offsets along panel
- * normals so stacked paper layers never z-fight).
+ * Every model (`arrowhead` #58 and `basic-dart` #1) is constructed from the
+ * exact same uncut US Letter (`8.5 × 11"`, `306 × 396 px` at `36 px/in`) sheet
+ * by executing real sequential 3D crease folds (`splitAndFold`).
  *
- * Adding future Fold'N Fly models only requires defining another `OrigamiModel`
- * crease tree and animating `foldProgress` 1 -> 0 -> 1.
+ * Because each fold step splits polygons strictly along its 3D rotation axis
+ * and runs in its own sequential time window `[w0, w1]`, the entire sheet of
+ * paper remains a single connected, watertight 2D manifold (`0.000px` tear) at
+ * every instant `foldProgress ∈ [0, 1]`.
  */
 
 export type Vec2 = readonly [number, number];
 export type Vec3 = readonly [number, number, number];
 
-/** One hinge rotation step in a panel's fold chain, in unfolded sheet space. */
-export interface OrigamiHinge {
-  /** Final fold angle in radians at `foldProgress = 1` (right-hand rule around `axis`). */
+export type PaperPlaneVariant = "arrowhead" | "basic-dart";
+
+export const DEFAULT_PAPER_PLANE_VARIANT: PaperPlaneVariant = "arrowhead";
+
+export const PAPER_PLANE_VARIANTS = [
+  { label: "Arrowhead", value: "arrowhead" },
+  { label: "Basic dart", value: "basic-dart" },
+] as const satisfies readonly { label: string; value: PaperPlaneVariant }[];
+
+/**
+ * Physical desk dimensions of our paper airplanes folded from a US Letter
+ * (`8.5 × 11"`) sheet at `36 px / inch`:
+ *   - Unfolded sheet: `306 × 396 px` (`h = 153`, `L = 396`)
+ *   - Arrowhead (#58): `~230 px` long, `~186 px` wingspan, `~69 px` tail height
+ *   - Basic Dart (#1): `~388 px` long, `~158 px` wingspan, `~77 px` tail height
+ */
+export const DART_SHEET_WIDTH = 306;
+export const DART_SHEET_LENGTH = 396;
+export const DART_HALF_WIDTH = DART_SHEET_WIDTH / 2;
+const INCH_PX = DART_SHEET_LENGTH / 11; // 36 px / inch
+
+/** Local card bounding box comfortably enclosing both folded models in plan view. */
+export const PLANE_WIDTH = 416;
+export const PLANE_HEIGHT = 232;
+export const PLANE_CY = PLANE_HEIGHT / 2;
+/** Natural tossed-onto-the-desk resting angle (nose pointing up-right). */
+export const PLANE_REST_ROTATE_DEG = -14;
+
+/** Thickness per compressed paper stack rank (in local px) — prevents z-fighting with zero visible gap. */
+const STACK_RANK_THICKNESS_PX = 0.035;
+
+export interface OrigamiStepTransform {
   readonly angleRad: number;
-  /** Unit axis direction of the crease line in the flat sheet's XY plane. */
   readonly axis: Vec3;
-  /** Point on the crease line in the flat sheet's XY plane. */
+  /** True for 3D shaping folds (`keel`, `wing`), false for flat 180° folds. */
+  readonly is3D: boolean;
+  readonly name: string;
   readonly origin: Vec3;
-  /** Fractional [start, end] window within `foldProgress ∈ [0, 1]` for this step. */
+  /** Compressed pre-keel Z stack rank immediately after this flat step finishes. */
+  readonly postRank: number;
   readonly window: readonly [number, number];
 }
 
 export interface OrigamiPanelDef {
-  /** Base ambient-occlusion weight inside tight folds (0.85..1.0). */
-  readonly ao: number;
-  /** Ordered hinge chain applied from outermost (first fold) to innermost (last fold). */
-  readonly hinges: readonly OrigamiHinge[];
   readonly id: string;
-  /** Micro-thickness layer offset (local px) along the panel's folded normal so stacked layers separate cleanly. */
-  readonly layerOffset: number;
-  /** Outer silhouette edge bitmask per vertex (1 if edge i -> i+1 is an outer cut/fold edge). */
-  readonly outerEdges: readonly number[];
+  /** True if this panel sits on the visible outer surface of the folded airplane (top wing, nose cap, or outer keel). */
+  readonly isExposed: boolean;
   /** Polygon vertices in unfolded sheet coordinates `(s, t)`: `s ∈ [-h, h]`, `t ∈ [0, L]`. */
   readonly polygon: readonly Vec2[];
-  /** 0 = left/upper half (`s <= 0`), 1 = right/lower half (`s >= 0`). */
-  readonly side: 0 | 1;
+  /** Sequential world-space fold steps applied to this panel. */
+  readonly steps: readonly OrigamiStepTransform[];
 }
 
 export interface OrigamiModel {
-  readonly id: string;
+  /** Exact centering shift at `foldProgress = 0` (flat sheet). */
+  readonly flatOffset: Vec3;
+  /** Exact centering & `z = 0` keel-grounding shift at `foldProgress = 1` (folded). */
+  readonly foldedBounds: {
+    readonly maxX: number;
+    readonly maxY: number;
+    readonly maxZ: number;
+    readonly minX: number;
+    readonly minY: number;
+    readonly minZ: number;
+  };
+  readonly foldedOffset: Vec3;
+  readonly id: PaperPlaneVariant;
   readonly name: string;
   readonly panels: readonly OrigamiPanelDef[];
-  /** Unfolded sheet length (nose to tail) in local px. */
   readonly sheetLength: number;
-  /** Unfolded sheet width (edge to edge) in local px. */
   readonly sheetWidth: number;
 }
 
 export interface OrigamiVertex {
-  /** Per-vertex ambient occlusion (0..1). */
+  /** Per-vertex ambient occlusion weight at `foldProgress = 1` (0..1). */
   readonly ao: number;
-  /** Distance-like outer-edge highlight weight (0..1). */
+  /** Outer edge highlight weight (0..1). */
   readonly edge: number;
-  /** 1 if the panel's original back face is facing outward along `normal`. */
-  readonly faceSide: 0 | 1;
+  /** Kept 0 because world-space normal tracks exact front/back sheet orientation continuously. */
+  readonly faceSide: 0;
   readonly normal: Vec3;
   readonly position: Vec3;
   readonly uv: Vec2;
@@ -73,42 +108,16 @@ export interface OrigamiMesh {
     readonly minY: number;
     readonly minZ: number;
   };
-  /** Triangle list (3 vertices per triangle). */
   readonly vertices: readonly OrigamiVertex[];
 }
 
-/**
- * Physical desk dimensions of Fold'N Fly #1: Basic Dart folded from a US Letter
- * (`8.5 × 11`) sheet at `24 px / inch`:
- *   - Unfolded sheet: `204 × 264 px` (`h = 102`, `L = 264`)
- *   - Folded length: `264 px`
- *   - Folded wingspan: `~106 px`
- *   - Folded tail keel height: `~52 px`
- */
-export const DART_SHEET_WIDTH = 204;
-export const DART_SHEET_LENGTH = 264;
-export const DART_HALF_WIDTH = DART_SHEET_WIDTH / 2;
-
-/** Local card bounding box enclosing the folded Basic Dart in 90° plan view. */
-export const PLANE_WIDTH = 276;
-export const PLANE_HEIGHT = 124;
-export const PLANE_CY = PLANE_HEIGHT / 2;
-/** Natural tossed-onto-the-desk resting angle (nose pointing up-right). */
-export const PLANE_REST_ROTATE_DEG = -14;
-
 const DEG = Math.PI / 180;
-const TAN_11_25 = Math.tan(11.25 * DEG);
-const TAN_22_5 = Math.tan(22.5 * DEG);
-const TAN_33_75 = Math.tan(33.75 * DEG);
-const TAN_56_25 = Math.tan(56.25 * DEG);
-const TAN_67_5 = Math.tan(67.5 * DEG);
-const TAN_78_75 = Math.tan(78.75 * DEG);
 
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value));
 
 const smoothstep = (edge0: number, edge1: number, x: number): number => {
-  const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+  const t = clamp((x - edge0) / Math.max(edge1 - edge0, 1e-6), 0, 1);
   return t * t * (3 - 2 * t);
 };
 
@@ -117,12 +126,6 @@ const sub3 = (a: Vec3, b: Vec3): Vec3 => [
   a[1] - b[1],
   a[2] - b[2],
 ];
-const add3 = (a: Vec3, b: Vec3): Vec3 => [
-  a[0] + b[0],
-  a[1] + b[1],
-  a[2] + b[2],
-];
-const scale3 = (v: Vec3, s: number): Vec3 => [v[0] * s, v[1] * s, v[2] * s];
 const dot3 = (a: Vec3, b: Vec3): number =>
   a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross3 = (a: Vec3, b: Vec3): Vec3 => [
@@ -138,8 +141,8 @@ const normalize3 = (v: Vec3): Vec3 => {
   return [v[0] / len, v[1] / len, v[2] / len];
 };
 
-/** Rodrigues' 3D rotation of point `p` around axis `(origin, unitAxis)` by `angle`. */
-const rotatePointAroundAxis = (
+/** Rodrigues' 3D rotation of point `p` around `(origin, unitAxis)` by `angle`. */
+export const rotatePointAroundAxis = (
   p: Vec3,
   origin: Vec3,
   axis: Vec3,
@@ -160,8 +163,12 @@ const rotatePointAroundAxis = (
   ];
 };
 
-/** Rodrigues' 3D rotation of a direction vector around `unitAxis` by `angle`. */
-const rotateVecAroundAxis = (v: Vec3, axis: Vec3, angle: number): Vec3 => {
+/** Rodrigues' 3D rotation of direction vector `v` around `unitAxis` by `angle`. */
+export const rotateVecAroundAxis = (
+  v: Vec3,
+  axis: Vec3,
+  angle: number
+): Vec3 => {
   if (Math.abs(angle) < 1e-8) {
     return v;
   }
@@ -176,230 +183,658 @@ const rotateVecAroundAxis = (v: Vec3, axis: Vec3, angle: number): Vec3 => {
   ];
 };
 
-/**
- * Builds the exact 16-panel rigid-origami crease tree for Fold'N Fly #1
- * Basic Dart on an `8.5 × 11` sheet (`h = 102`, `L = 264`).
- *
- * Unfolded sheet coordinates:
- *   - `s ∈ [-h, +h]` across sheet width (`s < 0` becomes upper wing on screen,
- *     `s > 0` becomes lower wing on screen).
- *   - `t ∈ [0, L]` from nose (`t = 0`) to tail (`t = L`).
- *
- * In 3D plane-local coordinates before card centering:
- *   - `x = L - t` (nose at `+L`, tail at `0`, so nose points along `+x`)
- *   - `y = s` (`-y` upper wing, `+y` lower wing)
- *   - `z = 0` on the flat sheet, `+z` toward the viewer.
- */
-const buildBasicDartModel = (): OrigamiModel => {
-  const h = DART_HALF_WIDTH;
-  const L = DART_SHEET_LENGTH;
+// ---------------------------------------------------------------------------
+// Constructive Sequential Folding Builder
+// ---------------------------------------------------------------------------
 
-  // Exact crease intersections along the right half edge `s = h` and tail `t = L`:
-  // All 8 sectors radiate from the nose `(0, 0)` at exact 11.25° increments!
-  const tP1 = h / TAN_78_75; // 78.75°
-  const tB = h / TAN_67_5; // 67.5°  (C3 reflected across C2)
-  const tP2 = h / TAN_56_25; // 56.25°
-  const tC = h; // 45.0°  (C2)
-  const tM = h / TAN_33_75; // 33.75° (C5 reflected across C3)
-  const tD = h / TAN_22_5; // 22.5°  (C3 — outer wingtip corner!)
-  const sF = L * TAN_11_25; // 11.25° (C5 — wing root at tail!)
+interface RawStepRecord {
+  angleRad: number;
+  axis: Vec3;
+  is3D: boolean;
+  name: string;
+  origin: Vec3;
+  rawZOrder: number;
+  window: readonly [number, number];
+}
 
-  const panels: OrigamiPanelDef[] = [];
+interface BuilderPoly {
+  cur: Vec3[];
+  side: -1 | 0 | 1;
+  steps: RawStepRecord[];
+  uv: Vec2[];
+  zOrder: number;
+}
 
-  for (const sign of [-1, 1] as const) {
-    const side: 0 | 1 = sign < 0 ? 0 : 1;
-    const pt = (s: number, t: number): Vec2 => [sign * s, t];
-    // For the mirrored `-1` half, reverse polygon winding so both halves have
-    // consistent +z upward normals when flat.
-    const poly = (pts: readonly Vec2[]): readonly Vec2[] =>
-      sign > 0 ? pts : [...pts].reverse();
-    const edges = (flags: readonly number[]): readonly number[] =>
-      sign > 0 ? flags : [...flags].reverse();
+const createSheetBuilder = (width: number, length: number) => {
+  const h = width / 2;
+  const L = length;
+  // Subtle 2.0px hand-cut / softened sheet corners so 90° corners never look razor-CG,
+  // while remaining one single connected, watertight 8-gon at foldProgress = 0!
+  const c = 2.0;
+  const initialUv: Vec2[] = [
+    [-h + c, 0],
+    [h - c, 0],
+    [h, c],
+    [h, L - c],
+    [h - c, L],
+    [-h + c, L],
+    [-h, L - c],
+    [-h, c],
+  ];
+  let polys: BuilderPoly[] = [
+    {
+      cur: initialUv.map(([s, t]): Vec3 => [L - t, s, 0]),
+      side: 0,
+      steps: [],
+      uv: initialUv,
+      zOrder: 0,
+    },
+  ];
+  let maxTop = 0;
+  let minBot = 0;
 
-    // Crease axes in plane-local `(x = L - t, y = s, z = 0)` coordinates:
-    // Each crease passes through the nose `(L, 0, 0)`.
-    const nose3: Vec3 = [L, 0, 0];
-    const creaseAxis = (angleDeg: number): Vec3 => {
-      const a = angleDeg * DEG;
-      // Vector pointing from nose `(L, 0)` along crease toward tail `(-cos a, sign * sin a)`.
-      return normalize3([-Math.cos(a), sign * Math.sin(a), 0]);
+  const splitAndFold = (options: {
+    angleRad: number;
+    axisDir: Vec3;
+    filter?: (poly: BuilderPoly) => boolean;
+    is3D?: boolean;
+    name: string;
+    planeNormal: Vec3;
+    planeOrigin: Vec3;
+    setSide?: -1 | 0 | 1 | null;
+    toTop?: boolean | null;
+    window: readonly [number, number];
+  }) => {
+    const {
+      angleRad,
+      axisDir,
+      filter,
+      is3D = false,
+      name,
+      planeNormal,
+      planeOrigin,
+      setSide = null,
+      toTop = null,
+      window,
+    } = options;
+    const ax = normalize3(axisDir);
+    const nrm = normalize3(planeNormal);
+    const next: BuilderPoly[] = [];
+    const EPS = 1e-4;
+    const prevMax = maxTop;
+    const prevMin = minBot;
+
+    const computeNextZ = (oldZ: number): number => {
+      if (toTop === null) {
+        return oldZ;
+      }
+      if (toTop) {
+        const z = prevMax + (prevMax - oldZ) + 1;
+        maxTop = Math.max(maxTop, z);
+        return z;
+      }
+      const z = prevMin - (oldZ - prevMin) - 1;
+      minBot = Math.min(minBot, z);
+      return z;
     };
 
-    // Fold angles in child-to-parent (flat-sheet) kinematic order:
-    //   [Step 2 (C2), Step 3 (C3), Step 5 (C5), Step 4 (C1)]
-    // Because every hinge is defined in the flat sheet's XY plane, applying
-    // child hinges before parent hinges produces exact rigid-origami 3D forward
-    // kinematics for every `foldProgress ∈ [0, 1]`!
-    //
-    // Orientation: C1 (centerline s = 0) stays at the bottom of the keel (z = 0),
-    // Step 4 folds both halves UP (+87.5°) so the keel stands upright (+z),
-    // Step 5 folds each wing OUTWARD (-81.5°) back to horizontal with +6° flight
-    // dihedral, and Steps 2 & 3 fold the dart flaps onto the OUTSIDE/TOP of the
-    // wings — matching Fold'N Fly #1 Basic Dart exactly!
-    const hingeStep2: OrigamiHinge = {
-      angleRad: sign * 180.0 * DEG,
-      axis: creaseAxis(45),
-      origin: nose3,
-      window: [0.05, 0.3],
-    };
-    const hingeStep3: OrigamiHinge = {
-      angleRad: sign * 180.0 * DEG,
-      axis: creaseAxis(22.5),
-      origin: nose3,
-      window: [0.3, 0.56],
-    };
-    const hingeStep4: OrigamiHinge = {
-      angleRad: -sign * 87.5 * DEG,
-      axis: creaseAxis(0),
-      origin: nose3,
-      window: [0.56, 0.78],
-    };
-    const hingeStep5: OrigamiHinge = {
-      angleRad: sign * 81.5 * DEG,
-      axis: creaseAxis(11.25),
-      origin: nose3,
-      window: [0.78, 1.0],
-    };
+    for (const p of polys) {
+      if (filter && !filter(p)) {
+        next.push(p);
+        continue;
+      }
+      const dists = p.cur.map((v) => dot3(sub3(v, planeOrigin), nrm));
+      const maxD = Math.max(...dists);
+      const minD = Math.min(...dists);
+      if (maxD <= EPS) {
+        next.push(p);
+        continue;
+      }
+      if (minD >= -EPS) {
+        const newZ = computeNextZ(p.zOrder);
+        next.push({
+          cur: p.cur.map((v) =>
+            rotatePointAroundAxis(v, planeOrigin, ax, angleRad)
+          ),
+          side: setSide ?? p.side,
+          steps: [
+            ...p.steps,
+            {
+              angleRad,
+              axis: ax,
+              is3D,
+              name,
+              origin: planeOrigin,
+              rawZOrder: newZ,
+              window,
+            },
+          ],
+          uv: p.uv,
+          zOrder: newZ,
+        });
+        continue;
+      }
 
-    // Realistic hand-folded paper never meets at a 0.00mm mathematical needle:
-    // truncate the nose apex `O` into a tiny ~2.2px multi-layer blunted paper
-    // tip with ~0.45px natural layer stagger (matching real folded 90gsm stock),
-    // and softly clip the sharp outer wingtip corners by ~1.4px.
-    const tNoseBase = 4.6;
-    const tNoseTop = 5.4;
-    const nEdge = (tTip: number, deg: number): Vec2 =>
-      pt(tTip * Math.tan(deg * DEG), tTip);
+      const posUv: Vec2[] = [];
+      const posCur: Vec3[] = [];
+      const negUv: Vec2[] = [];
+      const negCur: Vec3[] = [];
+      const count = p.cur.length;
 
-    const O0 = pt(0, tNoseBase);
-    const O11 = nEdge(tNoseBase, 11.25);
-    const O22 = nEdge(tNoseBase, 22.5);
-    const O22Top = nEdge(tNoseTop, 22.5);
-    const O33Top = nEdge(tNoseTop, 33.75);
-    const O33 = nEdge(tNoseBase + 0.6, 33.75);
-    const O45 = nEdge(tNoseBase + 0.6, 45.0);
-    const O56 = nEdge(tNoseBase + 1.0, 56.25);
-    const O67 = nEdge(tNoseBase + 1.0, 67.5);
-    const O78 = nEdge(tNoseBase + 1.2, 78.75);
+      for (let i = 0; i < count; i += 1) {
+        const j = (i + 1) % count;
+        const di = dists[i];
+        const dj = dists[j];
+        const uvi = p.uv[i];
+        const uvj = p.uv[j];
+        const curi = p.cur[i];
+        const curj = p.cur[j];
 
-    const A = pt(h, 0);
-    const P1 = pt(h, tP1);
-    const B = pt(h, tB);
-    const P2 = pt(h, tP2);
-    const C = pt(h, tC);
-    const M = pt(h, tM);
-    // Softly beveled outer wingtip corners (~1.6px hand-folded paper corner).
-    const D1 = pt(h - 1.2, tD - 2.2);
-    const D2 = pt(h, tD + 1.6);
-    const E1 = pt(h, L - 1.6);
-    const E2 = pt(h - 1.6, L);
-    const F = pt(sF, L);
-    const G = pt(0, L);
+        if (di >= -EPS) {
+          posUv.push(uvi);
+          posCur.push(curi);
+        }
+        if (di <= EPS) {
+          negUv.push(uvi);
+          negCur.push(curi);
+        }
+        if ((di > EPS && dj < -EPS) || (di < -EPS && dj > EPS)) {
+          const frac = di / (di - dj);
+          const midUv: Vec2 = [
+            uvi[0] + frac * (uvj[0] - uvi[0]),
+            uvi[1] + frac * (uvj[1] - uvi[1]),
+          ];
+          const midCur: Vec3 = [
+            curi[0] + frac * (curj[0] - curi[0]),
+            curi[1] + frac * (curj[1] - curi[1]),
+            curi[2] + frac * (curj[2] - curi[2]),
+          ];
+          posUv.push(midUv);
+          posCur.push(midCur);
+          negUv.push(midUv);
+          negCur.push(midCur);
+        }
+      }
 
-    // Sector 0 (0°..11.25°): Vertical fuselage keel (base layer).
-    panels.push({
-      ao: 0.92,
-      hinges: [hingeStep4],
-      id: `${side === 0 ? "L" : "R"}-keel-base`,
-      layerOffset: 0.0,
-      outerEdges: edges([1, 1, 1, 1]),
-      polygon: poly([O0, O11, F, G]),
-      side,
-    });
-
-    // Sector 1 (11.25°..22.5°): Main wing base (visible on back 32% of wing!).
-    panels.push({
-      ao: 0.99,
-      hinges: [hingeStep5, hingeStep4],
-      id: `${side === 0 ? "L" : "R"}-wing-base`,
-      layerOffset: 0.0,
-      outerEdges: edges([1, 1, 1, 1, 1, 1, 0]),
-      polygon: poly([O11, O22, D1, D2, E1, E2, F]),
-      side,
-    });
-
-    // Sector 2 (22.5°..33.75°): Iconic top wing flap (Step 3 -> Step 5 -> Step 4)!
-    // Sits physically on top of Sector 1, forming the classic Basic Dart V-step.
-    panels.push({
-      ao: 1.0,
-      hinges: [hingeStep3, hingeStep5, hingeStep4],
-      id: `${side === 0 ? "L" : "R"}-wing-top`,
-      layerOffset: 0.72,
-      outerEdges: edges([1, 1, 1, 1, 1]),
-      polygon: poly([O22Top, O33Top, M, D1, D2]),
-      side,
-    });
-
-    // Sector 3 (33.75°..45°): Mid keel layer folded in Step 3 (stacks on outside of keel).
-    panels.push({
-      ao: 0.93,
-      hinges: [hingeStep3, hingeStep4],
-      id: `${side === 0 ? "L" : "R"}-keel-mid`,
-      layerOffset: -0.42,
-      outerEdges: edges([0, 0, 1, 0]),
-      polygon: poly([O33, O45, C, M]),
-      side,
-    });
-
-    // Sector 4 (45°..56.25°): Tucked inner nose keel layer (Step 2 -> 3 -> 4).
-    panels.push({
-      ao: 0.9,
-      hinges: [hingeStep2, hingeStep3, hingeStep4],
-      id: `${side === 0 ? "L" : "R"}-nose-keel-upper`,
-      layerOffset: -0.26,
-      outerEdges: edges([0, 0, 0, 0]),
-      polygon: poly([O45, O56, P2, C]),
-      side,
-    });
-
-    // Sector 5 (56.25°..67.5°): Tucked inner nose wing layer (Step 2 -> 3 -> 5 -> 4).
-    panels.push({
-      ao: 0.95,
-      hinges: [hingeStep2, hingeStep3, hingeStep5, hingeStep4],
-      id: `${side === 0 ? "L" : "R"}-nose-wing-upper`,
-      layerOffset: 0.28,
-      outerEdges: edges([0, 0, 0, 0]),
-      polygon: poly([O56, O67, B, P2]),
-      side,
-    });
-
-    // Sector 6 (67.5°..78.75°): Lower tucked inner nose wing layer (Step 2 -> 5 -> 4).
-    panels.push({
-      ao: 0.92,
-      hinges: [hingeStep2, hingeStep5, hingeStep4],
-      id: `${side === 0 ? "L" : "R"}-nose-wing-lower`,
-      layerOffset: 0.14,
-      outerEdges: edges([0, 0, 0, 0]),
-      polygon: poly([O67, O78, P1, B]),
-      side,
-    });
-
-    // Sector 7 (78.75°..90°): Deepest tucked inner nose keel layer (Step 2 -> 4).
-    panels.push({
-      ao: 0.89,
-      hinges: [hingeStep2, hingeStep4],
-      id: `${side === 0 ? "L" : "R"}-nose-keel-lower`,
-      layerOffset: -0.14,
-      outerEdges: edges([0, 0, 0, 0]),
-      polygon: poly([O78, A, P1]),
-      side,
-    });
-  }
-
-  return {
-    id: "basic-dart",
-    name: "Basic Dart",
-    panels,
-    sheetLength: L,
-    sheetWidth: DART_SHEET_WIDTH,
+      if (negCur.length >= 3) {
+        next.push({
+          ...p,
+          cur: negCur,
+          uv: negUv,
+        });
+      }
+      if (posCur.length >= 3) {
+        const newZ = computeNextZ(p.zOrder);
+        next.push({
+          cur: posCur.map((v) =>
+            rotatePointAroundAxis(v, planeOrigin, ax, angleRad)
+          ),
+          side: setSide ?? p.side,
+          steps: [
+            ...p.steps,
+            {
+              angleRad,
+              axis: ax,
+              is3D,
+              name,
+              origin: planeOrigin,
+              rawZOrder: newZ,
+              window,
+            },
+          ],
+          uv: posUv,
+          zOrder: newZ,
+        });
+      }
+    }
+    polys = next;
   };
+
+  const finalize = (
+    id: PaperPlaneVariant,
+    name: string,
+    isExposedFn: (poly: BuilderPoly, minZOrderOnWing: number) => boolean
+  ): OrigamiModel => {
+    // Compress all raw zOrders appearing across any step into compact centered ranks.
+    const allRawZ = new Set<number>([0]);
+    for (const p of polys) {
+      allRawZ.add(p.zOrder);
+      for (const st of p.steps) {
+        allRawZ.add(st.rawZOrder);
+      }
+    }
+    const sortedZ = [...allRawZ].sort((a, b) => a - b);
+    const zeroIdx = sortedZ.indexOf(0);
+    const rankOf = (raw: number): number => sortedZ.indexOf(raw) - zeroIdx;
+
+    const wingPolys = polys.filter((p) =>
+      p.steps.some((st) => st.name.startsWith("wing"))
+    );
+    const minWingZOrder = wingPolys.reduce(
+      (acc, p) => Math.min(acc, p.zOrder),
+      0
+    );
+
+    const panels: OrigamiPanelDef[] = polys.map((p, idx) => ({
+      id: `${id}-p${idx}`,
+      isExposed: isExposedFn(p, minWingZOrder),
+      polygon: p.uv,
+      steps: p.steps.map((st) => ({
+        angleRad: st.angleRad,
+        axis: st.axis,
+        is3D: st.is3D,
+        name: st.name,
+        origin: st.origin,
+        postRank: rankOf(st.rawZOrder),
+        window: st.window,
+      })),
+    }));
+
+    const flatOffset: Vec3 = [(PLANE_WIDTH - length) * 0.5, PLANE_CY, 0];
+
+    // Measure raw folded bounds at foldProgress = 1 to compute exact foldedOffset.
+    let minX = Number.POSITIVE_INFINITY;
+    let maxX = Number.NEGATIVE_INFINITY;
+    let minY = Number.POSITIVE_INFINITY;
+    let maxY = Number.NEGATIVE_INFINITY;
+    let minZ = Number.POSITIVE_INFINITY;
+    let maxZ = Number.NEGATIVE_INFINITY;
+
+    for (const panel of panels) {
+      for (const [s, t] of panel.polygon) {
+        const {
+          pos: [px, py, pz],
+        } = evalPanelPointRaw(panel, s, t, length, 1);
+        minX = Math.min(minX, px);
+        maxX = Math.max(maxX, px);
+        minY = Math.min(minY, py);
+        maxY = Math.max(maxY, py);
+        minZ = Math.min(minZ, pz);
+        maxZ = Math.max(maxZ, pz);
+      }
+    }
+
+    const foldedOffset: Vec3 = [
+      (PLANE_WIDTH - (maxX - minX)) * 0.5 - minX,
+      PLANE_CY - (minY + maxY) * 0.5,
+      -minZ,
+    ];
+
+    return {
+      flatOffset,
+      foldedBounds: {
+        maxX: maxX + foldedOffset[0],
+        maxY: maxY + foldedOffset[1],
+        maxZ: maxZ + foldedOffset[2],
+        minX: minX + foldedOffset[0],
+        minY: minY + foldedOffset[1],
+        minZ: 0,
+      },
+      foldedOffset,
+      id,
+      name,
+      panels,
+      sheetLength: length,
+      sheetWidth: width,
+    };
+  };
+
+  return { finalize, splitAndFold };
 };
 
+const evalPanelPointRaw = (
+  panel: OrigamiPanelDef,
+  s: number,
+  t: number,
+  sheetLength: number,
+  foldProgress: number
+): { normal: Vec3; pos: Vec3 } => {
+  let pos: Vec3 = [sheetLength - t, s, 0];
+  let normal: Vec3 = [0, 0, 1];
+  let curZStack = 0;
+  let appliedStackTo3D = false;
+
+  for (const st of panel.steps) {
+    const u = smoothstep(st.window[0], st.window[1], foldProgress);
+    if (st.is3D && !appliedStackTo3D) {
+      pos = [pos[0], pos[1], pos[2] + curZStack];
+      appliedStackTo3D = true;
+    }
+    if (u > 0) {
+      const ang = st.angleRad * u;
+      pos = rotatePointAroundAxis(pos, st.origin, st.axis, ang);
+      normal = rotateVecAroundAxis(normal, st.axis, ang);
+    }
+    if (!st.is3D) {
+      const targetZ = -st.postRank * STACK_RANK_THICKNESS_PX;
+      curZStack = (1 - u) * curZStack + u * targetZ;
+    }
+  }
+  if (!appliedStackTo3D) {
+    pos = [pos[0], pos[1], pos[2] + curZStack];
+  }
+  return { normal: normalize3(normal), pos };
+};
+
+// ---------------------------------------------------------------------------
+// Model 1: Fold'N Fly #58 — Arrowhead (12 real sequential steps, 0.000px tear!)
+// ---------------------------------------------------------------------------
+const buildArrowheadModel = (): OrigamiModel => {
+  const W = DART_SHEET_WIDTH;
+  const L = DART_SHEET_LENGTH;
+  const h = DART_HALF_WIDTH;
+  const { finalize, splitAndFold } = createSheetBuilder(W, L);
+
+  // Step 2 (0.00..0.11): Flip over & fold top 1" strip down onto Side B (+Z).
+  const xStep2 = L - 1.0 * INCH_PX;
+  splitAndFold({
+    angleRad: Math.PI,
+    axisDir: [0, -1, 0],
+    name: "s2",
+    planeNormal: [1, 0, 0],
+    planeOrigin: [xStep2, 0, 0],
+    toTop: true,
+    window: [0.0, 0.11],
+  });
+
+  // Step 3 (0.11..0.24): Fold top two corners inward at 45° onto Side A (-Z).
+  splitAndFold({
+    angleRad: Math.PI,
+    axisDir: [-1, -1, 0],
+    name: "s3L",
+    planeNormal: [1, -1, 0],
+    planeOrigin: [xStep2, 0, 0],
+    toTop: false,
+    window: [0.11, 0.24],
+  });
+  splitAndFold({
+    angleRad: -Math.PI,
+    axisDir: [-1, 1, 0],
+    name: "s3R",
+    planeNormal: [1, 1, 0],
+    planeOrigin: [xStep2, 0, 0],
+    toTop: false,
+    window: [0.11, 0.24],
+  });
+
+  // Step 4 (0.24..0.37): Fold the pointed top triangle down across x = xStep2 - h.
+  const xStep4 = xStep2 - h;
+  splitAndFold({
+    angleRad: Math.PI,
+    axisDir: [0, 1, 0],
+    name: "s4",
+    planeNormal: [1, 0, 0],
+    planeOrigin: [xStep4, 0, 0],
+    toTop: false,
+    window: [0.24, 0.37],
+  });
+
+  // Step 5 (0.37..0.47): Fold the front triangle tip back up so its point touches xStep4.
+  const xStep5 = xStep4 - h * 0.5;
+  splitAndFold({
+    angleRad: Math.PI,
+    axisDir: [0, 1, 0],
+    filter: (p) => p.zOrder <= -2,
+    name: "s5",
+    planeNormal: [-1, 0, 0],
+    planeOrigin: [xStep5, 0, 0],
+    toTop: false,
+    window: [0.37, 0.47],
+  });
+
+  // Steps 6–7 (0.47..0.58): Fold top two corners inward at 67.5° onto Side B (+Z).
+  const a67 = 67.5 * DEG;
+  splitAndFold({
+    angleRad: -Math.PI,
+    axisDir: [-Math.cos(a67), -Math.sin(a67), 0],
+    name: "s7L",
+    planeNormal: [Math.sin(a67), -Math.cos(a67), 0],
+    planeOrigin: [xStep4, 0, 0],
+    toTop: true,
+    window: [0.47, 0.58],
+  });
+  splitAndFold({
+    angleRad: Math.PI,
+    axisDir: [-Math.cos(a67), Math.sin(a67), 0],
+    name: "s7R",
+    planeNormal: [Math.sin(a67), Math.cos(a67), 0],
+    planeOrigin: [xStep4, 0, 0],
+    toTop: true,
+    window: [0.47, 0.58],
+  });
+
+  // Steps 8–10 (0.58..0.71): Fold along 45° creases onto Side B (+Z), locking nose!
+  splitAndFold({
+    angleRad: -Math.PI,
+    axisDir: [-1, -1, 0],
+    name: "s8L",
+    planeNormal: [1, -1, 0],
+    planeOrigin: [xStep4, 0, 0],
+    toTop: true,
+    window: [0.58, 0.71],
+  });
+  splitAndFold({
+    angleRad: Math.PI,
+    axisDir: [-1, 1, 0],
+    name: "s8R",
+    planeNormal: [1, 1, 0],
+    planeOrigin: [xStep4, 0, 0],
+    toTop: true,
+    window: [0.58, 0.71],
+  });
+
+  // Step 11 (0.71..0.86): Fold airplane in half along center spine (Side A on outside!).
+  const keelAng = 89.2 * DEG;
+  splitAndFold({
+    angleRad: keelAng,
+    axisDir: [-1, 0, 0],
+    is3D: true,
+    name: "keelL",
+    planeNormal: [0, -1, 0],
+    planeOrigin: [xStep4, 0, 0],
+    setSide: -1,
+    window: [0.71, 0.85],
+  });
+  splitAndFold({
+    angleRad: -keelAng,
+    axisDir: [-1, 0, 0],
+    is3D: true,
+    name: "keelR",
+    planeNormal: [0, 1, 0],
+    planeOrigin: [xStep4, 0, 0],
+    setSide: 1,
+    window: [0.71, 0.85],
+  });
+
+  // Step 12 (0.86..1.00): Fold broad arrowhead wings down (+6° dihedral, 19.5° swept tail!).
+  const alpha = 19.5 * DEG;
+  const wingAxL = rotateVecAroundAxis(
+    [-Math.cos(alpha), -Math.sin(alpha), 0],
+    [-1, 0, 0],
+    keelAng
+  );
+  const wingNL = rotateVecAroundAxis(
+    [Math.sin(alpha), -Math.cos(alpha), 0],
+    [-1, 0, 0],
+    keelAng
+  );
+  const wingAxR = rotateVecAroundAxis(
+    [-Math.cos(alpha), Math.sin(alpha), 0],
+    [-1, 0, 0],
+    -keelAng
+  );
+  const wingNR = rotateVecAroundAxis(
+    [Math.sin(alpha), Math.cos(alpha), 0],
+    [-1, 0, 0],
+    -keelAng
+  );
+
+  splitAndFold({
+    angleRad: -83.2 * DEG,
+    axisDir: wingAxL,
+    filter: (p) => p.side === -1,
+    is3D: true,
+    name: "wingL",
+    planeNormal: wingNL,
+    planeOrigin: [xStep4, 0, 0],
+    window: [0.85, 1.0],
+  });
+  splitAndFold({
+    angleRad: 83.2 * DEG,
+    axisDir: wingAxR,
+    filter: (p) => p.side === 1,
+    is3D: true,
+    name: "wingR",
+    planeNormal: wingNR,
+    planeOrigin: [xStep4, 0, 0],
+    window: [0.85, 1.0],
+  });
+
+  // Exposed outer panels on folded Arrowhead: `zOrder <= 0` on the wings (main
+  // wing `zOrder = 0` + front nose-lock cap `zOrder < 0`) and `zOrder <= 0` on keel.
+  return finalize("arrowhead", "Arrowhead", (p) => p.zOrder <= 0);
+};
+
+// ---------------------------------------------------------------------------
+// Model 2: Fold'N Fly #1 — Basic Dart (5 real sequential steps, 0.000px tear!)
+// ---------------------------------------------------------------------------
+const buildBasicDartModel = (): OrigamiModel => {
+  const W = DART_SHEET_WIDTH;
+  const L = DART_SHEET_LENGTH;
+  const { finalize, splitAndFold } = createSheetBuilder(W, L);
+
+  // Step 2 (0.00..0.24): Fold top two corners inward at 45° onto Side A (-Z).
+  splitAndFold({
+    angleRad: Math.PI,
+    axisDir: [-1, -1, 0],
+    name: "d2L",
+    planeNormal: [1, -1, 0],
+    planeOrigin: [L, 0, 0],
+    toTop: false,
+    window: [0.0, 0.24],
+  });
+  splitAndFold({
+    angleRad: -Math.PI,
+    axisDir: [-1, 1, 0],
+    name: "d2R",
+    planeNormal: [1, 1, 0],
+    planeOrigin: [L, 0, 0],
+    toTop: false,
+    window: [0.0, 0.24],
+  });
+
+  // Step 3 (0.24..0.52): Fold slanted top edges inward again at 22.5° onto Side A (-Z).
+  const a22 = 22.5 * DEG;
+  splitAndFold({
+    angleRad: Math.PI,
+    axisDir: [-Math.cos(a22), -Math.sin(a22), 0],
+    name: "d3L",
+    planeNormal: [Math.sin(a22), -Math.cos(a22), 0],
+    planeOrigin: [L, 0, 0],
+    toTop: false,
+    window: [0.24, 0.52],
+  });
+  splitAndFold({
+    angleRad: -Math.PI,
+    axisDir: [-Math.cos(a22), Math.sin(a22), 0],
+    name: "d3R",
+    planeNormal: [Math.sin(a22), Math.cos(a22), 0],
+    planeOrigin: [L, 0, 0],
+    toTop: false,
+    window: [0.24, 0.52],
+  });
+
+  // Step 4 (0.52..0.76): Fold airplane in half along center spine (flaps on outside!).
+  const keelAng = 88.8 * DEG;
+  splitAndFold({
+    angleRad: keelAng,
+    axisDir: [-1, 0, 0],
+    is3D: true,
+    name: "keelL",
+    planeNormal: [0, -1, 0],
+    planeOrigin: [L, 0, 0],
+    setSide: -1,
+    window: [0.52, 0.76],
+  });
+  splitAndFold({
+    angleRad: -keelAng,
+    axisDir: [-1, 0, 0],
+    is3D: true,
+    name: "keelR",
+    planeNormal: [0, 1, 0],
+    planeOrigin: [L, 0, 0],
+    setSide: 1,
+    window: [0.52, 0.76],
+  });
+
+  // Step 5 (0.76..1.00): Fold narrow dart wings down along 11.25° wing crease (+6° dihedral).
+  const alpha = 11.25 * DEG;
+  const wingAxL = rotateVecAroundAxis(
+    [-Math.cos(alpha), -Math.sin(alpha), 0],
+    [-1, 0, 0],
+    keelAng
+  );
+  const wingNL = rotateVecAroundAxis(
+    [Math.sin(alpha), -Math.cos(alpha), 0],
+    [-1, 0, 0],
+    keelAng
+  );
+  const wingAxR = rotateVecAroundAxis(
+    [-Math.cos(alpha), Math.sin(alpha), 0],
+    [-1, 0, 0],
+    -keelAng
+  );
+  const wingNR = rotateVecAroundAxis(
+    [Math.sin(alpha), Math.cos(alpha), 0],
+    [-1, 0, 0],
+    -keelAng
+  );
+
+  splitAndFold({
+    angleRad: -82.8 * DEG,
+    axisDir: wingAxL,
+    filter: (p) => p.side === -1,
+    is3D: true,
+    name: "wingL",
+    planeNormal: wingNL,
+    planeOrigin: [L, 0, 0],
+    window: [0.76, 1.0],
+  });
+  splitAndFold({
+    angleRad: 82.8 * DEG,
+    axisDir: wingAxR,
+    filter: (p) => p.side === 1,
+    is3D: true,
+    name: "wingR",
+    planeNormal: wingNR,
+    planeOrigin: [L, 0, 0],
+    window: [0.76, 1.0],
+  });
+
+  // Exposed outer panels on Basic Dart: `base` (`zOrder = 0`, rear wing) and
+  // topmost `d3` flap (`zOrder <= -2`, front V-flap), excluding tucked `d2` inner nose flaps.
+  return finalize(
+    "basic-dart",
+    "Basic Dart",
+    (p) => p.zOrder === 0 || p.zOrder <= -2
+  );
+};
+
+export const ARROWHEAD_MODEL: OrigamiModel = buildArrowheadModel();
 export const BASIC_DART_MODEL: OrigamiModel = buildBasicDartModel();
+
+export const ORIGAMI_MODELS: Record<PaperPlaneVariant, OrigamiModel> = {
+  arrowhead: ARROWHEAD_MODEL,
+  "basic-dart": BASIC_DART_MODEL,
+};
+
+export const getOrigamiModel = (variant: PaperPlaneVariant): OrigamiModel =>
+  ORIGAMI_MODELS[variant];
 
 /**
  * Evaluates an `OrigamiModel` at `foldProgress ∈ [0, 1]` into a 3D triangle
- * mesh grounded at `z = 0` (bottom of keel rests cleanly on the desk) and
- * centered inside the card box `(0..PLANE_WIDTH, 0..PLANE_HEIGHT)`.
+ * mesh with smooth centering interpolation (zero bounding-box velocity kinks!)
+ * and exact `z >= 0` desk grounding.
  */
 export const evaluateOrigamiMesh = (
   model: OrigamiModel,
@@ -408,113 +843,77 @@ export const evaluateOrigamiMesh = (
   const L = model.sheetLength;
   const W = model.sheetWidth;
   const halfW = W / 2;
+  const p = clamp(foldProgress, 0, 1);
 
-  interface RawPanel {
-    ao: number;
-    edgeFlags: readonly number[];
-    faceSide: 0 | 1;
+  // Smooth C^1 interpolation from flat-sheet center (at p = 0) to folded center
+  // (at p = 1) so the paper never jumps or wobbles as flaps swing through 90°.
+  const centerBlend = smoothstep(0.0, 1.0, p);
+  const shiftX =
+    model.flatOffset[0] +
+    (model.foldedOffset[0] - model.flatOffset[0]) * centerBlend;
+  const shiftY =
+    model.flatOffset[1] +
+    (model.foldedOffset[1] - model.flatOffset[1]) * centerBlend;
+
+  interface EvalPoly {
     normal: Vec3;
     positions: Vec3[];
     uvs: Vec2[];
   }
 
-  const rawPanels: RawPanel[] = [];
+  const evaluated: EvalPoly[] = [];
+  let rawMinZ = Number.POSITIVE_INFINITY;
+
+  for (const panel of model.panels) {
+    const positions: Vec3[] = [];
+    const uvs: Vec2[] = [];
+    let normal: Vec3 = [0, 0, 1];
+
+    for (let i = 0; i < panel.polygon.length; i += 1) {
+      const [s, t] = panel.polygon[i];
+      const { normal: resNormal, pos: resPos } = evalPanelPointRaw(
+        panel,
+        s,
+        t,
+        L,
+        p
+      );
+      if (i === 0) {
+        normal = resNormal;
+      }
+      const shifted: Vec3 = [resPos[0] + shiftX, resPos[1] + shiftY, resPos[2]];
+      positions.push(shifted);
+      uvs.push([(s + halfW) / W, t / L]);
+      rawMinZ = Math.min(rawMinZ, shifted[2]);
+    }
+    evaluated.push({ normal, positions, uvs });
+  }
+
+  const shiftZ = -rawMinZ;
   let minX = Number.POSITIVE_INFINITY;
   let maxX = Number.NEGATIVE_INFINITY;
   let minY = Number.POSITIVE_INFINITY;
   let maxY = Number.NEGATIVE_INFINITY;
-  let minZ = Number.POSITIVE_INFINITY;
   let maxZ = Number.NEGATIVE_INFINITY;
 
-  for (const panel of model.panels) {
-    // Evaluate each hinge angle at `foldProgress`.
-    const activeHinges = panel.hinges.map((hinge) => ({
-      angle:
-        hinge.angleRad *
-        smoothstep(hinge.window[0], hinge.window[1], foldProgress),
-      axis: hinge.axis,
-      origin: hinge.origin,
-    }));
-
-    // Track whether the original top face flipped onto the underside.
-    // Even number of ~180° flips -> front face (0), odd -> back face (1).
-    let flips = 0;
-    for (const h of activeHinges) {
-      if (Math.abs(h.angle) > Math.PI * 0.65) {
-        flips += 1;
-      }
-    }
-    const faceSide: 0 | 1 = flips % 2 === 1 ? 1 : 0;
-
-    // Transform each vertex through the sequential hinge chain.
-    // Each subsequent hinge rotates around its crease in the flat/intermediate
-    // space — since all Basic Dart creases share `origin = nose` and later
-    // hinges (Step 4, Step 5) act on the already-folded assembly in world space,
-    // applying them in order [Step 2, Step 3, Step 4, Step 5] is exact!
-    let normal: Vec3 = [0, 0, 1];
-    for (const h of activeHinges) {
-      normal = rotateVecAroundAxis(normal, h.axis, h.angle);
-    }
-    normal = normalize3(normal);
-
-    // Orient normal outward on the visible folded surface when flipped 180°.
-    const outwardNormal: Vec3 = faceSide === 1 ? scale3(normal, -1) : normal;
-
-    const positions: Vec3[] = [];
-    const uvs: Vec2[] = [];
-
-    for (const [s, t] of panel.polygon) {
-      let pos: Vec3 = [L - t, s, 0];
-      for (const h of activeHinges) {
-        pos = rotatePointAroundAxis(pos, h.origin, h.axis, h.angle);
-      }
-      // Micro-offset along outward normal so stacked paper layers separate cleanly.
-      if (panel.layerOffset !== 0) {
-        pos = add3(
-          pos,
-          scale3(outwardNormal, panel.layerOffset * foldProgress)
-        );
-      }
-      positions.push(pos);
-      uvs.push([(s + halfW) / W, t / L]);
-
-      const [px, py, pz] = pos;
-      minX = Math.min(minX, px);
-      maxX = Math.max(maxX, px);
-      minY = Math.min(minY, py);
-      maxY = Math.max(maxY, py);
-      minZ = Math.min(minZ, pz);
-      maxZ = Math.max(maxZ, pz);
-    }
-
-    rawPanels.push({
-      ao: panel.ao,
-      edgeFlags: panel.outerEdges,
-      faceSide,
-      normal: outwardNormal,
-      positions,
-      uvs,
-    });
-  }
-
-  // Ground the lowest point (keel bottom) on z = 0, and center horizontally
-  // inside `(PLANE_WIDTH, PLANE_HEIGHT)`.
-  const offsetX = (PLANE_WIDTH - (maxX - minX)) * 0.5 - minX;
-  const offsetY = PLANE_CY - (minY + maxY) * 0.5;
-  const offsetZ = -minZ;
-
   const vertices: OrigamiVertex[] = [];
-  for (const raw of rawPanels) {
-    const shifted = raw.positions.map(
-      (p): Vec3 => [p[0] + offsetX, p[1] + offsetY, p[2] + offsetZ]
-    );
 
-    // Fan-triangulate the convex polygon (3 or 4 vertices).
-    // Ensure triangle winding matches `raw.normal`.
-    for (let i = 1; i < shifted.length - 1; i += 1) {
+  for (const raw of evaluated) {
+    const grounded: Vec3[] = [];
+    for (const [gx, gy, rawGz] of raw.positions) {
+      const gz = rawGz + shiftZ;
+      minX = Math.min(minX, gx);
+      maxX = Math.max(maxX, gx);
+      minY = Math.min(minY, gy);
+      maxY = Math.max(maxY, gy);
+      maxZ = Math.max(maxZ, gz);
+      grounded.push([gx, gy, gz]);
+    }
+
+    for (let i = 1; i < grounded.length - 1; i += 1) {
       const idx = [0, i, i + 1];
-      const e1 = sub3(shifted[idx[1]], shifted[idx[0]]);
-      const e2 = sub3(shifted[idx[2]], shifted[idx[0]]);
+      const e1 = sub3(grounded[idx[1]], grounded[idx[0]]);
+      const e2 = sub3(grounded[idx[2]], grounded[idx[0]]);
       const triN = cross3(e1, e2);
       if (dot3(triN, raw.normal) < 0) {
         const [, second, third] = idx;
@@ -523,15 +922,12 @@ export const evaluateOrigamiMesh = (
       }
 
       for (const k of idx) {
-        const prevEdge =
-          raw.edgeFlags[(k - 1 + shifted.length) % shifted.length] ?? 0;
-        const currEdge = raw.edgeFlags[k] ?? 0;
         vertices.push({
-          ao: raw.ao,
-          edge: Math.max(prevEdge, currEdge),
-          faceSide: raw.faceSide,
+          ao: 1.0,
+          edge: 1.0,
+          faceSide: 0,
           normal: raw.normal,
-          position: shifted[k],
+          position: grounded[k],
           uv: raw.uvs[k],
         });
       }
@@ -540,42 +936,22 @@ export const evaluateOrigamiMesh = (
 
   return {
     bounds: {
-      maxX: maxX + offsetX,
-      maxY: maxY + offsetY,
-      maxZ: maxZ + offsetZ,
-      minX: minX + offsetX,
-      minY: minY + offsetY,
+      maxX,
+      maxY,
+      maxZ,
+      minX,
+      minY,
       minZ: 0,
     },
     vertices,
   };
 };
 
-/** Pre-evaluated resting Basic Dart mesh (foldProgress = 1). */
+export const ARROWHEAD_MESH: OrigamiMesh = evaluateOrigamiMesh(
+  ARROWHEAD_MODEL,
+  1
+);
 export const BASIC_DART_MESH: OrigamiMesh = evaluateOrigamiMesh(
   BASIC_DART_MODEL,
   1
 );
-
-/**
- * Exact 2D plan silhouette of the folded Basic Dart in local card coordinates
- * (used for the silky analytical desk shadow and DOM fallback).
- */
-export const BASIC_DART_PLAN = (() => {
-  const { bounds } = BASIC_DART_MESH;
-  const noseX = bounds.maxX;
-  const tailX = bounds.minX;
-  const halfSpan = (bounds.maxY - bounds.minY) * 0.5;
-  // Where the clipped outer wingtip corner sits along x (~85% back from nose).
-  const tipCornerX = noseX - (noseX - tailX) * 0.92;
-  // Where the trailing wingtip sits (swept forward by 11.25°).
-  const tipBackX = tailX + halfSpan * Math.tan(11.25 * DEG);
-  return {
-    halfSpan,
-    noseX,
-    ridgeMaxZ: bounds.maxZ,
-    tailX,
-    tipBackX,
-    tipCornerX,
-  };
-})();

@@ -3,13 +3,25 @@ import { createPortal } from "react-dom";
 import sideProjectsInkUrl from "@/assets/paper-plane/side-projects-ink.webp";
 import {
   getEffectiveLampHeight,
+  getLampIntensity,
   getLampPointer,
+  getNocturneMix,
   getStudioRig,
 } from "@/components/lighting/desk-lamp";
 import type { LocalShadowProxy } from "@/components/lighting/desk-proxies";
 import { projectStudioRigToLocal } from "@/components/lighting/lighting-rig";
+import {
+  PLANE_EYE_OFFSET_Y,
+  PLANE_PERSPECTIVE,
+  PLANE_SHADOW_MARGIN,
+} from "@/components/lighting/lit-plane";
 import type { PaperPlaneSurface } from "@/components/lighting/plane-renderer";
-import { PLANE_HEIGHT, PLANE_WIDTH } from "@/lib/origami-plane";
+import {
+  type PaperPlaneVariant,
+  PLANE_HEIGHT,
+  PLANE_REST_ROTATE_DEG,
+  PLANE_WIDTH,
+} from "@/lib/origami-plane";
 import {
   buildPlaneMatrix,
   type FlightFramePose,
@@ -31,21 +43,59 @@ export interface PlaneFlightOverlayProps {
   /** Called right after the overlay paints its first frame so the desk card can hide cleanly. */
   onAttached?: () => void;
   onComplete: () => void;
-  /** Desk card element used to measure live landing target (or fallback start). */
+  /** Desk plane element (`[data-paper-plane]`) used to measure exact resting center. */
   originRef: RefObject<HTMLElement | null>;
+  /** Optional handle to the portal root for synchronous same-frame handoff hiding. */
+  overlayRootRef?: RefObject<HTMLDivElement | null>;
   /** Canvas scale at takeoff/landing so the flying plane matches the desk 1:1. */
   scale: number;
   /** Initial screen center captured right before takeoff begins. */
   startPoint: ScreenPoint;
   /** True when WebGPU desk lighting is active (uses the shared 3D GPU mesh). */
   useGpu: boolean;
+  /** Active origami variant (`arrowhead` or `basic-dart`). */
+  variant: PaperPlaneVariant;
 }
 
-const PERSPECTIVE = 1000;
 const MAX_FLIGHT_DPR = 2;
 const RAD_TO_DEG = 180 / Math.PI;
+const REST_YAW_RAD = (PLANE_REST_ROTATE_DEG * Math.PI) / 180;
+const REST_COS = Math.cos(REST_YAW_RAD);
+const REST_SIN = Math.sin(REST_YAW_RAD);
 const IDENTITY_LINEAR = { a: 1, b: 0, c: 0, d: 1 } as const;
 const NO_SHADOWS: readonly LocalShadowProxy[] = [];
+
+const DOM_FALLBACK_SHAPES: Record<
+  PaperPlaneVariant,
+  {
+    lowerBase: string;
+    lowerTop: string;
+    silhouette: string;
+    upperBase: string;
+    upperTop: string;
+  }
+> = {
+  arrowhead: {
+    lowerBase: "322,116 115,117.5 94,191 142,209.5",
+    lowerTop: "322,116 232,117.5 212,164",
+    silhouette: "322,116 142,22.5 94,41 115,116 94,191 142,209.5",
+    upperBase: "322,116 142,22.5 94,41 115,114.5",
+    upperTop: "322,116 212,68 232,114.5",
+  },
+  "basic-dart": {
+    lowerBase: "410,116 18,118.3 6,190 35,195",
+    lowerTop: "410,116 145,117.5 35,195",
+    silhouette: "410,116 35,37 6,42 18,116 6,190 35,195",
+    upperBase: "410,116 35,37 6,42 18,113.7",
+    upperTop: "410,116 35,37 145,114.5",
+  },
+};
+
+const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
+const smoothstep01 = (value: number): number => {
+  const t = clamp01(value);
+  return t * t * (3 - 2 * t);
+};
 
 const measureElementCenter = (
   el: HTMLElement | null,
@@ -66,7 +116,7 @@ const measureElementCenter = (
 
 /**
  * Full-viewport fixed portal (`z-[60]`, `pointer-events-none`) that flies the
- * real 3D folded Basic Dart paper airplane across the entire screen during
+ * real 3D folded origami paper airplane across the entire screen during
  * takeoff (grand counter-clockwise climbing spiral into Moss World's clouds)
  * and landing (graceful banked final approach & flare back onto the desk).
  */
@@ -76,9 +126,11 @@ export const PlaneFlightOverlay = ({
   onAttached,
   onComplete,
   originRef,
+  overlayRootRef,
   scale,
   startPoint,
   useGpu,
+  variant,
 }: PlaneFlightOverlayProps) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const domPlaneRef = useRef<HTMLDivElement | null>(null);
@@ -114,16 +166,16 @@ export const PlaneFlightOverlay = ({
       const shadowEl = domShadowRef.current;
       const vw = Math.max(1, window.innerWidth);
       const vh = Math.max(1, window.innerHeight);
-      const dz = Math.max(PERSPECTIVE - pose.z, 80);
-      const perspScale = (PERSPECTIVE / dz) * scale;
-      const projX = vw * 0.5 + (pose.x - vw * 0.5) * (PERSPECTIVE / dz);
-      const projY = vh * 0.5 + (pose.y - vh * 0.5) * (PERSPECTIVE / dz);
+      const dz = Math.max(PLANE_PERSPECTIVE - pose.z, 80);
+      const perspScale = (PLANE_PERSPECTIVE / dz) * scale;
+      const projX = vw * 0.5 + (pose.x - vw * 0.5) * (PLANE_PERSPECTIVE / dz);
+      const projY = vh * 0.5 + (pose.y - vh * 0.5) * (PLANE_PERSPECTIVE / dz);
 
       if (planeEl) {
         planeEl.style.opacity = pose.opacity.toFixed(4);
         planeEl.style.transform =
           `translate3d(${(projX - PLANE_WIDTH * 0.5).toFixed(2)}px, ${(projY - PLANE_HEIGHT * 0.5).toFixed(2)}px, 0) ` +
-          `perspective(${PERSPECTIVE}px) scale(${perspScale.toFixed(4)}) ` +
+          `perspective(${PLANE_PERSPECTIVE}px) scale(${perspScale.toFixed(4)}) ` +
           `rotateZ(${(pose.yaw * RAD_TO_DEG).toFixed(2)}deg) ` +
           `rotateY(${(-pose.pitch * RAD_TO_DEG).toFixed(2)}deg) ` +
           `rotateX(${(pose.roll * RAD_TO_DEG).toFixed(2)}deg)`;
@@ -139,12 +191,13 @@ export const PlaneFlightOverlay = ({
     };
 
     const drawFrame = (now: number) => {
-      const elapsedMs = Math.max(0, now - startMs);
+      const elapsedMs = Math.min(durationMs, Math.max(0, now - startMs));
+      const rawT = durationMs > 0 ? elapsedMs / durationMs : 1;
       const vw = Math.max(1, window.innerWidth);
       const vh = Math.max(1, window.innerHeight);
 
-      // During landing, re-measure the desk anchor live once visible so the
-      // plane lands pixel-perfect on its resting slot even after resize/pan.
+      // During landing, re-measure the desk plane element live once visible so
+      // the plane touches down on its exact resting center even after resize/pan.
       const anchor =
         mode === "landing"
           ? measureElementCenter(originRef.current, startPoint)
@@ -156,7 +209,8 @@ export const PlaneFlightOverlay = ({
               elapsedMs,
               anchor,
               { height: vh, width: vw },
-              initialPose
+              initialPose,
+              scale
             )
           : sampleLandingFlight(elapsedMs, anchor, { height: vh, width: vw });
 
@@ -164,7 +218,11 @@ export const PlaneFlightOverlay = ({
         const dpr = Math.min(window.devicePixelRatio || 1, MAX_FLIGHT_DPR);
         const lamp = getLampPointer();
         const lampZ = getEffectiveLampHeight();
+        const nocturne = getNocturneMix();
+        const smoothNocturne = nocturne * nocturne * (3 - 2 * nocturne);
         const screenRig = getStudioRig();
+        const litX = lamp.x + (screenRig.horizon.cx - lamp.x) * smoothNocturne;
+        const litY = lamp.y + (screenRig.horizon.cy - lamp.y) * smoothNocturne;
         const localRig = projectStudioRigToLocal({
           height: vh,
           linear: IDENTITY_LINEAR,
@@ -174,21 +232,40 @@ export const PlaneFlightOverlay = ({
           width: vw,
         });
 
+        // Blend perspective eye seamlessly between the desk card's exact local
+        // camera (`anchor + R(-14deg) * (0, EYE_OFFSET_Y) * scale`) and the
+        // viewport center in the sky so raised-wing parallax matches 0.00px at
+        // both takeoff (t = 0) and landing touchdown/settle (t >= 0.80).
+        const deskBlend =
+          mode === "takeoff"
+            ? 1 - smoothstep01(rawT / 0.28)
+            : smoothstep01((rawT - 0.45) / 0.35);
+        const deskEyeX = anchor.x - REST_SIN * PLANE_EYE_OFFSET_Y * scale;
+        const deskEyeY = anchor.y + REST_COS * PLANE_EYE_OFFSET_Y * scale;
+        const deskEyeZ = PLANE_PERSPECTIVE * scale;
+        const eyeX = vw * 0.5 + (deskEyeX - vw * 0.5) * deskBlend;
+        const eyeY = vh * 0.5 + (deskEyeY - vh * 0.5) * deskBlend;
+        const eyeZ =
+          PLANE_PERSPECTIVE + (deskEyeZ - PLANE_PERSPECTIVE) * deskBlend;
+        const deskShadowMargin = (PLANE_SHADOW_MARGIN - 52) * scale + 52;
+
         surface.render({
           bodyOpacity: pose.opacity,
-          camera: { x: vw * 0.5, y: vh * 0.5, z: PERSPECTIVE },
+          camera: { x: eyeX, y: eyeY, z: eyeZ },
           fadeShadowBorder: false,
-          intensity: 1,
-          light: { x: lamp.x, y: lamp.y, z: lampZ },
+          foldProgress: 1,
+          intensity: getLampIntensity(),
+          light: { x: litX, y: litY, z: lampZ },
           pixelHeight: Math.round(vh * dpr),
           pixelWidth: Math.round(vw * dpr),
           planePos: { x: pose.x, y: pose.y, z: pose.z },
           rig: localRig,
           rotation: buildPlaneMatrix(pose.yaw, pose.pitch, pose.roll),
           scale,
-          shadowMargin: 0,
+          shadowMargin: deskShadowMargin,
           shadowOpacity: pose.shadowOpacity,
           shadows: NO_SHADOWS,
+          variant,
           viewport: { height: vh, width: vw, x: 0, y: 0 },
         });
         // Keep DOM fallback hidden once GPU renders.
@@ -205,8 +282,10 @@ export const PlaneFlightOverlay = ({
       }
 
       if (elapsedMs >= durationMs) {
-        finished = true;
-        onCompleteRef.current();
+        if (!finished) {
+          finished = true;
+          onCompleteRef.current();
+        }
         return;
       }
       rafId = requestAnimationFrame(drawFrame);
@@ -239,17 +318,20 @@ export const PlaneFlightOverlay = ({
       cancelAnimationFrame(rafId);
       surface?.destroy();
     };
-  }, [initialPose, mode, originRef, scale, startPoint, useGpu]);
+  }, [initialPose, mode, originRef, scale, startPoint, useGpu, variant]);
 
   if (typeof document === "undefined") {
     return null;
   }
+
+  const fallbackShape = DOM_FALLBACK_SHAPES[variant];
 
   return createPortal(
     <div
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-[60] overflow-hidden"
       data-plane-flight-overlay={mode}
+      ref={overlayRootRef}
     >
       {useGpu ? (
         <canvas
@@ -274,7 +356,7 @@ export const PlaneFlightOverlay = ({
         >
           <polygon
             fill="#1b2236"
-            points="274,62 19,8 2,11 10,62 2,113 19,116"
+            points={fallbackShape.silhouette}
             style={{ filter: "blur(7px)" }}
           />
         </svg>
@@ -292,35 +374,35 @@ export const PlaneFlightOverlay = ({
           width={PLANE_WIDTH}
         >
           <polygon
-            fill="#f7f4ec"
-            points="274,62 19,8 2,11 10,62"
-            stroke="#c6bfb1"
+            fill="#fdfdfc"
+            points={fallbackShape.upperBase}
+            stroke="#cfd3da"
             strokeWidth="0.7"
           />
           <polygon
-            fill="#efebe1"
-            points="274,62 10,62 2,113 19,116"
-            stroke="#c6bfb1"
+            fill="#f2f4f7"
+            points={fallbackShape.lowerBase}
+            stroke="#cfd3da"
             strokeWidth="0.7"
           />
           <polygon
-            fill="#faf8f1"
-            points="274,62 19,8 94,61"
-            stroke="#cfc8ba"
+            fill="#ffffff"
+            points={fallbackShape.upperTop}
+            stroke="#d4d8df"
             strokeWidth="0.55"
           />
           <polygon
-            fill="#f3efe5"
-            points="274,62 94,63 19,116"
-            stroke="#cfc8ba"
+            fill="#f7f8fa"
+            points={fallbackShape.lowerTop}
+            stroke="#d4d8df"
             strokeWidth="0.55"
           />
           <image
-            height="36.4"
+            height="33.6"
             href={sideProjectsInkUrl}
             opacity="0.92"
-            transform="translate(124 41.5) rotate(9.5) translate(-52 -18.2)"
-            width="104"
+            transform="translate(164 77) rotate(16.5) translate(-48 -16.8)"
+            width="96"
           />
         </svg>
       </div>

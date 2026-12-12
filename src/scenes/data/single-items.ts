@@ -170,12 +170,12 @@ export const macbookItem: CanvasSingleItem = {
 export const funProjectsItem: CanvasFunStackItem = {
   id: "fun-projects-stack",
   kind: "funstack",
-  position: { x: 698, y: 672 },
+  position: { x: 664, y: 558 },
   zIndex: 6,
   card: {
     id: "fun-projects-card",
     kind: "funproject",
-    size: { width: 276, height: 124 },
+    size: { width: 416, height: 232 },
     content: {
       entry: "plane",
       items: funProjects,

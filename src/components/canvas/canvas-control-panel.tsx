@@ -7,6 +7,7 @@ import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
 import {
   lampConfigAtom,
   lightingModeAtom,
+  paperPlaneVariantAtom,
   playgroundTabAtom,
   renderOverlaysAtom,
   renderPassAtom,
@@ -24,6 +25,10 @@ import {
   NEUTRAL_NOCTURNE_KELVIN,
   NIGHT_LAMP_SETTINGS,
 } from "@/lib/lamp-config";
+import {
+  DEFAULT_PAPER_PLANE_VARIANT,
+  PAPER_PLANE_VARIANTS,
+} from "@/lib/origami-plane";
 import {
   hasRenderOverlay,
   NO_RENDER_OVERLAYS,
@@ -51,6 +56,7 @@ const PANEL_TAB_HIGHLIGHT =
 const TAB_OPTIONS = [
   { label: "Lighting", value: "lighting" },
   { label: "Render", value: "render" },
+  { label: "Variants", value: "variants" },
 ] as const;
 
 const PASS_OPTIONS = [
@@ -267,25 +273,24 @@ const LightingPanel = () => {
   );
 };
 
-interface ShadingOptionProps {
+interface RadioOptionProps<Value extends string> {
   isActive: boolean;
   label: string;
-  onSelect: (value: RenderPass) => void;
-  value: RenderPass;
+  onSelect: (value: Value) => void;
+  value: Value;
 }
 
 /**
- * One shading pass as a round glass checkbox. The passes are exclusive, so
- * the list behaves as radios: checking one selects it, and unchecking the
- * active one is refused. The kit's checkbox keeps its own state, so a
- * refused press remounts it (`key`) to show it checked again.
+ * One exclusive option as a round glass checkbox (behaves as a radio: checking
+ * one selects it, and unchecking the active one is refused). The kit's checkbox
+ * keeps its own state, so a refused press remounts it (`key`) to stay checked.
  */
-const ShadingOption = ({
+const RadioOption = <Value extends string>({
   isActive,
   label,
   onSelect,
   value,
-}: ShadingOptionProps) => {
+}: RadioOptionProps<Value>) => {
   const [refusals, setRefusals] = useState(0);
   const handleChange = useCallback(
     (checked: boolean) => {
@@ -362,7 +367,7 @@ const RenderPanel = () => {
         <legend className={SECTION_LABEL}>Shading</legend>
         <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 px-1">
           {PASS_OPTIONS.map((option) => (
-            <ShadingOption
+            <RadioOption
               isActive={pass === option.value}
               key={option.value}
               label={option.label}
@@ -395,9 +400,44 @@ const RenderPanel = () => {
 };
 
 /**
+ * Physical variants for objects on the desk (starting with the folded paper
+ * airplane model, which unfolds into a flat sheet and refolds live).
+ */
+const VariantsPanel = () => {
+  const [planeVariant, setPlaneVariant] = useAtom(paperPlaneVariantAtom);
+  const handleReset = useCallback(() => {
+    setPlaneVariant(DEFAULT_PAPER_PLANE_VARIANT);
+  }, [setPlaneVariant]);
+
+  return (
+    <>
+      <fieldset className={FIELDSET}>
+        <legend className={SECTION_LABEL}>Paper airplane</legend>
+        <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 px-1">
+          {PAPER_PLANE_VARIANTS.map((option) => (
+            <RadioOption
+              isActive={planeVariant === option.value}
+              key={option.value}
+              label={option.label}
+              onSelect={setPlaneVariant}
+              value={option.value}
+            />
+          ))}
+        </div>
+      </fieldset>
+      <CanvasControlActions
+        isResetDisabled={planeVariant === DEFAULT_PAPER_PLANE_VARIANT}
+        onReset={handleReset}
+      />
+    </>
+  );
+};
+
+/**
  * The playground: a small studio console for the desk behind it. Every
  * control changes the real scene at once, so there is no preview of its own.
- * Lighting tunes the active rig; Render switches what the lit surfaces draw.
+ * Lighting tunes the active rig; Render switches what the lit surfaces draw;
+ * Variants swaps physical object variations on the desk.
  * It exists only under the lamp; the toolbar hides it otherwise.
  */
 export const CanvasControlPanel = () => {
@@ -428,6 +468,9 @@ export const CanvasControlPanel = () => {
         </TabPanel>
         <TabPanel isActive={tab === "render"}>
           <RenderPanel />
+        </TabPanel>
+        <TabPanel isActive={tab === "variants"}>
+          <VariantsPanel />
         </TabPanel>
       </div>
     </div>
