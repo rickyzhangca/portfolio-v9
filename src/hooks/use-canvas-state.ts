@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useReducer, useRef } from "react";
+import { getInitialCanvasViewport } from "@/lib/initial-canvas-viewport";
 import type {
   CanvasItem,
   CanvasState,
@@ -9,26 +10,52 @@ import { canvasReducer } from "./use-canvas-state-reducer";
 
 export { canvasReducer } from "./use-canvas-state-reducer";
 
-const initialViewportState: ViewportState = {
+const defaultViewportState: ViewportState = {
   scale: 1,
   positionX: 0,
   positionY: 0,
 };
 
-const createInitialState = (items: CanvasItem[]): CanvasState => ({
-  items: new Map(items.map((item) => [item.id, item])),
+interface UseCanvasStateOptions {
+  centerOnWideViewports?: boolean;
+  compact?: boolean;
+  initialViewport?: ViewportState;
+}
+
+const createInitialState = ({
+  initialItems,
+  options,
+}: InitialCanvasState): CanvasState => ({
+  items: new Map(initialItems.map((item) => [item.id, item])),
   selectedItemId: null,
   expandedStackId: null,
-  maxZIndex: items.reduce((max, item) => Math.max(max, item.zIndex), 0),
-  viewportState: initialViewportState,
+  maxZIndex: initialItems.reduce((max, item) => Math.max(max, item.zIndex), 0),
+  viewportState:
+    options.initialViewport ??
+    (options.centerOnWideViewports
+      ? getInitialCanvasViewport(
+          initialItems,
+          window.innerWidth,
+          window.innerHeight,
+          options.compact ?? false
+        )
+      : defaultViewportState),
   focusedItemId: null,
 });
 
-export const useCanvasState = (initialItems: CanvasItem[] = []) => {
+interface InitialCanvasState {
+  initialItems: CanvasItem[];
+  options: UseCanvasStateOptions;
+}
+
+export const useCanvasState = (
+  initialItems: CanvasItem[] = [],
+  options: UseCanvasStateOptions = {}
+) => {
   const initialItemsRef = useRef(initialItems);
   const [state, dispatch] = useReducer(
     canvasReducer,
-    initialItems,
+    { initialItems, options },
     createInitialState
   );
 

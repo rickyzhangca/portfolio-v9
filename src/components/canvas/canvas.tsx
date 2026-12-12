@@ -88,6 +88,8 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
         <TransformWrapper
           centerOnInit={false}
           doubleClick={{ disabled: true, mode: "zoomIn" }}
+          initialPositionX={state.viewportState.positionX}
+          initialPositionY={state.viewportState.positionY}
           initialScale={1}
           limitToBounds={false}
           maxScale={3}

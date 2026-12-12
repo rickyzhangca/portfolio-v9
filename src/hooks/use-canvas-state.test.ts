@@ -32,6 +32,14 @@ describe("useCanvasState - Reducer Action Coverage", () => {
     });
   });
 
+  it("uses the supplied initial camera position", () => {
+    const initialViewport = { positionX: 120, positionY: 80, scale: 1 };
+    const { result } = renderHook(() =>
+      useCanvasState([], { initialViewport })
+    );
+    expect(result.current.state.viewportState).toEqual(initialViewport);
+  });
+
   describe("UPDATE_ITEM_POSITION", () => {
     it("updates position when changed", () => {
       const i1 = createMockStack("i1", 0, 0);

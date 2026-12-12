@@ -30,12 +30,13 @@ import { useCanvasWindowEffects } from "./canvas-window-effects";
 export const useCanvasScene = (initialItems: CanvasItem[]) => {
   const { isCoarsePointer, layout } = useCanvasEnvironment();
   const [baselineItems] = useState(initialItems);
-  const { state, actions } = useCanvasState(baselineItems);
+  const { state, actions } = useCanvasState(baselineItems, {
+    centerOnWideViewports: true,
+    compact: layout.compact,
+  });
   const [draggingItemId, setDraggingItemId] = useState<string | null>(null);
-  const isDragging = draggingItemId !== null;
   const [activeDocument, setActiveDocument] = useState<ActiveDocument>(null);
   const session = useCanvasSession();
-
   useIgnoreSyntheticMouseEvents();
   const fanConfig = useAtomValue(fanConfigAtom);
   const repulsionConfig = useAtomValue(repulsionConfigAtom);
@@ -53,6 +54,7 @@ export const useCanvasScene = (initialItems: CanvasItem[]) => {
     lockAxisX,
     getPanBounds
   );
+
   const { entrance, entranceDelays, handleLampShadowsCast, shadowHostRef } =
     useCanvasLampEntrance({
       baselineItems,
@@ -67,6 +69,7 @@ export const useCanvasScene = (initialItems: CanvasItem[]) => {
     session.articleOpen,
     entrance === "done"
   );
+
   const getViewport = useCallback(
     () => viewport.viewportRef.current,
     [viewport.viewportRef]
@@ -148,16 +151,14 @@ export const useCanvasScene = (initialItems: CanvasItem[]) => {
     showCloseButton,
     interaction.closeActive
   );
-  const { canvasVisible } = session;
-  const { containerRef } = viewport;
   const { handleTransform, registerDofBackdrop } = useDofBackdrops(
     viewport,
     state
   );
   const readerOpen = activeDocument !== null || session.articleOpen;
   useCanvasWindowEffects({
-    canvasVisible,
-    containerRef,
+    canvasVisible: session.canvasVisible,
+    containerRef: viewport.containerRef,
     isCoarsePointer,
     isLampOn,
     readerOpen,
@@ -177,7 +178,7 @@ export const useCanvasScene = (initialItems: CanvasItem[]) => {
     interaction,
     isContentOpen,
     isCoarsePointer,
-    isDragging,
+    isDragging: draggingItemId !== null,
     isLampOn,
     isTimecarObscured,
     layout,
