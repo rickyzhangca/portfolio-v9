@@ -1,14 +1,5 @@
 import { useAtom } from "jotai";
-import type { MouseEvent, PointerEvent } from "react";
-import {
-  lazy,
-  memo,
-  Suspense,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { lazy, memo, Suspense, useCallback, useRef } from "react";
 import macbookImage from "@/assets/macbook/macbook.webp";
 import type { MacbookCardContent } from "@/cards/registry";
 import { HoldFirstView } from "@/components/lighting/hold-first-view";
@@ -20,13 +11,9 @@ import {
   APPLE_LOGO_VIEWBOX,
 } from "@/lib/macbook-logo";
 import { tw } from "@/lib/utils";
-import type { Position } from "@/types/canvas";
+import { useFocusParallax } from "./macbook-card-parallax";
+import { loadStickerLabel, useStickerTooltip } from "./macbook-card-tooltip";
 
-// The Liquid Glass sticker note Swag uses; its chunk loads once focused.
-const loadStickerLabel = () =>
-  import("@/components/groups/swag-label").then((module) => ({
-    default: module.SwagLabel,
-  }));
 const StickerLabel = lazy(loadStickerLabel);
 
 // Loaded only when WebGPU lighting is active, outside the first view's JS.
@@ -40,18 +27,6 @@ interface MacbookCardProps {
   content: MacbookCardContent;
   isFocused?: boolean;
 }
-
-interface StickerTooltipState {
-  anchor: HTMLImageElement;
-  description: string;
-  /** Viewport pointer when a mouse opened it; null for touch (anchored). */
-  pointer: Position | null;
-  stickerSrc: string;
-}
-
-/** Subtle foreground parallax (px) while focused so the lifted lid reads in 3D. */
-const FOCUS_PARALLAX_PX = 7;
-const FOCUS_PARALLAX_RATE = 10;
 
 /**
  * Night veils over the DOM laptop, which only the glass tooltip pictures. The
@@ -77,197 +52,16 @@ const MacbookCardComponent = ({
   isFocused = false,
 }: MacbookCardProps) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const stickerRefs = useRef<Map<string, HTMLImageElement | null>>(new Map());
-  const pointerTypeRef = useRef("mouse");
-  const stickerRefCallbacksRef = useRef(
-    new Map<string, (element: HTMLImageElement | null) => void>()
+  const { closeTooltip, getStickerRef, handlers, tooltip } = useStickerTooltip(
+    content.stickers,
+    isFocused
   );
-  const [tooltip, setTooltip] = useState<StickerTooltipState | null>(null);
   const [isLampOn, setLampOn] = useAtom(deskLampAtom);
   const handleLitFail = useCallback(() => setLampOn(false), [setLampOn]);
-
-  const findStickerAt = useCallback(
-    (clientX: number, clientY: number) => {
-      // Last painted is on top: the shoe overlaps the Cities sticker's corner.
-      for (const sticker of [...content.stickers].reverse()) {
-        const element = stickerRefs.current.get(sticker.src);
-        if (!element) {
-          continue;
-        }
-
-        const rect = element.getBoundingClientRect();
-        if (
-          clientX >= rect.left &&
-          clientX <= rect.right &&
-          clientY >= rect.top &&
-          clientY <= rect.bottom
-        ) {
-          return {
-            anchor: element,
-            description: sticker.description,
-            stickerSrc: sticker.src,
-          };
-        }
-      }
-      return null;
-    },
-    [content.stickers]
-  );
-
-  // The note follows the pointer by itself; state changes only when the
-  // sticker under the pointer does.
-  const handleStickerPointerMove = useCallback(
-    (event: PointerEvent<HTMLDivElement>) => {
-      if (!isFocused) {
-        return;
-      }
-
-      const hoveredSticker = findStickerAt(event.clientX, event.clientY);
-      const pointer =
-        event.pointerType === "mouse"
-          ? { x: event.clientX, y: event.clientY }
-          : null;
-
-      setTooltip((prev) => {
-        if (!hoveredSticker) {
-          return prev ? null : prev;
-        }
-        if (prev && prev.stickerSrc === hoveredSticker.stickerSrc) {
-          return prev;
-        }
-        return { ...hoveredSticker, pointer };
-      });
-    },
-    [findStickerAt, isFocused]
-  );
-
-  const handlePointerDown = useCallback(
-    (event: PointerEvent<HTMLDivElement>) => {
-      pointerTypeRef.current = event.pointerType;
-      handleStickerPointerMove(event);
-    },
-    [handleStickerPointerMove]
-  );
-
-  // A tap on a sticker reads its note; only the rest of the laptop unfocuses it.
-  const handleClickCapture = useCallback(
-    (event: MouseEvent<HTMLDivElement>) => {
-      if (
-        isFocused &&
-        pointerTypeRef.current !== "mouse" &&
-        findStickerAt(event.clientX, event.clientY)
-      ) {
-        event.stopPropagation();
-      }
-    },
-    [findStickerAt, isFocused]
-  );
-
-  const handleStickerPointerLeave = useCallback(
-    (event: PointerEvent<HTMLDivElement>) => {
-      // A finger lifting is not leaving: the note stays until the next tap.
-      if (event.pointerType === "mouse") {
-        setTooltip(null);
-      }
-    },
-    []
-  );
-
-  const getStickerRef = useCallback((src: string) => {
-    let callback = stickerRefCallbacksRef.current.get(src);
-    if (!callback) {
-      callback = (element: HTMLImageElement | null) => {
-        stickerRefs.current.set(src, element);
-      };
-      stickerRefCallbacksRef.current.set(src, callback);
-    }
-    return callback;
-  }, []);
-
-  const closeTooltip = useCallback(() => setTooltip(null), []);
-
-  useEffect(() => {
-    if (isFocused) {
-      loadStickerLabel().catch(() => undefined);
-    } else {
-      setTooltip(null);
-    }
-  }, [isFocused]);
-
-  // Subtle foreground-only parallax while focused: keeps the blurred backdrop
-  // 100% static (GPU-cached) while giving the lifted laptop palpable Z-depth.
-  useEffect(() => {
-    const element = containerRef.current;
-    if (!element) {
-      return;
-    }
-    if (!isFocused) {
-      element.style.translate = "";
-      return;
-    }
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      return;
-    }
-    let targetX = 0;
-    let targetY = 0;
-    let currentX = 0;
-    let currentY = 0;
-    let frameId = 0;
-    let lastTime = 0;
-
-    const step = (time: number) => {
-      frameId = 0;
-      const elapsed = lastTime
-        ? Math.min((time - lastTime) / 1000, 0.05)
-        : 1 / 60;
-      lastTime = time;
-      const follow = 1 - Math.exp(-elapsed * FOCUS_PARALLAX_RATE);
-      currentX += (targetX - currentX) * follow;
-      currentY += (targetY - currentY) * follow;
-      if (Math.hypot(targetX - currentX, targetY - currentY) < 0.05) {
-        currentX = targetX;
-        currentY = targetY;
-      } else {
-        frameId = requestAnimationFrame(step);
-      }
-      element.style.translate = `${currentX.toFixed(2)}px ${currentY.toFixed(2)}px`;
-    };
-
-    const schedule = () => {
-      if (!frameId) {
-        lastTime = performance.now();
-        frameId = requestAnimationFrame(step);
-      }
-    };
-
-    const onPointerMove = (event: globalThis.PointerEvent) => {
-      if (event.pointerType !== "mouse") {
-        return;
-      }
-      const nx = (event.clientX / Math.max(window.innerWidth, 1) - 0.5) * 2;
-      const ny = (event.clientY / Math.max(window.innerHeight, 1) - 0.5) * 2;
-      targetX = -nx * FOCUS_PARALLAX_PX;
-      targetY = -ny * FOCUS_PARALLAX_PX;
-      schedule();
-    };
-
-    window.addEventListener("pointermove", onPointerMove, { passive: true });
-    return () => {
-      window.removeEventListener("pointermove", onPointerMove);
-      cancelAnimationFrame(frameId);
-      element.style.translate = "";
-    };
-  }, [isFocused]);
+  useFocusParallax(containerRef, isFocused);
 
   return (
-    <div
-      className="relative h-full w-full"
-      onClickCapture={handleClickCapture}
-      onPointerDown={handlePointerDown}
-      onPointerLeave={handleStickerPointerLeave}
-      onPointerMove={handleStickerPointerMove}
-      ref={containerRef}
-    >
+    <div className="relative h-full w-full" {...handlers} ref={containerRef}>
       {/* MacBook base image. Under the lamp the lit canvas covers it and the
           stickers; they stay painted so the glass tooltip can picture them. */}
       {/* biome-ignore lint/correctness/useImageSize: dimensions set by CSS classes */}

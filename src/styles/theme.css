@@ -1,0 +1,151 @@
+@custom-variant dark (&:is(.dark *));
+
+@property --night {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --night-surface {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --night-ink {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+/*
+ * Allo (https://github.com/joshpuckett/allo, OFL, see assets/fonts/allo/OFL.txt):
+ * the Friendly variable build (roundness fixed at its default, 50) narrowed to
+ * the weights the site uses (400-700) and optical sizes 14-32, and the
+ * obliques it needs, each subset to Latin with every OpenType feature kept.
+ */
+@font-face {
+  font-family: "Allo";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("../assets/fonts/allo/allo-latin-variable.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2190-2199, U+21A9, U+21B5, U+21E7, U+2212, U+2215, U+2303, U+2318, U+2325, U+232B, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Allo";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../assets/fonts/allo/allo-latin-oblique-400.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2190-2199, U+21A9, U+21B5, U+21E7, U+2212, U+2215, U+2303, U+2318, U+2325, U+232B, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Allo";
+  font-style: italic;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../assets/fonts/allo/allo-latin-oblique-500.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2190-2199, U+21A9, U+21B5, U+21E7, U+2212, U+2215, U+2303, U+2318, U+2325, U+232B, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Allo";
+  font-style: italic;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../assets/fonts/allo/allo-latin-oblique-600.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2190-2199, U+21A9, U+21B5, U+21E7, U+2212, U+2215, U+2303, U+2318, U+2325, U+232B, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Allo";
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../assets/fonts/allo/allo-latin-oblique-700.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2190-2199, U+21A9, U+21B5, U+21E7, U+2212, U+2215, U+2303, U+2318, U+2325, U+232B, U+FEFF, U+FFFD;
+}
+
+@theme {
+  --font-sans: "Allo", sans-serif;
+  --font-hand: "Playpen Sans", sans-serif;
+}
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background1: var(--background1);
+  --color-background2: var(--background2);
+  --color-background3: var(--background3);
+  --color-background4: var(--background4);
+  --color-foreground1: var(--foreground1);
+  --color-foreground2: var(--foreground2);
+  --color-accent: var(--accent);
+  --color-border: var(--border);
+  --color-ring: var(--accent);
+}
+
+:root {
+  --radius: 0.625rem;
+  /* 0 at day, 1 at night: the desk lamp writes these every frame of a glide
+     (see desk-lamp.ts), so every token below cross-fades with the lighting
+     instead of flipping. Surfaces follow an eased curve and ink a steep one,
+     so text crosses its background quickly and stays readable. */
+  --night-amount: calc(var(--night-surface) * 100%);
+  --night-ink-amount: calc(var(--night-ink) * 100%);
+  --background1: color-mix(in oklab, #f7f7f4, #080a0e var(--night-amount));
+  --background2: color-mix(
+    in oklab,
+    color-mix(in srgb, #f7f7f4 100%, #26251f 3%),
+    #1b2130 var(--night-amount)
+  );
+  --background3: color-mix(
+    in oklab,
+    color-mix(
+      in srgb,
+      color-mix(in srgb, #f7f7f4 100%, #26251f 3%) 100%,
+      #26251f 5%
+    ),
+    #22293a var(--night-amount)
+  );
+  --background4: color-mix(
+    in oklab,
+    color-mix(
+      in srgb,
+      color-mix(
+          in srgb,
+          color-mix(in srgb, #f7f7f4 100%, #26251f 3%) 100%,
+          #26251f 5%
+        )
+        100%,
+      #26251f 5%
+    ),
+    #2a3347 var(--night-amount)
+  );
+  --foreground1: color-mix(in oklab, #26251f, #eaeef5 var(--night-ink-amount));
+  --foreground2: color-mix(
+    in srgb,
+    var(--foreground1) calc(40% + 18% * var(--night)),
+    transparent
+  );
+  --accent: #e35b28;
+  --border: color-mix(
+    in srgb,
+    var(--foreground1) calc(10% + 2% * var(--night)),
+    transparent
+  );
+}
+
+.dark {
+  color-scheme: dark;
+}

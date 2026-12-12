@@ -1,36 +1,19 @@
 import { useEffect, useRef } from "react";
-import type { MacbookSticker } from "@/cards/registry";
 import { wakeLamp } from "./desk-lamp";
 import { registerDeskCaster } from "./desk-proxies";
+import { drawMacbook } from "./lit-macbook-draw";
+import {
+  CANVAS_MARGIN,
+  ease,
+  LID_FOCUS_LIFT,
+  LID_HOVER_LIFT,
+  LID_LIFT,
+  type LitMacbookProps,
+  STICKER_HOVER_LIFT,
+  STICKER_LIFT,
+} from "./lit-macbook-support";
 import { runLitSurface } from "./lit-surface";
-import type { LitImage, LitQuad } from "./macbook-renderer";
-
-interface LitMacbookProps {
-  hoveredSticker: string | null;
-  isFocused?: boolean;
-  lidSrc: string;
-  onFail: () => void;
-  onReady?: () => void;
-  stickers: MacbookSticker[];
-}
-
-/** Room around the card for shadows, in local px (covers max offset + mip blur tail). */
-const CANVAS_MARGIN = 180;
-const LID_PAD = 172;
-const STICKER_PAD = 12;
-const LID_LIFT = 24;
-/** Shadows expand only on real drag or focus, not on hover/click. */
-const LID_HOVER_LIFT = LID_LIFT;
-/** Slightly higher lift when focused, kept well inside LID_PAD so shadow never clips. */
-const LID_FOCUS_LIFT = 36;
-/** Vinyl stickers adhere flush to the lid and lift only subtly on hover. */
-const STICKER_LIFT = 0.35;
-const STICKER_HOVER_LIFT = 1.8;
-/** How quickly the lid and stickers follow a hover, per second. */
-const LIFT_RATE = 14;
-
-const ease = (value: number, target: number, elapsed: number) =>
-  value + (target - value) * (1 - Math.exp(-elapsed * LIFT_RATE));
+import type { LitImage } from "./macbook-renderer";
 
 /**
  * Draws the MacBook and its stickers with WebGPU under a desk lamp. It sits
@@ -136,67 +119,8 @@ export const LitMacbook = ({
         });
         return created;
       },
-      draw: (
-        renderer,
-        { height, intensity, light, pixelScale, rig, shadows, width }
-      ) => {
-        // The lid image fills the card, like the DOM image (object-fill).
-        const quads: LitQuad[] = [
-          {
-            height,
-            lift: lidLift,
-            pad: LID_PAD,
-            width,
-            x: CANVAS_MARGIN,
-            y: CANVAS_MARGIN,
-          },
-          ...stickers.map((sticker, index) => ({
-            height: sticker.height,
-            lift: stickerLifts[index] ?? STICKER_LIFT,
-            pad: STICKER_PAD,
-            width: sticker.width,
-            x: CANVAS_MARGIN + (sticker.x / 100) * width - sticker.width / 2,
-            y: CANVAS_MARGIN + (sticker.y / 100) * height - sticker.height / 2,
-          })),
-        ];
-        const canvasWidth = width + CANVAS_MARGIN * 2;
-        const canvasHeight = height + CANVAS_MARGIN * 2;
-        renderer.render({
-          drawDeskShadow: true,
-          height: canvasHeight,
-          intensity,
-          light: {
-            x: light.x + CANVAS_MARGIN,
-            y: light.y + CANVAS_MARGIN,
-            z: light.z,
-          },
-          pixelHeight: Math.round(canvasHeight * pixelScale),
-          pixelWidth: Math.round(canvasWidth * pixelScale),
-          quads,
-          receiverZ: lidLift,
-          rig: {
-            ...rig,
-            pointLamp: {
-              x: rig.pointLamp.x + CANVAS_MARGIN,
-              y: rig.pointLamp.y + CANVAS_MARGIN,
-              z: rig.pointLamp.z,
-            },
-            stripA: {
-              x: rig.stripA.x + CANVAS_MARGIN,
-              y: rig.stripA.y + CANVAS_MARGIN,
-              z: rig.stripA.z,
-            },
-            stripB: {
-              x: rig.stripB.x + CANVAS_MARGIN,
-              y: rig.stripB.y + CANVAS_MARGIN,
-              z: rig.stripB.z,
-            },
-          },
-          shadowOffset: CANVAS_MARGIN,
-          shadows,
-          width: canvasWidth,
-        });
-      },
+      draw: (renderer, view) =>
+        drawMacbook(renderer, view, stickers, lidLift, stickerLifts),
       element: container,
       holdsEntrance: true,
       label: "MacBook lighting",

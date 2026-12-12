@@ -1,0 +1,122 @@
+@layer base {
+  * {
+    @apply border-border;
+  }
+  /* No focus outline anywhere: the orange ring read as a stray highlight. */
+  :focus-visible {
+    outline: none;
+  }
+  /*
+   * At least a screen tall. `min-height: 100%` resolved to nothing on
+   * body, since html has no height of its own, and on the canvas and in a
+   * reader everything is fixed, so body was 0px tall. Liquid Glass's picture
+   * of the page skips an empty box with everything inside it: clear glass
+   * bent a blank page.
+   */
+  body {
+    @apply min-h-dvh bg-background1 text-foreground1;
+  }
+  button {
+    @apply select-none;
+  }
+  ::selection {
+    @apply bg-foreground1/20;
+  }
+}
+
+/* Canvas-specific styles */
+@layer utilities {
+  /* Hide scrollbars */
+  .hide-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .hide-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Disable text selection for better UX */
+  .select-none-important {
+    -webkit-user-select: none !important;
+    user-select: none !important;
+  }
+
+  /* Smooth cursor transitions */
+  .cursor-smooth {
+    cursor: grab;
+    transition: cursor 0.1s ease;
+  }
+  .cursor-smooth:active {
+    cursor: grabbing;
+  }
+
+  /* Custom shadows for premium feel */
+  .shadow-3xl {
+    box-shadow: 0 20px 60px -15px rgba(0, 0, 0, 0.4);
+  }
+  .shadow-4xl {
+    box-shadow: 0 25px 80px -15px rgba(0, 0, 0, 0.5);
+  }
+}
+
+/* The lamp's paused shadow texture ends at the old viewport. Feather only
+   that texture, not the objects or their own shadows. */
+[data-moss-flight] [data-desk-shadow-host] > canvas {
+  mask-image:
+    linear-gradient(
+      to right,
+      transparent,
+      black 48px calc(100% - 48px),
+      transparent
+    ),
+    linear-gradient(
+      to bottom,
+      transparent,
+      black 48px calc(100% - 48px),
+      transparent
+    );
+  mask-composite: intersect;
+}
+
+/* Only the canvas owns gesture suppression; article pages scroll normally. */
+html,
+body,
+#root {
+  width: 100%;
+  padding: 0;
+  margin: 0;
+}
+/* Body is at least a screen tall instead (see `@layer base`). */
+html,
+#root {
+  min-height: 100%;
+}
+
+/*
+ * Canvas entrance (src/lib/canvas-entrance.ts, src/hooks/use-canvas-entrance.ts).
+ * Items stay hidden while the first view gets ready, then rise onto the desk
+ * in one wave. Only opacity and transform animate, as CSS animations, so the
+ * compositor runs them even while React and image decoding hold the main
+ * thread. The fill is backwards only: a settled card keeps no transform, no
+ * stacking context and no containing block for fixed descendants.
+ */
+@keyframes canvas-item-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes canvas-item-rise {
+  from {
+    transform: translate3d(0, 28px, 0) rotate(var(--entrance-tilt, 0deg))
+      scale(0.94);
+  }
+}
+.canvas-entrance-item {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+/* The toy time machine rises over the room it dims while it travels. */
+.canvas-entrance-item[data-time-travel] {
+  z-index: 100000 !important;
+}

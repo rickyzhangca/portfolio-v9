@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Position } from "@/types/canvas";
+import { type DragInput, getDragStart } from "./use-draggable-input";
+import { useDragEndHandlers } from "./use-draggable-end";
+import { useDragMove } from "./use-draggable-move";
+import { useDragListeners } from "./use-draggable-listeners";
 
 interface UseDraggableOptions {
   position: Position;
@@ -9,14 +13,6 @@ interface UseDraggableOptions {
   disabled?: boolean;
   clickThreshold?: number;
 }
-
-type DragInput = { type: "mouse" } | { type: "touch"; identifier: number };
-
-const getTouchById = (touches: TouchList, identifier: number) =>
-  Array.from(touches).find((touch) => touch.identifier === identifier);
-
-const isTouchEvent = (event: MouseEvent | TouchEvent): event is TouchEvent =>
-  "touches" in event;
 
 export const useDraggable = ({
   position,
@@ -37,15 +33,7 @@ export const useDraggable = ({
   const dragOffsetRef = useRef<Position>({ x: 0, y: 0 });
   const pendingOffsetRef = useRef<Position | null>(null);
   const rafRef = useRef<number | null>(null);
-  const latestOptionsRef = useRef({
-    position,
-    scale,
-    onDragStart,
-    onDragEnd,
-    disabled,
-    clickThreshold,
-  });
-  latestOptionsRef.current = {
+  const options = {
     position,
     scale,
     onDragStart,
@@ -53,6 +41,8 @@ export const useDraggable = ({
     disabled,
     clickThreshold,
   };
+  const latestOptionsRef = useRef(options);
+  latestOptionsRef.current = options;
 
   const finishDrag = useCallback(
     (suppressClick = false, updateState = true) => {
@@ -105,24 +95,11 @@ export const useDraggable = ({
         return;
       }
 
-      let input: DragInput;
-      let clientX: number;
-      let clientY: number;
-
-      if ("touches" in event) {
-        const touch = event.changedTouches[0] ?? event.touches[0];
-        if (!touch) {
-          return;
-        }
-        input = { type: "touch", identifier: touch.identifier };
-        ({ clientX, clientY } = touch);
-      } else {
-        if (event.button !== 0) {
-          return;
-        }
-        input = { type: "mouse" };
-        ({ clientX, clientY } = event);
+      const start = getDragStart(event);
+      if (!start) {
+        return;
       }
+      const { input, clientX, clientY } = start;
 
       event.stopPropagation();
       isDraggingRef.current = true;
@@ -140,168 +117,32 @@ export const useDraggable = ({
     []
   );
 
-  const handleMove = useCallback(
-    (event: MouseEvent | TouchEvent) => {
-      const input = dragInputRef.current;
-      const startPosition = dragStartPosRef.current;
-      if (!(isDraggingRef.current && input && startPosition)) {
-        return;
-      }
+  const handleMove = useDragMove({
+    dragInputRef,
+    dragOffsetRef,
+    dragStartPosRef,
+    didDragRef,
+    finishDrag,
+    isDraggingRef,
+    latestOptionsRef,
+    pendingOffsetRef,
+    rafRef,
+    setDragOffset,
+    setIsDragged,
+  });
 
-      const latestOptions = latestOptionsRef.current;
-      if (latestOptions.disabled) {
-        finishDrag(true);
-        return;
-      }
+  const { handleBlur, handleMouseUp, handleTouchCancel, handleTouchEnd } =
+    useDragEndHandlers({ dragInputRef, finishDrag });
 
-      let clientX: number;
-      let clientY: number;
-      if (input.type === "touch") {
-        if (!isTouchEvent(event)) {
-          return;
-        }
-        const touch = getTouchById(event.touches, input.identifier);
-        if (!touch) {
-          return;
-        }
-        ({ clientX, clientY } = touch);
-      } else {
-        if (isTouchEvent(event)) {
-          return;
-        }
-        ({ clientX, clientY } = event);
-      }
-
-      const rawDeltaX = clientX - startPosition.x;
-      const rawDeltaY = clientY - startPosition.y;
-      if (!didDragRef.current) {
-        const crossed =
-          Math.hypot(rawDeltaX, rawDeltaY) >= latestOptions.clickThreshold;
-        didDragRef.current = crossed;
-        if (crossed) {
-          setIsDragged(true);
-        }
-      }
-
-      const offset = {
-        x: rawDeltaX / latestOptions.scale,
-        y: rawDeltaY / latestOptions.scale,
-      };
-      pendingOffsetRef.current = offset;
-
-      if (rafRef.current === null) {
-        rafRef.current = window.requestAnimationFrame(() => {
-          rafRef.current = null;
-          if (!isDraggingRef.current) {
-            return;
-          }
-
-          const pendingOffset = pendingOffsetRef.current;
-          if (pendingOffset) {
-            dragOffsetRef.current = pendingOffset;
-            setDragOffset(pendingOffset);
-          }
-        });
-      }
-    },
-    [finishDrag]
-  );
-
-  const handleMouseUp = useCallback(() => {
-    if (dragInputRef.current?.type === "mouse") {
-      finishDrag();
-    }
-  }, [finishDrag]);
-
-  const handleTouchEnd = useCallback(
-    (event: TouchEvent) => {
-      const input = dragInputRef.current;
-      if (input?.type !== "touch") {
-        return;
-      }
-
-      const changedTouches = Array.from(event.changedTouches);
-      const endedActiveTouch = changedTouches.some(
-        (touch) => touch.identifier === input.identifier
-      );
-      if (
-        (changedTouches.length > 0 && !endedActiveTouch) ||
-        (changedTouches.length === 0 && event.touches.length > 0)
-      ) {
-        return;
-      }
-
-      if (getTouchById(event.touches, input.identifier)) {
-        return;
-      }
-
-      finishDrag();
-    },
-    [finishDrag]
-  );
-
-  const handleTouchCancel = useCallback(
-    (event: TouchEvent) => {
-      const input = dragInputRef.current;
-      if (input?.type !== "touch") {
-        return;
-      }
-
-      const changedTouches = Array.from(event.changedTouches);
-      const cancelledActiveTouch = changedTouches.some(
-        (touch) => touch.identifier === input.identifier
-      );
-      if (
-        (changedTouches.length > 0 && !cancelledActiveTouch) ||
-        (changedTouches.length === 0 && event.touches.length > 0)
-      ) {
-        return;
-      }
-
-      finishDrag(true);
-    },
-    [finishDrag]
-  );
-
-  const handleBlur = useCallback(() => {
-    finishDrag(true);
-  }, [finishDrag]);
-
-  useEffect(() => {
-    if (!isDragging) {
-      return;
-    }
-
-    window.addEventListener("blur", handleBlur);
-    if (dragInputRef.current?.type === "touch") {
-      window.addEventListener("touchmove", handleMove);
-      window.addEventListener("touchend", handleTouchEnd);
-      window.addEventListener("touchcancel", handleTouchCancel);
-
-      return () => {
-        window.removeEventListener("blur", handleBlur);
-        window.removeEventListener("touchmove", handleMove);
-        window.removeEventListener("touchend", handleTouchEnd);
-        window.removeEventListener("touchcancel", handleTouchCancel);
-      };
-    }
-
-    window.addEventListener("mousemove", handleMove);
-    window.addEventListener("mouseup", handleMouseUp);
-
-    return () => {
-      window.removeEventListener("blur", handleBlur);
-      window.removeEventListener("mousemove", handleMove);
-      window.removeEventListener("mouseup", handleMouseUp);
-    };
-  }, [
-    isDragging,
-    handleMove,
-    handleMouseUp,
-    handleTouchEnd,
-    handleTouchCancel,
+  useDragListeners({
+    dragInputRef,
     handleBlur,
-  ]);
+    handleMouseUp,
+    handleMove,
+    handleTouchCancel,
+    handleTouchEnd,
+    isDragging,
+  });
 
   useEffect(() => {
     if (disabled) {

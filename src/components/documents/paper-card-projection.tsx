@@ -1,5 +1,4 @@
-import { cancelFrame, frame, motion, useReducedMotion } from "framer-motion";
-import { type ReactNode, useCallback, useEffect, useRef } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { LAMP_LIFT } from "@/components/lighting/lamp-shadows";
 import { PaperLighting } from "@/components/lighting/lit-paper";
 import { useCanvasEnvironment } from "@/context/canvas-layout";
@@ -9,76 +8,22 @@ import {
   getDocumentContentLayoutId,
   getDocumentLayoutId,
   getPaperPreviewLayout,
-  type PaperSize,
 } from "@/lib/document-motion";
 import { tw } from "@/lib/utils";
+import {
+  COMPACT_PAPER_PREVIEW_INSET,
+  DOCUMENT_LABEL_BLOCK,
+  DOCUMENT_LABEL_OVERLAP,
+  LABEL_FADE_IN,
+  PAPER_CORNER_RADIUS,
+  PREVIEW_BOTTOM,
+  PREVIEW_FADE,
+  COMPACT_PREVIEW_FADE,
+  type PaperCardProjectionProps,
+} from "./paper-card-projection-config";
+import { usePaperLabelCorrection } from "./paper-card-projection-label";
 
-/**
- * The label rides inside the shared paper, which scales between the reader and
- * the card. It hides at once on open, and while the paper moves it is scaled
- * back to its own size each frame, so it can return as soon as the paper does.
- */
-const LABEL_FADE_IN = "opacity 0.16s ease-out";
-
-/** mt-2 (8) + py-1 (8) + text-[11px] (16.5) + mb-1 (4) ≈ 37. */
-const DOCUMENT_LABEL_BLOCK = 37;
-/**
- * The paper's top margin (blank, and the preview frame is clear) tucks this
- * far under the label, so the text starts closer beneath it.
- */
-const DOCUMENT_LABEL_OVERLAP = 12;
-
-/** How far up from the card's bottom edge its preview fades out, in card px. */
-const PREVIEW_FADE = 48;
-/** Compact cards fade over less and keep their side inset at the bottom too. */
-const COMPACT_PREVIEW_FADE = 28;
-/** The least room left under the preview's fade, in card px. */
-const PREVIEW_BOTTOM = 10;
-
-/**
- * Below Tailwind's `sm` the reader paper keeps only a 4px gutter (the reader's
- * viewport padding supplies the rest), so the desktop insets, which bleed the
- * page's 56px blank margins past the card, would push the text over its edges.
- * Compact cards inset the page instead, leaving ~22px around the text.
- */
-export const COMPACT_PAPER_PREVIEW_INSET = 20;
-
-/** Crisp cotton-bond sheet corner radius (px), shared by DOM and lit paper shader. */
-const PAPER_CORNER_RADIUS = 3;
-
-interface PaperCardProjectionProps {
-  children: ReactNode;
-  /**
-   * Mostly hidden, as a card tucked in a closed folder: keeps its last lit
-   * frame instead of redrawing while the folder is closed.
-   */
-  covered?: boolean;
-  /**
-   * Space between the card's edges and the reader page drawn on it. Negative
-   * bleeds the page past the card's sides: only its blank margins overhang,
-   * so the text column fills more of the card.
-   */
-  inset: number;
-  label?: string;
-  /**
-   * Motion reads this only when the dependency changes. Leave it stable
-   * across hover so a tucked card does not remeasure.
-   */
-  layoutDependency?: boolean;
-  layoutId?: string;
-  open?: boolean;
-  /**
-   * Where the page's top edge sits on the card, in card px; by default under
-   * the label, or as far in as the sides. The shared content box moves with
-   * it, so the reader text lands on the preview.
-   */
-  previewTop?: number;
-  /** Quieter shadow while a card is tucked in a closed folder. */
-  shadow?: "lifted" | "soft";
-  size: PaperSize;
-  /** Paper stock under the lamp: smooth for documents, fibrous for articles. */
-  stock?: "fibre" | "smooth";
-}
+export { COMPACT_PAPER_PREVIEW_INSET } from "./paper-card-projection-config";
 
 export function PaperCardProjection({
   children,
@@ -96,37 +41,13 @@ export function PaperCardProjection({
   const reducedMotion = useReducedMotion();
   const { layout } = useCanvasEnvironment();
   const { articleOpen, articleSource } = useCanvasSession();
-  const frameRef = useRef<HTMLDivElement>(null);
-  const surfaceRef = useRef<HTMLDivElement>(null);
-  const labelRef = useRef<HTMLDivElement>(null);
-  const correctLabelRef = useRef<(() => void) | null>(null);
-  const stopCorrectingLabel = useCallback(() => {
-    if (correctLabelRef.current) {
-      cancelFrame(correctLabelRef.current);
-      correctLabelRef.current = null;
-    }
-    if (labelRef.current) {
-      labelRef.current.style.transform = "";
-    }
-  }, []);
-  const startCorrectingLabel = useCallback(() => {
-    stopCorrectingLabel();
-    // Runs after Motion has written the paper's transform for this frame.
-    // Both boxes share the canvas transform, so their ratio is the paper's own
-    // layout scale, which the label undoes from the paper's top-left corner.
-    const correct = () => {
-      const labelElement = labelRef.current;
-      const card = frameRef.current?.getBoundingClientRect();
-      const paper = surfaceRef.current?.getBoundingClientRect();
-      if (!(labelElement && card && paper?.width && paper.height)) {
-        return;
-      }
-      labelElement.style.transform = `scale(${card.width / paper.width}, ${card.height / paper.height})`;
-    };
-    correctLabelRef.current = correct;
-    frame.postRender(correct, true);
-  }, [stopCorrectingLabel]);
-  useEffect(() => stopCorrectingLabel, [stopCorrectingLabel]);
+  const {
+    frameRef,
+    labelRef,
+    startCorrectingLabel,
+    stopCorrectingLabel,
+    surfaceRef,
+  } = usePaperLabelCorrection();
   const preview = getPaperPreviewLayout(
     size,
     layout.compact ? COMPACT_PAPER_PREVIEW_INSET : inset

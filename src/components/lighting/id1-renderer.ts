@@ -1,7 +1,3 @@
-import chassisUrl from "@/assets/id1/id1-chassis.webp";
-import keysUrl from "@/assets/id1/id1-keys.webp";
-import mapsUrl from "@/assets/id1/id1-maps.webp?no-inline";
-import prtUrl from "@/assets/id1/id1-prt.webp?no-inline";
 import {
   ID1_BAKE_FRAME,
   ID1_COPY,
@@ -11,146 +7,26 @@ import {
   ID1_SCREEN,
   ID1_THICKNESS,
 } from "@/lib/id1";
-import {
-  type LocalShadowProxy,
-  packReceiverProxies,
-  RECEIVER_PROXIES_FLOATS,
-} from "./desk-proxies";
+import { packReceiverProxies, RECEIVER_PROXIES_FLOATS } from "./desk-proxies";
 import {
   cachePerDevice,
   compileShader,
   configureCanvas,
-  createMipmappedTextureArray,
   createQuadPipeline,
   drawQuad,
-  TEXTURE_USAGE,
   UNIFORM_USAGE,
 } from "./gpu";
+import { loadMaps, loadPrt, loadStudio } from "./id1-renderer-textures";
+import type { Id1Surface } from "./id1-renderer-types";
 import shaderSource from "./id1-shader.wgsl?raw";
-import {
-  type LocalStudioRig,
-  packStudioRig,
-  STUDIO_RIG_FLOATS,
-} from "./lighting-rig";
+import { packStudioRig, STUDIO_RIG_FLOATS } from "./lighting-rig";
 import { buildLitShaderCode } from "./receiver-shadows";
 
 const ID1_HEADER_FLOATS = 40;
+
 const ID1_CASTERS_OFFSET = ID1_HEADER_FLOATS + STUDIO_RIG_FLOATS;
+
 const ID1_FLOATS = ID1_CASTERS_OFFSET + RECEIVER_PROXIES_FLOATS;
-/** `id1-prt.webp`: 4 x 4 grey tiles, a row per texture layer. */
-const PRT_GRID = 4;
-
-export interface Id1Frame {
-  /** How far the top proud TX-6 copy button has depressed in 3D Z, in local px. */
-  copyDip: number;
-  /** Whether the shader draws the unit's own z = 0 desk shadow. */
-  drawDeskShadow: boolean;
-  /** How far the 3 paddles' free edges have dropped, in local px. */
-  drops: readonly [number, number, number];
-  /** The display brightening: 0 at rest, 1 under the pointer. */
-  glow: number;
-  height: number;
-  intensity: number;
-  light: { x: number; y: number; z: number };
-  /** How far the bottom proud TX-6 mail button has depressed in 3D Z, in local px. */
-  mailDip: number;
-  /** The canvas's margin around the card, in local px. */
-  margin: number;
-  pixelHeight: number;
-  pixelWidth: number;
-  /** World-consistent StudioRig in surface-local px. */
-  rig: LocalStudioRig;
-  shadows: readonly LocalShadowProxy[];
-  width: number;
-}
-
-export interface Id1Surface {
-  destroy: () => void;
-  render: (frame: Id1Frame) => void;
-}
-
-const fetchBitmap = async (src: string) => {
-  const response = await fetch(src);
-  if (!response.ok) {
-    throw new Error(`Could not load ${src}`);
-  }
-  return createImageBitmap(await response.blob(), {
-    colorSpaceConversion: "none",
-    premultiplyAlpha: "none",
-  });
-};
-
-/** The chassis's and the movers' maps, stacked in the file, as two layers. */
-const loadMaps = async (device: GPUDevice) => {
-  const sheet = await fetchBitmap(mapsUrl);
-  const height = sheet.height / 2;
-  const layers = await Promise.all(
-    [0, height].map((y) =>
-      createImageBitmap(sheet, 0, y, sheet.width, height, {
-        colorSpaceConversion: "none",
-        premultiplyAlpha: "none",
-      })
-    )
-  );
-  sheet.close();
-  return createMipmappedTextureArray(device, layers);
-};
-
-/** Cycles studio renders of both layers for path-traced bevel & cavity bounce. */
-const loadStudio = async (device: GPUDevice) => {
-  const layers = await Promise.all([
-    fetchBitmap(chassisUrl),
-    fetchBitmap(keysUrl),
-  ]);
-  return createMipmappedTextureArray(device, layers);
-};
-
-/** Each row of grey tiles becomes one RGBA layer. */
-const loadPrt = async (device: GPUDevice) => {
-  const sheet = await fetchBitmap(prtUrl);
-  const canvas = new OffscreenCanvas(sheet.width, sheet.height);
-  const context = canvas.getContext("2d");
-  if (!context) {
-    sheet.close();
-    throw new Error("No 2D context for the ID-1 bake");
-  }
-  context.drawImage(sheet, 0, 0);
-  sheet.close();
-  const { data, width } = context.getImageData(
-    0,
-    0,
-    canvas.width,
-    canvas.height
-  );
-  const tileWidth = Math.floor(width / PRT_GRID);
-  const tileHeight = Math.floor(canvas.height / PRT_GRID);
-  const layerBytes = tileWidth * tileHeight * 4;
-  const packed = new Uint8Array(layerBytes * PRT_GRID);
-  for (let layer = 0; layer < PRT_GRID; layer += 1) {
-    for (let y = 0; y < tileHeight; y += 1) {
-      const row = (layer * tileHeight + y) * width;
-      const out = layer * layerBytes + y * tileWidth * 4;
-      for (let x = 0; x < tileWidth; x += 1) {
-        for (let channel = 0; channel < 4; channel += 1) {
-          packed[out + x * 4 + channel] =
-            data[(row + channel * tileWidth + x) * 4] ?? 0;
-        }
-      }
-    }
-  }
-  const texture = device.createTexture({
-    format: "rgba8unorm",
-    size: [tileWidth, tileHeight, PRT_GRID],
-    usage: TEXTURE_USAGE,
-  });
-  device.queue.writeTexture(
-    { texture },
-    packed,
-    { bytesPerRow: tileWidth * 4, rowsPerImage: tileHeight },
-    [tileWidth, tileHeight, PRT_GRID]
-  );
-  return texture;
-};
 
 const getResources = cachePerDevice(async (gpu) => {
   const [pipeline, maps, prt, studio] = await Promise.all([
@@ -255,3 +131,4 @@ export const attachId1 = async (
     },
   };
 };
+export type { Id1Frame, Id1Surface } from "./id1-renderer-types";

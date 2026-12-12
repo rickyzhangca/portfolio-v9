@@ -1,14 +1,4 @@
-import {
-  lazy,
-  type ReactNode,
-  Suspense,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   isRouteErrorResponse,
   Links,
@@ -20,83 +10,23 @@ import {
   useNavigate,
   useRouteError,
 } from "react-router";
-import {
-  getLoadedMossWorld,
-  loadMossWorld,
-} from "@/components/moss-world/load-moss-world";
 import alloFontUrl from "@/assets/fonts/allo/allo-latin-variable.woff2?url";
-import { loadTimeMachine } from "@/components/time-machine/load-time-machine";
-import {
-  CanvasSessionContext,
-  getArticleSource,
-  getOpenItem,
-} from "@/context/canvas-session";
-import {
-  articles,
-  getArticle,
-  getArticleLocale,
-  getArticlePath,
-  isArticleLocale,
-} from "@/lib/articles/catalogue";
-import { COMPACT_VIEWPORT_MAX_WIDTH_PX } from "@/lib/canvas-layout";
-import {
-  COLOR_SCHEME_STORAGE_KEY,
-  DARK_SCHEME_QUERY,
-  NOCTURNE_START_ATTRIBUTE,
-} from "@/lib/color-scheme";
-import { PROFILE_LINKS, SITE_DESCRIPTION, SITE_TITLE } from "@/lib/site";
-import type { ArticleLocale, ArticleSource } from "@/types/article";
+import { CanvasSessionContext, getOpenItem } from "@/context/canvas-session";
+import { SITE_DESCRIPTION, SITE_TITLE } from "@/lib/site";
 import "../index.css";
-
-const ARTICLE_PATH = /^\/writing\/(en|cn)\/[^/]+\/?$/u;
-// Phosphor's SpinnerIcon (regular weight), inlined: the icon component would
-// bring all six weights into every route's first load.
-const SPINNER_PATH =
-  "M136,32V64a8,8,0,0,1-16,0V32a8,8,0,0,1,16,0Zm37.25,58.75a8,8,0,0,0,5.66-2.35l22.63-22.62a8,8,0,0,0-11.32-11.32L167.6,77.09a8,8,0,0,0,5.65,13.66ZM224,120H192a8,8,0,0,0,0,16h32a8,8,0,0,0,0-16Zm-45.09,47.6a8,8,0,0,0-11.31,11.31l22.62,22.63a8,8,0,0,0,11.32-11.32ZM128,184a8,8,0,0,0-8,8v32a8,8,0,0,0,16,0V192A8,8,0,0,0,128,184ZM77.09,167.6,54.46,190.22a8,8,0,0,0,11.32,11.32L88.4,178.91A8,8,0,0,0,77.09,167.6ZM72,128a8,8,0,0,0-8-8H32a8,8,0,0,0,0,16H64A8,8,0,0,0,72,128ZM65.78,54.46A8,8,0,0,0,54.46,65.78L77.09,88.4A8,8,0,0,0,88.4,77.09Z";
-/** Matches the placeholder's fade-out transition. */
-const LOADER_EXIT_MS = 300;
-
-const CanvasApp = lazy(() =>
-  import("../app").then((module) => ({ default: module.App }))
-);
-
-type TimeMachineComponent = Awaited<
-  ReturnType<typeof loadTimeMachine>
->["TimeMachine"];
-type MossWorldComponent = Awaited<
-  ReturnType<typeof loadMossWorld>
->["MossWorld"];
-
-const CSS_LAYER_ORDER = "@layer theme, base, components, utilities;";
-
-// The desk is client-only. Paint its night colours before downloading or
-// hydrating the app; the real lamp takes over when its adapter is ready.
-const NOCTURNE_FIRST_PAINT = `(() => {
-  const path = location.pathname.replace(/\\/$/, "");
-  if ((path !== "" && path !== "/toronto") ||
-      innerWidth < ${COMPACT_VIEWPORT_MAX_WIDTH_PX} || !("gpu" in navigator)) return;
-  let scheme;
-  try {
-    scheme = JSON.parse(localStorage.getItem(${JSON.stringify(COLOR_SCHEME_STORAGE_KEY)}));
-  } catch {
-    // Invalid or blocked storage: use the system preference.
-  }
-  const dark = scheme === "dark" ||
-    (scheme !== "light" && matchMedia(${JSON.stringify(DARK_SCHEME_QUERY)}).matches);
-  if (dark || new URLSearchParams(location.search).get("lighting") === "nocturne") {
-    document.documentElement.setAttribute(${JSON.stringify(NOCTURNE_START_ATTRIBUTE)}, "");
-  }
-})();`;
-
-// A lit surface can subscribe before the room mounts and writes its mode.
-// Keep the first-paint values above those provisional inline lamp values.
-const NOCTURNE_FIRST_PAINT_STYLE = `:root[${NOCTURNE_START_ATTRIBUTE}] {
-  background-color: var(--background1, #080a0e);
-  color-scheme: dark;
-  --night: 1 !important;
-  --night-surface: 1 !important;
-  --night-ink: 1 !important;
-}`;
+import {
+  CSS_LAYER_ORDER,
+  NOCTURNE_FIRST_PAINT,
+  NOCTURNE_FIRST_PAINT_STYLE,
+} from "./root-first-paint";
+import { RootCanvas } from "./root-canvas";
+import { useRootArticles } from "./root-articles";
+import { useRootLoader } from "./root-loader";
+import { PortfolioLoading } from "./root-loading";
+import { useRootMossWorld } from "./root-moss";
+import { RootOverlays } from "./root-overlays";
+import { useRootSession } from "./root-session";
+import { useRootTimeMachine } from "./root-time-machine";
 
 export function Layout({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
@@ -177,234 +107,45 @@ export default function Root() {
   const location = useLocation();
   const navigate = useNavigate();
   const [hasCanvas, setHasCanvas] = useState<boolean>(false);
-  // The placeholder stays until the canvas starts its entrance, then fades.
-  const [loader, setLoader] = useState<"shown" | "leaving" | "gone">("shown");
-  const [articleLocales, setArticleLocales] = useState<
-    ReadonlyMap<string, ArticleLocale>
-  >(() => new Map());
-  const triggerRef = useRef<HTMLElement | null>(null);
-  const [isTimeMachineOpen, setTimeMachineOpen] = useState(false);
-  const [isTimeMachineReturning, setTimeMachineReturning] = useState(false);
-  // Closing, the camera is nearly home: the toolbar can fade back in.
-  const [isTimeMachineLanding, setTimeMachineLanding] = useState(false);
-  // Held in state rather than React.lazy, which suspends once even for a
-  // loaded chunk and held the first frame back by Suspense's ~300ms throttle.
-  const [TimeMachine, setTimeMachine] = useState<TimeMachineComponent | null>(
-    null
-  );
-  const [mossWorldState, setMossWorldState] = useState<{
-    initialIndex: number;
-    phase: "entering" | "open" | "exiting";
-  } | null>(null);
-  const [MossWorld, setMossWorld] = useState<MossWorldComponent | null>(null);
   const canvasWindowRef = useRef<HTMLDivElement>(null);
-  const timeMachineTriggerRef = useRef<HTMLElement | null>(null);
-  const mossTriggerRef = useRef<HTMLElement | null>(null);
-  const mossOpeningRef = useRef<boolean>(false);
-  const escapeFocusTriggerRef = useRef<HTMLElement | null>(null);
-  const source = useMemo(
-    () => getArticleSource(location.state),
-    [location.state]
-  );
   const openItemId =
     location.pathname === "/" ? getOpenItem(location.state) : null;
-  const isArticlePath = ARTICLE_PATH.test(location.pathname);
-  const articleOpen = hasCanvas && isArticlePath && source !== null;
-
-  useLayoutEffect(() => {
-    if (!articleOpen) {
-      return;
-    }
-    const [, locale, slug] = location.pathname.split("/").slice(1);
-    if (
-      !(
-        slug &&
-        isArticleLocale(locale) &&
-        getArticle(slug)?.translations[locale]
-      )
-    ) {
-      return;
-    }
-    setArticleLocales((current) => {
-      if (current.get(slug) === locale) {
-        return current;
-      }
-      const next = new Map(current);
-      next.set(slug, locale);
-      return next;
-    });
-  }, [articleOpen, location.pathname]);
+  const {
+    articleLocales,
+    articleOpen,
+    handleItemOpened,
+    openArticle,
+    restoreArticleFocus,
+    source,
+    suppressArticleFocusRing,
+  } = useRootArticles(location, navigate, hasCanvas);
 
   useEffect(() => {
     if (location.pathname === "/") {
       setHasCanvas(true);
     }
   }, [location.pathname]);
+  // The placeholder stays until the canvas starts its entrance, then fades.
+  const { handleCanvasEntrance, loader } = useRootLoader();
 
-  const handleCanvasEntrance = useCallback(() => {
-    setLoader((current) => (current === "shown" ? "leaving" : current));
-  }, []);
-
-  useEffect(() => {
-    if (loader !== "leaving") {
-      return;
-    }
-    const timer = setTimeout(() => setLoader("gone"), LOADER_EXIT_MS);
-    return () => clearTimeout(timer);
-  }, [loader]);
-
-  const suppressArticleFocusRing = useCallback(() => {
-    const trigger = triggerRef.current;
-    escapeFocusTriggerRef.current = trigger;
-    if (trigger) {
-      trigger.dataset.suppressFocusRing = "";
-    }
-  }, []);
-
-  const restoreArticleFocus = useCallback(() => {
-    const trigger = triggerRef.current;
-    const suppressRing = escapeFocusTriggerRef.current === trigger;
-    escapeFocusTriggerRef.current = null;
-    if (!trigger?.isConnected) {
-      return;
-    }
-    if (suppressRing) {
-      trigger.dataset.suppressFocusRing = "";
-      trigger.focus({ focusVisible: false, preventScroll: true });
-      return;
-    }
-    trigger.focus({ preventScroll: true });
-  }, []);
-
-  const openArticle = useCallback(
-    (slug: string, articleSource: ArticleSource, trigger: HTMLElement) => {
-      triggerRef.current = trigger;
-      escapeFocusTriggerRef.current = null;
-      navigate(getArticlePath(slug, articleLocales.get(slug)), {
-        state: { articleSource },
-      });
-    },
-    [navigate, articleLocales]
-  );
-
-  const handleItemOpened = useCallback(() => {
-    navigate("/", { replace: true, state: null });
-  }, [navigate]);
-
-  const openTimeMachine = useCallback((trigger: HTMLElement) => {
-    loadTimeMachine()
-      .then((module) => {
-        timeMachineTriggerRef.current = trigger;
-        setTimeMachine(() => module.TimeMachine);
-        setTimeMachineReturning(false);
-        setTimeMachineLanding(false);
-        setTimeMachineOpen(true);
-      })
-      .catch(() => {
-        // The chunk could not load: the canvas stays as it is.
-      });
-  }, []);
-
-  const handleTimeMachineClosed = useCallback(
-    () => setTimeMachineOpen(false),
-    []
-  );
-  const handleTimeMachineApproaching = useCallback(
-    () => setTimeMachineReturning(true),
-    []
-  );
-  const handleTimeMachineLanding = useCallback(
-    () => setTimeMachineLanding(true),
-    []
-  );
-
-  const openMossWorld = useCallback(
-    (
-      projectIndex: number,
-      _origin: { x: number; y: number },
-      _keycapRect: DOMRect | null,
-      trigger: HTMLElement
-    ) => {
-      const loaded = getLoadedMossWorld();
-      if (loaded) {
-        mossTriggerRef.current = trigger;
-        setMossWorld(() => loaded.MossWorld);
-        setMossWorldState({
-          initialIndex: projectIndex,
-          phase: "entering",
-        });
-        return;
-      }
-      if (mossOpeningRef.current) {
-        return;
-      }
-      mossOpeningRef.current = true;
-      loadMossWorld()
-        .then((worldModule) => {
-          mossOpeningRef.current = false;
-          mossTriggerRef.current = trigger;
-          setMossWorld(() => worldModule.MossWorld);
-          setMossWorldState({
-            initialIndex: projectIndex,
-            phase: "entering",
-          });
-        })
-        .catch(() => {
-          mossOpeningRef.current = false;
-        });
-    },
-    []
-  );
-
-  const handleMossAscentComplete = useCallback(() => {
-    setMossWorldState((prev) =>
-      prev && prev.phase === "entering" ? { ...prev, phase: "open" } : prev
-    );
-  }, []);
-
-  const handleMossDescentStart = useCallback(() => {
-    setMossWorldState((prev) => (prev ? { ...prev, phase: "exiting" } : null));
-  }, []);
-
-  const handleMossRequestClose = useCallback(
-    (
-      beforeScreen: TexImageSource | null,
-      _origin: { x: number; y: number }
-    ) => {
-      if (
-        typeof ImageBitmap !== "undefined" &&
-        beforeScreen instanceof ImageBitmap
-      ) {
-        beforeScreen.close();
-      }
-      setMossWorldState(null);
-    },
-    []
-  );
-
-  // Back on the canvas, focus returns to the button that opened it, which
-  // could not take focus while the canvas was inert.
-  useEffect(() => {
-    if (isTimeMachineOpen) {
-      return;
-    }
-    const trigger = timeMachineTriggerRef.current;
-    timeMachineTriggerRef.current = null;
-    if (trigger?.isConnected) {
-      trigger.focus({ preventScroll: true });
-    }
-  }, [isTimeMachineOpen]);
-
-  useEffect(() => {
-    if (mossWorldState !== null) {
-      return;
-    }
-    const trigger = mossTriggerRef.current;
-    mossTriggerRef.current = null;
-    if (trigger?.isConnected) {
-      trigger.focus({ preventScroll: true });
-    }
-  }, [mossWorldState]);
+  const {
+    TimeMachine,
+    handleTimeMachineApproaching,
+    handleTimeMachineClosed,
+    handleTimeMachineLanding,
+    isTimeMachineLanding,
+    isTimeMachineOpen,
+    isTimeMachineReturning,
+    openTimeMachine,
+  } = useRootTimeMachine();
+  const {
+    MossWorld,
+    handleMossAscentComplete,
+    handleMossDescentStart,
+    handleMossRequestClose,
+    mossWorldState,
+    openMossWorld,
+  } = useRootMossWorld();
 
   const showCanvas = location.pathname === "/" || articleOpen;
   const showTimeMachine =
@@ -412,50 +153,27 @@ export default function Root() {
   const showMossWorld =
     mossWorldState !== null && MossWorld !== null && location.pathname === "/";
   const mossCoversDesk = showMossWorld && mossWorldState?.phase === "open";
-  const mossHidesControls = showMossWorld;
-  const session = useMemo(
-    () => ({
-      articleLocales,
-      articleOpen,
-      articleSource: source,
-      // The time machine and Moss World cover the canvas so it cannot be used.
-      canvasVisible: showCanvas && !showTimeMachine && !showMossWorld,
-      hasCanvas,
-      mossWorldOpen: mossHidesControls,
-      mossWorldPhase: showMossWorld ? (mossWorldState?.phase ?? null) : null,
-      onCanvasEntrance: handleCanvasEntrance,
-      onItemOpened: handleItemOpened,
-      openArticle,
-      openItemId,
-      openMossWorld,
-      openTimeMachine,
-      restoreArticleFocus,
-      suppressArticleFocusRing,
-      timeMachineOpen: showTimeMachine && !isTimeMachineLanding,
-      timeMachineReturning: isTimeMachineReturning,
-    }),
-    [
-      articleLocales,
-      hasCanvas,
-      handleCanvasEntrance,
-      handleItemOpened,
-      openItemId,
-      articleOpen,
-      source,
-      openArticle,
-      openMossWorld,
-      openTimeMachine,
-      showCanvas,
-      showMossWorld,
-      mossHidesControls,
-      mossWorldState?.phase,
-      showTimeMachine,
-      isTimeMachineLanding,
-      isTimeMachineReturning,
-      restoreArticleFocus,
-      suppressArticleFocusRing,
-    ]
-  );
+  const session = useRootSession({
+    articleLocales,
+    articleOpen,
+    handleCanvasEntrance,
+    handleItemOpened,
+    hasCanvas,
+    isTimeMachineLanding,
+    isTimeMachineReturning,
+    mossHidesControls: showMossWorld,
+    mossPhase: mossWorldState?.phase,
+    openArticle,
+    openItemId,
+    openMossWorld,
+    openTimeMachine,
+    restoreArticleFocus,
+    showCanvas,
+    showMossWorld,
+    showTimeMachine,
+    source,
+    suppressArticleFocusRing,
+  });
 
   return (
     <CanvasSessionContext.Provider value={session}>
@@ -467,117 +185,36 @@ export default function Root() {
         <PortfolioLoading leaving={loader === "leaving"} />
       ) : null}
       {hasCanvas ? (
-        <div
-          aria-hidden={
-            !showCanvas || articleOpen || showTimeMachine || mossCoversDesk
-          }
-          className={showCanvas && !mossCoversDesk ? "fixed inset-0" : "hidden"}
-          inert={!showCanvas || articleOpen || showTimeMachine || showMossWorld}
-          ref={canvasWindowRef}
-        >
-          <Suspense fallback={null}>
-            <CanvasApp />
-          </Suspense>
-        </div>
-      ) : null}
-      {showTimeMachine && TimeMachine ? (
-        <TimeMachine
-          canvasWindow={canvasWindowRef}
-          onApproaching={handleTimeMachineApproaching}
-          onClosed={handleTimeMachineClosed}
-          onLanding={handleTimeMachineLanding}
+        <RootCanvas
+          articleOpen={articleOpen}
+          canvasWindowRef={canvasWindowRef}
+          mossCoversDesk={mossCoversDesk}
+          showCanvas={showCanvas}
+          showMossWorld={showMossWorld}
+          showTimeMachine={showTimeMachine}
         />
       ) : null}
-      {showMossWorld && MossWorld !== null && mossWorldState !== null ? (
-        <div
-          className="fixed inset-0 z-50"
-          inert={mossWorldState.phase === "exiting"}
-        >
-          <MossWorld
-            canvasWindow={canvasWindowRef}
-            deskHidden={mossCoversDesk}
-            initialIndex={mossWorldState.initialIndex}
-            onAscentComplete={handleMossAscentComplete}
-            onDescentStart={handleMossDescentStart}
-            onRequestClose={handleMossRequestClose}
-          />
-        </div>
-      ) : null}
+      <RootOverlays
+        canvasWindowRef={canvasWindowRef}
+        mossCoversDesk={mossCoversDesk}
+        mossHandlers={{
+          onAscentComplete: handleMossAscentComplete,
+          onDescentStart: handleMossDescentStart,
+          onRequestClose: handleMossRequestClose,
+        }}
+        MossWorld={MossWorld}
+        mossWorldState={mossWorldState}
+        showMossWorld={showMossWorld}
+        showTimeMachine={showTimeMachine}
+        TimeMachine={TimeMachine}
+        timeMachineHandlers={{
+          onApproaching: handleTimeMachineApproaching,
+          onClosed: handleTimeMachineClosed,
+          onLanding: handleTimeMachineLanding,
+        }}
+      />
       <Outlet />
     </CanvasSessionContext.Provider>
-  );
-}
-
-// The canvas is client-only, so this placeholder is all that prerendered HTML
-// holds for the home page. Its links let crawlers and readers without
-// JavaScript reach the writing and profiles; they surface on keyboard focus.
-function PortfolioLoading({ leaving }: { leaving: boolean }) {
-  return (
-    <main
-      aria-busy={!leaving}
-      aria-hidden={leaving || undefined}
-      className={`text-foreground2 fixed inset-0 flex flex-col items-center justify-center gap-6 transition-[opacity,transform] duration-300 ease-out ${
-        leaving ? "scale-95 opacity-0" : ""
-      }`}
-    >
-      {/* Nothing shows on a normal load; a slow one gets a spinner after
-          three seconds (`.portfolio-spinner` in index.css). */}
-      <svg
-        aria-hidden="true"
-        className="portfolio-spinner"
-        fill="currentColor"
-        height={24}
-        viewBox="0 0 256 256"
-        width={24}
-      >
-        <path d={SPINNER_PATH} />
-      </svg>
-      <p className="sr-only">Opening Ricky’s portfolio…</p>
-      <nav
-        aria-label="Site index"
-        className="sr-only focus-within:not-sr-only focus-within:text-sm"
-      >
-        <ul className="flex flex-col items-center gap-2">
-          {articles.map((article) => {
-            const locale = getArticleLocale(article);
-            return (
-              <li key={article.slug}>
-                <a
-                  className="underline underline-offset-4"
-                  href={getArticlePath(article.slug, locale)}
-                >
-                  {article.translations[locale]?.title}
-                </a>
-              </li>
-            );
-          })}
-          <li>
-            <a
-              className="underline underline-offset-4"
-              href="/RickyZhang_Resume.pdf"
-            >
-              Resume
-            </a>
-          </li>
-          <li>
-            <a
-              className="underline underline-offset-4"
-              href={PROFILE_LINKS.github}
-            >
-              GitHub
-            </a>
-          </li>
-          <li>
-            <a
-              className="underline underline-offset-4"
-              href={PROFILE_LINKS.linkedin}
-            >
-              LinkedIn
-            </a>
-          </li>
-        </ul>
-      </nav>
-    </main>
   );
 }
 

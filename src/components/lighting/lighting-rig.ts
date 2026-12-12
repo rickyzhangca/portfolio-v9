@@ -1,83 +1,28 @@
+import { getKelvinLightTint } from "@/lib/color-temperature";
 import {
   DEFAULT_LAMP_CONFIG,
   getNocturneHorizonAnchor,
-  type LampConfig,
   NEUTRAL_NOCTURNE_KELVIN,
   NOCTURNE_STRIP_HALF_LENGTH_SCALE,
 } from "@/lib/lamp-config";
-import { getKelvinLightTint } from "@/lib/color-temperature";
-import type { Linear2D } from "@/lib/lamp-shadow";
-
-export interface Vec2 {
-  x: number;
-  y: number;
-}
-
-export interface Vec3 {
-  x: number;
-  y: number;
-  z: number;
-}
-
-/** Stationary linear horizon tube light in viewport CSS px ("screen px"). */
-export interface ScreenHorizonStrip {
-  angleRad: number;
-  ax: number;
-  ay: number;
-  bx: number;
-  by: number;
-  cx: number;
-  cy: number;
-  z: number;
-}
-
-/** Authoritative per-frame world/screen-space StudioRig state. */
-export interface ScreenStudioRig {
-  /** Stationary linear horizon tube light along the Nocturne horizon edge. */
-  horizon: ScreenHorizonStrip;
-  /** Handheld desk lamp position in screen px (`z = config.heightPx`). */
-  lamp: Vec3;
-  /** Smooth 0..1 mode blend (0 = Desk Lamp, 1 = Nocturne Backlit). */
-  nocturne: number;
-  /** Backlight / subsurface intensity multiplier (0..2). */
-  nocturneGlow: number;
-  /** `RENDER_PASS_INDEX` of what the lit surfaces draw (0 = final picture). */
-  renderPass: number;
-  /** Unit 3D studio softbox direction in screen space. */
-  softboxDir: Vec3;
-  /** Linear multiplier on the horizon strip's light for its colour temperature. */
-  stripTint: Vec3;
-}
-
-/** World-consistent StudioRig transformed into a surface's local CSS px. */
-export interface LocalStudioRig {
-  /** Backlight / subsurface intensity multiplier (0..2). */
-  glow: number;
-  /** Smooth 0..1 mode blend (0 = Desk Lamp, 1 = Nocturne Backlit). */
-  nocturne: number;
-  /** Handheld point lamp in surface-local CSS px (always tracks pointer/resting lamp even during transition). */
-  pointLamp: Vec3;
-  /** `RENDER_PASS_INDEX` of what the lit surfaces draw (0 = final picture). */
-  renderPass: number;
-  /** Camera scale (`screenScale`) for scale-invariant physical bevels and distance falloff. */
-  scale: number;
-  /** Unit 3D studio softbox direction rotated into surface-local space. */
-  softboxDir: Vec3;
-  /** Horizon tube endpoint A in surface-local CSS px (z = height above z = 0). */
-  stripA: Vec3;
-  /** Horizon tube endpoint B in surface-local CSS px. */
-  stripB: Vec3;
-  /** Linear multiplier on the horizon strip's light for its colour temperature. */
-  stripTint: Vec3;
-}
+import type {
+  ComputeScreenStudioRigInput,
+  LocalStudioRig,
+  ProjectStudioRigInput,
+  ScreenStudioRig,
+  Vec3,
+} from "./lighting-rig-types";
 
 /** Each packed `StudioRig` occupies 4 × `vec4f` (16 floats, 64 bytes). */
 export const STUDIO_RIG_FLOATS = 16;
 
 /** Raw upper-left 45° overhead architectural softbox direction before normalization. */
 const RAW_SOFTBOX_X = -0.34;
+
 const RAW_SOFTBOX_Y = -0.42;
+
 const RAW_SOFTBOX_Z = 0.84;
+
 const RAW_SOFTBOX_LEN = Math.hypot(RAW_SOFTBOX_X, RAW_SOFTBOX_Y, RAW_SOFTBOX_Z);
 
 /** Normalized 3D overhead architectural softbox direction in screen space. */
@@ -89,10 +34,13 @@ export const STUDIO_SOFTBOX_DIR: Readonly<Vec3> = {
 
 /** Unified Nocturne overhead ambient irradiance on a flat horizontal face (linear). */
 export const NOCTURNE_AMBIENT_LINEAR = 0.032;
+
 /** Cool nocturnal slate tint applied to the overhead ambient fill. */
 export const NOCTURNE_AMBIENT_TINT = [0.78, 0.86, 1.0] as const;
+
 /** Cool moonlit silver temperature at horizon strip endpoint A. */
 export const NOCTURNE_STRIP_COOL = [0.88, 0.94, 1.0] as const;
+
 /** Warm architectural tungsten-ivory temperature at horizon strip endpoint B. */
 export const NOCTURNE_STRIP_WARM = [1.0, 0.9, 0.78] as const;
 
@@ -106,16 +54,6 @@ const normalize3 = (x: number, y: number, z: number): Vec3 => {
   }
   return { x: x / len, y: y / len, z: z / len };
 };
-
-export interface ComputeScreenStudioRigInput {
-  config: Partial<LampConfig>;
-  /** `RENDER_PASS_INDEX` of what the lit surfaces draw; 0 when omitted. */
-  renderPass?: number;
-  lamp: Vec2;
-  nocturne: number;
-  viewportHeight: number;
-  viewportWidth: number;
-}
 
 /**
  * Computes the authoritative screen-space `ScreenStudioRig` for one frame:
@@ -174,15 +112,6 @@ export const computeScreenStudioRig = ({
     stripTint: { x: tintR, y: tintG, z: tintB },
   };
 };
-
-export interface ProjectStudioRigInput {
-  height: number;
-  linear: Linear2D;
-  rectCenterX: number;
-  rectCenterY: number;
-  rig: ScreenStudioRig;
-  width: number;
-}
 
 /**
  * Transforms a world/screen-space `ScreenStudioRig` through a surface's
@@ -261,3 +190,12 @@ export const packStudioRig = (
   out[offset + 14] = rig.stripTint.z;
   out[offset + 15] = rig.renderPass;
 };
+export type {
+  Vec2,
+  Vec3,
+  ScreenHorizonStrip,
+  ScreenStudioRig,
+  LocalStudioRig,
+  ComputeScreenStudioRigInput,
+  ProjectStudioRigInput,
+} from "./lighting-rig-types";

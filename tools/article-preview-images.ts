@@ -2,18 +2,19 @@ import { statSync } from "node:fs";
 import path from "node:path";
 import type { RootContent } from "mdast";
 import type { ArticlePreviewBlock } from "../src/types/article.ts";
+import {
+  DIMENSION_PATTERN,
+  IMAGE_ATTRIBUTES,
+  attributeExpression,
+  staticValue,
+} from "./article-preview-image-values.ts";
+import type {
+  ImageElement,
+  ImageAttribute,
+  PreviewImage,
+} from "./article-preview-image-values.ts";
 
-type ImageElement = Extract<RootContent, { type: "mdxJsxFlowElement" }>;
-type ImageAttribute = Extract<
-  ImageElement["attributes"][number],
-  { type: "mdxJsxAttribute" }
->;
-type PreviewImage = Omit<
-  Extract<ArticlePreviewBlock, { kind: "image" }>,
-  "key" | "kind" | "text"
->;
 const RELATIVE_IMPORT_PATTERN = /^\.\.?\//u;
-const DIMENSION_PATTERN = /^\d+(?:\.\d+)?$/u;
 
 const IMAGE_EXTENSIONS = new Set([
   ".avif",
@@ -23,14 +24,6 @@ const IMAGE_EXTENSIONS = new Set([
   ".png",
   ".svg",
   ".webp",
-]);
-const IMAGE_ATTRIBUTES = new Set([
-  "alt",
-  "className",
-  "height",
-  "src",
-  "title",
-  "width",
 ]);
 
 export interface PreviewImageScope {
@@ -82,46 +75,6 @@ export function getPreviewImageScope(
     }
   }
   return scope;
-}
-
-function attributeExpression(attribute: ImageAttribute | undefined) {
-  const value = attribute?.value;
-  if (!value || typeof value === "string") {
-    return;
-  }
-  const statements = value.data?.estree?.body;
-  if (statements?.length !== 1) {
-    return;
-  }
-  const [statement] = statements;
-  return statement.type === "ExpressionStatement"
-    ? statement.expression
-    : undefined;
-}
-
-function staticValue(
-  attribute: ImageAttribute | undefined
-): string | number | undefined {
-  if (typeof attribute?.value === "string") {
-    return attribute.value;
-  }
-  const expression = attributeExpression(attribute);
-  if (
-    expression?.type === "Literal" &&
-    (typeof expression.value === "string" ||
-      typeof expression.value === "number")
-  ) {
-    return expression.value;
-  }
-  if (
-    expression?.type === "UnaryExpression" &&
-    expression.operator === "-" &&
-    expression.argument.type === "Literal" &&
-    typeof expression.argument.value === "number"
-  ) {
-    return -expression.argument.value;
-  }
-  return undefined;
 }
 
 export function getPreviewImage(

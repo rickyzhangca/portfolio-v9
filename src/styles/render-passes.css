@@ -1,0 +1,69 @@
+/*
+ * The playground's render passes, for what the lit surfaces cannot draw.
+ * Normals, albedo, occlusion and height are not lit, so the dimmed room
+ * goes; normals, albedo and height are not shadows either, so the lamp's DOM
+ * shadows go (clay and occlusion keep them: shadows are what occlusion
+ * shows). Pictures the lamp does not relight (stickers, screenshots) have no
+ * normals or height to show and recede to grey; under clay and occlusion
+ * they turn pale and flat to sit with the white surfaces; albedo keeps them,
+ * as they are their own albedo.
+ */
+:root:is(
+    [data-render-pass="normals"],
+    [data-render-pass="albedo"],
+    [data-render-pass="occlusion"],
+    [data-render-pass="height"]
+  )
+  [data-lamp-room] {
+  visibility: hidden;
+}
+:root:is(
+    [data-render-pass="normals"],
+    [data-render-pass="albedo"],
+    [data-render-pass="height"]
+  )
+  [data-lamp-shadow] {
+  box-shadow: none !important;
+  filter: none !important;
+}
+:root:is([data-render-pass="normals"], [data-render-pass="height"])
+  .canvas-entrance-item
+  :is(img, video) {
+  filter: grayscale(1) opacity(0.35);
+}
+:root:is([data-render-pass="clay"], [data-render-pass="occlusion"])
+  .canvas-entrance-item
+  :is(img, video) {
+  filter: grayscale(1) contrast(0.35) brightness(1.45);
+}
+
+/* The playground glass's tint (`.playground-popover` above), registered so
+   it interpolates. */
+@property --playground-fill-a {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+@property --playground-fill-b {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+@property --playground-fill-c {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+@property --playground-fill-at {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 50%;
+}
+
+@layer utilities {
+  /* Match the layer of !overflow-clip. Only the stationary outer viewport
+     should clip the desk while the flight transform pulls the wrapper back. */
+  [data-moss-flight] .react-transform-wrapper {
+    overflow: visible !important;
+  }
+}

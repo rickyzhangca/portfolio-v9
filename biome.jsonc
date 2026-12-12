@@ -11,11 +11,17 @@
       "complexity": {
         "noExcessiveCognitiveComplexity": "off"
       },
+      // Files stay under 200 lines: split a module by what its parts do
+      // rather than raising the limit (the vendored kit is not linted).
       // Rules added by Ultracite 8 that do not fit this codebase: regexes
       // stay positional, `vi.mock` must precede the imports it replaces, class
       // mocks and error boundaries keep empty hooks, and Tailwind `@apply`
       // properties are not flagged by baseline data.
       "style": {
+        "noExcessiveLinesPerFile": {
+          "level": "error",
+          "options": { "maxLines": 200 }
+        },
         "useNamedCaptureGroup": "off",
         "useImportsFirst": "off",
         "useThisInClassMethods": "off"
@@ -28,11 +34,15 @@
   "overrides": [
     {
       // Rendered in the browser through an import map, not from node_modules.
+      // A one-page render harness, kept whole so it opens on its own.
       "includes": ["tools/render-timecar.html"],
       "linter": {
         "rules": {
           "correctness": {
             "noUndeclaredDependencies": "off"
+          },
+          "style": {
+            "noExcessiveLinesPerFile": "off"
           }
         }
       }

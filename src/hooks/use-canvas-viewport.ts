@@ -10,6 +10,7 @@ import { wakeLamp } from "@/components/lighting/desk-lamp";
 import { AUTO_PAN_DURATION_MS, AUTO_PAN_EASING } from "@/lib/auto-pan";
 import { clampToRange, type PanBounds } from "@/lib/pan-bounds";
 import type { ViewportState } from "@/types/canvas";
+import { createWheelHandler } from "./use-canvas-viewport-wheel";
 
 /** A camera move's length (ms) and easing. */
 export interface PanMotion {
@@ -146,37 +147,14 @@ export const useCanvasViewport = (
     if (!container) {
       return;
     }
-    const onWheel = (event: WheelEvent) => {
-      if (isLocked) {
-        if (event.ctrlKey || event.metaKey) {
-          event.preventDefault();
-        }
-        return;
-      }
-      event.preventDefault();
-      const transform = transformRef.current;
-      if (!transform) {
-        return;
-      }
-      cancelPendingPan();
-      const current = transform.instance.state;
-      let unit = 1;
-      if (event.deltaMode === 1) {
-        unit = 16;
-      } else if (event.deltaMode === 2) {
-        unit = dimensions.height;
-      }
-      // Zoom remains disabled: scaled Motion layout animations are unreliable.
-      transform.setTransform(
-        lockAxisX
-          ? current.positionX
-          : current.positionX -
-              event.deltaX * (event.deltaMode === 2 ? dimensions.width : unit),
-        current.positionY - event.deltaY * unit,
-        current.scale,
-        0
-      );
-    };
+    const onWheel = createWheelHandler({
+      cancelPendingPan,
+      height: dimensions.height,
+      isLocked,
+      lockAxisX,
+      transformRef,
+      width: dimensions.width,
+    });
     if (isLocked) {
       window.addEventListener("wheel", onWheel, { passive: false });
       return () => window.removeEventListener("wheel", onWheel);

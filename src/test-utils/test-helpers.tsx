@@ -1,5 +1,4 @@
 import { render } from "@testing-library/react";
-import { vi } from "vitest";
 import type {
   CardInstance,
   CoverBoard,
@@ -17,6 +16,11 @@ import type {
   StackCardInstance,
 } from "@/types/canvas";
 import { MockProvider } from "./mock-provider";
+
+export {
+  createMockMouseEvent,
+  createMockTouchEvent,
+} from "./test-helpers-events";
 
 export const createMockCard = (
   id: string,
@@ -175,29 +179,6 @@ export const createMockSwagStack = (
     } satisfies SwagCoverCardInstance),
   swags: [],
 });
-
-export const createMockMouseEvent = (
-  _x: number,
-  _y: number,
-  clientX: number,
-  clientY: number
-) =>
-  ({
-    clientX,
-    clientY,
-    target: { closest: () => null },
-    stopPropagation: vi.fn(),
-    preventDefault: vi.fn(),
-  }) as unknown as React.MouseEvent;
-
-export const createMockTouchEvent = (
-  touches: Array<{ clientX: number; clientY: number }>
-) =>
-  ({
-    touches,
-    target: { closest: () => null },
-    stopPropagation: vi.fn(),
-  }) as unknown as React.TouchEvent;
 
 export const renderWithProviders = (ui: React.ReactNode) =>
   render(<MockProvider>{ui}</MockProvider>);

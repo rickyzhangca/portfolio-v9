@@ -1,5 +1,4 @@
-import type { MotionValue } from "framer-motion";
-import { type RefObject, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import {
   type BadgeWobbleSample,
   buildBadgeRotation,
@@ -7,39 +6,19 @@ import {
   sampleBadgeWobble,
   WOBBLE_DURATION_S,
 } from "@/lib/badge-wobble";
-import type { BadgeShape } from "./badge-renderer";
 import { wakeLamp } from "./desk-lamp";
 import { registerDeskCaster } from "./desk-proxies";
 import { LAMP_LIFT } from "./lamp-shadows";
+import {
+  badgeShape,
+  FLIP_LIFT,
+  HOVER_LIFT,
+  LIFT_RATE,
+  type LitBadgeProps,
+  PERSPECTIVE,
+  SHADOW_MARGIN,
+} from "./lit-badge-config";
 import { runLitSurface } from "./lit-surface";
-
-interface LitBadgeProps {
-  /** The photo on the front face; the next one is on the back. */
-  indexRef: RefObject<number>;
-  onReady: () => void;
-  photos: string[];
-  /** The flip, in degrees, as CSS rotateY. */
-  rotation: MotionValue<number>;
-}
-
-/** Room around the badge for its shadow, in local px (covers 3.8x Nocturne reach). */
-const SHADOW_MARGIN = 108;
-/** Matches the DOM flip's CSS perspective. */
-const PERSPECTIVE = 1000;
-/** Shadows expand only on flips/wobbles, not stationary hover. */
-const HOVER_LIFT = 0;
-/** Tossed up as it flips: extra height when side on. */
-const FLIP_LIFT = 22;
-/** How quickly it rises or settles, per second. */
-const LIFT_RATE = 14;
-
-/** A pin badge about 7mm thick, with the DOM image's 6px white border. */
-const badgeShape = (width: number): BadgeShape => ({
-  dome: 2.5,
-  halfThickness: 3,
-  radius: width / 2,
-  rim: 6,
-});
 
 /**
  * Draws the profile picture as a round pin badge with WebGPU: thick, domed

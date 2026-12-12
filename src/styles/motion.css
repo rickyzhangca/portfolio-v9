@@ -1,0 +1,113 @@
+@media (prefers-reduced-motion: reduce) {
+  .canvas-control-button:not([data-glass-morphing]):hover,
+  .canvas-control-button:not([data-glass-morphing]):active {
+    transform: none;
+  }
+}
+
+@keyframes scheme-lens-handoff {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The landed lens stays opaque while its glow decays. Fade it over the
+     translucent pill instead of waiting for the kit to remove it in one frame. */
+  [data-scheme-surface]
+    > [data-glass-moving]:not([data-glass-traveling])
+    > canvas {
+    animation: scheme-lens-handoff 200ms ease-out 120ms forwards;
+  }
+}
+
+/* An opacity fade on an ancestor would stop its children sampling the desk. */
+[data-entrance="waiting"] .canvas-entrance-item,
+[data-entrance="waiting"] .canvas-control,
+[data-controls-hidden] .canvas-control {
+  opacity: 0;
+}
+[data-controls-map-return] .canvas-control {
+  transition-delay: 650ms;
+}
+[data-entrance="playing"] .canvas-entrance-item {
+  animation:
+    canvas-item-fade 360ms cubic-bezier(0.33, 1, 0.68, 1)
+    var(--entrance-delay, 0ms) backwards,
+    canvas-item-rise 820ms cubic-bezier(0.16, 1, 0.3, 1)
+    var(--entrance-delay, 0ms) backwards;
+}
+@starting-style {
+  .canvas-control {
+    opacity: 0;
+  }
+}
+
+/*
+ * The home placeholder shows nothing on a normal load. A load still running
+ * after three seconds gets a plain spinner, so a slow network never looks
+ * like a blank page.
+ */
+@keyframes portfolio-spinner-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.portfolio-spinner {
+  animation:
+    canvas-item-fade 300ms ease-out 3s backwards,
+    portfolio-spinner-spin 1s linear infinite;
+}
+
+/* ID-1 hardware OLED dot-matrix refresh: brief blank then quantized scan-in. */
+@keyframes id1-oled-scan {
+  0%,
+  18% {
+    opacity: 0.12;
+    clip-path: inset(0 0 100% 0);
+  }
+  20% {
+    opacity: 1;
+    clip-path: inset(0 0 80% 0);
+  }
+  100% {
+    opacity: 1;
+    clip-path: inset(0 0 0% 0);
+  }
+}
+@keyframes id1-oled-strike {
+  0% {
+    filter: brightness(1.55);
+  }
+  100% {
+    filter: brightness(1);
+  }
+}
+@keyframes id1-oled-strike-copied {
+  0% {
+    filter: brightness(2);
+  }
+  100% {
+    filter: brightness(1);
+  }
+}
+.id1-oled-refresh {
+  animation:
+    id1-oled-scan 85ms steps(5, end) both,
+    id1-oled-strike 140ms ease-out both;
+}
+.id1-oled-copied {
+  animation:
+    id1-oled-scan 150ms steps(7, end) both,
+    id1-oled-strike-copied 280ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-entrance="playing"] .canvas-entrance-item {
+    animation: canvas-item-fade 320ms ease-out backwards;
+  }
+  .id1-oled-refresh,
+  .id1-oled-copied {
+    animation: none;
+  }
+}
