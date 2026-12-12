@@ -59,15 +59,24 @@ export const getInitialCanvasViewport = (
 
   const sceneWidth = bounds.right - bounds.left;
   const sceneHeight = bounds.bottom - bounds.top;
+  const sidePadding = (viewportWidth - sceneWidth) / 2;
   return {
-    positionX:
-      viewportWidth >= sceneWidth
-        ? (viewportWidth - sceneWidth) / 2 - bounds.left
-        : 0,
+    positionX: sidePadding >= 0 ? sidePadding - bounds.left : 0,
     positionY:
       viewportHeight >= sceneHeight
         ? (viewportHeight - sceneHeight) / 2 - bounds.top
-        : 0,
+        : getTopPadding(sidePadding, bounds.top) - bounds.top,
     scale: 1,
   };
 };
+
+// A tall scene starts near the top, but a wide screen's side margins would
+// dwarf that gap; lower it in step with them, without pushing content away.
+const TOP_PADDING_SIDE_RATIO = 0.4;
+const MAX_TOP_PADDING = 144;
+
+const getTopPadding = (sidePadding: number, sceneTop: number) =>
+  Math.max(
+    sceneTop,
+    Math.min(MAX_TOP_PADDING, sidePadding * TOP_PADDING_SIDE_RATIO)
+  );
