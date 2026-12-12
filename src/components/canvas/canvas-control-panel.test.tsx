@@ -57,10 +57,12 @@ const renderPanel = (mode: "lamp" | "nocturne") => {
   return store;
 };
 
+const RESET_NAME = /^Reset /u;
+
 /** The visible tab's Reset; the hidden tab's sits inert beside it. */
 const resetButton = () =>
   screen
-    .getAllByRole("button", { name: "Reset" })
+    .getAllByRole("button", { name: RESET_NAME })
     .find((button) => !button.closest("[inert]"));
 
 beforeEach(() => {

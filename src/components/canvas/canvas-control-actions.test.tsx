@@ -18,6 +18,7 @@ const renderInPopover = (
         <CanvasControlActions
           isResetDisabled={props.isResetDisabled}
           onReset={props.onReset ?? vi.fn()}
+          resetLabel="Reset lighting"
         />
       </GlassPopoverContent>
     </GlassPopover>
@@ -30,7 +31,7 @@ describe("CanvasControlActions", () => {
     const onReset = vi.fn();
     renderInPopover({ onReset });
 
-    const reset = screen.getByRole("button", { name: "Reset" });
+    const reset = screen.getByRole("button", { name: "Reset lighting" });
     expect(reset.getAttribute("type")).toBe("button");
     fireEvent.click(reset);
 
@@ -41,7 +42,7 @@ describe("CanvasControlActions", () => {
     const onReset = vi.fn();
     renderInPopover({ isResetDisabled: true, onReset });
 
-    const reset = screen.getByRole("button", { name: "Reset" });
+    const reset = screen.getByRole("button", { name: "Reset lighting" });
     expect(reset.getAttribute("disabled")).toBe("");
     fireEvent.click(reset);
     expect(onReset).not.toHaveBeenCalled();

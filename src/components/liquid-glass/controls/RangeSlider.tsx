@@ -213,6 +213,28 @@ export function RangeSlider({
     }
     drag.current = { id: e.pointerId, startX: x, startFraction: start, before: current, moved: false }
     e.preventDefault()
+    // LOCAL CHANGE (portfolio-v9, see AGENTS.md): the press also ends wherever its release lands.
+    // Released over another element of the page, the track sometimes saw no pointerup (a lost
+    // capture, the window losing focus), and the thumb stayed held, its glass over the resting
+    // pill. The window sees every release, so it ends the drag too; ending it twice is harmless.
+    const pointerId = e.pointerId
+    const track = e.currentTarget
+    const end = (ev?: Event) => {
+      if (ev instanceof PointerEvent && ev.pointerId !== pointerId) return
+      removeEventListener('pointerup', end, true)
+      removeEventListener('pointercancel', end, true)
+      removeEventListener('blur', end)
+      track.removeEventListener('lostpointercapture', end)
+      const d = drag.current
+      if (!d || d.id !== pointerId) return
+      if (ev?.type === 'pointercancel' && !d.moved) setCurrent(d.before)
+      drag.current = null
+      sim.current.pressed = false
+    }
+    addEventListener('pointerup', end, true)
+    addEventListener('pointercancel', end, true)
+    addEventListener('blur', end)
+    track.addEventListener('lostpointercapture', end)
   }
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current

@@ -268,6 +268,7 @@ const LightingPanel = () => {
       <CanvasControlActions
         isResetDisabled={!isModified}
         onReset={handleReset}
+        resetLabel="Reset lighting"
       />
     </>
   );
@@ -396,6 +397,7 @@ const RenderPanel = () => {
       <CanvasControlActions
         isResetDisabled={pass === "final" && !hasRenderOverlay(overlays)}
         onReset={handleReset}
+        resetLabel="Reset render"
       />
     </>
   );
@@ -430,6 +432,7 @@ const VariantsPanel = () => {
       <CanvasControlActions
         isResetDisabled={planeVariant === DEFAULT_PAPER_PLANE_VARIANT}
         onReset={handleReset}
+        resetLabel="Reset variants"
       />
     </>
   );

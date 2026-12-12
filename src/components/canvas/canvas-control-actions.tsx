@@ -4,12 +4,15 @@ import { GlassPopoverClose } from "@/components/liquid-glass/glass-popover";
 interface CanvasControlActionsProps {
   onReset: () => void;
   isResetDisabled?: boolean;
+  /** Names what it resets: only the open tab's settings ("Reset lighting"). */
+  resetLabel: string;
 }
 
 /** The foot of a playground tab: reset its settings, or close the popover. */
 export const CanvasControlActions = ({
   onReset,
   isResetDisabled,
+  resetLabel,
 }: CanvasControlActionsProps) => (
   <div className="flex items-center gap-2">
     <button
@@ -19,7 +22,7 @@ export const CanvasControlActions = ({
       onClick={onReset}
       type="button"
     >
-      Reset
+      {resetLabel}
     </button>
     <GlassPopoverClose aria-label="Close playground" className="!w-10 !px-0">
       <XIcon weight="bold" />
