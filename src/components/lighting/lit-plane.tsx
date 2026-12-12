@@ -3,7 +3,6 @@ import type { PaperPlaneVariant } from "@/lib/origami-plane";
 import {
   buildPlaneMatrix,
   type LocalPlanePose,
-  PRESSED_LOCAL_POSE,
   REST_LOCAL_POSE,
   REST_ROLL_RAD,
   sampleHoverChargePose,
@@ -18,7 +17,9 @@ export interface PlaneInteractionState {
   hovered: boolean;
   /** Snapshot of the live eased pose read on click so flight starts seamlessly. */
   livePose: LocalPlanePose;
-  pressed: boolean;
+  pressedPose: LocalPlanePose | null;
+  /** Freeze the desk surface until the flight overlay has painted its first frame. */
+  takeoffPose: LocalPlanePose | null;
 }
 
 interface LitPaperPlaneProps {
@@ -268,11 +269,10 @@ export const LitPaperPlane = ({
 
         let target = REST_LOCAL_POSE;
         let easeRate = 12;
-        if (state.pressed) {
-          target = {
-            ...PRESSED_LOCAL_POSE,
-            lift: Math.max(PRESSED_LOCAL_POSE.lift, pose.lift * 0.65),
-          };
+        if (state.takeoffPose) {
+          target = state.takeoffPose;
+        } else if (state.pressedPose) {
+          target = state.pressedPose;
           easeRate = 18;
         } else if (state.hovered) {
           hoverAgeSec += dt;

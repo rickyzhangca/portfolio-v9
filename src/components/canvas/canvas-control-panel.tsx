@@ -303,14 +303,16 @@ const RadioOption = <Value extends string>({
     [onSelect, value]
   );
   return (
-    <Checkbox
-      checked={isActive}
-      key={refusals}
-      label={label}
-      onChange={handleChange}
-      shape="circle"
-      size="sm"
-    />
+    <div className="w-fit [&_label]:-ml-3 [&_label]:pl-3">
+      <Checkbox
+        checked={isActive}
+        key={refusals}
+        label={label}
+        onChange={handleChange}
+        shape="circle"
+        size="sm"
+      />
+    </div>
   );
 };
 

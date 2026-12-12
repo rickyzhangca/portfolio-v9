@@ -1,4 +1,11 @@
-import { act, fireEvent, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { createStore, Provider } from "jotai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/components/markdown-renderer", () => ({
@@ -8,6 +15,8 @@ vi.mock("@/components/markdown-renderer", () => ({
 import { FunProjectGroup } from "@/components/groups/fun-project-group";
 import { getRegisteredDeskCasters } from "@/components/lighting/desk-proxies";
 import { LitPaperPlane } from "@/components/lighting/lit-plane";
+import * as litSurface from "@/components/lighting/lit-surface";
+import { deskLampAtom } from "@/context/atoms";
 import { CanvasSessionContext } from "@/context/canvas-session";
 import { PLANE_REST_ROTATE_DEG } from "@/lib/origami-plane";
 import {
@@ -17,6 +26,7 @@ import {
   REST_ROLL_RAD,
   sampleLandingFlight,
 } from "@/lib/plane-flight";
+import { MockProvider } from "@/test-utils/mock-provider";
 import {
   createMockFunStack,
   renderWithProviders,
@@ -100,6 +110,59 @@ describe("PaperPlaneCard", () => {
     expect(openMossWorld.mock.calls[0]?.[0]).toBe(0);
   });
 
+  it("holds the plane near its live hover height instead of sinking during a long press", async () => {
+    const runSurface = vi
+      .spyOn(litSurface, "runLitSurface")
+      .mockReturnValue(() => undefined);
+    const store = createStore();
+    store.set(deskLampAtom, true);
+    const renderPlane = (launchTick: number) => (
+      <Provider store={store}>
+        <PaperPlaneCard launchTick={launchTick} />
+      </Provider>
+    );
+    const { container, rerender } = render(renderPlane(0), {
+      wrapper: MockProvider,
+    });
+    await waitFor(() => expect(runSurface).toHaveBeenCalledOnce());
+    const step = runSurface.mock.calls[0]?.[0].step;
+    const plane = container.querySelector("[data-paper-plane]");
+    if (!(step && plane)) {
+      throw new Error("Missing paper plane or its frame callback");
+    }
+
+    const advance = (frames: number) => {
+      let frame: readonly number[] = [];
+      for (let i = 0; i < frames; i += 1) {
+        frame = step(1 / 60);
+      }
+      return frame[0];
+    };
+
+    fireEvent.pointerEnter(plane, { pointerType: "mouse" });
+    const hoverHeight = advance(100);
+    expect(hoverHeight).toBeGreaterThan(60);
+
+    fireEvent.pointerDown(plane, { button: 0, pointerType: "mouse" });
+    const pressedHeight = advance(30);
+    expect(hoverHeight - pressedHeight).toBeGreaterThan(0);
+    expect(hoverHeight - pressedHeight).toBeLessThan(7);
+    expect(advance(120)).toBeCloseTo(pressedHeight);
+
+    fireEvent.pointerCancel(plane, { pointerType: "mouse" });
+    expect(advance(15)).toBeGreaterThan(pressedHeight);
+
+    fireEvent.pointerDown(plane, { button: 0, pointerType: "mouse" });
+    const launchHeight = advance(6);
+    fireEvent.pointerUp(plane, { button: 0, pointerType: "mouse" });
+    rerender(renderPlane(1));
+    // GPU flight setup may take hundreds of milliseconds. The visible desk
+    // surface must retain the launch pose throughout that unpainted interval.
+    expect(advance(30)).toBeCloseTo(launchHeight);
+    fireEvent.pointerLeave(plane, { pointerType: "mouse" });
+    expect(advance(30)).toBeCloseTo(launchHeight);
+  });
+
   it("rotates around center so landing target matches the resting plane without a vertical jump", () => {
     const { container } = renderWithProviders(<PaperPlaneCard />);
     const planeEl = container.querySelector<HTMLElement>("[data-paper-plane]");
@@ -127,7 +190,8 @@ describe("PaperPlaneCard", () => {
         away: false,
         hovered: false,
         livePose: REST_LOCAL_POSE,
-        pressed: false,
+        pressedPose: null,
+        takeoffPose: null,
       },
     };
     const { unmount } = renderWithProviders(

@@ -100,14 +100,18 @@ export const HOVER_LOCAL_POSE: LocalPlanePose = {
   shadowOpacity: 0.84,
 };
 
-/** Tactile throw-anticipation pullback when pressing down before release. */
-export const PRESSED_LOCAL_POSE: LocalPlanePose = {
-  glide: -5,
-  lift: 8,
-  opacity: 1,
-  pitch: 0.12,
-  roll: -0.06,
-  shadowOpacity: 0.94,
+/** A small pullback from the pose at pointerdown, not from each eased frame. */
+export const getPressedPlanePose = (pose: LocalPlanePose): LocalPlanePose => {
+  const hover = smoothstep(0, HOVER_LOCAL_POSE.lift, pose.lift);
+  const ground = 1 - hover;
+  return {
+    glide: pose.glide - 5,
+    lift: Math.max(8, pose.lift - 6),
+    opacity: pose.opacity,
+    pitch: 0.12 * ground + (pose.pitch - 0.045) * hover,
+    roll: -0.06 * ground + pose.roll * hover,
+    shadowOpacity: 0.94 * ground + pose.shadowOpacity * hover,
+  };
 };
 
 /**

@@ -141,7 +141,7 @@ export const PlaneFlightOverlay = ({
   onCompleteRef.current = onComplete;
 
   useEffect(() => {
-    const startMs = performance.now();
+    let startMs: number | null = null;
     const durationMs =
       mode === "takeoff"
         ? PLANE_TAKEOFF_DURATION_MS
@@ -191,6 +191,11 @@ export const PlaneFlightOverlay = ({
     };
 
     const drawFrame = (now: number) => {
+      if (!(surface || gpuFailed)) {
+        rafId = requestAnimationFrame(drawFrame);
+        return;
+      }
+      startMs ??= now;
       const elapsedMs = Math.min(durationMs, Math.max(0, now - startMs));
       const rawT = durationMs > 0 ? elapsedMs / durationMs : 1;
       const vw = Math.max(1, window.innerWidth);

@@ -253,3 +253,24 @@ it("switches paper airplane variants in the Variants tab and resets to Arrowhead
   fireEvent.click(reset);
   expect(store.get(paperPlaneVariantAtom)).toBe("arrowhead");
 });
+
+it("selects checkbox options through their labels in both panels", () => {
+  const store = renderPanel("lamp");
+  fireEvent.click(screen.getByRole("radio", { name: "Render" }));
+  const clayLabel = screen.getByText("Clay").closest("label");
+  if (!clayLabel) {
+    throw new Error("No Clay label");
+  }
+  fireEvent.click(clayLabel);
+  expect(store.get(renderPassAtom)).toBe("clay");
+  fireEvent.click(clayLabel);
+  expect(store.get(renderPassAtom)).toBe("clay");
+
+  fireEvent.click(screen.getByRole("radio", { name: "Variants" }));
+  const dartLabel = screen.getByText("Basic dart").closest("label");
+  if (!dartLabel) {
+    throw new Error("No Basic dart label");
+  }
+  fireEvent.click(dartLabel);
+  expect(store.get(paperPlaneVariantAtom)).toBe("basic-dart");
+});

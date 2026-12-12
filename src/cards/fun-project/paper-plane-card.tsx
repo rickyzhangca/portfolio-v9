@@ -24,6 +24,7 @@ import {
   PLANE_WIDTH,
 } from "@/lib/origami-plane";
 import {
+  getPressedPlanePose,
   type LocalPlanePose,
   PLANE_LANDING_DELAY_MS,
   REST_LOCAL_POSE,
@@ -149,7 +150,8 @@ export const PaperPlaneCard = ({
     away: false,
     hovered: false,
     livePose: REST_LOCAL_POSE,
-    pressed: false,
+    pressedPose: null,
+    takeoffPose: null,
   });
   const lastLaunchTickRef = useRef(launchTick);
   const flightCounterRef = useRef(0);
@@ -237,7 +239,7 @@ export const PaperPlaneCard = ({
       return;
     }
     const clear = () => {
-      interactionRef.current.pressed = false;
+      interactionRef.current.pressedPose = null;
       setPressed(false);
       wake();
     };
@@ -277,9 +279,9 @@ export const PaperPlaneCard = ({
     lastStartPointRef.current = startPoint;
 
     const initialPose = interactionRef.current.livePose;
+    interactionRef.current.takeoffPose = initialPose;
     interactionRef.current.hovered = false;
-    interactionRef.current.pressed = false;
-    setHovered(false);
+    interactionRef.current.pressedPose = null;
     setPressed(false);
 
     flightCounterRef.current += 1;
@@ -336,6 +338,8 @@ export const PaperPlaneCard = ({
   const handleFlightAttached = useCallback(() => {
     if (!interactionRef.current.away) {
       interactionRef.current.away = true;
+      interactionRef.current.takeoffPose = null;
+      setHovered(false);
       setAway(true);
       wake();
     }
@@ -372,20 +376,23 @@ export const PaperPlaneCard = ({
     });
   }, [clearHandoffSafetyTimer, finalizeLandingHandoff, isLit, wake]);
 
-  const handlePointerEnter = useCallback(() => {
-    onWarmProjects?.();
-    loadPlaneFlightOverlay().catch(() => undefined);
-    if (away || flight !== null) {
-      return;
-    }
-    interactionRef.current.hovered = true;
-    setHovered(true);
-    wake();
-  }, [away, flight, onWarmProjects, wake]);
+  const handlePointerEnter = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      onWarmProjects?.();
+      loadPlaneFlightOverlay().catch(() => undefined);
+      if (event.pointerType === "touch" || away || flight !== null) {
+        return;
+      }
+      interactionRef.current.hovered = true;
+      setHovered(true);
+      wake();
+    },
+    [away, flight, onWarmProjects, wake]
+  );
 
   const handlePointerLeave = useCallback(() => {
     interactionRef.current.hovered = false;
-    interactionRef.current.pressed = false;
+    interactionRef.current.pressedPose = null;
     setHovered(false);
     setPressed(false);
     wake();
@@ -396,14 +403,15 @@ export const PaperPlaneCard = ({
       if (event.button !== 0 || away || flight !== null) {
         return;
       }
-      interactionRef.current.pressed = true;
+      const interaction = interactionRef.current;
+      interaction.pressedPose ??= getPressedPlanePose(interaction.livePose);
       setPressed(true);
       wake();
     },
     [away, flight, wake]
   );
 
-  const domElevated = hovered && !pressed && !away;
+  const domElevated = hovered && !away;
 
   const domBodyAnimate = (() => {
     if (isLit || away) {
@@ -417,6 +425,17 @@ export const PaperPlaneCard = ({
         y: 0,
       };
     }
+    if (domElevated) {
+      return {
+        opacity: 1,
+        rotateX: -6,
+        rotateY: pressed ? -19 : -22,
+        rotateZ: -4,
+        scale: 1.07,
+        x: pressed ? 5 : 10,
+        y: pressed ? -22 : -26,
+      };
+    }
     if (pressed) {
       return {
         opacity: 1,
@@ -426,17 +445,6 @@ export const PaperPlaneCard = ({
         scale: 0.99,
         x: -4,
         y: -2,
-      };
-    }
-    if (domElevated) {
-      return {
-        opacity: 1,
-        rotateX: -6,
-        rotateY: -22,
-        rotateZ: -4,
-        scale: 1.07,
-        x: 10,
-        y: -26,
       };
     }
     return {
@@ -454,11 +462,11 @@ export const PaperPlaneCard = ({
     if (isLit || away) {
       return { opacity: 0, scale: 1, x: 0, y: 0 };
     }
-    if (pressed) {
-      return { opacity: 0.21, scale: 0.99, x: 0, y: 6 };
-    }
     if (domElevated) {
       return { opacity: 0.13, scale: 1.03, x: -6, y: 20 };
+    }
+    if (pressed) {
+      return { opacity: 0.21, scale: 0.99, x: 0, y: 6 };
     }
     return { opacity: 0.19, scale: 1, x: 0, y: 9 };
   })();
