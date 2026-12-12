@@ -177,7 +177,7 @@
       - text: Redraws
       - switch "Resolution"
       - text: Resolution
-    - button "Reset"
+    - button "Reset render"
     - button "Close playground":
       - img
   - radiogroup "Color scheme":

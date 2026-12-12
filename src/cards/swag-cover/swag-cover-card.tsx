@@ -26,7 +26,7 @@ interface SwagCoverCardProps {
 
 /** The first view waits this long at most for the bag's first frame. */
 const READY_TIMEOUT_MS = 1500;
-const TITLE_FONT = `700 ${BAG_TITLE_SIZE}px Inter`;
+const TITLE_FONT = `700 ${BAG_TITLE_SIZE}px Allo`;
 
 const loadController = () => import("./swag-bag-controller");
 

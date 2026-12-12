@@ -24,6 +24,7 @@ import {
   getLoadedMossWorld,
   loadMossWorld,
 } from "@/components/moss-world/load-moss-world";
+import alloFontUrl from "@/assets/fonts/allo/allo-latin-variable.woff2?url";
 import { loadTimeMachine } from "@/components/time-machine/load-time-machine";
 import {
   CanvasSessionContext,
@@ -139,9 +140,11 @@ export function Layout({ children }: { children: ReactNode }) {
 }
 
 // A stylesheet link lets the browser fetch fonts in parallel with the app CSS;
-// a CSS @import would wait for that CSS to download first.
+// a CSS @import would wait for that CSS to download first. The page's own
+// font, Allo, is self-hosted (`index.css`); its upright face is preloaded so
+// it does not wait for the stylesheet that names it.
 const FONT_STYLESHEET =
-  "https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,400..700;1,14..32,400..700&family=Playpen+Sans&display=swap";
+  "https://fonts.googleapis.com/css2?family=Playpen+Sans&display=swap";
 
 export function links() {
   return [
@@ -150,6 +153,13 @@ export function links() {
       crossOrigin: "anonymous" as const,
       href: "https://fonts.gstatic.com",
       rel: "preconnect",
+    },
+    {
+      as: "font",
+      crossOrigin: "anonymous" as const,
+      href: alloFontUrl,
+      rel: "preload",
+      type: "font/woff2",
     },
     { href: FONT_STYLESHEET, rel: "stylesheet" },
   ];

@@ -165,7 +165,7 @@
     - text: Room dim
     - group:
       - slider "Room dim": "1"
-    - button "Reset" [disabled]
+    - button "Reset lighting" [disabled]
     - button "Close playground":
       - img
   - radiogroup "Color scheme":

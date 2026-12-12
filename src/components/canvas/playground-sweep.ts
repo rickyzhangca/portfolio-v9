@@ -1,4 +1,5 @@
 import { flushSync } from "react-dom";
+import alloFontUrl from "@/assets/fonts/allo/allo-latin-variable.woff2?url";
 import { drawDom } from "@/components/liquid-glass/dom-snapshot";
 import {
   defaultStyle,
@@ -153,17 +154,13 @@ const supportsWave = () =>
   !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
- * Inter with its tabular figures on, for the values in pictures: a canvas
- * cannot set `font-variant-numeric`, and Inter's tabular figures are their
- * own glyphs (the tabular 1 has a foot), so canvas text drew a different 1
- * that changed as the live controls came back. A face's `featureSettings`
- * does reach canvas text. It is the page's own Inter (Latin subset, the
- * same file the stylesheet links), loaded once the playground is wanted.
+ * Allo with its tabular figures on, for the values in pictures: a canvas
+ * cannot set `font-variant-numeric`, so canvas text drew proportional digits
+ * that changed width as the live controls came back. A face's
+ * `featureSettings` does reach canvas text. It is the page's own Allo (the
+ * same file `index.css` names), loaded once the playground is wanted.
  */
 const TABULAR_FAMILY = "Playground Tabular Figures";
-const UPRIGHT = /font-style:\s*normal/u;
-const FONT_URL = /url\(([^)]+)\)/u;
-const FONT_WEIGHT = /font-weight:\s*([^;]+);/u;
 let tabularFigures: Promise<void> | null = null;
 let hasTabularFigures = false;
 
@@ -171,32 +168,12 @@ export const prepareTabularFigures = () => {
   if (tabularFigures || typeof FontFace === "undefined") {
     return;
   }
-  const stylesheet = document.querySelector<HTMLLinkElement>(
-    'link[rel="stylesheet"][href*="fonts.googleapis.com"]'
-  );
-  if (!stylesheet) {
-    return;
-  }
-  tabularFigures = fetch(stylesheet.href)
-    .then((response) => response.text())
-    .then(async (css) => {
-      const face = css
-        .split("@font-face")
-        .find(
-          (block) =>
-            block.includes("'Inter'") &&
-            UPRIGHT.test(block) &&
-            block.includes("U+0000-00FF")
-        );
-      const url = face && FONT_URL.exec(face)?.[1];
-      if (!url) {
-        return;
-      }
-      const weight = FONT_WEIGHT.exec(face)?.[1] ?? "400 700";
-      const loaded = await new FontFace(TABULAR_FAMILY, `url(${url})`, {
-        featureSettings: '"tnum" 1',
-        weight,
-      }).load();
+  tabularFigures = new FontFace(TABULAR_FAMILY, `url(${alloFontUrl})`, {
+    featureSettings: '"tnum" 1',
+    weight: "400 700",
+  })
+    .load()
+    .then((loaded) => {
       document.fonts.add(loaded);
       hasTabularFigures = true;
     })

@@ -141,7 +141,7 @@ const drawPrint = (context: Canvas2D, scale: number, { title }: BagPrint) => {
   context.fillStyle = INK;
   setLetterSpacing(context, TITLE_TRACKING);
   let size = BAG_TITLE_SIZE;
-  const font = () => `700 ${size}px Inter, sans-serif`;
+  const font = () => `700 ${size}px Allo, sans-serif`;
   context.font = font();
   while (
     size > TITLE_MIN_SIZE &&

@@ -965,7 +965,7 @@ const drawArticleCardLayer = (
   ].filter(Boolean);
   if (metaParts.length > 0) {
     ctx.fillStyle = "#48545c";
-    ctx.font = "600 9px Inter, -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.font = "600 9px Allo, -apple-system, BlinkMacSystemFont, sans-serif";
     ctx.fillText(metaParts.join(" · ").toUpperCase(), inset, y);
     y += 20;
   } else {
@@ -973,7 +973,7 @@ const drawArticleCardLayer = (
   }
 
   ctx.fillStyle = "#11181c";
-  ctx.font = "700 18px Inter, -apple-system, BlinkMacSystemFont, sans-serif";
+  ctx.font = "700 18px Allo, -apple-system, BlinkMacSystemFont, sans-serif";
   for (const line of wrapLines(ctx, card.title, contentW, 3)) {
     ctx.fillText(line, inset, y);
     y += 22;
@@ -986,8 +986,7 @@ const drawArticleCardLayer = (
 
   if (card.subtitle) {
     ctx.fillStyle = "#263238";
-    ctx.font =
-      "400 10.5px Inter, -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.font = "400 10.5px Allo, -apple-system, BlinkMacSystemFont, sans-serif";
     for (const line of wrapLines(ctx, card.subtitle, contentW, 3)) {
       ctx.fillText(line, inset, y);
       y += 15;

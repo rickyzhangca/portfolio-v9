@@ -163,7 +163,7 @@
     - text: Backlight glow
     - group:
       - slider "Backlight glow": /\d+\.\d+/
-    - button "Reset" [disabled]
+    - button "Reset lighting" [disabled]
     - button "Close playground":
       - img
   - radiogroup "Color scheme":
