@@ -6,6 +6,7 @@ const TRANSLATION = "/writing/cn/ephemeral-design";
 const MODALS = /\/assets\/document-modals-.*\.js$/u;
 const DESKTOP = /\/assets\/app-desktop-.*\.js$/u;
 const MARKDOWN = /\/assets\/markdown-renderer-.*\.js$/u;
+const ONIGURUMA = /\/assets\/(?:engine-oniguruma|wasm)-[^/]+\.js$/u;
 const ALT_PHOTO = /\/assets\/ricky-alt-.*\.webp$/u;
 const STORYBOOK_PREVIEW = /\/assets\/storybook-preview-.*\.webp$/u;
 const STORYBOOK_FULL = /\/assets\/storybook-(?!preview-).*\.webp$/u;
@@ -56,7 +57,10 @@ test("the desk defers readers until the entrance ends", async ({
     )
     .toBe(true);
   expect(
-    requests.some((url) => MARKDOWN.test(url) || GOOGLE_FONTS.test(url))
+    requests.some(
+      (url) =>
+        MARKDOWN.test(url) || GOOGLE_FONTS.test(url) || ONIGURUMA.test(url)
+    )
   ).toBe(false);
   if (testInfo.project.name === "touch") {
     expect(requests.some((url) => DESKTOP.test(url))).toBe(false);

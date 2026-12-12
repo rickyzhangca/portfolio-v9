@@ -3,7 +3,7 @@ import { createContext, useEffect, useRef, useState } from "react";
 import { deskLampAtom } from "@/context/atoms";
 import { FOLDER_CANVAS_MARGIN } from "@/lib/folder-shape";
 import { wakeLamp } from "./desk-lamp";
-import { startLitFolder } from "./lit-folder-run";
+import { type FolderReadiness, startLitFolder } from "./lit-folder-run";
 import {
   bulgeFor,
   type FolderLightingProps,
@@ -33,7 +33,7 @@ const LitFolder = ({
   tint,
 }: FolderLightingProps) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [isReady, setReady] = useState(false);
+  const [readiness, setReady] = useState<FolderReadiness>("pending");
   const hasOptics = Boolean(optics);
 
   const targetBulgeRef = useRef(bulgeFor(papers));
@@ -115,8 +115,11 @@ const LitFolder = ({
         left: -FOLDER_CANVAS_MARGIN,
         top: -FOLDER_CANVAS_MARGIN,
         width: `calc(100% + ${FOLDER_CANVAS_MARGIN * 2}px)`,
-        opacity: isReady ? 1 : 0,
-        transition: `opacity ${LATE_FADE_MS}ms ease-out`,
+        opacity: readiness === "pending" ? 0 : 1,
+        transition:
+          readiness === "fading"
+            ? `opacity ${LATE_FADE_MS}ms ease-out`
+            : "none",
       }}
     />
   );

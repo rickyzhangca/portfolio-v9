@@ -36,6 +36,11 @@ describe("MossWorld", () => {
   });
 
   it("handles wheel zoom, drag pan, screen tap vs drag, and keyboard zoom/reset with WebGPU renderer", async () => {
+    vi.spyOn(HTMLImageElement.prototype, "src", "set").mockImplementation(
+      function (this: HTMLImageElement) {
+        queueMicrotask(() => this.dispatchEvent(new Event("load")));
+      }
+    );
     const renderedStates: MossRenderFrameState[] = [];
     const mockRenderer: MossRenderer = {
       animated: false,
@@ -119,9 +124,11 @@ describe("MossWorld", () => {
       pointerId: 1,
       pointerType: "mouse",
     });
-    expect(setActiveMedia).toHaveBeenCalledExactlyOnceWith(
-      expect.anything(),
-      expect.anything()
+    await waitFor(() =>
+      expect(setActiveMedia).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ image: expect.anything() }),
+        null
+      )
     );
 
     // Dragging past threshold pans the camera without toggling the slide.

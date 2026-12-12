@@ -17,7 +17,7 @@ export const writeLens = (
     f[styleOffset + 1] = 0;
     f[styleOffset + 2] = 0;
     f[styleOffset + 3] = 0;
-    return false;
+    return;
   }
   f[rectOffset] = lens.x;
   f[rectOffset + 1] = lens.y;
@@ -27,5 +27,4 @@ export const writeLens = (
   f[styleOffset + 1] = lens.bevelWidth ?? defaultBevel;
   f[styleOffset + 2] = lens.refractStrength ?? defaultRefract;
   f[styleOffset + 3] = 1 + Math.min(1, Math.max(0, lens.glow ?? 0));
-  return true;
 };

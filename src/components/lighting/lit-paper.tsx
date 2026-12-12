@@ -16,6 +16,7 @@ import {
   SHADOW_MARGIN,
 } from "./lit-paper-stock";
 import { runLitSurface } from "./lit-surface";
+import { runNearDeskSurface } from "./near-desk-surface";
 import { startLazily } from "./start-lazily";
 
 /**
@@ -72,6 +73,9 @@ const LitPaper = ({
     );
     const curlLift = between(...stock.curlLift) * curlScale;
 
+    const runSurface = element.closest("[data-card-stack-id]")
+      ? runNearDeskSurface
+      : runLitSurface;
     const readReceiverHeight = () => {
       const caster =
         element.closest<HTMLElement>(`[${LAMP_SHADOW_ATTRIBUTE}]`) ??
@@ -84,7 +88,7 @@ const LitPaper = ({
       return getLiveCasterHeight(caster, base);
     };
 
-    return runLitSurface({
+    return runSurface({
       attach: async (signal) => {
         const { attachPaper } = await import("./paper-renderer");
         return attachPaper(canvas, gloss, signal);

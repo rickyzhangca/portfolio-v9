@@ -30,18 +30,21 @@ const expectSleeping = async (page: Page) => {
 };
 
 test.use({
+  channel: "chromium",
   deviceScaleFactor: 2,
   enableLamp: true,
+  launchOptions: { args: ["--enable-unsafe-webgpu"] },
   viewport: { height: 900, width: 1440 },
 });
+test.skip(
+  ({ browserName, isMobile }) => browserName !== "chromium" || isMobile,
+  "requires desktop WebGPU"
+);
 
-test("offscreen folders have their desk and paper shadows before the first pan", async ({
-  browserName,
-  isMobile,
+test("folders warm in reach of the first pan, not across the whole desk", async ({
   page,
 }) => {
-  test.skip(browserName !== "chromium" || isMobile, "requires desktop WebGPU");
-  await page.setViewportSize({ height: 480, width: 900 });
+  await page.setViewportSize({ height: 480, width: 700 });
   await page.addInitScript(() => {
     window.__presentedSurfaces = new WeakSet();
     if (typeof GPUCanvasContext === "undefined") {
@@ -68,6 +71,11 @@ test("offscreen folders have their desk and paper shadows before the first pan",
   });
   await expect(company).not.toBeInViewport();
   await expect(company).toHaveCSS("filter", "none");
+  const mosaicSurface = company.locator("[data-folder-lighting]");
+  const mosaicPresented = () =>
+    mosaicSurface.evaluate((canvas) =>
+      window.__presentedSurfaces.has(canvas as HTMLCanvasElement)
+    );
 
   const folder = page.locator('[data-card-stack-id="writing-stack"]');
   const cover = folder.locator('[data-lamp-shape="folder"]');
@@ -89,20 +97,22 @@ test("offscreen folders have their desk and paper shadows before the first pan",
     .toBe(true);
 
   await page.mouse.move(5, 5);
-  await page.mouse.wheel(0, 760);
+  expect(await mosaicPresented()).toBe(false);
+  await page.mouse.wheel(125, 0);
+  await expect.poll(mosaicPresented).toBe(true);
+  await expect(company).not.toBeInViewport();
+  await expect(mosaicSurface).toHaveCSS("opacity", "1");
+
+  const y = await cover.evaluate((el) => el.getBoundingClientRect().top);
+  // Chromium halves the wheel delta at 2x DPR.
+  await page.mouse.wheel(0, 2 * (y - 100));
   await expect(cover).toBeInViewport();
   await expect(paper.first()).toHaveCSS("opacity", "1");
 });
 
 test("the lamp sleeps, wakes for interaction and sleeps with a reader open", async ({
   page,
-  browserName,
-  isMobile,
 }) => {
-  test.skip(
-    browserName !== "chromium" || isMobile,
-    "requires desktop Chromium WebGPU"
-  );
   // Waits out several wakes, each up to 10s to settle.
   test.setTimeout(90_000);
   await page.addInitScript(() => {

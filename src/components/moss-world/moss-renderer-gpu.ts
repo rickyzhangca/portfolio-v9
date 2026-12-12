@@ -2,17 +2,50 @@ import { getGpu } from "@/components/lighting/gpu";
 import {
   createMipGenerator,
   createMossAssets,
+  decodeIpadTexture,
   loadIpadTexture,
 } from "./moss-renderer-gpu-assets";
 import type { SharedMossGpu } from "./moss-renderer-gpu-types";
 import { createMossLayouts } from "./moss-renderer-layouts";
 import {
-  compileMossShaders,
+  createMossBlurPipelines,
   createMossPipelines,
+  createMossVolumePipelines,
 } from "./moss-renderer-pipelines";
 import { CLOUD_DETAIL_SIZE, CLOUD_VOL_SIZE } from "./moss-shaders";
 
 let sharedMossGpuPromise: Promise<SharedMossGpu | null> | null = null;
+
+const submitNoise = async (
+  device: GPUDevice,
+  layouts: ReturnType<typeof createMossLayouts>,
+  assets: ReturnType<typeof createMossAssets>,
+  noise: ReturnType<typeof createMossPipelines>["noise"]
+) => {
+  const [shape, detail] = await noise;
+  const encoder = device.createCommandEncoder();
+  const pass = encoder.beginComputePass();
+  const dispatch = (
+    pipeline: GPUComputePipeline,
+    view: GPUTextureView,
+    size: number
+  ) => {
+    const groups = Math.ceil(size / 4);
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(
+      0,
+      device.createBindGroup({
+        entries: [{ binding: 0, resource: view }],
+        layout: layouts.cloudNoiseLayout,
+      })
+    );
+    pass.dispatchWorkgroups(groups, groups, groups);
+  };
+  dispatch(shape, assets.cloudVolView, CLOUD_VOL_SIZE);
+  dispatch(detail, assets.cloudDetailView, CLOUD_DETAIL_SIZE);
+  pass.end();
+  device.queue.submit([encoder.finish()]);
+};
 
 export const getSharedMossGpu = (): Promise<SharedMossGpu | null> => {
   if (sharedMossGpuPromise) {
@@ -24,75 +57,68 @@ export const getSharedMossGpu = (): Promise<SharedMossGpu | null> => {
   sharedMossGpuPromise = (async () => {
     try {
       const { device, format } = await getGpu();
-      const modules = await compileMossShaders(device);
       const assets = createMossAssets(device);
       const layouts = createMossLayouts(device);
-      const pipelines = await createMossPipelines(
-        device,
-        format,
-        layouts,
-        modules
+      const bitmap = decodeIpadTexture();
+      const pipelines = createMossPipelines(device, format, layouts);
+      const mips = pipelines.mip.then((pipeline) =>
+        createMipGenerator(
+          device,
+          pipeline,
+          assets.linSampler,
+          layouts.singleTexLayout
+        )
       );
-
-      const noiseBindGroup = device.createBindGroup({
-        entries: [{ binding: 0, resource: assets.cloudVolView }],
-        layout: layouts.cloudNoiseLayout,
-      });
-      const detailBindGroup = device.createBindGroup({
-        entries: [{ binding: 0, resource: assets.cloudDetailView }],
-        layout: layouts.cloudNoiseLayout,
-      });
-      const enc = device.createCommandEncoder();
-      const pass = enc.beginComputePass();
-      pass.setPipeline(pipelines.cloudNoisePipeline);
-      pass.setBindGroup(0, noiseBindGroup);
-      const shapeGroups = Math.ceil(CLOUD_VOL_SIZE / 4);
-      pass.dispatchWorkgroups(shapeGroups, shapeGroups, shapeGroups);
-      pass.setPipeline(pipelines.cloudDetailPipeline);
-      pass.setBindGroup(0, detailBindGroup);
-      const detailGroups = Math.ceil(CLOUD_DETAIL_SIZE / 4);
-      pass.dispatchWorkgroups(detailGroups, detailGroups, detailGroups);
-      pass.end();
-      device.queue.submit([enc.finish()]);
-
-      const generateMips = createMipGenerator(
-        device,
-        pipelines.mipPipeline,
-        assets.linSampler,
-        layouts.singleTexLayout
-      );
-      const { ipadChassisTex, ipadTexReady } = await loadIpadTexture(
-        device,
-        assets.blankDark,
-        generateMips
-      );
+      const [
+        [
+          wakePipeline,
+          cloudRaymarchPipeline,
+          asciiReducePipeline,
+          asciiDrawPipeline,
+          ipadProPipeline,
+          compositePipeline,
+        ],
+        generateMips,
+        { ipadChassisTex, ipadTexReady },
+      ] = await Promise.all([
+        pipelines.frames,
+        mips,
+        loadIpadTexture(device, assets.blankDark, bitmap, mips),
+        submitNoise(device, layouts, assets, pipelines.noise),
+      ]);
+      let blur: ReturnType<typeof createMossBlurPipelines> | undefined;
+      let volume: ReturnType<typeof createMossVolumePipelines> | undefined;
       device.lost.then(() => {
         sharedMossGpuPromise = null;
       });
       return {
         anisoSampler: assets.anisoSampler,
         asciiDrawLayout: layouts.asciiDrawLayout,
-        asciiDrawPipeline: pipelines.asciiDrawPipeline,
-        asciiReducePipeline: pipelines.asciiReducePipeline,
+        asciiDrawPipeline,
+        asciiReducePipeline,
         atlas: assets.atlas,
         atlasView: assets.atlasView,
         blankDark: assets.blankDark,
-        blurHPipeline: pipelines.blurHPipeline,
-        blurVPipeline: pipelines.blurVPipeline,
         cloudDetailView: assets.cloudDetailView,
-        cloudPresentPipeline: pipelines.cloudPresentPipeline,
         cloudRaymarchLayout: layouts.cloudRaymarchLayout,
-        cloudRaymarchPipeline: pipelines.cloudRaymarchPipeline,
+        cloudRaymarchPipeline,
         cloudVolView: assets.cloudVolView,
-        compositePipeline: pipelines.compositePipeline,
+        compositePipeline,
         coversBuffer: assets.coversBuffer,
         device,
-        downsamplePipeline: pipelines.downsamplePipeline,
         format,
         generateMips,
+        getBlurPipelines: () => {
+          blur ??= createMossBlurPipelines(device, layouts);
+          return blur;
+        },
+        getVolumePipelines: () => {
+          volume ??= createMossVolumePipelines(device, layouts);
+          return volume;
+        },
         ipadChassisTex,
         ipadProLayout: layouts.ipadProLayout,
-        ipadProPipeline: pipelines.ipadProPipeline,
+        ipadProPipeline,
         ipadTexReady,
         linSampler: assets.linSampler,
         nearSampler: assets.nearSampler,
@@ -101,9 +127,10 @@ export const getSharedMossGpu = (): Promise<SharedMossGpu | null> => {
         singleTexLayout: layouts.singleTexLayout,
         twoTexFrameLayout: layouts.twoTexFrameLayout,
         wakeComputeLayout: layouts.wakeComputeLayout,
-        wakePipeline: pipelines.wakePipeline,
+        wakePipeline,
       };
-    } catch {
+    } catch (error) {
+      console.warn("Moss World WebGPU preparation failed.", error);
       sharedMossGpuPromise = null;
       return null;
     }

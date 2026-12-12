@@ -1,12 +1,8 @@
 import type { BoardGlow, FolderMaterial } from "@/cards/registry";
 import { MAX_LIVE_CARDS } from "./folder-renderer-constants";
 import { rasterizeInnerCardLayers } from "./folder-renderer-inner";
-import {
-  rasterizeGlows,
-  rasterizeOutline,
-  rasterizeSeam,
-} from "./folder-renderer-raster";
-import { getSharedResources } from "./folder-renderer-shared";
+import { rasterizeGlows, rasterizeSeam } from "./folder-renderer-raster";
+import { getFolderOutline, getSharedResources } from "./folder-renderer-shared";
 import {
   createBlankTexture,
   createBlankTextureArray,
@@ -35,26 +31,19 @@ export const loadFolderTextures = async ({
   signal: AbortSignal;
   size: { height: number; width: number };
 }) => {
-  const [
-    shared,
-    outlineBitmap,
-    logoBitmap,
-    seamBitmap,
-    glowBitmap,
-    cardBitmaps,
-  ] = await Promise.all([
-    getSharedResources(),
-    rasterizeOutline(size),
-    logo ? rasterizeLogo(logo) : Promise.resolve(null),
-    material === "leather" ? rasterizeSeam(size) : Promise.resolve(null),
-    glows.length > 0 ? rasterizeGlows(size, glows) : Promise.resolve(null),
-    isTransmissive
-      ? rasterizeInnerCardLayers(cardPreviews)
-      : Promise.resolve(null),
-  ]);
+  const [shared, outline, logoBitmap, seamBitmap, glowBitmap, cardBitmaps] =
+    await Promise.all([
+      getSharedResources(),
+      getFolderOutline(size),
+      logo ? rasterizeLogo(logo) : Promise.resolve(null),
+      material === "leather" ? rasterizeSeam(size) : Promise.resolve(null),
+      glows.length > 0 ? rasterizeGlows(size, glows) : Promise.resolve(null),
+      isTransmissive
+        ? rasterizeInnerCardLayers(cardPreviews)
+        : Promise.resolve(null),
+    ]);
 
   if (signal.aborted) {
-    outlineBitmap.close();
     logoBitmap?.close();
     seamBitmap?.close();
     glowBitmap?.close();
@@ -66,9 +55,8 @@ export const loadFolderTextures = async ({
     signal.throwIfAborted();
   }
 
-  const [outline, logoTexture, seam, glowTexture, innerCardsTexture] =
-    await Promise.all([
-      createMipmappedTexture(shared.gpu.device, outlineBitmap),
+  const [logoTexture, seam, glowTexture, innerCardsTexture] = await Promise.all(
+    [
       logoBitmap
         ? createMipmappedTexture(shared.gpu.device, logoBitmap)
         : Promise.resolve(createBlankTexture(shared.gpu.device)),
@@ -83,10 +71,10 @@ export const loadFolderTextures = async ({
         : Promise.resolve(
             createBlankTextureArray(shared.gpu.device, MAX_LIVE_CARDS)
           ),
-    ]);
+    ]
+  );
 
   if (signal.aborted) {
-    outline.destroy();
     logoTexture.destroy();
     seam.destroy();
     glowTexture.destroy();

@@ -1,3 +1,4 @@
+import { tintFolderPrint } from "./folder-print-tint";
 import {
   drawImageCover,
   drawRoundedRect,
@@ -31,33 +32,7 @@ export const drawProjectCardLayer = (
     if (sctx) {
       drawImageCover(sctx, img, 0, 0, innerW, innerH);
       const imageData = sctx.getImageData(0, 0, innerW, innerH);
-      const { data } = imageData;
-      let lumaSum = 0;
-      const count = Math.max(1, data.length / 4);
-      for (let i = 0; i < data.length; i += 4) {
-        lumaSum +=
-          (0.2126 * (data[i] ?? 0) +
-            0.7152 * (data[i + 1] ?? 0) +
-            0.0722 * (data[i + 2] ?? 0)) /
-          255;
-      }
-      const avgLuma = lumaSum / count;
-      const gain = avgLuma > 0.45 ? 0.34 : 0.28;
-      const gamma = avgLuma > 0.45 ? 1.55 : 1.45;
-      for (let i = 0; i < data.length; i += 4) {
-        const rRaw = (data[i] ?? 0) / 255;
-        const gRaw = (data[i + 1] ?? 0) / 255;
-        const bRaw = (data[i + 2] ?? 0) / 255;
-        const pxLuma = 0.2126 * rRaw + 0.7152 * gRaw + 0.0722 * bRaw;
-        // Desaturate bright illustration patches (e.g. mascot faces) into subtle
-        // architectural graphite tones so no cartoon blotch ghosts through smoke.
-        const r = pxLuma + (rRaw - pxLuma) * 0.22;
-        const g = pxLuma + (gRaw - pxLuma) * 0.22;
-        const b = pxLuma + (bRaw - pxLuma) * 0.22;
-        data[i] = Math.min(255, Math.round(8 + r ** gamma * gain * 220));
-        data[i + 1] = Math.min(255, Math.round(14 + g ** gamma * gain * 222));
-        data[i + 2] = Math.min(255, Math.round(18 + b ** gamma * gain * 224));
-      }
+      tintFolderPrint(imageData.data);
       sctx.putImageData(imageData, 0, 0);
       ctx.drawImage(scratch, border, border, innerW, innerH);
     }

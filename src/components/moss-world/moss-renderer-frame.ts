@@ -1,6 +1,6 @@
 import ipadProMeta from "@/assets/moss-world/ipad-pro.json";
 import { getMossCameraScale, MOSS_FLOOR } from "@/lib/moss-floor";
-import type { RenderTargets, SharedMossGpu } from "./moss-renderer-gpu-types";
+import type { CloudTargets, SharedMossGpu } from "./moss-renderer-gpu-types";
 import { writeLens } from "./moss-renderer-lens";
 import type { SlideSlot } from "./moss-renderer-media";
 import type {
@@ -23,11 +23,13 @@ interface FrameOptions {
   curSource: MossSlideSource | null;
   dpr: number;
   f: Float32Array;
+  frostReady: boolean;
+  isVolumetricMode: boolean;
   prevSlot: SlideSlot;
   reduced: boolean;
   shared: SharedMossGpu;
   state: MossRenderFrameState;
-  targets: RenderTargets;
+  targets: CloudTargets;
 }
 
 const fitContain = (
@@ -50,6 +52,8 @@ export const writeMossFrame = ({
   curSource,
   dpr,
   f,
+  frostReady,
+  isVolumetricMode,
   prevSlot,
   reduced,
   shared,
@@ -74,7 +78,6 @@ export const writeMossFrame = ({
     prevSlot.texture ? prevSlot : curSlot,
     screenHalfW / screenHalfH
   );
-  const isVolumetricMode = state.renderMode === "flow";
   const tr = state.transition;
   const skyProgress = tr ? tr.skyProgress : 1;
   const ipadOpacity = tr ? tr.ipadOpacity : 1;
@@ -157,11 +160,11 @@ export const writeMossFrame = ({
   f[FRAME.asciiGrid + 2] = shared.atlas.glyphCount;
   f[FRAME.asciiGrid + 3] = shared.atlas.rampCount;
   f[FRAME.theme] = state.night ? 1 : 0;
-  const lens0Active = writeLens(
+  writeLens(
     f,
     FRAME.lens0Rect,
     FRAME.lens0Style,
-    state.glassLenses?.[0],
+    frostReady && skyProgress > 0.96 ? state.glassLenses?.[0] : null,
     26,
     30
   );
@@ -175,10 +178,7 @@ export const writeMossFrame = ({
   );
   return {
     ipadOpacity,
-    isVolumetricMode,
-    lens0Active,
     sceneBackingScale: cameraScale * dpr,
-    skyProgress,
     tiltX,
     tiltY,
   };

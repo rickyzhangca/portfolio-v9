@@ -121,7 +121,6 @@ export const attachFolder = async ({
       context.unconfigure();
       buffer.destroy();
       bakedTexture.destroy();
-      outline.destroy();
       logoTexture.destroy();
       seam.destroy();
       glowTexture.destroy();

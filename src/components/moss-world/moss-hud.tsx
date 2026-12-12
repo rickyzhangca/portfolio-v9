@@ -1,5 +1,5 @@
 import { ArrowUpRightIcon, XIcon } from "@phosphor-icons/react";
-import type { MouseEvent, Ref } from "react";
+import type { MouseEvent, Ref, SyntheticEvent } from "react";
 import { useCallback } from "react";
 import type { MossProject } from "@/lib/moss-project";
 import { tw } from "@/lib/utils";
@@ -14,6 +14,7 @@ export interface MossHudProps {
   onBackPressChange?: (pressed: boolean) => void;
   onClose: (origin: { x: number; y: number }) => void;
   onNextSlide: () => void;
+  onPrefetchProject: (projectIndex: number) => void;
   onSelectProject: (projectIndex: number) => void;
   projects: readonly MossProject[];
   /** Hidden while the enter/exit transition runs so text never smears. */
@@ -29,6 +30,7 @@ export const MossHud = ({
   onBackPressChange,
   onClose,
   onNextSlide,
+  onPrefetchProject,
   onSelectProject,
   projects,
   uiVisible = true,
@@ -65,12 +67,15 @@ export const MossHud = ({
 
   const handleDockClick = useCallback(
     (event: MouseEvent<HTMLButtonElement>) => {
-      const index = Number(event.currentTarget.dataset.projectIndex);
-      if (!Number.isNaN(index)) {
-        onSelectProject(index);
-      }
+      onSelectProject(Number(event.currentTarget.dataset.mossDockItem));
     },
     [onSelectProject]
+  );
+  const handleDockIntent = useCallback(
+    (event: SyntheticEvent<HTMLButtonElement>) => {
+      onPrefetchProject(Number(event.currentTarget.dataset.mossDockItem));
+    },
+    [onPrefetchProject]
   );
 
   return (
@@ -161,9 +166,10 @@ export const MossHud = ({
                       : "opacity-80 transition-opacity duration-150 hover:opacity-100"
                   )}
                   data-moss-dock-item={index}
-                  data-project-index={index}
                   key={item.id}
                   onClick={handleDockClick}
+                  onFocus={handleDockIntent}
+                  onPointerEnter={handleDockIntent}
                   title={item.title}
                   type="button"
                 >

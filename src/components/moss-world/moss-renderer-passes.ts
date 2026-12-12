@@ -1,15 +1,32 @@
-import type { RenderTargets, SharedMossGpu } from "./moss-renderer-gpu-types";
+import type { MossCloudSample } from "./moss-cloud-timer";
+import type {
+  AsciiTargets,
+  BlurPipelines,
+  BlurTargets,
+  CloudTargets,
+  SceneTarget,
+  SharedMossGpu,
+  VolumePipelines,
+} from "./moss-renderer-gpu-types";
 import { WAKE_GRID_H, WAKE_GRID_W } from "./moss-shaders";
+
+type CloudPresentation =
+  | { ascii: AsciiTargets; volume?: never }
+  | { ascii?: never; volume: VolumePipelines };
 
 interface CloudPassOptions {
   cloudBindGroup: GPUBindGroup;
+  presentation: CloudPresentation;
+  sample: MossCloudSample;
   shared: SharedMossGpu;
-  targets: RenderTargets;
+  targets: CloudTargets;
   wakeBindGroup: GPUBindGroup;
 }
 
 export const renderCloudPass = ({
   cloudBindGroup,
+  presentation,
+  sample,
   shared,
   targets,
   wakeBindGroup,
@@ -24,28 +41,40 @@ export const renderCloudPass = ({
     Math.ceil(WAKE_GRID_H / 8)
   );
   computePass.end();
+  const colorAttachments: GPURenderPassColorAttachment[] = [
+    { loadOp: "clear", storeOp: "store", view: targets.cloudColView },
+  ];
+  if (presentation.ascii) {
+    colorAttachments.push({
+      loadOp: "clear",
+      storeOp: "store",
+      view: presentation.ascii.cloudFlowView,
+    });
+  }
   const cloudPass = encoder.beginRenderPass({
-    colorAttachments: [
-      { loadOp: "clear", storeOp: "store", view: targets.cloudColView },
-      { loadOp: "clear", storeOp: "store", view: targets.cloudFlowView },
-    ],
+    colorAttachments,
+    timestampWrites: sample?.writes,
   });
-  cloudPass.setPipeline(shared.cloudRaymarchPipeline);
+  cloudPass.setPipeline(
+    presentation.volume?.raymarch ?? shared.cloudRaymarchPipeline
+  );
   cloudPass.setBindGroup(0, cloudBindGroup);
   cloudPass.draw(3);
   cloudPass.end();
+  sample?.resolve(encoder);
   device.queue.submit([encoder.finish()]);
+  sample?.read();
 };
 
 interface ScenePassOptions {
   context: GPUCanvasContext;
+  frost: { pipelines: BlurPipelines; targets: BlurTargets } | null;
   ipadBindGroup: GPUBindGroup;
   ipadOpacity: number;
-  isVolumetricMode: boolean;
-  lens0Active: boolean;
+  presentation: CloudPresentation;
+  scene: SceneTarget;
   shared: SharedMossGpu;
-  skyProgress: number;
-  targets: RenderTargets;
+  targets: CloudTargets;
   tiltX: number;
   tiltY: number;
 }
@@ -54,12 +83,12 @@ const IPAD_3D_SLICES = 18;
 
 export const renderScenePasses = ({
   context,
+  frost,
   ipadBindGroup,
   ipadOpacity,
-  isVolumetricMode,
-  lens0Active,
+  presentation,
+  scene,
   shared,
-  skyProgress,
   targets,
   tiltX,
   tiltY,
@@ -79,11 +108,11 @@ export const renderScenePasses = ({
     pass.draw(3);
     pass.end();
   };
-  if (!isVolumetricMode) {
+  if (presentation.ascii) {
     drawPass(
-      targets.cellView,
+      presentation.ascii.cellView,
       shared.asciiReducePipeline,
-      targets.asciiReduceBindGroup
+      presentation.ascii.asciiReduceBindGroup
     );
   }
   const scenePass = encoder.beginRenderPass({
@@ -92,16 +121,16 @@ export const renderScenePasses = ({
         clearValue: { a: 0, b: 0, g: 0, r: 0 },
         loadOp: "clear",
         storeOp: "store",
-        view: targets.sceneView,
+        view: scene.sceneView,
       },
     ],
   });
-  if (isVolumetricMode) {
-    scenePass.setPipeline(shared.cloudPresentPipeline);
+  if (presentation.volume) {
+    scenePass.setPipeline(presentation.volume.present);
     scenePass.setBindGroup(0, targets.cloudPresentBindGroup);
   } else {
     scenePass.setPipeline(shared.asciiDrawPipeline);
-    scenePass.setBindGroup(0, targets.asciiDrawBindGroup);
+    scenePass.setBindGroup(0, presentation.ascii.asciiDrawBindGroup);
   }
   scenePass.draw(3);
   if (ipadOpacity > 0.002) {
@@ -114,27 +143,12 @@ export const renderScenePasses = ({
     }
   }
   scenePass.end();
-  if (lens0Active && skyProgress > 0.96) {
-    drawPass(
-      targets.halfView,
-      shared.downsamplePipeline,
-      targets.down1BindGroup
-    );
-    drawPass(
-      targets.quarterViewA,
-      shared.downsamplePipeline,
-      targets.down2BindGroup
-    );
-    drawPass(
-      targets.quarterViewB,
-      shared.blurHPipeline,
-      targets.blurHBindGroup
-    );
-    drawPass(
-      targets.quarterViewA,
-      shared.blurVPipeline,
-      targets.blurVBindGroup
-    );
+  if (frost) {
+    const { pipelines, targets: blur } = frost;
+    drawPass(blur.halfView, pipelines.downsample, blur.down1BindGroup);
+    drawPass(blur.quarterViewA, pipelines.downsample, blur.down2BindGroup);
+    drawPass(blur.quarterViewB, pipelines.horizontal, blur.blurHBindGroup);
+    drawPass(blur.quarterViewA, pipelines.vertical, blur.blurVBindGroup);
   }
   const pass = encoder.beginRenderPass({
     colorAttachments: [
@@ -147,7 +161,10 @@ export const renderScenePasses = ({
     ],
   });
   pass.setPipeline(shared.compositePipeline);
-  pass.setBindGroup(0, targets.compositeBindGroup);
+  pass.setBindGroup(
+    0,
+    frost?.targets.compositeBindGroup ?? scene.compositeBindGroup
+  );
   pass.draw(3);
   pass.end();
   device.queue.submit([encoder.finish()]);

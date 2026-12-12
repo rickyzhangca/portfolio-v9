@@ -30,26 +30,29 @@ export interface VariantBakeTextures {
   prtTexture: GPUTexture;
 }
 
-export const getSharedResources = cachePerDevice(async (gpu) => {
-  const loadBake = async (
-    variant: PaperPlaneVariant
-  ): Promise<VariantBakeTextures> => {
+const cacheVariantBake = (variant: PaperPlaneVariant) =>
+  cachePerDevice(async ({ device }): Promise<VariantBakeTextures> => {
     const urls = VARIANT_BAKE_URLS[variant];
     const [mapsTexture, prtTexture] = await Promise.all([
-      loadBakedMapsTexture(gpu.device, urls.maps),
-      loadBakedPrtTexture(gpu.device, urls.prt),
+      loadBakedMapsTexture(device, urls.maps),
+      loadBakedPrtTexture(device, urls.prt),
     ]);
     return { mapsTexture, prtTexture };
-  };
+  });
 
-  const [module, sheetLayers, arrowheadBake, basicDartBake] = await Promise.all(
-    [
-      compileShader(gpu.device, buildLitShaderCode(shaderSource)),
-      rasterizeSharedSheet(),
-      loadBake("arrowhead"),
-      loadBake("basic-dart"),
-    ]
-  );
+const variantBakes = {
+  arrowhead: cacheVariantBake("arrowhead"),
+  "basic-dart": cacheVariantBake("basic-dart"),
+};
+
+export const loadPlaneBake = (variant: PaperPlaneVariant) =>
+  variantBakes[variant]();
+
+export const getSharedResources = cachePerDevice(async (gpu) => {
+  const [module, sheetLayers] = await Promise.all([
+    compileShader(gpu.device, buildLitShaderCode(shaderSource)),
+    rasterizeSharedSheet(),
+  ]);
 
   const sheetTexture = await createMipmappedTextureArray(
     gpu.device,
@@ -67,10 +70,6 @@ export const getSharedResources = cachePerDevice(async (gpu) => {
   const pipelines = await createPlanePipelines(gpu, module);
 
   return {
-    bakes: {
-      arrowhead: arrowheadBake,
-      "basic-dart": basicDartBake,
-    } satisfies Record<PaperPlaneVariant, VariantBakeTextures>,
     ...pipelines,
     sampler,
     sheetTexture,

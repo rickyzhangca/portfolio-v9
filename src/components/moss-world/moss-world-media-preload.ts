@@ -1,16 +1,25 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { mossProjects } from "@/scenes/data/moss-projects";
-import type {
-  MossRenderFrameState,
-  MossSlideSource,
-} from "./moss-renderer-types";
+import type { MossRenderFrameState } from "./moss-renderer-types";
+import { loadSelectedMossVideo } from "./moss-world-media";
 import type { MossWorldRefs } from "./moss-world-refs";
+import {
+  decodeMossStill,
+  getMossSlide,
+  getMossStill,
+  getNextMossStill,
+  loadMossStill,
+} from "./moss-world-still";
 
 interface PreloadOptions {
+  activeIndex: number;
+  activeSlideIndex: number;
   captureForSweep: () => void;
   getFrameState: () => MossRenderFrameState;
+  isFallback: boolean;
+  isHudVisible: boolean;
   measureGlassLenses: () => void;
-  pushActiveMedia: (previous?: MossSlideSource | null) => void;
+  pushActiveMedia: () => void;
   refs: MossWorldRefs;
   safeInitialIndex: number;
   syncVideoPlayback: () => boolean;
@@ -19,9 +28,22 @@ interface PreloadOptions {
 
 const INITIAL_CAPTURE_WINDOW_MS = 600;
 
+const scheduleStillPrefetch = (callback: () => void) => {
+  if ("requestIdleCallback" in window) {
+    const id = window.requestIdleCallback(callback);
+    return () => window.cancelIdleCallback(id);
+  }
+  const id = setTimeout(callback, 200);
+  return () => clearTimeout(id);
+};
+
 export const useMossMediaPreload = ({
+  activeIndex,
+  activeSlideIndex,
   captureForSweep,
   getFrameState,
+  isFallback,
+  isHudVisible,
   measureGlassLenses,
   pushActiveMedia,
   refs,
@@ -29,127 +51,147 @@ export const useMossMediaPreload = ({
   syncVideoPlayback,
   wakeLoop,
 }: PreloadOptions) => {
+  const lifetimeRef = useRef<AbortSignal | null>(null);
+  const pendingStillsRef = useRef(new Set<string>());
   useEffect(() => {
-    let cancelled = false;
+    const lifetime = new AbortController();
+    lifetimeRef.current = lifetime.signal;
+    const pendingStills = pendingStillsRef.current;
     const imageCache = refs.imageCacheRef.current;
     const videoCache = refs.videoCacheRef.current;
-    const loadImage = (src: string, projectIndex: number) => {
-      if (imageCache.has(src) || typeof Image === "undefined") {
-        return;
-      }
-      const img = new Image();
-      img.decoding = "async";
-      img.onload = () => {
-        if (cancelled) {
-          return;
-        }
-        const commit = (decoded: HTMLImageElement | ImageBitmap) => {
-          if (cancelled) {
-            if (
-              typeof ImageBitmap !== "undefined" &&
-              decoded instanceof ImageBitmap
-            ) {
-              decoded.close();
-            }
-            return;
-          }
-          imageCache.set(src, decoded);
-          if (projectIndex === refs.activeIndexRef.current) {
-            pushActiveMedia();
-            wakeLoop();
-            if (
-              projectIndex === safeInitialIndex &&
-              performance.now() - refs.mountedAtRef.current <
-                INITIAL_CAPTURE_WINDOW_MS &&
-              refs.rendererRef.current
-            ) {
-              measureGlassLenses();
-              refs.rendererRef.current.render(getFrameState());
-              captureForSweep();
-            }
-          }
-        };
-        if (typeof createImageBitmap === "function") {
-          createImageBitmap(img)
-            .then((bitmap) => {
-              refs.ownedBitmapsRef.current.push(bitmap);
-              commit(bitmap);
-            })
-            .catch(() => commit(img));
-        } else {
-          commit(img);
-        }
-      };
-      img.src = src;
-    };
-    const loadVideo = (src: string, projectIndex: number) => {
-      if (videoCache.has(src)) {
-        return;
-      }
-      const video = document.createElement("video");
-      video.muted = true;
-      video.loop = true;
-      video.playsInline = true;
-      video.preload = "auto";
-      const onReady = () => {
-        if (cancelled) {
-          return;
-        }
-        if (projectIndex === refs.activeIndexRef.current) {
-          pushActiveMedia();
-          syncVideoPlayback();
-          wakeLoop();
-        }
-      };
-      video.addEventListener("loadeddata", onReady);
-      video.addEventListener("canplay", onReady);
-      video.src = src;
-      videoCache.set(src, video);
-    };
-    const orderedIndices = [
-      safeInitialIndex,
-      ...mossProjects
-        .map((_, idx) => idx)
-        .filter((idx) => idx !== safeInitialIndex),
-    ];
-    for (const projectIndex of orderedIndices) {
-      const project = mossProjects[projectIndex];
-      if (!project) {
-        continue;
-      }
-      for (const slide of project.slides) {
-        if (slide.kind === "image") {
-          loadImage(slide.src, projectIndex);
-        } else {
-          if (slide.poster) {
-            loadImage(slide.poster, projectIndex);
-          }
-          loadVideo(slide.src, projectIndex);
-        }
-      }
-    }
     return () => {
-      cancelled = true;
+      lifetime.abort();
+      pendingStills.clear();
       for (const video of videoCache.values()) {
         video.pause();
         video.removeAttribute("src");
         video.load();
       }
       videoCache.clear();
-      for (const bitmap of refs.ownedBitmapsRef.current) {
-        bitmap.close();
+      for (const image of imageCache.values()) {
+        if ("close" in image) {
+          image.close();
+        }
       }
-      refs.ownedBitmapsRef.current = [];
       imageCache.clear();
+      refs.presentedSlideRef.current = null;
+      refs.previousSlideSourceRef.current = null;
     };
+  }, [refs]);
+
+  const loadStill = useCallback(
+    (src: string | undefined, priority: "auto" | "low") => {
+      const lifetime = lifetimeRef.current;
+      const pending = pendingStillsRef.current;
+      const cache = refs.imageCacheRef.current;
+      if (
+        !(src && lifetime) ||
+        lifetime.aborted ||
+        pending.has(src) ||
+        cache.has(src) ||
+        typeof Image === "undefined"
+      ) {
+        return;
+      }
+      pending.add(src);
+      loadMossStill(src, priority).then(async (image) => {
+        if (lifetime.aborted) {
+          return;
+        }
+        const decoded = image ? await decodeMossStill(image) : null;
+        if (lifetime.aborted) {
+          if (decoded && "close" in decoded) {
+            decoded.close();
+          }
+          return;
+        }
+        pending.delete(src);
+        if (!decoded) {
+          return;
+        }
+        cache.set(src, decoded);
+        const projectIndex = refs.activeIndexRef.current;
+        const activeSlide = getMossSlide(
+          projectIndex,
+          refs.slideIndicesRef.current
+        );
+        if (getMossStill(activeSlide) !== src) {
+          return;
+        }
+        pushActiveMedia();
+        wakeLoop();
+        const renderer = refs.rendererRef.current;
+        if (
+          renderer &&
+          projectIndex === safeInitialIndex &&
+          performance.now() - refs.mountedAtRef.current <
+            INITIAL_CAPTURE_WINDOW_MS
+        ) {
+          measureGlassLenses();
+          renderer.render(getFrameState());
+          captureForSweep();
+        }
+      });
+    },
+    [
+      captureForSweep,
+      getFrameState,
+      measureGlassLenses,
+      pushActiveMedia,
+      refs,
+      safeInitialIndex,
+      wakeLoop,
+    ]
+  );
+
+  const loadSelectedVideo = useCallback(() => {
+    loadSelectedMossVideo(refs, lifetimeRef.current, () => {
+      pushActiveMedia();
+      syncVideoPlayback();
+      wakeLoop();
+    });
+  }, [pushActiveMedia, refs, syncVideoPlayback, wakeLoop]);
+
+  useEffect(() => {
+    if (!isFallback) {
+      loadStill(
+        getMossStill(mossProjects[activeIndex].slides[activeSlideIndex]),
+        "auto"
+      );
+      loadSelectedVideo();
+      pushActiveMedia();
+    }
   }, [
-    captureForSweep,
-    getFrameState,
-    measureGlassLenses,
+    activeIndex,
+    activeSlideIndex,
+    isFallback,
+    loadSelectedVideo,
+    loadStill,
     pushActiveMedia,
-    refs,
-    safeInitialIndex,
-    syncVideoPlayback,
-    wakeLoop,
   ]);
+
+  useEffect(() => {
+    if (!isHudVisible) {
+      return;
+    }
+    const next = getNextMossStill(
+      activeIndex,
+      activeSlideIndex,
+      refs.slideIndicesRef.current
+    );
+    return scheduleStillPrefetch(() => loadStill(next, "low"));
+  }, [activeIndex, activeSlideIndex, isHudVisible, loadStill, refs]);
+
+  const prefetchProject = useCallback(
+    (index: number) => {
+      if (index !== refs.activeIndexRef.current) {
+        loadStill(
+          getMossStill(getMossSlide(index, refs.slideIndicesRef.current)),
+          "low"
+        );
+      }
+    },
+    [loadStill, refs]
+  );
+  return { loadSelectedVideo, prefetchProject };
 };

@@ -25,5 +25,6 @@ export interface PlaneRenderFrame {
 
 export interface PaperPlaneSurface {
   destroy: () => void;
+  prepareVariant: (variant: PaperPlaneVariant) => Promise<void>;
   render: (frame: PlaneRenderFrame) => void;
 }

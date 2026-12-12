@@ -1,84 +1,76 @@
-import type { RenderTargets, SharedMossGpu } from "./moss-renderer-gpu-types";
+import type { SharedMossGpu } from "./moss-renderer-gpu-types";
 
-const TEX_RENDER_TARGET = 0x14;
+export const MOSS_TARGET_USAGE = 0x14;
 
-interface TargetDimensions {
+export const bindMossTextures = (
+  shared: SharedMossGpu,
+  frameBuffer: GPUBuffer,
+  first: GPUTextureView,
+  second: GPUTextureView
+) =>
+  shared.device.createBindGroup({
+    entries: [
+      { binding: 0, resource: { buffer: frameBuffer } },
+      { binding: 1, resource: first },
+      { binding: 2, resource: second },
+      { binding: 3, resource: shared.linSampler },
+    ],
+    layout: shared.twoTexFrameLayout,
+  });
+
+export const createSceneTarget = (
+  shared: SharedMossGpu,
+  frameBuffer: GPUBuffer,
+  width: number,
+  height: number
+) => {
+  const sceneTex = shared.device.createTexture({
+    format: "rgba8unorm",
+    label: "Moss scene",
+    size: [width, height],
+    usage: MOSS_TARGET_USAGE,
+  });
+  const sceneView = sceneTex.createView();
+  return {
+    compositeBindGroup: bindMossTextures(
+      shared,
+      frameBuffer,
+      sceneView,
+      sceneView
+    ),
+    sceneTex,
+    sceneView,
+  };
+};
+
+interface CloudDimensions {
   cellCols: number;
   cellRows: number;
   cloudHeight: number;
   cloudWidth: number;
-  height: number;
-  width: number;
 }
 
-export const destroyRenderTargets = (targets: RenderTargets) => {
-  targets.cloudColTex.destroy();
-  targets.cloudFlowTex.destroy();
-  targets.cellTex.destroy();
-  targets.sceneTex.destroy();
-  targets.halfTex.destroy();
-  targets.quarterTexA.destroy();
-  targets.quarterTexB.destroy();
-};
-
-export const createRenderTargets = (
+const createAsciiTargets = (
   shared: SharedMossGpu,
   frameBuffer: GPUBuffer,
-  dimensions: TargetDimensions
-): RenderTargets => {
+  { cellCols, cellRows, cloudHeight, cloudWidth }: CloudDimensions,
+  cloudColView: GPUTextureView
+) => {
   const { device } = shared;
-  const { cellCols, cellRows, cloudHeight, cloudWidth, height, width } =
-    dimensions;
-  const texture = (w: number, h: number, format: GPUTextureFormat) =>
-    device.createTexture({
-      format,
-      size: [w, h],
-      usage: TEX_RENDER_TARGET,
-    });
-  const cloudColTex = texture(cloudWidth, cloudHeight, "rgba16float");
-  const cloudFlowTex = texture(cloudWidth, cloudHeight, "rgba16float");
-  const cellTex = texture(cellCols, cellRows, "rgba16float");
-  const sceneTex = texture(width, height, "rgba8unorm");
-  const halfTex = texture(
-    Math.max(1, Math.ceil(width / 2)),
-    Math.max(1, Math.ceil(height / 2)),
-    "rgba8unorm"
-  );
-  const quarterTexA = texture(
-    Math.max(1, Math.ceil(width / 4)),
-    Math.max(1, Math.ceil(height / 4)),
-    "rgba8unorm"
-  );
-  const quarterTexB = texture(
-    Math.max(1, Math.ceil(width / 4)),
-    Math.max(1, Math.ceil(height / 4)),
-    "rgba8unorm"
-  );
-  const cloudColView = cloudColTex.createView();
+  const cloudFlowTex = device.createTexture({
+    format: "rgba16float",
+    label: "Moss ASCII flow",
+    size: [cloudWidth, cloudHeight],
+    usage: MOSS_TARGET_USAGE,
+  });
+  const cellTex = device.createTexture({
+    format: "rgba16float",
+    label: "Moss ASCII cells",
+    size: [cellCols, cellRows],
+    usage: MOSS_TARGET_USAGE,
+  });
   const cloudFlowView = cloudFlowTex.createView();
   const cellView = cellTex.createView();
-  const sceneView = sceneTex.createView();
-  const halfView = halfTex.createView();
-  const quarterViewA = quarterTexA.createView();
-  const quarterViewB = quarterTexB.createView();
-  const single = (view: GPUTextureView) =>
-    device.createBindGroup({
-      entries: [
-        { binding: 0, resource: view },
-        { binding: 1, resource: shared.linSampler },
-      ],
-      layout: shared.singleTexLayout,
-    });
-  const twoFrame = (first: GPUTextureView, second: GPUTextureView) =>
-    device.createBindGroup({
-      entries: [
-        { binding: 0, resource: { buffer: frameBuffer } },
-        { binding: 1, resource: first },
-        { binding: 2, resource: second },
-        { binding: 3, resource: shared.linSampler },
-      ],
-      layout: shared.twoTexFrameLayout,
-    });
   return {
     asciiDrawBindGroup: device.createBindGroup({
       entries: [
@@ -90,18 +82,51 @@ export const createRenderTargets = (
       ],
       layout: shared.asciiDrawLayout,
     }),
-    asciiReduceBindGroup: twoFrame(cloudColView, cloudFlowView),
-    blurHBindGroup: single(quarterViewA),
-    blurVBindGroup: single(quarterViewB),
-    cellCols,
-    cellRows,
-    cellTex,
+    asciiReduceBindGroup: bindMossTextures(
+      shared,
+      frameBuffer,
+      cloudColView,
+      cloudFlowView
+    ),
     cellView,
-    cloudColTex,
-    cloudColView,
-    cloudFlowTex,
     cloudFlowView,
-    cloudHeight,
+    destroy: () => {
+      cellTex.destroy();
+      cloudFlowTex.destroy();
+    },
+  };
+};
+
+export const createCloudTargets = (
+  shared: SharedMossGpu,
+  frameBuffer: GPUBuffer,
+  dimensions: CloudDimensions
+) => {
+  const { device } = shared;
+  const cloudColTex = device.createTexture({
+    format: "rgba16float",
+    label: "Moss cloud color",
+    size: [dimensions.cloudWidth, dimensions.cloudHeight],
+    usage: MOSS_TARGET_USAGE,
+  });
+  const cloudColView = cloudColTex.createView();
+  let ascii: ReturnType<typeof createAsciiTargets> | null = null;
+  return {
+    ...dimensions,
+    ensureAscii() {
+      ascii ??= createAsciiTargets(
+        shared,
+        frameBuffer,
+        dimensions,
+        cloudColView
+      );
+      return ascii;
+    },
+    discardAscii() {
+      ascii?.destroy();
+      ascii = null;
+    },
+    cloudColView,
     cloudPresentBindGroup: device.createBindGroup({
       entries: [
         { binding: 0, resource: { buffer: frameBuffer } },
@@ -110,19 +135,9 @@ export const createRenderTargets = (
       ],
       layout: shared.oneTexFrameLayout,
     }),
-    cloudWidth,
-    compositeBindGroup: twoFrame(sceneView, quarterViewA),
-    down1BindGroup: single(sceneView),
-    down2BindGroup: single(halfView),
-    halfTex,
-    halfView,
-    height,
-    quarterTexA,
-    quarterTexB,
-    quarterViewA,
-    quarterViewB,
-    sceneTex,
-    sceneView,
-    width,
+    destroy: () => {
+      ascii?.destroy();
+      cloudColTex.destroy();
+    },
   };
 };

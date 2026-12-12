@@ -1,35 +1,22 @@
 import type { buildAsciiGlyphAtlas } from "@/lib/ascii-meadow";
+import type { createMossBlurTargets } from "./moss-renderer-blur";
+import type {
+  createMossBlurPipelines,
+  createMossVolumePipelines,
+} from "./moss-renderer-pipelines";
+import type {
+  createCloudTargets,
+  createSceneTarget,
+} from "./moss-renderer-targets";
 
-export interface RenderTargets {
-  asciiDrawBindGroup: GPUBindGroup;
-  asciiReduceBindGroup: GPUBindGroup;
-  blurHBindGroup: GPUBindGroup;
-  blurVBindGroup: GPUBindGroup;
-  cellCols: number;
-  cellRows: number;
-  cellTex: GPUTexture;
-  cellView: GPUTextureView;
-  cloudColTex: GPUTexture;
-  cloudColView: GPUTextureView;
-  cloudFlowTex: GPUTexture;
-  cloudFlowView: GPUTextureView;
-  cloudHeight: number;
-  cloudPresentBindGroup: GPUBindGroup;
-  cloudWidth: number;
-  compositeBindGroup: GPUBindGroup;
-  down1BindGroup: GPUBindGroup;
-  down2BindGroup: GPUBindGroup;
-  halfTex: GPUTexture;
-  halfView: GPUTextureView;
-  height: number;
-  quarterTexA: GPUTexture;
-  quarterTexB: GPUTexture;
-  quarterViewA: GPUTextureView;
-  quarterViewB: GPUTextureView;
-  sceneTex: GPUTexture;
-  sceneView: GPUTextureView;
-  width: number;
-}
+export type CloudTargets = ReturnType<typeof createCloudTargets>;
+export type AsciiTargets = ReturnType<CloudTargets["ensureAscii"]>;
+export type SceneTarget = ReturnType<typeof createSceneTarget>;
+export type BlurTargets = ReturnType<typeof createMossBlurTargets>;
+export type BlurPipelines = Awaited<ReturnType<typeof createMossBlurPipelines>>;
+export type VolumePipelines = Awaited<
+  ReturnType<typeof createMossVolumePipelines>
+>;
 
 export interface SharedMossGpu {
   anisoSampler: GPUSampler;
@@ -39,19 +26,17 @@ export interface SharedMossGpu {
   atlas: ReturnType<typeof buildAsciiGlyphAtlas>;
   atlasView: GPUTextureView;
   blankDark: GPUTexture;
-  blurHPipeline: GPURenderPipeline;
-  blurVPipeline: GPURenderPipeline;
   cloudDetailView: GPUTextureView;
-  cloudPresentPipeline: GPURenderPipeline;
   cloudRaymarchLayout: GPUBindGroupLayout;
   cloudRaymarchPipeline: GPURenderPipeline;
   cloudVolView: GPUTextureView;
   compositePipeline: GPURenderPipeline;
   coversBuffer: GPUBuffer;
   device: GPUDevice;
-  downsamplePipeline: GPURenderPipeline;
   format: GPUTextureFormat;
   generateMips: (texture: GPUTexture, levels: number) => void;
+  getBlurPipelines: () => Promise<BlurPipelines>;
+  getVolumePipelines: () => Promise<VolumePipelines>;
   ipadChassisTex: GPUTexture;
   ipadProLayout: GPUBindGroupLayout;
   ipadProPipeline: GPURenderPipeline;

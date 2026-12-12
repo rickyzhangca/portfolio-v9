@@ -1,3 +1,4 @@
+import { requestsMossAdaptiveQuality } from "@/lib/moss-cloud-quality";
 import { getFrameEncoder } from "./gpu-frame";
 
 export { getFrameEncoder, withGpuFrame } from "./gpu-frame";
@@ -26,7 +27,13 @@ const createGpu = async (): Promise<Gpu> => {
   if (!adapter) {
     throw new Error("No WebGPU adapter");
   }
-  const device = await adapter.requestDevice();
+  const device = await adapter.requestDevice({
+    requiredFeatures:
+      requestsMossAdaptiveQuality(window.location.search) &&
+      adapter.features.has("timestamp-query")
+        ? ["timestamp-query"]
+        : [],
+  });
   device.lost.then(() => {
     shared = null;
   });

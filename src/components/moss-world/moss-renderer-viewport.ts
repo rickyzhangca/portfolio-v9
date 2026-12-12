@@ -4,11 +4,14 @@ import {
   MOSS_FLOOR,
   viewportToWorld,
 } from "@/lib/moss-floor";
-import type { RenderTargets, SharedMossGpu } from "./moss-renderer-gpu-types";
-import {
-  createRenderTargets,
-  destroyRenderTargets,
-} from "./moss-renderer-targets";
+import { createMossBlurTargets } from "./moss-renderer-blur";
+import type {
+  BlurTargets,
+  CloudTargets,
+  SceneTarget,
+  SharedMossGpu,
+} from "./moss-renderer-gpu-types";
+import { createCloudTargets, createSceneTarget } from "./moss-renderer-targets";
 import type { MossRenderFrameState } from "./moss-renderer-types";
 
 const MAX_RENDER_DPR = 2;
@@ -21,24 +24,33 @@ export const createMossViewport = (
   frameBuffer: GPUBuffer,
   onTargetsChanged: () => void
 ) => {
-  let targets: RenderTargets | null = null;
+  let cloud: CloudTargets | null = null;
+  let scene: SceneTarget | null = null;
+  let blur: BlurTargets | null = null;
   let cssWidth = Math.max(1, canvas.clientWidth || window.innerWidth);
   let cssHeight = Math.max(1, canvas.clientHeight || window.innerHeight);
   let dpr = 1;
-  const destroyTargets = () => {
-    if (!targets) {
-      return;
-    }
-    destroyRenderTargets(targets);
-    targets = null;
+  const destroyScene = () => {
+    blur?.destroy();
+    blur = null;
+    scene?.sceneTex.destroy();
+    scene = null;
   };
-  const ensure = (): RenderTargets => {
+  const ensureScene = () => {
     const width = Math.max(1, canvas.width);
     const height = Math.max(1, canvas.height);
-    const cloudWidth = Math.min(
+    if (scene?.sceneTex.width !== width || scene.sceneTex.height !== height) {
+      destroyScene();
+      scene = createSceneTarget(shared, frameBuffer, width, height);
+    }
+    return scene;
+  };
+  const ensureCloud = (quality: number) => {
+    const nominalWidth = Math.min(
       MAX_CLOUD_TEX_W,
-      Math.max(240, Math.round(cssWidth * CLOUD_RENDER_SCALE))
+      Math.round(cssWidth * CLOUD_RENDER_SCALE)
     );
+    const cloudWidth = Math.max(240, Math.round(nominalWidth * quality));
     const cloudHeight = Math.max(
       160,
       Math.round((cloudWidth * cssHeight) / Math.max(1, cssWidth))
@@ -46,27 +58,22 @@ export const createMossViewport = (
     const cellCols = Math.max(1, Math.ceil(cssWidth / ASCII_CELL_W));
     const cellRows = Math.max(1, Math.ceil(cssHeight / ASCII_CELL_H));
     if (
-      targets &&
-      targets.width === width &&
-      targets.height === height &&
-      targets.cloudWidth === cloudWidth &&
-      targets.cloudHeight === cloudHeight &&
-      targets.cellCols === cellCols &&
-      targets.cellRows === cellRows
+      cloud?.cloudWidth === cloudWidth &&
+      cloud.cloudHeight === cloudHeight &&
+      cloud.cellCols === cellCols &&
+      cloud.cellRows === cellRows
     ) {
-      return targets;
+      return cloud;
     }
-    destroyTargets();
-    targets = createRenderTargets(shared, frameBuffer, {
+    cloud?.destroy();
+    cloud = createCloudTargets(shared, frameBuffer, {
       cellCols,
       cellRows,
       cloudHeight,
       cloudWidth,
-      height,
-      width,
     });
     onTargetsChanged();
-    return targets;
+    return cloud;
   };
   const resize = (widthCss: number, heightCss: number, nextDpr: number) => {
     cssWidth = Math.max(1, widthCss);
@@ -78,11 +85,29 @@ export const createMossViewport = (
       canvas.width = width;
       canvas.height = height;
     }
-    ensure();
   };
   return {
-    destroy: destroyTargets,
-    ensure,
+    blur(active: boolean) {
+      if (active) {
+        const { sceneTex, sceneView } = ensureScene();
+        blur ??= createMossBlurTargets(
+          shared,
+          frameBuffer,
+          sceneTex,
+          sceneView
+        );
+      } else {
+        blur?.destroy();
+        blur = null;
+      }
+      return blur;
+    },
+    destroy() {
+      cloud?.destroy();
+      destroyScene();
+    },
+    ensureCloud,
+    ensureScene,
     get cssHeight() {
       return cssHeight;
     },

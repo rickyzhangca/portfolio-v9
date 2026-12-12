@@ -34,7 +34,10 @@ export const LitPaperPlane = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const onReadyRef = useRef(onReady);
   const onSettledOnDeskRef = useRef(onSettledOnDesk);
-  const targetVariantRef = useRef<PaperPlaneVariant>(variant);
+  const selectedVariantRef = useRef(variant);
+  const prepareVariantRef = useRef<
+    ((variant: PaperPlaneVariant) => void) | null
+  >(null);
 
   useEffect(() => {
     onReadyRef.current = onReady;
@@ -45,8 +48,8 @@ export const LitPaperPlane = ({
   }, [onSettledOnDesk]);
 
   useEffect(() => {
-    targetVariantRef.current = variant;
-    wakeLamp();
+    selectedVariantRef.current = variant;
+    prepareVariantRef.current?.(variant);
   }, [variant]);
 
   useEffect(() => {
@@ -62,7 +65,8 @@ export const LitPaperPlane = ({
       return;
     }
 
-    const motion = createPlaneMotion(interactionRef, targetVariantRef);
+    const targetVariant = { current: selectedVariantRef.current };
+    const motion = createPlaneMotion(interactionRef, targetVariant);
 
     // Note: Do NOT register a rectangular `DeskCaster` box proxy here!
     // `desk-proxies` only supports box/circle/folder shapes, which would cast a
@@ -74,7 +78,31 @@ export const LitPaperPlane = ({
     const stop = runLitSurface({
       attach: async (signal) => {
         const { attachPaperPlane } = await import("./plane-renderer");
-        return attachPaperPlane(canvas, signal);
+        const surface = await attachPaperPlane(
+          canvas,
+          motion.activeVariant,
+          signal
+        );
+        if (!signal.aborted) {
+          const prepareVariant = async (choice: PaperPlaneVariant) => {
+            try {
+              await surface.prepareVariant(choice);
+              if (!signal.aborted && selectedVariantRef.current === choice) {
+                targetVariant.current = choice;
+                wakeLamp();
+              }
+            } catch (error) {
+              if (!signal.aborted) {
+                console.warn("Paper plane variant unavailable", error);
+              }
+            }
+          };
+          prepareVariantRef.current = prepareVariant;
+          if (selectedVariantRef.current !== targetVariant.current) {
+            prepareVariant(selectedVariantRef.current);
+          }
+        }
+        return surface;
       },
       draw: (
         surface,
@@ -125,6 +153,7 @@ export const LitPaperPlane = ({
     });
 
     return () => {
+      prepareVariantRef.current = null;
       stop();
     };
   }, [interactionRef]);

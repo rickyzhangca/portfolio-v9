@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { getDefaultMossCamera, type MossCamera } from "@/lib/moss-floor";
+import type { MossProjectSlide } from "@/lib/moss-project";
 import { mossProjects } from "@/scenes/data/moss-projects";
 import type {
   MossGlassLens,
@@ -78,7 +79,7 @@ const createRefs = (
     onDescentStartRef: ref(props.onDescentStart),
     onFirstFrameRef: ref(props.onFirstFrame),
     onRequestCloseRef: ref(props.onRequestClose),
-    ownedBitmapsRef: ref<ImageBitmap[]>([]),
+    pendingSlideDirectionRef: ref(0),
     pointerBrushRef: ref<{
       active: boolean;
       lastMoveAtMs: number;
@@ -96,6 +97,10 @@ const createRefs = (
     }),
     pointerCurrentRef: ref({ x: 0, y: 0 }),
     pointerTargetRef: ref({ x: 0, y: 0 }),
+    presentedSlideRef: ref<{
+      slide: MossProjectSlide;
+      source: MossSlideSource;
+    } | null>(null),
     previousSlideSourceRef: ref<MossSlideSource | null>(null),
     rafIdRef: ref<number | null>(null),
     rendererRef: ref<MossRenderer | null>(null),

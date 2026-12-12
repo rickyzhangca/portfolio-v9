@@ -2,9 +2,9 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import type { PaperPlaneSurface } from "@/components/lighting/plane-renderer";
 import {
+  type FlightFramePose,
   HOVER_LOCAL_POSE,
   PLANE_LANDING_DURATION_MS,
-  type FlightFramePose,
   PLANE_TAKEOFF_DURATION_MS,
   sampleLandingFlight,
   sampleTakeoffFlight,
@@ -138,7 +138,7 @@ export const PlaneFlightOverlay = ({
       const targetCanvas = canvasRef.current;
       import("@/components/lighting/plane-renderer")
         .then(({ attachPaperPlane }) =>
-          attachPaperPlane(targetCanvas, abort.signal)
+          attachPaperPlane(targetCanvas, variant, abort.signal)
         )
         .then((attached) => {
           if (abort.signal.aborted || finished) {

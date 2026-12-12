@@ -1,87 +1,104 @@
 import { useCallback } from "react";
-import { clampSlideIndex, type MossProjectSlide } from "@/lib/moss-project";
 import { mossProjects } from "@/scenes/data/moss-projects";
-import type { MossSlideSource } from "./moss-renderer-types";
+import { prefersReducedMotion } from "./moss-world-environment";
 import type { MossWorldRefs } from "./moss-world-refs";
+import { getMossSlide, getMossStill } from "./moss-world-still";
+
+const getSelectedSlide = (refs: MossWorldRefs) =>
+  getMossSlide(refs.activeIndexRef.current, refs.slideIndicesRef.current);
+
+export const loadSelectedMossVideo = (
+  refs: MossWorldRefs,
+  lifetime: AbortSignal | null,
+  onReady: () => void
+) => {
+  const slide = getSelectedSlide(refs);
+  const cache = refs.videoCacheRef.current;
+  if (
+    !(refs.rendererRef.current && lifetime) ||
+    lifetime.aborted ||
+    slide?.kind !== "video" ||
+    cache.has(slide.src)
+  ) {
+    return;
+  }
+  const video = document.createElement("video");
+  video.muted = true;
+  video.loop = true;
+  video.playsInline = true;
+  video.preload = "auto";
+  const notifySelected = () => {
+    if (getSelectedSlide(refs) === slide) {
+      onReady();
+    }
+  };
+  video.addEventListener("loadeddata", notifySelected, { signal: lifetime });
+  video.addEventListener("canplay", notifySelected, { signal: lifetime });
+  cache.set(slide.src, video);
+  video.src = slide.src;
+};
 
 export const useMossMedia = (refs: MossWorldRefs) => {
-  const buildSlideSource = useCallback(
-    (projectIndex: number, slide: MossProjectSlide): MossSlideSource => {
-      const project = mossProjects[projectIndex] ?? mossProjects[0];
-      if (slide.kind === "video") {
-        const video = refs.videoCacheRef.current.get(slide.src) ?? null;
-        const posterImg = slide.poster
-          ? (refs.imageCacheRef.current.get(slide.poster) ?? null)
-          : null;
-        return {
-          glowColor: project.glowColor,
-          image: posterImg,
-          video,
-        };
+  const pushActiveMedia = useCallback(() => {
+    const renderer = refs.rendererRef.current;
+    const slide = getSelectedSlide(refs);
+    if (!(renderer && slide)) {
+      return;
+    }
+    const still = getMossStill(slide);
+    const source = {
+      glowColor: mossProjects[refs.activeIndexRef.current].glowColor,
+      image: (still && refs.imageCacheRef.current.get(still)) || null,
+      video:
+        slide.kind === "video"
+          ? (refs.videoCacheRef.current.get(slide.src) ?? null)
+          : null,
+    };
+    const presented = refs.presentedSlideRef.current;
+    const playable =
+      source.video &&
+      source.video.readyState >= 2 &&
+      source.video.videoWidth > 0;
+    if (!(source.image || playable)) {
+      // Keep the last screen until the selected slide can actually be drawn.
+      if (!presented) {
+        renderer.setActiveMedia(source, null);
       }
-      return {
-        glowColor: project.glowColor,
-        image: refs.imageCacheRef.current.get(slide.src) ?? null,
-        video: null,
-      };
-    },
-    [refs]
-  );
-  const pushActiveMedia = useCallback(
-    (previous?: MossSlideSource | null) => {
-      const renderer = refs.rendererRef.current;
-      const projectIndex = refs.activeIndexRef.current;
-      const project = mossProjects[projectIndex];
-      if (!(renderer && project)) {
-        return;
-      }
-      const slideIndex = clampSlideIndex(
-        refs.slideIndicesRef.current[projectIndex] ?? 0,
-        project.slides.length
-      );
-      const slide = project.slides[slideIndex];
-      if (!slide) {
-        return;
-      }
-      const current = buildSlideSource(projectIndex, slide);
-      const prev =
-        previous === undefined ? refs.previousSlideSourceRef.current : previous;
-      renderer.setActiveMedia(current, prev);
-    },
-    [buildSlideSource, refs]
-  );
+      return;
+    }
+    if (
+      presented?.slide === slide &&
+      presented.source.image === source.image &&
+      presented.source.video === source.video
+    ) {
+      return;
+    }
+    if (presented?.slide !== slide) {
+      const direction = refs.pendingSlideDirectionRef.current;
+      const animate = presented && direction !== 0 && !prefersReducedMotion();
+      refs.previousSlideSourceRef.current = animate ? presented.source : null;
+      refs.slideMixRef.current = animate ? 0 : 1;
+      refs.slideDirRef.current = animate ? direction : 0;
+      refs.slideAnimStartRef.current = animate ? performance.now() : null;
+    }
+    refs.presentedSlideRef.current = { slide, source };
+    renderer.setActiveMedia(source, refs.previousSlideSourceRef.current);
+  }, [refs]);
+
   const syncVideoPlayback = useCallback((): boolean => {
-    let anyPlaying = false;
-    const currentIdx = refs.activeIndexRef.current;
-    for (let index = 0; index < mossProjects.length; index += 1) {
-      const project = mossProjects[index];
-      const slideIdx = clampSlideIndex(
-        refs.slideIndicesRef.current[index] ?? 0,
-        project.slides.length
-      );
-      for (let s = 0; s < project.slides.length; s += 1) {
-        const slide = project.slides[s];
-        if (slide.kind !== "video") {
-          continue;
+    const activeSlide = getSelectedSlide(refs);
+    let playing = false;
+    for (const [src, video] of refs.videoCacheRef.current) {
+      if (activeSlide?.kind === "video" && activeSlide.src === src) {
+        if (video.paused) {
+          video.play().catch(() => undefined);
         }
-        const video = refs.videoCacheRef.current.get(slide.src);
-        if (!video) {
-          continue;
-        }
-        const shouldPlay = index === currentIdx && s === slideIdx;
-        if (shouldPlay) {
-          if (video.paused) {
-            video.play().catch(() => undefined);
-          }
-          if (!(video.paused || video.ended) && video.readyState >= 2) {
-            anyPlaying = true;
-          }
-        } else if (!video.paused) {
-          video.pause();
-        }
+        playing = !(video.paused || video.ended) && video.readyState >= 2;
+      } else if (!video.paused) {
+        video.pause();
       }
     }
-    return anyPlaying;
+    return playing;
   }, [refs]);
-  return { buildSlideSource, pushActiveMedia, syncVideoPlayback };
+  return { pushActiveMedia, syncVideoPlayback };
 };

@@ -60,6 +60,7 @@ export interface MossRenderFrameState {
   camera: MossCamera;
   /** Frame delta time in seconds for air-wake integration. */
   dtSeconds?: number;
+  flying?: boolean;
   /** Up to 2 live screen-space glass lenses (0: HUD card, 1: Back button). */
   glassLenses?: readonly [MossGlassLens | null, MossGlassLens | null];
   night?: boolean;
@@ -91,6 +92,7 @@ export interface MossRenderFrameState {
 export interface MossRendererOptions {
   /** Called if an asynchronous resource finishes preparing. */
   onAssetReady?: () => void;
+  onFrameNeeded?: () => void;
   /** Static light and frozen strands when prefers-reduced-motion is enabled. */
   reducedMotion?: boolean;
 }

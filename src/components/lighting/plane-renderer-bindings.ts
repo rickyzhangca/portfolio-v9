@@ -1,4 +1,3 @@
-import type { PaperPlaneVariant } from "@/lib/origami-plane";
 import { SHADOW_ATLAS_H, SHADOW_ATLAS_W } from "./plane-renderer-passes";
 import type { VariantBakeTextures } from "./plane-renderer-resources";
 
@@ -55,16 +54,15 @@ export const createShadowAtlas = (
   };
 };
 
-export const createPlaneBindGroups = (
+export const createPlaneBindGroupFactory = (
   device: GPUDevice,
   group0Layout: GPUBindGroupLayout,
   uniformBuffer: GPUBuffer,
   sheetTexture: GPUTexture,
-  sampler: GPUSampler,
-  bakes: Record<PaperPlaneVariant, VariantBakeTextures>
+  sampler: GPUSampler
 ) => {
   const sheetArrayView = sheetTexture.createView({ dimension: "2d-array" });
-  const makeGroup0 = (bake: VariantBakeTextures) =>
+  return (bake: VariantBakeTextures) =>
     device.createBindGroup({
       entries: [
         { binding: 0, resource: { buffer: uniformBuffer } },
@@ -81,10 +79,4 @@ export const createPlaneBindGroups = (
       ],
       layout: group0Layout,
     });
-
-  const bindGroups: Record<PaperPlaneVariant, GPUBindGroup> = {
-    arrowhead: makeGroup0(bakes.arrowhead),
-    "basic-dart": makeGroup0(bakes["basic-dart"]),
-  };
-  return bindGroups;
 };

@@ -16,133 +16,111 @@ import {
   WAKE_COMPUTE_WGSL,
 } from "./moss-shaders";
 
-export const compileMossShaders = (device: GPUDevice) =>
-  Promise.all([
-    compileShader(device, CLOUD_NOISE_3D_WGSL),
-    compileShader(device, CLOUD_DETAIL_3D_WGSL),
-    compileShader(device, WAKE_COMPUTE_WGSL),
-    compileShader(device, CLOUD_RAYMARCH_WGSL),
-    compileShader(device, ASCII_REDUCE_WGSL),
-    compileShader(device, ASCII_DRAW_WGSL),
-    compileShader(device, CLOUD_PRESENT_WGSL),
-    compileShader(device, IPAD_PRO_WGSL),
-    compileShader(device, MIPMAP_WGSL),
-    compileShader(device, DOWNSAMPLE_WGSL),
-    compileShader(device, BLUR_H_WGSL),
-    compileShader(device, BLUR_V_WGSL),
-    compileShader(device, COMPOSITE_WGSL),
-  ]);
+type MossLayouts = ReturnType<typeof createMossLayouts>;
+const rgba8 = { format: "rgba8unorm" } satisfies GPUColorTargetState;
+const rgba16 = { format: "rgba16float" } satisfies GPUColorTargetState;
 
-export const createMossPipelines = async (
+const layout = (device: GPUDevice, group: GPUBindGroupLayout) =>
+  device.createPipelineLayout({ bindGroupLayouts: [group] });
+
+const render = async (
+  device: GPUDevice,
+  shader: string,
+  pipelineLayout: GPUPipelineLayout,
+  targets: GPUColorTargetState[],
+  entryPoint = "fs_main"
+) => {
+  const module = await compileShader(device, shader);
+  return device.createRenderPipelineAsync({
+    fragment: { entryPoint, module, targets },
+    layout: pipelineLayout,
+    primitive: { topology: "triangle-list" },
+    vertex: { entryPoint: "vs_main", module },
+  });
+};
+
+const compute = async (
+  device: GPUDevice,
+  shader: string,
+  pipelineLayout: GPUPipelineLayout
+) => {
+  const module = await compileShader(device, shader);
+  return device.createComputePipelineAsync({
+    compute: { entryPoint: "cs_main", module },
+    layout: pipelineLayout,
+  });
+};
+
+export const createMossPipelines = (
   device: GPUDevice,
   format: GPUTextureFormat,
-  layouts: ReturnType<typeof createMossLayouts>,
-  modules: Awaited<ReturnType<typeof compileMossShaders>>
+  layouts: MossLayouts
 ) => {
-  const [
-    cloudNoiseModule,
-    cloudDetailModule,
-    wakeModule,
-    cloudRaymarchModule,
-    asciiReduceModule,
-    asciiDrawModule,
-    cloudPresentModule,
-    ipadProModule,
-    mipModule,
-    downModule,
-    blurHModule,
-    blurVModule,
-    compositeModule,
-  ] = modules;
-  const layout = (group: GPUBindGroupLayout) =>
-    device.createPipelineLayout({ bindGroupLayouts: [group] });
-  const render = (
-    module: GPUShaderModule,
-    pipelineLayout: GPUPipelineLayout,
-    targets: GPUColorTargetState[]
-  ) =>
-    device.createRenderPipelineAsync({
-      fragment: { entryPoint: "fs_main", module, targets },
-      layout: pipelineLayout,
-      primitive: { topology: "triangle-list" },
-      vertex: { entryPoint: "vs_main", module },
-    });
-  const [
-    cloudNoisePipeline,
-    cloudDetailPipeline,
-    wakePipeline,
-    cloudRaymarchPipeline,
-    asciiReducePipeline,
-    asciiDrawPipeline,
-    cloudPresentPipeline,
-    ipadProPipeline,
-    mipPipeline,
-    downsamplePipeline,
-    blurHPipeline,
-    blurVPipeline,
-    compositePipeline,
-  ] = await Promise.all([
-    device.createComputePipelineAsync({
-      compute: { entryPoint: "cs_main", module: cloudNoiseModule },
-      layout: layouts.cloudNoisePipelineLayout,
-    }),
-    device.createComputePipelineAsync({
-      compute: { entryPoint: "cs_main", module: cloudDetailModule },
-      layout: layouts.cloudNoisePipelineLayout,
-    }),
-    device.createComputePipelineAsync({
-      compute: { entryPoint: "cs_main", module: wakeModule },
-      layout: layout(layouts.wakeComputeLayout),
-    }),
-    render(cloudRaymarchModule, layout(layouts.cloudRaymarchLayout), [
-      { format: "rgba16float" },
-      { format: "rgba16float" },
-    ]),
-    render(asciiReduceModule, layouts.twoTexFramePipelineLayout, [
-      { format: "rgba16float" },
-    ]),
-    render(asciiDrawModule, layout(layouts.asciiDrawLayout), [
-      { format: "rgba8unorm" },
-    ]),
-    render(cloudPresentModule, layouts.oneTexFramePipelineLayout, [
-      { format: "rgba8unorm" },
-    ]),
-    render(ipadProModule, layout(layouts.ipadProLayout), [
-      {
-        blend: {
-          alpha: { dstFactor: "one-minus-src-alpha", srcFactor: "one" },
-          color: { dstFactor: "one-minus-src-alpha", srcFactor: "one" },
-        },
-        format: "rgba8unorm",
-      },
-    ]),
-    render(mipModule, layout(layouts.singleTexLayout), [
-      { format: "rgba8unorm" },
-    ]),
-    render(downModule, layout(layouts.singleTexLayout), [
-      { format: "rgba8unorm" },
-    ]),
-    render(blurHModule, layout(layouts.singleTexLayout), [
-      { format: "rgba8unorm" },
-    ]),
-    render(blurVModule, layout(layouts.singleTexLayout), [
-      { format: "rgba8unorm" },
-    ]),
-    render(compositeModule, layouts.twoTexFramePipelineLayout, [{ format }]),
-  ]);
+  const blend = { dstFactor: "one-minus-src-alpha", srcFactor: "one" } as const;
   return {
-    asciiDrawPipeline,
-    asciiReducePipeline,
-    blurHPipeline,
-    blurVPipeline,
-    cloudDetailPipeline,
-    cloudNoisePipeline,
-    cloudPresentPipeline,
-    cloudRaymarchPipeline,
-    compositePipeline,
-    downsamplePipeline,
-    ipadProPipeline,
-    mipPipeline,
-    wakePipeline,
+    frames: Promise.all([
+      compute(
+        device,
+        WAKE_COMPUTE_WGSL,
+        layout(device, layouts.wakeComputeLayout)
+      ),
+      render(
+        device,
+        CLOUD_RAYMARCH_WGSL,
+        layout(device, layouts.cloudRaymarchLayout),
+        [rgba16, rgba16]
+      ),
+      render(device, ASCII_REDUCE_WGSL, layouts.twoTexFramePipelineLayout, [
+        rgba16,
+      ]),
+      render(device, ASCII_DRAW_WGSL, layout(device, layouts.asciiDrawLayout), [
+        rgba8,
+      ]),
+      render(device, IPAD_PRO_WGSL, layout(device, layouts.ipadProLayout), [
+        { blend: { alpha: blend, color: blend }, format: rgba8.format },
+      ]),
+      render(device, COMPOSITE_WGSL, layouts.twoTexFramePipelineLayout, [
+        { format },
+      ]),
+    ]),
+    mip: render(device, MIPMAP_WGSL, layout(device, layouts.singleTexLayout), [
+      rgba8,
+    ]),
+    noise: Promise.all([
+      compute(device, CLOUD_NOISE_3D_WGSL, layouts.cloudNoisePipelineLayout),
+      compute(device, CLOUD_DETAIL_3D_WGSL, layouts.cloudNoisePipelineLayout),
+    ]),
   };
+};
+
+export const createMossVolumePipelines = async (
+  device: GPUDevice,
+  layouts: MossLayouts
+) => {
+  const [raymarch, present] = await Promise.all([
+    render(
+      device,
+      CLOUD_RAYMARCH_WGSL,
+      layout(device, layouts.cloudRaymarchLayout),
+      [rgba16],
+      "fs_volume"
+    ),
+    render(device, CLOUD_PRESENT_WGSL, layouts.oneTexFramePipelineLayout, [
+      rgba8,
+    ]),
+  ]);
+  return { present, raymarch };
+};
+
+export const createMossBlurPipelines = async (
+  device: GPUDevice,
+  layouts: MossLayouts
+) => {
+  const singleTex = layout(device, layouts.singleTexLayout);
+  const [downsample, horizontal, vertical] = await Promise.all([
+    render(device, DOWNSAMPLE_WGSL, singleTex, [rgba8]),
+    render(device, BLUR_H_WGSL, singleTex, [rgba8]),
+    render(device, BLUR_V_WGSL, singleTex, [rgba8]),
+  ]);
+  return { downsample, horizontal, vertical };
 };

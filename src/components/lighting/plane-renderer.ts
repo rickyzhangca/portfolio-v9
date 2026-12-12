@@ -1,13 +1,14 @@
+import type { PaperPlaneVariant } from "@/lib/origami-plane";
 import { configureCanvas, UNIFORM_USAGE } from "./gpu";
 import { getFrameEncoder } from "./gpu-frame";
 import {
-  createPlaneBindGroups,
+  createPlaneBindGroupFactory,
   createShadowAtlas,
   RENDER_ATTACHMENT_USAGE,
 } from "./plane-renderer-bindings";
 import { drawPlanePasses } from "./plane-renderer-passes";
 import { MSAA_SAMPLES } from "./plane-renderer-pipelines";
-import { getSharedResources } from "./plane-renderer-resources";
+import { getSharedResources, loadPlaneBake } from "./plane-renderer-resources";
 import type { PaperPlaneSurface } from "./plane-renderer-types";
 import {
   createMeshUpdater,
@@ -32,12 +33,16 @@ const VERTEX_BUFFER_USAGE = 0x28;
  */
 export const attachPaperPlane = async (
   canvas: HTMLCanvasElement,
+  initialVariant: PaperPlaneVariant,
   signal: AbortSignal
 ): Promise<PaperPlaneSurface> => {
+  const [shared, initialBake] = await Promise.all([
+    getSharedResources(),
+    loadPlaneBake(initialVariant),
+  ]);
   const {
     gpu,
     value: {
-      bakes,
       group0Layout,
       group1Layout,
       meshPipeline,
@@ -47,7 +52,7 @@ export const attachPaperPlane = async (
       shadowPipeline,
       sheetTexture,
     },
-  } = await getSharedResources();
+  } = shared;
   signal.throwIfAborted();
 
   const vertexScratch = new Float32Array(MAX_VERTICES * VERTEX_FLOATS);
@@ -84,14 +89,16 @@ export const attachPaperPlane = async (
     vertexBuffer,
   };
 
-  const bindGroups = createPlaneBindGroups(
+  const makeBindGroup = createPlaneBindGroupFactory(
     gpu.device,
     group0Layout,
     uniformBuffer,
     sheetTexture,
-    sampler,
-    bakes
+    sampler
   );
+  const bindGroups = new Map([
+    [initialVariant, makeBindGroup(initialBake.value)],
+  ]);
 
   const context = configureCanvas(canvas, gpu);
   const data = new Float32Array(PLANE_FLOATS);
@@ -143,7 +150,20 @@ export const attachPaperPlane = async (
       vertexBuffer.destroy();
       uniformBuffer.destroy();
     },
+    prepareVariant: async (variant) => {
+      if (!bindGroups.has(variant)) {
+        const { value } = await loadPlaneBake(variant);
+        signal.throwIfAborted();
+        if (!bindGroups.has(variant)) {
+          bindGroups.set(variant, makeBindGroup(value));
+        }
+      }
+    },
     render: (frame) => {
+      const activeBindGroup = bindGroups.get(frame.variant);
+      if (!activeBindGroup) {
+        return;
+      }
       const pw = Math.max(1, Math.round(frame.pixelWidth));
       const ph = Math.max(1, Math.round(frame.pixelHeight));
       if (canvas.width !== pw || canvas.height !== ph) {
@@ -161,7 +181,6 @@ export const attachPaperPlane = async (
       packPlaneFrame(frame, foldProgress, vertexCount, vertexScratch, data);
       gpu.device.queue.writeBuffer(uniformBuffer, 0, data);
 
-      const activeBindGroup = bindGroups[frame.variant];
       const sharedEncoder = getFrameEncoder(gpu.device);
       const encoder = sharedEncoder ?? gpu.device.createCommandEncoder();
 

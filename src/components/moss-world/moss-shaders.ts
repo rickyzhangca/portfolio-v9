@@ -604,8 +604,7 @@ fn multiScatterSun(tau: f32, cosTheta: f32) -> f32 {
   return acc * 5.2;
 }
 
-@fragment
-fn fs_main(in: VOut) -> CloudMrtOut {
+fn marchClouds(in: VOut, ascii: bool) -> CloudMrtOut {
   let frag = in.pos.xy;
   let cam = frame.viewportCam.zw;
   let alt = clamp(frame.transition.x, 0.0, 1.0);
@@ -749,8 +748,10 @@ fn fs_main(in: VOut) -> CloudMrtOut {
       transmittance *= stepTrans;
 
       let contrib = prevTrans - transmittance;
-      weightedZ += p.z * contrib;
-      weightSum += contrib;
+      if (ascii) {
+        weightedZ += p.z * contrib;
+        weightSum += contrib;
+      }
     } else {
       zeroRun += 1;
       if (zeroRun >= 3) {
@@ -780,19 +781,6 @@ fn fs_main(in: VOut) -> CloudMrtOut {
   var finalLin = mix(pureCloudLin, skyCompositedLin, skyBlend);
   // Preserve full 3D cumulus tonal depth while keeping sunlit peaks dazzling snow-white!
   let graded = clamp(agx(finalLin * frame.windDt.w) * 1.03, vec3f(0.0), vec3f(1.0));
-
-  // Compute local rolling billow contour tangent direction.
-  let peakZ = select(240.0, weightedZ / max(weightSum, 1e-4), weightSum > 1e-4);
-  let gEps = 28.0;
-  let dX = sampleCloudDensity(vec3f(world.x + gEps, world.y, peakZ), t, wake, false, edgeRush, ascentZ) -
-           sampleCloudDensity(vec3f(world.x - gEps, world.y, peakZ), t, wake, false, edgeRush, ascentZ);
-  let dY = sampleCloudDensity(vec3f(world.x, world.y + gEps, peakZ), t, wake, false, edgeRush, ascentZ) -
-           sampleCloudDensity(vec3f(world.x, world.y - gEps, peakZ), t, wake, false, edgeRush, ascentZ);
-  let gradLen = length(vec2f(dX, dY));
-  let tang = select(frame.windDt.xy, vec2f(-dY, dX) / gradLen, gradLen > 1e-4);
-  let flowDir = normalize(mix(tang, frame.windDt.xy, 0.22));
-  let doubled = vec2f(flowDir.x * flowDir.x - flowDir.y * flowDir.y, 2.0 * flowDir.x * flowDir.y);
-  let edgeWeight = clamp(gradLen * 4.8, 0.0, 1.0) * smoothstep(0.06, 0.45, cloudAlpha) * (1.0 - smoothstep(0.72, 0.98, cloudAlpha));
 
   // Restrained sunlit pierce highlight (never washes sculpted clouds into a flat white frame!).
   let mistCol = mix(
@@ -832,8 +820,32 @@ fn fs_main(in: VOut) -> CloudMrtOut {
 
   var out: CloudMrtOut;
   out.color = vec4f(finalRgb, outAlpha);
-  out.flow = vec4f(doubled, edgeWeight, combinedCloudAlpha);
+  if (ascii) {
+    // Compute the local contour tangent for the glyphs only.
+    let peakZ = select(240.0, weightedZ / max(weightSum, 1e-4), weightSum > 1e-4);
+    let gEps = 28.0;
+    let dX = sampleCloudDensity(vec3f(world.x + gEps, world.y, peakZ), t, wake, false, edgeRush, ascentZ) -
+             sampleCloudDensity(vec3f(world.x - gEps, world.y, peakZ), t, wake, false, edgeRush, ascentZ);
+    let dY = sampleCloudDensity(vec3f(world.x, world.y + gEps, peakZ), t, wake, false, edgeRush, ascentZ) -
+             sampleCloudDensity(vec3f(world.x, world.y - gEps, peakZ), t, wake, false, edgeRush, ascentZ);
+    let gradLen = length(vec2f(dX, dY));
+    let tang = select(frame.windDt.xy, vec2f(-dY, dX) / gradLen, gradLen > 1e-4);
+    let flowDir = normalize(mix(tang, frame.windDt.xy, 0.22));
+    let doubled = vec2f(flowDir.x * flowDir.x - flowDir.y * flowDir.y, 2.0 * flowDir.x * flowDir.y);
+    let edgeWeight = clamp(gradLen * 4.8, 0.0, 1.0) * smoothstep(0.06, 0.45, cloudAlpha) * (1.0 - smoothstep(0.72, 0.98, cloudAlpha));
+    out.flow = vec4f(doubled, edgeWeight, combinedCloudAlpha);
+  }
   return out;
+}
+
+@fragment
+fn fs_main(in: VOut) -> CloudMrtOut {
+  return marchClouds(in, true);
+}
+
+@fragment
+fn fs_volume(in: VOut) -> @location(0) vec4f {
+  return marchClouds(in, false).color;
 }
 `;
 
@@ -1486,7 +1498,6 @@ fn applyGlassLens(
   // Crisp optical RGB chromatic dispersion strictly along the curved bezel meniscus.
   let disp = -grad * (meniscus * refractStrength * 0.14) / viewportCss;
   let sharpRgb = sampleChromatic(sceneTex, refractedUv, disp);
-  let frostedRgb = sampleChromatic(frostedTex, refractedUv, disp * 0.35);
 
   var glassCol: vec3f;
   if (isClearButton) {
@@ -1495,6 +1506,7 @@ fn applyGlassLens(
   } else {
     // Luminous Apple daylight Liquid Glass card: silk-frosted center transitioning seamlessly into a crystal-clear bent rim!
     let clearEdge = pow(meniscus, 0.85);
+    let frostedRgb = sampleChromatic(frostedTex, refractedUv, disp * 0.35);
     glassCol = mix(frostedRgb, sharpRgb, clamp(clearEdge * 0.92, 0.0, 0.96));
   }
 

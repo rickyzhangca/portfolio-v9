@@ -1,17 +1,27 @@
 import type { MutableRefObject } from "react";
 import type { BoardGlow, FolderMaterial, FolderOptics } from "@/cards/registry";
 import { FOLDER_CANVAS_MARGIN, FOLDER_SHAPE_SIZE } from "@/lib/folder-shape";
-import { isLampSceneHidden, wakeLamp } from "./desk-lamp";
+import {
+  getFrameTransformCache,
+  isLampSceneHidden,
+  wakeLamp,
+} from "./desk-lamp";
 import { getLiveCasterHeight } from "./desk-proxies";
-import { holdFolderReadiness } from "./folder-readiness";
 import type {
   FolderCardPreview,
   FolderLogoInput,
   FolderSurface,
 } from "./folder-renderer";
-import { LAMP_LIFT, LAMP_SHADOW_ATTRIBUTE } from "./lamp-shadows";
-import { runLitSurface } from "./lit-surface";
+import {
+  isLampVisible,
+  LAMP_LIFT,
+  LAMP_SHADOW_ATTRIBUTE,
+  screenBounds,
+} from "./lamp-shadows";
 import { easeToward, LATE_FADE_MS, POSE_SETTLE_MS } from "./lit-folder-support";
+import { runNearDeskSurface } from "./near-desk-surface";
+
+export type FolderReadiness = "fading" | "pending" | "ready";
 
 export interface FolderRunInput {
   activeUntilRef: MutableRefObject<number>;
@@ -28,7 +38,7 @@ export interface FolderRunInput {
   opticsRef: MutableRefObject<FolderOptics | undefined>;
   pattern: "grid" | undefined;
   previewsRef: MutableRefObject<readonly FolderCardPreview[]>;
-  setReady: (ready: boolean) => void;
+  setReady: (readiness: FolderReadiness) => void;
   targetBulgeRef: MutableRefObject<number>;
   tint: string | undefined;
 }
@@ -66,7 +76,6 @@ export const startLitFolder = ({
   let poseRevision = 0;
   let settleUntil = 0;
   let attached: FolderSurface | null = null;
-  const releaseReadiness = holdFolderReadiness();
   let handOffTimer = 0;
 
   const readReceiverHeight = () => {
@@ -77,7 +86,7 @@ export const startLitFolder = ({
     return getLiveCasterHeight(caster, base);
   };
 
-  const cleanup = runLitSurface({
+  const cleanup = runNearDeskSurface({
     attach: async (signal) => {
       const { attachFolder } = await import("./folder-renderer");
       const surface = await attachFolder({
@@ -125,23 +134,26 @@ export const startLitFolder = ({
       });
     },
     element,
+    holdsEntrance: true,
     label: "Folder lighting",
     motionScale: hasOptics ? 1 : 0.5,
     overhang: FOLDER_CANVAS_MARGIN,
     onFail: () => {
-      releaseReadiness();
-      setReady(false);
+      setReady("pending");
       onReadyChangeRef.current?.(false);
     },
     onReady: () => {
-      releaseReadiness();
-      setReady(true);
       // While the first view is hidden the swap is unseen; later, the cover
-      // keeps its CSS look under the fading glass until the glass is opaque.
-      if (isLampSceneHidden()) {
+      // keeps its CSS look only if the fading glass could be seen.
+      if (
+        isLampSceneHidden() ||
+        !isLampVisible(screenBounds(element, getFrameTransformCache()), 0)
+      ) {
+        setReady("ready");
         onReadyChangeRef.current?.(true);
         return;
       }
+      setReady("fading");
       handOffTimer = window.setTimeout(
         () => onReadyChangeRef.current?.(true),
         LATE_FADE_MS
@@ -170,9 +182,8 @@ export const startLitFolder = ({
   return () => {
     attached = null;
     cleanup();
-    releaseReadiness();
     window.clearTimeout(handOffTimer);
-    setReady(false);
+    setReady("pending");
     onReadyChangeRef.current?.(false);
   };
 };

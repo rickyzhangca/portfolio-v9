@@ -62,8 +62,7 @@ export const MossWorld = ({
 
   usePauseDeskLamp();
 
-  const { buildSlideSource, pushActiveMedia, syncVideoPlayback } =
-    useMossMedia(refs);
+  const { pushActiveMedia, syncVideoPlayback } = useMossMedia(refs);
 
   const measureGlassLenses = useCallback(
     () => measureMossGlassLenses(refs),
@@ -92,21 +91,14 @@ export const MossWorld = ({
     syncVideoPlayback,
   });
 
-  useMossRendererSetup({
+  const activeSlideIndex = slideIndices[activeIndex] ?? 0;
+  const { loadSelectedVideo, prefetchProject } = useMossMediaPreload({
     activeIndex,
-    activeSlide: slideIndices[activeIndex] ?? 0,
-    captureForSweepRef,
-    measureGlassLenses,
-    pushActiveMedia,
-    refs,
-    setHudShown,
-    setIsFallback,
-    wakeLoop,
-  });
-
-  useMossMediaPreload({
+    activeSlideIndex,
     captureForSweep,
     getFrameState,
+    isFallback,
+    isHudVisible: hudShown || isFallback,
     measureGlassLenses,
     pushActiveMedia,
     refs,
@@ -115,9 +107,21 @@ export const MossWorld = ({
     wakeLoop,
   });
 
+  useMossRendererSetup({
+    activeIndex,
+    activeSlide: activeSlideIndex,
+    captureForSweepRef,
+    loadSelectedVideo,
+    measureGlassLenses,
+    pushActiveMedia,
+    refs,
+    setHudShown,
+    setIsFallback,
+    wakeLoop,
+  });
+
   const { handleNextSlide, handleStepProject, selectProject } =
     useMossSelection({
-      buildSlideSource,
       pushActiveMedia,
       refs,
       setActiveIndex,
@@ -179,6 +183,7 @@ export const MossWorld = ({
       onBackPressChange={handleBackPressChange}
       onClose={requestClose}
       onNextSlide={handleNextSlide}
+      onPrefetchProject={prefetchProject}
       onSelectProject={selectProject}
       slideIndices={slideIndices}
       stageRef={stageRef}

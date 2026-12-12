@@ -142,20 +142,29 @@ export const createMipGenerator =
     device.queue.submit([encoder.finish()]);
   };
 
+export const decodeIpadTexture = async () => {
+  const response = await fetch(ipadProUrl);
+  if (!response.ok) {
+    throw new Error(`iPad texture request failed (${response.status})`);
+  }
+  return createImageBitmap(await response.blob(), {
+    colorSpaceConversion: "none",
+    premultiplyAlpha: "none",
+  });
+};
+
 export const loadIpadTexture = async (
   device: GPUDevice,
   blankDark: GPUTexture,
-  generateMips: (texture: GPUTexture, levels: number) => void
+  image: Promise<ImageBitmap>,
+  mips: Promise<(texture: GPUTexture, levels: number) => void>
 ) => {
   let ipadChassisTex = blankDark;
   let ipadTexReady = 0;
+  let bitmap: ImageBitmap | undefined;
   try {
-    const response = await fetch(ipadProUrl);
-    const blob = await response.blob();
-    const bitmap = await createImageBitmap(blob, {
-      colorSpaceConversion: "none",
-      premultiplyAlpha: "none",
-    });
+    bitmap = await image;
+    const generateMips = await mips;
     const levels = getMipCount(bitmap.width, bitmap.height);
     const texture = device.createTexture({
       format: "rgba8unorm",
@@ -169,11 +178,12 @@ export const loadIpadTexture = async (
       [bitmap.width, bitmap.height]
     );
     generateMips(texture, levels);
-    bitmap.close();
     ipadChassisTex = texture;
     ipadTexReady = 1;
-  } catch {
-    // Falls back cleanly to procedural Space Black silhouette.
+  } catch (error) {
+    console.warn("Moss World is using the procedural iPad chassis.", error);
+  } finally {
+    bitmap?.close();
   }
   return { ipadChassisTex, ipadTexReady };
 };

@@ -7,7 +7,6 @@ import {
 } from "react";
 import { clampMossCamera } from "@/lib/moss-floor";
 import { createMossRenderer } from "./moss-renderer";
-import type { MossSlideSource } from "./moss-renderer-types";
 import {
   getViewportSize,
   prefersReducedMotion,
@@ -18,8 +17,9 @@ interface SetupOptions {
   activeIndex: number;
   activeSlide: number;
   captureForSweepRef: RefObject<() => void>;
+  loadSelectedVideo: () => void;
   measureGlassLenses: () => void;
-  pushActiveMedia: (previous?: MossSlideSource | null) => void;
+  pushActiveMedia: () => void;
   refs: MossWorldRefs;
   setHudShown: Dispatch<SetStateAction<boolean>>;
   setIsFallback: Dispatch<SetStateAction<boolean>>;
@@ -33,6 +33,7 @@ export const useMossRendererSetup = ({
   activeIndex,
   activeSlide,
   captureForSweepRef,
+  loadSelectedVideo,
   measureGlassLenses,
   pushActiveMedia,
   refs,
@@ -97,6 +98,7 @@ export const useMossRendererSetup = ({
           captureForSweepRef.current();
         }
       },
+      onFrameNeeded: wakeLoop,
       reducedMotion: prefersReducedMotion(),
     })
       .then((renderer) => {
@@ -115,7 +117,8 @@ export const useMossRendererSetup = ({
         const dpr = Math.min(MAX_STAGE_DPR, window.devicePixelRatio || 1);
         renderer.resize(vw, vh, dpr);
         measureGlassLenses();
-        pushActiveMedia(null);
+        loadSelectedVideo();
+        pushActiveMedia();
         const readyNow = performance.now();
         if (refs.transitionPhaseRef.current === "ascent") {
           refs.transitionStartMsRef.current = readyNow;
@@ -143,6 +146,7 @@ export const useMossRendererSetup = ({
     };
   }, [
     captureForSweepRef,
+    loadSelectedVideo,
     measureGlassLenses,
     pushActiveMedia,
     refs,

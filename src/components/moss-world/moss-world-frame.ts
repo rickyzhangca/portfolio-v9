@@ -104,6 +104,7 @@ export const getMossFrameState = (
   return {
     camera: refs.currentCameraRef.current,
     dtSeconds: refs.lastDtRef.current,
+    flying: refs.transitionPhaseRef.current !== "open",
     glassLenses: allowLenses ? [hudLens, backLens] : [null, null],
     night: refs.nightRef.current,
     pointerActive: brushLive,

@@ -18,6 +18,7 @@ interface MossWorldViewProps {
   onBackPressChange: (pressed: boolean) => void;
   onClose: (origin?: { x: number; y: number }) => void;
   onNextSlide: () => void;
+  onPrefetchProject: (index: number) => void;
   onSelectProject: (index: number) => void;
   slideIndices: number[];
   stageRef: RefObject<HTMLDivElement | null>;
@@ -38,6 +39,7 @@ export const MossWorldView = ({
   onBackPressChange,
   onClose,
   onNextSlide,
+  onPrefetchProject,
   onSelectProject,
   slideIndices,
   stageRef,
@@ -135,6 +137,7 @@ export const MossWorldView = ({
         onBackPressChange={onBackPressChange}
         onClose={onClose}
         onNextSlide={onNextSlide}
+        onPrefetchProject={onPrefetchProject}
         onSelectProject={onSelectProject}
         projects={mossProjects}
         uiVisible={hudShown || isFallback}
