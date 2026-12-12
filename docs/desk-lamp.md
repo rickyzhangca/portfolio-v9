@@ -1,6 +1,6 @@
 # Desk lamp and lit surfaces
 
-Read this before changing the desk lamp (`desk-lamp.ts`, `DeskLampRoom`), lit surfaces (`lit-surface.ts`, `PaperLighting`, `LampSprite`), keycaps or the lamp playground. Moved verbatim from AGENTS.md; the Current state section overrides older sentences marked as superseded.
+Read this before changing the desk lamp (`desk-lamp.ts`, `DeskLampRoom`), lit surfaces (`lit-surface.ts`, `PaperLighting`, `LampSprite`) or the lamp playground. The Current state section supersedes the older rendering notes.
 
 ## Current state
 
@@ -18,7 +18,7 @@ The playground retains its Lighting/Render selection across panel unmounts and d
 
 Render and Variants checkbox labels include the 12px gap beside the checkbox in their click target. Each option remains content-width, so the space to the right of its text does not select it. This is a panel-level style override; the vendored checkbox is unchanged.
 
-Night keycaps no longer add an artificial inset dish-rim catch-light. That rounded-rectangle mask drew a white ring around every logo, including on black plastic, despite the top having no matching concave geometry. The rolled shoulders and sidewalls are rougher than the tops at night, so the studio rig's specular reflection reads as a soft highlight rather than a thin white stripe along the lower edge. Subsurface lighting and day shading are unchanged.
+The paper plane is the only desk entry to Moss World. The old project keycaps, their lit renderer and the expandable project cards were removed. References to them below describe historical experiments, not active lamp surfaces.
 
 First pan to a folder: while the desk prepares, the lamp measures shadow casters across the scene, including offscreen folders. Only visible folder covers and their shaded paper prepare GPU surfaces during the wait and hold the entrance. The rest start after the wait once within 480 screen pixels of the viewport (`near-desk-surface.ts`). This uses the lamp's camera frame and unclipped bounds, so it can start before a folder intersects the clipped desk; the observer stops once its surfaces start. A first offscreen draw is fully lit and hands the cover off from CSS without a fade. Warm surfaces refresh within the shadow culling margin before reaching the viewport, but distant ones keep their frame. A jump past the warm area can still show the CSS cover until the textures are ready. Casters, tucked photo gloss, DOM image loading and the 1.2s entrance cap are unchanged.
 

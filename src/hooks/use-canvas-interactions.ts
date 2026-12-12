@@ -6,14 +6,11 @@ import type { FanConfig } from "@/lib/fan";
 import type { CanvasState, ViewportState } from "@/types/canvas";
 import { useCanvasActivate } from "./use-canvas-interactions-activate";
 import { useCanvasClosing } from "./use-canvas-interactions-closing";
-import { useCanvasContentMeasure } from "./use-canvas-interactions-measure";
 import { useCanvasStack } from "./use-canvas-interactions-stack";
-import type {
-  ActiveDocument,
-  PendingLayout,
-} from "./use-canvas-interactions-types";
+import type { ActiveDocument } from "./use-canvas-interactions-types";
 
 export type { ActiveDocument } from "./use-canvas-interactions-types";
+
 interface InteractionOptions {
   activeDocument: ActiveDocument;
   bringItemToFront: (id: string) => void;
@@ -45,19 +42,13 @@ export const useCanvasInteractions = ({
   const elementsRef = useRef(new Map<string, HTMLDivElement>());
   const preStackViewportRef = useRef<ViewportState | null>(null);
   const preFocusViewportRef = useRef<ViewportState | null>(null);
-  const pendingLayoutRef = useRef<PendingLayout | null>(null);
   const isLocked =
     activeDocument !== null || session.articleOpen || !session.canvasVisible;
 
-  const cancelLayoutCorrection = useCallback(() => {
-    pendingLayoutRef.current = null;
-    cancelPendingPan();
-  }, [cancelPendingPan]);
-
   useEffect(() => {
-    window.addEventListener("resize", cancelLayoutCorrection);
-    return () => window.removeEventListener("resize", cancelLayoutCorrection);
-  }, [cancelLayoutCorrection]);
+    window.addEventListener("resize", cancelPendingPan);
+    return () => window.removeEventListener("resize", cancelPendingPan);
+  }, [cancelPendingPan]);
 
   const registerElement = useCallback(
     (id: string, element: HTMLDivElement | null) => {
@@ -97,7 +88,6 @@ export const useCanvasInteractions = ({
       getViewport,
       isLocked,
       panTo,
-      pendingLayoutRef,
       preFocusViewportRef,
       preStackViewportRef,
       setExpandedStack,
@@ -113,7 +103,6 @@ export const useCanvasInteractions = ({
     getViewport,
     isLocked,
     panTo,
-    pendingLayoutRef,
     preFocusViewportRef,
     session,
     setActiveDocument,
@@ -131,18 +120,8 @@ export const useCanvasInteractions = ({
     isLocked,
     layout,
     panTo,
-    pendingLayoutRef,
     preStackViewportRef,
     setExpandedStack,
-    state,
-  });
-
-  const { getContentHeights, measureContentLayout } = useCanvasContentMeasure({
-    isLocked,
-    layout,
-    panTo,
-    pendingLayoutRef,
-    preStackViewportRef,
     state,
   });
 
@@ -169,7 +148,6 @@ export const useCanvasInteractions = ({
   ]);
 
   const clearReturnPositions = useCallback(() => {
-    pendingLayoutRef.current = null;
     preStackViewportRef.current = null;
     preFocusViewportRef.current = null;
     cancelFocusReturn();
@@ -182,15 +160,13 @@ export const useCanvasInteractions = ({
   return {
     activate,
     activeDocument,
-    cancelLayoutCorrection,
+    cancelPendingPan,
     changePage,
     clearReturnPositions,
     closeActive,
     closeDocument,
-    getContentHeights,
     getFocusViewport,
     isLocked,
-    measureContentLayout,
     registerElement,
     stackPages,
     toggleExpanded,

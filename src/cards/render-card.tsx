@@ -23,12 +23,6 @@ export interface RenderCardProps {
   launchTick?: number;
   obscured?: boolean;
   onMeasure?: (height: number) => void;
-  onSelectProject?: (
-    index: number,
-    origin: { x: number; y: number },
-    keycapRect: DOMRect,
-    trigger: HTMLElement
-  ) => void;
   onWarmProjects?: () => void;
   priority?: boolean;
 }

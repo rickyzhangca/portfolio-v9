@@ -35,7 +35,7 @@ export interface LampShadow {
   /**
    * The soft dark right under the caster, where it hides the desk from the
    * room's light: tight and dark while it rests, fading and spreading as it
-   * is lifted, as under the lit keycaps (keycaps-shader.wgsl).
+   * is lifted.
    */
   contact: { blur: number; opacity: number };
   /** 0..1 Nocturne blend for shadow colour darkening (omitted or 0 in Lamp mode). */

@@ -3,30 +3,19 @@ import {
   clampSlideIndex,
   clampStationIndex,
   findProjectIndexById,
-  findProjectIndexByTitle,
   formatGlowRgbCss,
   MOSS_STATION_COUNT,
   stepStationIndex,
   wrapSlideIndex,
   wrapStationIndex,
 } from "@/lib/moss-project";
-import { funProjects } from "@/scenes/data/fun-projects";
 import { mossProjects } from "@/scenes/data/moss-projects";
 
 const HTTPS_URL = /^https:\/\//u;
 
 describe("mossProjects catalogue", () => {
-  it("aligns 1-to-1 in length, order, title, icon, and status with funProjects", () => {
+  it("fills all nine Moss World stations", () => {
     expect(mossProjects).toHaveLength(MOSS_STATION_COUNT);
-    expect(mossProjects).toHaveLength(funProjects.length);
-
-    for (let i = 0; i < funProjects.length; i += 1) {
-      const funItem = funProjects[i];
-      const mossItem = mossProjects[i];
-      expect(mossItem?.title).toBe(funItem?.title);
-      expect(mossItem?.icon).toBe(funItem?.icon);
-      expect(mossItem?.status).toBe(funItem?.status);
-    }
   });
 
   it("assigns unique non-empty ids, clean summaries, valid URLs, and normalized glow colors", () => {
@@ -113,16 +102,10 @@ describe("station and slide index helpers", () => {
     expect(wrapSlideIndex(0, 1)).toBe(0);
   });
 
-  it("finds projects by id and title", () => {
+  it("finds projects by id", () => {
     expect(findProjectIndexById(mossProjects, "fpsr")).toBe(0);
     expect(findProjectIndexById(mossProjects, "slides")).toBe(8);
     expect(findProjectIndexById(mossProjects, "missing")).toBe(-1);
-
-    expect(findProjectIndexByTitle(mossProjects, "Apple summary slides")).toBe(
-      2
-    );
-    expect(findProjectIndexByTitle(mossProjects, "SVGOUI")).toBe(3);
-    expect(findProjectIndexByTitle(mossProjects, "Unknown")).toBe(-1);
   });
 
   it("formats normalized glow colors as CSS rgb strings", () => {

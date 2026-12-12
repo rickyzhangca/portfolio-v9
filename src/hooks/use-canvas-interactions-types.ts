@@ -7,14 +7,7 @@ export type ActiveDocument = {
   itemId: string;
 } | null;
 
-export interface PendingLayout {
-  id: string;
-  viewport: ViewportState;
-}
-
-/** Return positions and the pending layout correction shared by the sub-hooks. */
 export interface InteractionRefs {
-  pendingLayoutRef: RefObject<PendingLayout | null>;
   preFocusViewportRef: RefObject<ViewportState | null>;
   preStackViewportRef: RefObject<ViewportState | null>;
 }

@@ -1,11 +1,7 @@
-import { getExpandedStackLayout, getStackPage } from "@/lib/card-layout";
 import { type CanvasLayout, DESKTOP_CANVAS_LAYOUT } from "@/lib/canvas-layout";
+import { getExpandedStackLayout, getStackPage } from "@/lib/card-layout";
 import type { FanConfig } from "@/lib/fan";
-import type {
-  CanvasFunStackItem,
-  CanvasStackItem,
-  ViewportState,
-} from "@/types/canvas";
+import type { CanvasStackItem, ViewportState } from "@/types/canvas";
 import {
   AUTO_PAN_MARGIN,
   calculateCenteredTransform,
@@ -14,17 +10,15 @@ import {
   doesExpandedContentOverflow,
   getCompactRevealTarget,
   getVisibleViewport,
-  CONTENT_GAP,
-  getFunStackExpandedBoundingBox,
 } from "./auto-pan-geometry";
 
+export { getExpandedContentBox } from "./auto-pan-content-box";
 export {
   AUTO_PAN_DURATION_MS,
   AUTO_PAN_EASING,
   AUTO_PAN_MARGIN,
   type BoundingBox,
 } from "./auto-pan-geometry";
-export { getExpandedContentBox } from "./auto-pan-content-box";
 export { getSwagStackAutoPanTarget } from "./auto-pan-swag";
 
 /**
@@ -104,94 +98,6 @@ export const getAutoPanTarget = (
     scale: viewportState.scale,
     x: canCenter.horizontal ? centeredTransform.x : marginTransform.x,
     y: canCenter.vertical ? centeredTransform.y : marginTransform.y,
-  };
-
-  return result;
-};
-
-/**
- * Auto-pan helper for fun project stack.
- * Similar to getAutoPanTarget but accounts for the card + right-side content panel.
- */
-export const getFunStackAutoPanTarget = (
-  funStack: CanvasFunStackItem,
-  viewportState: ViewportState,
-  windowWidth: number,
-  windowHeight: number,
-  measuredContentHeight?: number,
-  layout: CanvasLayout = DESKTOP_CANVAS_LAYOUT
-): { x: number; y: number; scale: number } | null => {
-  const cardWidth = funStack.card.size.width ?? 240;
-  const cardHeight = funStack.card.size.height ?? 360;
-
-  // Calculate bounding box of expanded content (card + gap + content panel)
-  const expandedBbox = getFunStackExpandedBoundingBox(
-    cardWidth,
-    cardHeight,
-    funStack.card.content.items.length,
-    layout.funContentWidth,
-    measuredContentHeight
-  );
-  if (layout.compact && funStack.card.content.items.length > 0) {
-    return getCompactRevealTarget(
-      funStack.position,
-      { ...expandedBbox, minX: cardWidth + CONTENT_GAP },
-      viewportState.scale,
-      windowWidth,
-      layout.autoPanMargin
-    );
-  }
-
-  // Get current visible viewport in canvas coordinates
-  const visibleViewport = getVisibleViewport(
-    viewportState,
-    windowWidth,
-    windowHeight
-  );
-
-  if (
-    !doesExpandedContentOverflow(
-      funStack.position,
-      expandedBbox,
-      visibleViewport
-    )
-  ) {
-    return null; // Content fits, no pan needed
-  }
-
-  const canCenter = canCenterContent(
-    expandedBbox,
-    viewportState.scale,
-    windowWidth,
-    windowHeight,
-    AUTO_PAN_MARGIN
-  );
-
-  // Calculate both potential transforms
-  const marginTransform = calculateMarginTransform(
-    funStack.position,
-    viewportState.scale,
-    AUTO_PAN_MARGIN
-  );
-
-  const centeredTransform = calculateCenteredTransform(
-    funStack.position,
-    expandedBbox,
-    viewportState.scale,
-    windowWidth,
-    windowHeight
-  );
-
-  // If horizontal space is insufficient, prefer a stable "reading" layout:
-  // pin the expanded content to the top-left (with margin), even if it could be
-  // vertically centered.
-  const result = {
-    scale: viewportState.scale,
-    x: canCenter.horizontal ? centeredTransform.x : marginTransform.x,
-    y:
-      canCenter.horizontal && canCenter.vertical
-        ? centeredTransform.y
-        : marginTransform.y,
   };
 
   return result;

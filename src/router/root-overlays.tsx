@@ -15,7 +15,6 @@ interface RootOverlaysProps {
     ) => void;
   };
   mossWorldState: {
-    initialIndex: number;
     phase: "entering" | "open" | "exiting";
   } | null;
   showMossWorld: boolean;
@@ -57,7 +56,7 @@ export function renderRootOverlays({
           <MossWorld
             canvasWindow={canvasWindowRef}
             deskHidden={mossCoversDesk}
-            initialIndex={mossWorldState.initialIndex}
+            initialIndex={0}
             onAscentComplete={mossHandlers.onAscentComplete}
             onDescentStart={mossHandlers.onDescentStart}
             onRequestClose={mossHandlers.onRequestClose}

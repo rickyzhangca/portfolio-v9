@@ -145,16 +145,7 @@ export const createMockFunStack = (
       id: `${id}-card`,
       kind: "funproject",
       size: { width: 100, height: 100 },
-      content: {
-        items: [
-          {
-            icon: "test-icon",
-            title: "Test Project",
-            description: "A test fun project",
-            status: "Active",
-          },
-        ],
-      },
+      content: {},
     } satisfies FunProjectCardInstance),
 });
 

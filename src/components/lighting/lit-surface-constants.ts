@@ -43,7 +43,7 @@ export const MOTION_REST_MS = 80;
  * wait. Raising a waiting surface's claim with every frame it waited gave
  * those across the desk regular turns, but took them from the ones under
  * the pointer, whose shadows then stepped as it circled them. Surfaces
- * animating their own parts (a key going down, a keycap lifting) go first:
+ * animating their own parts (such as an ID-9 paddle going down) go first:
  * the pointer that drives them also moves the lamp, and a part that skips
  * frames stutters where relighting a few frames late does not show.
  *

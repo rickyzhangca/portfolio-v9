@@ -2,11 +2,6 @@ import type { CardKind, LazyCardDefinition } from "./registry-instances";
 import type { ActivationType, InteractionPolicy } from "./registry-policies";
 
 export type {
-  ActivationType,
-  DragPolicy,
-  InteractionPolicy,
-} from "./registry-policies";
-export type {
   ArticleCardContent,
   BoardGlow,
   CoverBoard,
@@ -26,9 +21,6 @@ export type {
 export type {
   AboutCardContent,
   Experience,
-  FunProjectCardContent,
-  FunProjectItem,
-  FunProjectKeycap,
   ResumeData,
   ResumeEducation,
   ResumeHeader,
@@ -57,6 +49,11 @@ export type {
   SwagCoverCardInstance,
   TimecarCardInstance,
 } from "./registry-instances";
+export type {
+  ActivationType,
+  DragPolicy,
+  InteractionPolicy,
+} from "./registry-policies";
 
 // ============================================================================
 // Card Registry

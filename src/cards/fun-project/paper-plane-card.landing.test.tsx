@@ -1,9 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/components/markdown-renderer", () => ({
-  MarkdownRenderer: ({ content }: { content: string }) => <div>{content}</div>,
-}));
-
 import { getRegisteredDeskCasters } from "@/components/lighting/desk-proxies";
 import { LitPaperPlane } from "@/components/lighting/lit-plane";
 import { PLANE_REST_ROTATE_DEG } from "@/lib/origami-plane";

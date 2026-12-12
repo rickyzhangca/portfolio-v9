@@ -64,4 +64,8 @@ test("Moss World loads project media only for the open screen and navigation int
   await slides.press("Enter");
   await expect.poll(() => [...requested]).toContain("demo.webm");
   await expect(moss.locator("video")).toHaveCount(1);
+
+  await page.keyboard.press("Escape");
+  await expect(moss).toHaveCount(0);
+  await expect(plane).toBeFocused();
 });

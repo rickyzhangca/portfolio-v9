@@ -11,7 +11,6 @@ import { fanConfigAtom } from "@/context/atoms";
 import { getAutoPanTarget, getSwagStackAutoPanTarget } from "@/lib/auto-pan";
 import { initialItems } from "@/scenes/home-scene";
 import {
-  createMockFunStack,
   createMockSingle,
   createMockSwagStack,
 } from "@/test-utils/test-helpers";
@@ -125,18 +124,17 @@ describe("Canvas interaction contracts", () => {
     if (!macbook) {
       throw new Error("Missing macbook scene fixture");
     }
-    const fun = createMockFunStack("fun", 1800, 1000);
-    render(<Canvas initialItems={[macbook, fun]} />);
+    render(<Canvas initialItems={[macbook, stack()]} />);
     pan();
     fireEvent.click(screen.getByText(macbook.id));
     settle();
     expect(screen.getByTestId(macbook.id).dataset.focused).toBe("true");
-    fireEvent.click(screen.getByText("fun"));
+    fireEvent.click(screen.getByText("stack"));
     settle();
-    expect(screen.getByTestId("fun").dataset.expanded).toBe("true");
+    expect(screen.getByTestId("stack").dataset.expanded).toBe("true");
     fireEvent.keyDown(window, { key: "Escape" });
     settle();
-    expect(screen.getByTestId("fun").dataset.expanded).toBe("false");
+    expect(screen.getByTestId("stack").dataset.expanded).toBe("false");
     expect(screen.getByTestId(macbook.id).dataset.focused).toBe("true");
     fireEvent.keyDown(window, { key: "Escape" });
     settle();

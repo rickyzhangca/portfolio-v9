@@ -7,7 +7,6 @@ import {
 } from "@testing-library/react";
 import { Provider } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ItemEntranceContext } from "@/context/canvas-entrance";
 import { COLLAPSED_POSITIONS } from "@/lib/card-layout";
 import { CardStack } from "./card-group";
 import { base, callbacks } from "./card-group-test-helpers";
@@ -23,9 +22,7 @@ describe("CardStack", () => {
     const actions = callbacks();
     const { container } = render(
       <Provider>
-        <ItemEntranceContext.Provider value={{ delayMs: 200, started: false }}>
-          <CardStack {...base} {...actions} isExpanded={false} />
-        </ItemEntranceContext.Provider>
+        <CardStack {...base} {...actions} isExpanded={false} />
       </Provider>
     );
     const card = container.querySelector<HTMLElement>(

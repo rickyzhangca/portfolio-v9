@@ -60,7 +60,7 @@ export interface CanvasStackItem extends CanvasItemBase {
   stack: StackCardInstance[];
 }
 
-// Fun stack item (fun project card that expands to show 8 items)
+// The desk's paper-plane entry to Moss World.
 export interface CanvasFunStackItem extends CanvasItemBase {
   card: FunProjectCardInstance;
   kind: "funstack";

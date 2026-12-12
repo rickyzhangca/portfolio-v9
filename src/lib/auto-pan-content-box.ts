@@ -1,18 +1,12 @@
-import { getExpandedStackLayout, getStackPage } from "@/lib/card-layout";
 import type { CanvasLayout } from "@/lib/canvas-layout";
+import { getExpandedStackLayout, getStackPage } from "@/lib/card-layout";
 import type { FanConfig } from "@/lib/fan";
 import type { CanvasItem } from "@/types/canvas";
-import {
-  type BoundingBox,
-  CONTENT_GAP,
-  getFunStackExpandedBoundingBox,
-} from "./auto-pan-geometry";
+import type { BoundingBox } from "./auto-pan-geometry";
 import { getSwagStackExpandedBoundingBox } from "./auto-pan-swag";
 
 interface ExpandedContentOptions {
   fanConfig: FanConfig;
-  /** Measured height of the fun-project description list, once known. */
-  funContentHeight?: number;
   layout: CanvasLayout;
   page?: number;
 }
@@ -23,7 +17,7 @@ interface ExpandedContentOptions {
  */
 export const getExpandedContentBox = (
   item: CanvasItem,
-  { fanConfig, funContentHeight, layout, page = 0 }: ExpandedContentOptions
+  { fanConfig, layout, page = 0 }: ExpandedContentOptions
 ): BoundingBox | null => {
   const offset = (box: BoundingBox): BoundingBox => ({
     maxX: item.position.x + box.maxX,
@@ -41,17 +35,6 @@ export const getExpandedContentBox = (
           layout.stackColumns
         ).contentBounds
       );
-    case "funstack": {
-      const cardWidth = item.card.size.width ?? 240;
-      const box = getFunStackExpandedBoundingBox(
-        cardWidth,
-        item.card.size.height ?? 360,
-        item.card.content.items.length,
-        layout.funContentWidth,
-        funContentHeight
-      );
-      return offset({ ...box, minX: cardWidth + CONTENT_GAP });
-    }
     case "swagstack":
       return offset(
         getSwagStackExpandedBoundingBox(item, fanConfig, layout.swag)

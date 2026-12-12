@@ -10,7 +10,6 @@ export const renderCanvasItems = ({
   actions,
   activeDocument,
   documentItemId,
-  entrance,
   entranceDelays,
   interaction,
   isCoarsePointer,
@@ -41,7 +40,6 @@ export const renderCanvasItems = ({
         state.focusedItemId !== null
       }
       entranceDelay={entranceDelays.get(item.id)}
-      entranceStarted={entrance !== "waiting"}
       isExpanded={state.expandedStackId === item.id}
       isFocused={state.focusedItemId === item.id}
       item={item}
@@ -55,7 +53,6 @@ export const renderCanvasItems = ({
       onActivate={interaction.activate}
       onBringToFront={actions.bringItemToFront}
       onCardHeightMeasured={actions.updateCardHeight}
-      onContentLayoutMeasured={interaction.measureContentLayout}
       onDragEnd={onDragEnd}
       onDragStart={onDragStart}
       onPageChange={interaction.changePage}

@@ -125,7 +125,7 @@ describe("CanvasItemRenderer", () => {
     );
   });
 
-  it("renders a fun stack with expansion props", () => {
+  it("renders the paper-plane group with its repulsion offset", () => {
     const item = createMockFunStack("fun-1");
 
     renderWithDesktopCanvas(<CanvasItemRenderer {...baseProps} item={item} />);
@@ -133,9 +133,7 @@ describe("CanvasItemRenderer", () => {
     expect(screen.getByTestId("fun-project-group")).toBeDefined();
     expect(funProjectGroupMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        isExpanded: baseProps.isExpanded,
         item,
-        onToggleExpanded: expect.any(Function),
         repulsionOffset: baseProps.repulsionOffset,
       })
     );

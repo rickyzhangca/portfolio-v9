@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { discoverArticles, PROJECT_ROOT } from "./articles.ts";
 import { getCanvasPreloads } from "./canvas-preloads.ts";
@@ -86,6 +86,17 @@ for (const article of articles) {
 const manifest = JSON.parse(
   readFileSync(path.join(output, ".vite/manifest.json"), "utf8")
 );
+const retiredFunProjectAsset =
+  /(?:^|\/)(?:fun-project-card|fun-project-keycaps|lit-keycaps|markdown-renderer|code-highlighter|react-shiki|engine-oniguruma)(?:[./-]|$)/u;
+for (const name of [
+  ...Object.keys(manifest),
+  ...readdirSync(path.join(output, "assets")),
+]) {
+  assert.ok(
+    !retiredFunProjectAsset.test(name),
+    `Retired fun-project asset must not be published: ${name}`
+  );
+}
 const homeHtml = readFileSync(path.join(output, "index.html"), "utf8");
 const canvasPreloads = getCanvasPreloads(manifest);
 assert.ok(canvasPreloads.shared.length > 0, "Expected shared canvas chunks");

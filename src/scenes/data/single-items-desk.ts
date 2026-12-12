@@ -100,10 +100,7 @@ export const funProjectsItem: CanvasFunStackItem = {
     id: "fun-projects-card",
     kind: "funproject",
     size: { width: 416, height: 232 },
-    content: {
-      entry: "plane",
-      items: [],
-    },
+    content: {},
   },
 };
 

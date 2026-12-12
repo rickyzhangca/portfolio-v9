@@ -1,5 +1,4 @@
 import type { ComponentType } from "react";
-import type { InteractionPolicy } from "./registry-policies";
 import type {
   ArticleCardContent,
   CoverCardContent,
@@ -13,11 +12,11 @@ import type {
 } from "./registry-content";
 import type {
   AboutCardContent,
-  FunProjectCardContent,
   ResumeData,
   StreetmapCardContent,
   TimecarCardContent,
 } from "./registry-content-extra";
+import type { InteractionPolicy } from "./registry-policies";
 
 // ============================================================================
 // Card Definition Types
@@ -88,7 +87,7 @@ export interface MacbookCardInstance extends BaseCardInstance {
 }
 
 export interface FunProjectCardInstance extends BaseCardInstance {
-  content: FunProjectCardContent;
+  content: Record<string, never>;
   kind: "funproject";
 }
 

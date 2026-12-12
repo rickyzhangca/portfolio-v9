@@ -74,8 +74,8 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
       <div
         className="relative h-full w-full overflow-clip"
         data-entrance={entrance === "done" ? undefined : entrance}
-        onPointerDownCapture={interaction.cancelLayoutCorrection}
-        onWheelCapture={interaction.cancelLayoutCorrection}
+        onPointerDownCapture={interaction.cancelPendingPan}
+        onWheelCapture={interaction.cancelPendingPan}
         ref={viewport.containerRef}
       >
         {/* Unified z = 0 bare-desk shadow plane sits behind all cards. */}

@@ -1,13 +1,6 @@
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CanvasSessionContext } from "@/context/canvas-session";
-import { createMockFunStack } from "@/test-utils/test-helpers";
 import { Canvas } from "./canvas";
 import { settle, stack, transform } from "./canvas-test-support";
 
@@ -85,93 +78,30 @@ describe("Canvas interaction contracts", () => {
     expect(chrome?.hasAttribute("data-controls-hidden")).toBe(false);
   });
 
-  it("cancels a measured correction queued just before pointer input", () => {
-    render(<Canvas initialItems={[createMockFunStack("fun", 1400, 500)]} />);
-    fireEvent.click(screen.getByText("fun"));
-    settle();
-    const original = { ...transform.current };
-    act(() => transform.measureContent?.("fun", 1800));
-    fireEvent.pointerDown(screen.getByText("fun"));
-    settle();
-    expect(transform.current).toEqual(original);
-  });
-
-  it("preserves the return position when only measured bounds require panning", () => {
-    render(<Canvas initialItems={[createMockFunStack("fun", 40, 40)]} />);
-    fireEvent.click(screen.getByText("fun"));
-    settle();
-    expect(transform.setTransform).not.toHaveBeenCalled();
-    act(() => transform.measureContent?.("fun", 1800));
-    settle();
-    expect(transform.current.positionY).toBe(0);
-    expect(transform.setTransform).toHaveBeenCalledTimes(1);
-    fireEvent.keyDown(document, { key: "Escape" });
-    settle();
-    expect(transform.current).toEqual({
-      positionX: 0,
-      positionY: 0,
-      scale: 1,
-    });
-  });
-
-  it("refines measured fun content once and restores the original viewport", () => {
-    render(<Canvas initialItems={[createMockFunStack("fun", 1400, 500)]} />);
-    fireEvent.click(screen.getByText("fun"));
-    settle();
-    const estimated = { ...transform.current };
-    act(() => transform.measureContent?.("fun", 1800));
-    settle();
-    expect(transform.current.positionY).toBe(40 - 500);
-    expect(transform.current.positionY).not.toBe(estimated.positionY);
-    const calls = transform.setTransform.mock.calls.length;
-    act(() => transform.measureContent?.("fun", 2400));
-    settle();
-    expect(transform.setTransform).toHaveBeenCalledTimes(calls);
-    fireEvent.keyDown(document, { key: "Escape" });
-    settle();
-    expect(transform.current).toEqual({
-      positionX: 0,
-      positionY: 0,
-      scale: 1,
-    });
-  });
-
-  it.each(["wheel", "pointer", "resize", "close", "switch"])(
-    "does not steal the viewport after %s while layout is pending",
+  it.each(["wheel", "pointer", "resize"])(
+    "cancels queued folder auto-pan after %s input",
     (intent) => {
-      render(
-        <Canvas
-          initialItems={[createMockFunStack("fun", 1400, 500), stack()]}
-        />
-      );
-      fireEvent.click(screen.getByText("fun"));
-      settle();
+      render(<Canvas initialItems={[stack()]} />);
+      const cover = screen.getByText("stack");
+      fireEvent.click(cover);
+      expect(screen.getByTestId("stack").dataset.expanded).toBe("true");
       switch (intent) {
         case "wheel":
-          fireEvent.wheel(screen.getByText("fun"), { deltaY: 120 });
+          fireEvent.wheel(cover, { deltaY: 120 });
           break;
         case "pointer":
-          fireEvent.pointerDown(screen.getByText("fun"));
+          fireEvent.pointerDown(cover);
           break;
         case "resize":
           fireEvent(window, new Event("resize"));
-          break;
-        case "close":
-          fireEvent.keyDown(document, { key: "Escape" });
-          break;
-        case "switch":
-          fireEvent.click(screen.getByText("stack"));
           break;
         default:
           throw new Error("Unexpected intent");
       }
       settle();
-      const position = { ...transform.current };
-      const calls = transform.setTransform.mock.calls.length;
-      act(() => transform.measureContent?.("fun", 1800));
-      settle();
-      expect(transform.current).toEqual(position);
-      expect(transform.setTransform).toHaveBeenCalledTimes(calls);
+      expect(transform.setTransform.mock.calls).toEqual(
+        intent === "wheel" ? [[0, -120, 1, 0]] : []
+      );
     }
   );
 });

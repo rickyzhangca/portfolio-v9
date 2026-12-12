@@ -7,13 +7,7 @@ import {
   createMockStack,
   createMockSwagStack,
 } from "@/test-utils/test-helpers";
-import type { CanvasFunStackItem } from "@/types/canvas";
-import {
-  getAutoPanTarget,
-  getFunStackAutoPanTarget,
-  getSwagStackAutoPanTarget,
-} from "./auto-pan";
-import { createMockFunStack } from "./auto-pan-test-helpers";
+import { getAutoPanTarget, getSwagStackAutoPanTarget } from "./auto-pan";
 
 describe("compact layout auto-pan", () => {
   const layout = getCanvasLayout(390);
@@ -91,24 +85,6 @@ describe("compact layout auto-pan", () => {
     expect(
       Math.abs((target?.x ?? 0) + cardLeft - layout.autoPanMargin)
     ).toBeLessThan(2);
-  });
-
-  it("slides to the fun project descriptions", () => {
-    const fun = {
-      ...createMockFunStack("fun", 16, 3840),
-    } as CanvasFunStackItem;
-    fun.card = { ...fun.card, size: { width: 358 } };
-    const target = getFunStackAutoPanTarget(
-      fun,
-      viewport,
-      390,
-      664,
-      undefined,
-      layout
-    );
-    // Content starts 24px right of the 358px card and is 358px wide.
-    expect((target?.x ?? 0) + 16 + 358 + 24).toBeCloseTo(16, 0);
-    expect((target?.y ?? 0) + 3840).toBe(layout.autoPanMargin);
   });
 
   it("slides to the swag grid instead of centering the cover with it", () => {

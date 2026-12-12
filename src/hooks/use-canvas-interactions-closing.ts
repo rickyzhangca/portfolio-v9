@@ -25,7 +25,6 @@ export const useCanvasClosing = ({
   getViewport,
   isLocked,
   panTo,
-  pendingLayoutRef,
   preFocusViewportRef,
   preStackViewportRef,
   setExpandedStack,
@@ -72,7 +71,6 @@ export const useCanvasClosing = ({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the refs are stable and read at call time
   const closeStack = useCallback(() => {
-    pendingLayoutRef.current = null;
     const target = preStackViewportRef.current;
     preStackViewportRef.current = null;
     cancelFocusReturn();

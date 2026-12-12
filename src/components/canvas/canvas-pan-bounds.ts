@@ -18,7 +18,6 @@ export const getScenePanBounds = (
     expandedStackId: state.expandedStackId,
     fanConfig,
     focusedItemId: state.focusedItemId,
-    funContentHeights: interaction.getContentHeights(),
     getFocusScale: (item) =>
       getInteractionPolicy(item.card.kind).focusScale ?? 1,
     items: state.items,

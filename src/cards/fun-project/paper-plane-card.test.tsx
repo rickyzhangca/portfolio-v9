@@ -8,10 +8,6 @@ import {
 import { createStore, Provider } from "jotai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/components/markdown-renderer", () => ({
-  MarkdownRenderer: ({ content }: { content: string }) => <div>{content}</div>,
-}));
-
 import { FunProjectGroup } from "@/components/groups/fun-project-group";
 import * as litSurface from "@/components/lighting/lit-surface";
 import { deskLampAtom } from "@/context/atoms";
@@ -62,7 +58,6 @@ describe("PaperPlaneCard", () => {
     vi.useFakeTimers();
     const openMossWorld = vi.fn();
     const item = createMockFunStack("fun-plane");
-    item.card.content.entry = "plane";
 
     renderWithDesktopCanvas(
       <CanvasSessionContext.Provider
@@ -76,11 +71,9 @@ describe("PaperPlaneCard", () => {
       >
         <FunProjectGroup
           dragDisabled={false}
-          isExpanded={false}
           item={item}
           onBringToFront={vi.fn()}
           onPositionUpdate={vi.fn()}
-          onToggleExpanded={vi.fn()}
           repulsionOffset={{ x: 0, y: 0 }}
           scale={1}
         />
@@ -88,6 +81,13 @@ describe("PaperPlaneCard", () => {
     );
 
     const button = screen.getByRole("button", { name: "Toggle fun projects" });
+    fireEvent.pointerDown(button, { button: 0, clientX: 100, clientY: 100 });
+    fireEvent.pointerUp(button, { button: 0, clientX: 120, clientY: 100 });
+    act(() => {
+      vi.advanceTimersByTime(PLANE_LAUNCH_HANDOFF_MS);
+    });
+    expect(openMossWorld).not.toHaveBeenCalled();
+
     fireEvent.keyDown(button, { key: "Enter" });
     fireEvent.keyDown(button, { key: "Enter" });
 
@@ -98,8 +98,7 @@ describe("PaperPlaneCard", () => {
       vi.advanceTimersByTime(PLANE_LAUNCH_HANDOFF_MS);
     });
 
-    expect(openMossWorld).toHaveBeenCalledTimes(1);
-    expect(openMossWorld.mock.calls[0]?.[0]).toBe(0);
+    expect(openMossWorld).toHaveBeenCalledExactlyOnceWith(button);
   });
 
   it("holds the plane near its live hover height instead of sinking during a long press", async () => {

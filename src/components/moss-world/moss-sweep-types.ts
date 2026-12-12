@@ -1,8 +1,6 @@
 export type MossSweepDirection = "enter" | "exit";
 
 export interface CaptureDeskSnapshotOptions {
-  /** Optional pressed keycap viewport rect to sink and dissolve toward the origin. */
-  dissolveKeycapRect?: DOMRect | null;
   /** Cap for snapshot device pixel ratio (defaults to 1.5). */
   maxDpr?: number;
 }
@@ -27,7 +25,7 @@ export interface MossSweepOptions {
    * allowing the underlying layer to be retired or unmounted with zero visual seam.
    */
   onRevealLive?: () => void;
-  /** Wave center in viewport CSS pixels (e.g. pressed keycap center or Back button). */
+  /** Wave center in viewport CSS pixels. */
   origin: { x: number; y: number };
   /** Optional source control size in CSS pixels (defaults to 48 x 48). */
   sourceSize?: { height: number; width: number };

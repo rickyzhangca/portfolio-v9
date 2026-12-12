@@ -12,50 +12,39 @@ export type MossWorldComponent = Awaited<
 
 export function useRootMossWorld() {
   const [mossWorldState, setMossWorldState] = useState<{
-    initialIndex: number;
     phase: "entering" | "open" | "exiting";
   } | null>(null);
   const [MossWorld, setMossWorld] = useState<MossWorldComponent | null>(null);
   const mossTriggerRef = useRef<HTMLElement | null>(null);
   const mossOpeningRef = useRef<boolean>(false);
 
-  const openMossWorld = useCallback(
-    (
-      projectIndex: number,
-      _origin: { x: number; y: number },
-      _keycapRect: DOMRect | null,
-      trigger: HTMLElement
-    ) => {
-      const loaded = getLoadedMossWorld();
-      if (loaded) {
+  const openMossWorld = useCallback((trigger: HTMLElement) => {
+    const loaded = getLoadedMossWorld();
+    if (loaded) {
+      mossTriggerRef.current = trigger;
+      setMossWorld(() => loaded.MossWorld);
+      setMossWorldState({
+        phase: "entering",
+      });
+      return;
+    }
+    if (mossOpeningRef.current) {
+      return;
+    }
+    mossOpeningRef.current = true;
+    loadMossWorld()
+      .then((worldModule) => {
+        mossOpeningRef.current = false;
         mossTriggerRef.current = trigger;
-        setMossWorld(() => loaded.MossWorld);
+        setMossWorld(() => worldModule.MossWorld);
         setMossWorldState({
-          initialIndex: projectIndex,
           phase: "entering",
         });
-        return;
-      }
-      if (mossOpeningRef.current) {
-        return;
-      }
-      mossOpeningRef.current = true;
-      loadMossWorld()
-        .then((worldModule) => {
-          mossOpeningRef.current = false;
-          mossTriggerRef.current = trigger;
-          setMossWorld(() => worldModule.MossWorld);
-          setMossWorldState({
-            initialIndex: projectIndex,
-            phase: "entering",
-          });
-        })
-        .catch(() => {
-          mossOpeningRef.current = false;
-        });
-    },
-    []
-  );
+      })
+      .catch(() => {
+        mossOpeningRef.current = false;
+      });
+  }, []);
 
   const handleMossAscentComplete = useCallback(() => {
     setMossWorldState((prev) =>

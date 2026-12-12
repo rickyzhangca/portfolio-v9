@@ -5,8 +5,7 @@ let mossWorldLoadPromise: Promise<MossWorldModule> | null = null;
 
 /**
  * Moss World stays out of the root's static import graph. Hovering the
- * fun-projects card prewarms both the JS chunk and WebGPU pipelines so
- * clicking a keycap mounts Moss World synchronously with zero transition lag.
+ * paper plane prewarms the JS chunk and WebGPU pipelines before takeoff.
  */
 export const loadMossWorld = (): Promise<MossWorldModule> => {
   if (!mossWorldLoadPromise) {
@@ -21,8 +20,6 @@ export const loadMossWorld = (): Promise<MossWorldModule> => {
 /** Returns the already-loaded module synchronously if hover prewarming completed. */
 export const getLoadedMossWorld = (): MossWorldModule | null =>
   loadedMossWorldModule;
-
-export const loadMossSweep = () => import("./moss-sweep");
 
 export const warmMossWorld = () => {
   loadMossWorld()

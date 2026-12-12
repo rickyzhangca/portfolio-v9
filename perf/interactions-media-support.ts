@@ -1,12 +1,11 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
-import type { PerformanceLab, PerformanceSample } from "./performance-support";
 import {
-  transformStyle,
-  panElementIntoView,
-  measureInteractionFeedback,
   measureCanvasReady,
+  measureInteractionFeedback,
+  transformStyle,
 } from "./interactions-support";
+import type { PerformanceLab, PerformanceSample } from "./performance-support";
 
 export const countVisibleDecodedProjectImages = async (
   stack: Locator
@@ -134,61 +133,4 @@ export const spinWheelPan = async (
   }
   const after = await transformStyle(page);
   return { before, after };
-};
-
-export const videoHasSource = async (video: Locator): Promise<boolean> =>
-  video.evaluate((element) =>
-    Boolean(element.getAttribute("src") || element.querySelector("source[src]"))
-  );
-
-export const waitForPlayableVideo = async (video: Locator): Promise<void> => {
-  await expect
-    .poll(() =>
-      video.evaluate(
-        (element: HTMLVideoElement) =>
-          element.readyState >= 2 &&
-          element.videoWidth > 0 &&
-          element.videoHeight > 0 &&
-          !element.paused
-      )
-    )
-    .toBe(true);
-};
-
-export const centerVideoAndMeasure = async (
-  page: Page,
-  lab: PerformanceLab,
-  token: Awaited<ReturnType<PerformanceLab["startCapture"]>>,
-  video: Locator,
-  samples: PerformanceSample[]
-): Promise<void> => {
-  await panElementIntoView(page, video);
-  await expect.poll(() => videoHasSource(video)).toBe(true);
-  const feedback = await measureInteractionFeedback(
-    lab,
-    token,
-    "Visible project video receives a source"
-  );
-  await waitForPlayableVideo(video);
-  const ready = await measureCanvasReady(
-    lab,
-    token,
-    "Visible video has a decoded frame and is actively playing"
-  );
-  samples.push(
-    await lab.finishCapture(
-      token,
-      "visible-video",
-      "cold-visible",
-      feedback,
-      ready,
-      {
-        projectCardIndex: 6,
-        assetType: "local production WebM",
-        readyState: "HAVE_CURRENT_DATA or greater with decoded dimensions",
-        playbackActive: true,
-        cacheState: "first visible load",
-      }
-    )
-  );
 };

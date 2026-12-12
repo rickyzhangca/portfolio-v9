@@ -1,6 +1,5 @@
 import { motion } from "framer-motion";
 import { type CSSProperties, memo } from "react";
-import { ItemEntranceContext } from "@/context/canvas-entrance";
 import { getEntranceOrigin } from "@/lib/canvas-entrance";
 import {
   CanvasItemContent,
@@ -13,13 +12,7 @@ const READER_DIM_TRANSITION = {
 } as const;
 
 const CanvasItemRendererComponent = (props: CanvasItemRendererProps) => {
-  const {
-    dimmed = false,
-    entranceDelay = 0,
-    entranceStarted = true,
-    item,
-    itemIndex,
-  } = props;
+  const { dimmed = false, entranceDelay = 0, item, itemIndex } = props;
   const origin = getEntranceOrigin(item);
   return (
     // The entrance moves this wrapper, never the item, so it composes with
@@ -41,11 +34,7 @@ const CanvasItemRendererComponent = (props: CanvasItemRendererProps) => {
         initial={false}
         transition={READER_DIM_TRANSITION}
       >
-        <ItemEntranceContext.Provider
-          value={{ delayMs: entranceDelay, started: entranceStarted }}
-        >
-          <CanvasItemContent {...props} />
-        </ItemEntranceContext.Provider>
+        <CanvasItemContent {...props} />
       </motion.div>
     </div>
   );

@@ -2,15 +2,12 @@ import { act } from "@testing-library/react";
 import type { ReactNode, Ref } from "react";
 import { useImperativeHandle } from "react";
 import { vi } from "vitest";
-import type { CanvasItem, ViewportState } from "@/types/canvas";
 import { createMockCard, createMockStack } from "@/test-utils/test-helpers";
+import type { CanvasItem, ViewportState } from "@/types/canvas";
 
 /** Shared state behind the stand-in for the pan and zoom library. */
 export const transform = {
   current: { positionX: 0, positionY: 0, scale: 1 },
-  measureContent: undefined as
-    | ((id: string, height: number) => void)
-    | undefined,
   onPanningStop: undefined as
     | ((ref: { state: ViewportState }) => void)
     | undefined,
@@ -75,7 +72,6 @@ export const canvasItemMock = {
     isFocused,
     dragDisabled,
     onPositionUpdate,
-    onContentLayoutMeasured,
   }: {
     item: CanvasItem;
     obscured?: boolean;
@@ -88,9 +84,7 @@ export const canvasItemMock = {
     isFocused: boolean;
     dragDisabled: boolean;
     onPositionUpdate: (id: string, position: { x: number; y: number }) => void;
-    onContentLayoutMeasured: (id: string, height: number) => void;
   }) => {
-    transform.measureContent = onContentLayoutMeasured;
     return (
       <div
         data-drag-disabled={dragDisabled}
@@ -105,9 +99,9 @@ export const canvasItemMock = {
         <button
           // biome-ignore lint/performance/noJsxPropsBind: test double rendered once per case
           onClick={() =>
-            item.kind === "single"
-              ? onActivate(item.id)
-              : onToggleExpanded(item.id)
+            item.kind === "stack" || item.kind === "swagstack"
+              ? onToggleExpanded(item.id)
+              : onActivate(item.id)
           }
           type="button"
         >

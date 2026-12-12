@@ -28,15 +28,9 @@ export interface CanvasSession {
    */
   openItemId?: string | null;
   /**
-   * Opens Moss World from a pressed fun-project keycap (or the card itself),
-   * sweeping from `origin` and returning focus to `trigger` on exit.
+   * Opens Moss World from the desk's paper plane and returns focus on exit.
    */
-  openMossWorld?: (
-    projectIndex: number,
-    origin: { x: number; y: number },
-    keycapRect: DOMRect | null,
-    trigger: HTMLElement
-  ) => void;
+  openMossWorld?: (trigger: HTMLElement) => void;
   /**
    * Shows the canvas as a window beside earlier portfolio versions; focus
    * returns to `trigger` once the canvas fills the screen again.

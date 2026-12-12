@@ -1,17 +1,12 @@
 import { useCallback, useState } from "react";
-import {
-  getAutoPanTarget,
-  getFunStackAutoPanTarget,
-  getSwagStackAutoPanTarget,
-} from "@/lib/auto-pan";
+import { getAutoPanTarget, getSwagStackAutoPanTarget } from "@/lib/auto-pan";
 import type { CanvasLayout } from "@/lib/canvas-layout";
 import { getStackPage } from "@/lib/card-layout";
 import type { FanConfig } from "@/lib/fan";
 import type { CanvasState, ViewportState } from "@/types/canvas";
 import type { InteractionRefs } from "./use-canvas-interactions-types";
 
-interface StackOptions
-  extends Pick<InteractionRefs, "pendingLayoutRef" | "preStackViewportRef"> {
+interface StackOptions extends Pick<InteractionRefs, "preStackViewportRef"> {
   bringItemToFront: (id: string) => void;
   cancelFocusReturn: () => void;
   closeStack: () => void;
@@ -33,7 +28,6 @@ export const useCanvasStack = ({
   isLocked,
   layout,
   panTo,
-  pendingLayoutRef,
   preStackViewportRef,
   setExpandedStack,
   state,
@@ -44,7 +38,7 @@ export const useCanvasStack = ({
   const toggleExpanded = useCallback(
     (id: string) => {
       const item = state.items.get(id);
-      if (isLocked || !item || item.kind === "single") {
+      if (isLocked || (item?.kind !== "stack" && item?.kind !== "swagstack")) {
         return;
       }
       cancelFocusReturn();
@@ -54,10 +48,9 @@ export const useCanvasStack = ({
       }
       const viewport = getViewport();
       const { innerWidth: width, innerHeight: height } = window;
-      const target = (() => {
-        switch (item.kind) {
-          case "stack":
-            return getAutoPanTarget(
+      const target =
+        item.kind === "stack"
+          ? getAutoPanTarget(
               item,
               fanConfig,
               viewport,
@@ -65,18 +58,8 @@ export const useCanvasStack = ({
               height,
               stackPages[id] ?? 0,
               layout
-            );
-          case "funstack":
-            return getFunStackAutoPanTarget(
-              item,
-              viewport,
-              width,
-              height,
-              undefined,
-              layout
-            );
-          case "swagstack":
-            return getSwagStackAutoPanTarget(
+            )
+          : getSwagStackAutoPanTarget(
               item,
               viewport,
               width,
@@ -84,23 +67,6 @@ export const useCanvasStack = ({
               fanConfig,
               layout
             );
-          default:
-            return null;
-        }
-      })();
-      pendingLayoutRef.current =
-        item.kind === "funstack"
-          ? {
-              id,
-              viewport: target
-                ? {
-                    positionX: target.x,
-                    positionY: target.y,
-                    scale: target.scale,
-                  }
-                : { ...viewport },
-            }
-          : null;
       bringItemToFront(id);
       setExpandedStack(id);
       if (target) {

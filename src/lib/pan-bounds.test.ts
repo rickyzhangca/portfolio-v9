@@ -3,12 +3,12 @@ import { DEFAULT_FAN_CONFIG } from "@/lib/fan";
 import {
   createMockCard,
   createMockCover,
-  createMockFunStack,
   createMockSingle,
   createMockStack,
   createMockSwagStack,
 } from "@/test-utils/test-helpers";
 import type { CanvasItem } from "@/types/canvas";
+import { getExpandedContentBox } from "./auto-pan";
 import { getCanvasLayout } from "./canvas-layout";
 import { clampToRange, getCompactPanBounds, getPanRange } from "./pan-bounds";
 
@@ -73,7 +73,6 @@ describe("getCompactPanBounds", () => {
     expandedStackId: null,
     fanConfig: DEFAULT_FAN_CONFIG,
     focusedItemId: null,
-    funContentHeights: {},
     getFocusScale: () => 2,
     layout,
     stackPages: {},
@@ -107,7 +106,7 @@ describe("getCompactPanBounds", () => {
     expect(bounds?.y?.min).toBe(664 - 48 - 2340);
   });
 
-  it("limits an opened folder to its cards", () => {
+  it("limits an opened folder to its cards and clears the Close button", () => {
     const folder = createMockStack(
       "s",
       80,
@@ -126,36 +125,10 @@ describe("getCompactPanBounds", () => {
     // The first card sits a few pixels below the folder's top on the fan arc.
     expect(bounds?.y?.max).toBeGreaterThan(16 - 1010);
     expect(bounds?.y?.max).toBeLessThanOrEqual(16 - 1000);
-    expect(bounds?.y?.min).toBeLessThan(bounds?.y?.max ?? 0);
-  });
-
-  it("scrolls an opened folder's last card clear of the Close button", () => {
-    const fun = createMockFunStack("f", 16, 500);
-    const bounds = getCompactPanBounds({
-      ...base,
-      expandedStackId: "f",
-      funContentHeights: { f: 3000 },
-      items: toMap(fun),
-    });
+    const box = getExpandedContentBox(folder, base);
+    expect(box).not.toBeNull();
     // 88px: the pill's 16px offset, its height and some air.
-    expect(bounds?.y?.min).toBe(664 - 88 - (500 + 3000));
-  });
-
-  it("follows the measured height of the fun project list", () => {
-    const fun = createMockFunStack("f", 16, 500);
-    const estimated = getCompactPanBounds({
-      ...base,
-      expandedStackId: "f",
-      items: toMap(fun),
-    });
-    const measured = getCompactPanBounds({
-      ...base,
-      expandedStackId: "f",
-      funContentHeights: { f: 3000 },
-      items: toMap(fun),
-    });
-    expect(measured?.y?.min).toBe(664 - 88 - (500 + 3000));
-    expect(measured?.y?.min).toBeLessThan(estimated?.y?.min ?? 0);
+    expect(bounds?.y?.min).toBe(664 - 88 - (box?.maxY ?? 0));
   });
 
   it("limits an opened swag grid", () => {

@@ -31,7 +31,7 @@ export interface MossProject {
   url: string;
 }
 
-/** Total number of fun-project stations in Moss World (matching the 9 keycaps). */
+/** Total number of fun-project stations in Moss World. */
 export const MOSS_STATION_COUNT = 9;
 
 const normalizeCount = (count: number): number =>
@@ -89,12 +89,6 @@ export const findProjectIndexById = (
   projects: readonly MossProject[],
   id: string
 ): number => projects.findIndex((project) => project.id === id);
-
-/** Finds a project's station index by exact `title` (used when jumping from a keycap), or `-1`. */
-export const findProjectIndexByTitle = (
-  projects: readonly MossProject[],
-  title: string
-): number => projects.findIndex((project) => project.title === title);
 
 const clampUnit = (value: number): number =>
   Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;

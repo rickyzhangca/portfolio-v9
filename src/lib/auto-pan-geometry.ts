@@ -1,15 +1,8 @@
-import { FUN_STACK_LAYOUT } from "@/lib/card-layout";
 import type { ViewportState } from "@/types/canvas";
 
 export const AUTO_PAN_MARGIN = 40;
 export const AUTO_PAN_DURATION_MS = 360;
 export const AUTO_PAN_EASING = "easeOutCubic";
-
-export const {
-  contentGap: CONTENT_GAP,
-  estimatedCardHeight: FUN_STACK_CONTENT_CARD_HEIGHT,
-  verticalGap: FUN_STACK_VERTICAL_GAP,
-} = FUN_STACK_LAYOUT;
 
 export interface BoundingBox {
   maxX: number;
@@ -24,33 +17,6 @@ export interface VisibleViewport {
   minX: number;
   minY: number;
 }
-
-/**
- * Calculate the bounding box of expanded fun stack content.
- * Includes the card + gap + content panel width.
- */
-export const getFunStackExpandedBoundingBox = (
-  cardWidth: number,
-  cardHeight: number,
-  itemsCount: number,
-  contentWidth: number,
-  measuredContentHeight?: number
-): BoundingBox => {
-  const listHeight =
-    measuredContentHeight ??
-    (itemsCount > 0
-      ? itemsCount * FUN_STACK_CONTENT_CARD_HEIGHT +
-        (itemsCount - 1) * FUN_STACK_VERTICAL_GAP
-      : 0);
-
-  return {
-    maxX: itemsCount > 0 ? cardWidth + CONTENT_GAP + contentWidth : cardWidth,
-    // Content cards fly out to the right and stack vertically starting at y=0.
-    maxY: Math.max(cardHeight, listHeight),
-    minX: 0,
-    minY: 0,
-  };
-};
 
 /**
  * Convert screen bounds to canvas coordinates.

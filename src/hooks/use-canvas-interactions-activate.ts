@@ -9,8 +9,7 @@ import type {
   InteractionRefs,
 } from "./use-canvas-interactions-types";
 
-interface ActivateOptions
-  extends Pick<InteractionRefs, "preFocusViewportRef" | "pendingLayoutRef"> {
+interface ActivateOptions extends Pick<InteractionRefs, "preFocusViewportRef"> {
   bringItemToFront: (id: string) => void;
   cancelFocusReturn: () => void;
   closeFocus: () => void;
@@ -33,7 +32,6 @@ export const useCanvasActivate = ({
   getViewport,
   isLocked,
   panTo,
-  pendingLayoutRef,
   preFocusViewportRef,
   session,
   setActiveDocument,
@@ -53,7 +51,6 @@ export const useCanvasActivate = ({
         return;
       }
       const policy = getInteractionPolicy(card.kind);
-      pendingLayoutRef.current = null;
       cancelFocusReturn();
       if (policy.activate === "open-modal") {
         const { kind } = card;
