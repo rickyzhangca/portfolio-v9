@@ -3,6 +3,17 @@ import type { ComponentProps } from "react";
 import { Link, useLocation } from "react-router";
 import { ArticleImage } from "./article-image";
 
+const TRAILING_SLASHES = /\/+$/u;
+
+/**
+ * The article's own path for in-page anchors. Prerendering renders each
+ * article at `/writing/<locale>/<slug>/`, and hydration keeps those hrefs, so
+ * without trimming a visitor's heading links differed from the in-app ones
+ * and following one added a trailing slash to the URL.
+ */
+const articlePath = (pathname: string) =>
+  pathname.replace(TRAILING_SLASHES, "") || "/";
+
 function Heading({ children, id, ...props }: ComponentProps<"h2">) {
   const location = useLocation();
   return (
@@ -11,7 +22,7 @@ function Heading({ children, id, ...props }: ComponentProps<"h2">) {
         className="heading-link"
         replace
         state={location.state}
-        to={`${location.pathname}#${id}`}
+        to={`${articlePath(location.pathname)}#${id}`}
       >
         {children}
       </Link>
@@ -26,7 +37,7 @@ function ArticleLink({ href, ...props }: ComponentProps<"a">) {
       <Link
         replace
         state={location.state}
-        to={`${location.pathname}${href}`}
+        to={`${articlePath(location.pathname)}${href}`}
         {...props}
       />
     );
