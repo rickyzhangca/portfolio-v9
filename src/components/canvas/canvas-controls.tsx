@@ -8,7 +8,7 @@ import {
   SegmentedControl,
   SegmentedControlItem,
 } from "@ui-sdk/react/segmented-control";
-import { useAtom, useAtomValue } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import {
   type ComponentType,
   type PointerEvent as ReactPointerEvent,
@@ -19,11 +19,6 @@ import {
   useState,
 } from "react";
 import { GlassButton } from "@/components/liquid-glass/glass-button";
-import {
-  followGlass,
-  GlassLayer,
-  type GlassOptics,
-} from "@/components/liquid-glass/glass-layer";
 import { GlassLens } from "@/components/liquid-glass/glass-lens";
 import {
   GlassPopover,
@@ -62,10 +57,6 @@ const SCHEME_OPTION =
   "relative inline-flex size-8 cursor-pointer select-none items-center justify-center rounded-full text-[15px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[#3291ff] pointer-coarse:size-9";
 const RESTING_PILL =
   "pointer-events-none absolute inset-0 rounded-full bg-(--scheme-highlight) shadow-[0_1px_3px_rgb(0_0_0/0.08),inset_0_0.5px_0_rgb(255_255_255/0.85)] dark:shadow-[0_1px_3px_rgb(0_0_0/0.28),inset_0_0.5px_0_rgb(255_255_255/0.2)] [[data-glass-traveling]_&]:opacity-0";
-const DRAG_GLASS: GlassOptics = {
-  magnify: 0.12,
-  refraction: 0.8,
-};
 const SCHEME_CARD =
   "canvas-control canvas-control-face inline-flex touch-none flex-col rounded-full border";
 /**
@@ -100,7 +91,7 @@ const LAUNCH_FROM: Record<ColorScheme, string> = {
   light:
     "[&:not([data-glass-moving])_[aria-label=Light]]:bg-(--scheme-highlight) [&:not([data-glass-moving])_[aria-label=Light]]:transition-none",
 };
-/** How far a press moves up or down before it drags the lens, as the kit's sideways drag. */
+/** How far a press travels before the kit's lens drags (its own threshold). */
 const DRAG_THRESHOLD_PX = 4;
 /** Longest wait for the lens; it jumps instead with reduced motion or off screen. */
 const LAUNCH_TIMEOUT_MS = 250;
@@ -133,33 +124,24 @@ const SCHEME_OPTIONS = [
  */
 const ColorSchemeControl = () => {
   const [scheme, setScheme] = useAtom(colorSchemeAtom);
-  const [lightingMode, setLightingMode] = useAtom(lightingModeAtom);
-  const isNight = lightingMode === "nocturne";
+  const setLightingMode = useSetAtom(lightingModeAtom);
   const surfaceRef = useRef<HTMLDivElement | null>(null);
-  const stopDragRef = useRef<(() => void) | null>(null);
-  const dragLensRef = useRef<HTMLDivElement>(null);
-  const [scrubbing, setScrubbing] = useState(false);
-  const [isPointerChoice, setPointerChoice] = useState(false);
+  /**
+   * How the next change arrives. A tap travels from the option just left; a
+   * drag has already carried the lens to its stop, so it lands there.
+   */
+  const [pointerChoice, setPointerChoice] = useState<"drag" | "tap" | null>(
+    null
+  );
+  const isPointerChoice = pointerChoice === "tap";
 
-  // The lens reads its colours, and the selected label's, only while it is
-  // at rest, and travels in the label colour it read before it set off. A
-  // switch between day and night changes those colours as the selection
-  // moves, so the lens landed on Dark in day's dark label (and the reverse)
-  // until it handed back to the real one. So when the page turns, the tabs
-  // start afresh on the option just left, reading night's (or day's)
-  // colours, and the lens sets off from there a moment later.
-  const [tabsNight, setTabsNight] = useState(isNight);
-  const [lastShown, setLastShown] = useState(scheme);
-  const [heldValue, setHeldValue] = useState<ColorScheme | null>(null);
-  const isTurning = isNight !== tabsNight;
-  if (isTurning) {
-    setTabsNight(isNight);
-    setHeldValue(isPointerChoice ? lastShown : null);
-  }
-  if (scheme !== lastShown) {
-    setLastShown(scheme);
-  }
-  const displayed = (scrubbing ? null : heldValue) ?? scheme;
+  // The lens is never remounted on a day/night turn: the page's dark class
+  // lands in a layout effect, before the lens measures its new stop, and
+  // the kit reads the new label colour then (a local change in
+  // glass-lens.tsx). Remounting it, as an earlier version did to reread
+  // those colours, dropped the glass a press had opened and replayed the
+  // trip from the option just left.
+  const displayed = scheme;
 
   // The option a pressed selection is leaving, until the lens takes over.
   const [lastDisplayed, setLastDisplayed] = useState(displayed);
@@ -203,24 +185,6 @@ const ColorSchemeControl = () => {
     };
   }, [launchFrom]);
 
-  useEffect(() => {
-    if (heldValue === null) {
-      return;
-    }
-    // Two frames: the new lens has read its colours and seen it is on screen
-    // (a lens not yet known to be visible jumps instead of travelling).
-    let second = 0;
-    const first = requestAnimationFrame(() => {
-      second = requestAnimationFrame(() => setHeldValue(null));
-    });
-    return () => {
-      cancelAnimationFrame(first);
-      cancelAnimationFrame(second);
-    };
-  }, [heldValue]);
-
-  useEffect(() => () => stopDragRef.current?.(), []);
-
   const handleChange = useCallback(
     (next: ColorScheme | null) => {
       if (next === null) {
@@ -241,128 +205,45 @@ const ColorSchemeControl = () => {
     [setLightingMode, setScheme]
   );
 
-  const handleKeyDownCapture = useCallback(() => {
-    stopDragRef.current?.();
-    setPointerChoice(false);
-  }, []);
+  const handleKeyDownCapture = useCallback(() => setPointerChoice(null), []);
 
-  // The kit owns taps. Once a press moves vertically, retire its horizontal
-  // lens and carry one glass surface without changing the radio selection.
+  // The kit's lens owns presses and drags (vertical since 3.4.13: the
+  // selection stays put while the lens is dragged and the nearest option is
+  // clicked on release). This only notes how the next change will arrive:
+  // a press that travels as far as the kit's drag threshold is a drag.
   const handlePointerDown = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
-      const radio =
-        event.target instanceof Element &&
-        event.target.closest<HTMLElement>("[role=radio]");
-      const lens = dragLensRef.current;
-      if (!(radio && lens) || event.button !== 0 || !event.isPrimary) {
+      if (
+        !(
+          event.target instanceof Element &&
+          event.target.closest("[role=radio]")
+        )
+      ) {
         return;
       }
-      stopDragRef.current?.();
-      setPointerChoice(true);
-      const track = event.currentTarget;
-      const stops = [
-        ...track.querySelectorAll<HTMLElement>("[role=radio]"),
-      ].map((item, index) => {
-        const rect = item.getBoundingClientRect();
-        return {
-          item,
-          value: SCHEME_OPTIONS[index].value,
-          y: rect.top + rect.height / 2,
-        };
-      });
-      const origin = stops.find((option) => option.item === radio);
-      const end = stops.at(-1);
-      if (!(origin && end)) {
-        return;
-      }
+      setPointerChoice("tap");
       const { clientY: startY, pointerId } = event;
-      const first = stops[0].y;
-      const position = (clientY: number) =>
-        Math.min(end.y, Math.max(first, origin.y + clientY - startY));
-      const transform = (y: number) => `translateY(${y - first}px)`;
-      let isDragging = false;
-      let settle: Animation | undefined;
       const handleMove = (move: PointerEvent) => {
         if (
-          move.pointerId !== pointerId ||
-          (!isDragging && Math.abs(move.clientY - startY) < DRAG_THRESHOLD_PX)
+          move.pointerId === pointerId &&
+          Math.abs(move.clientY - startY) >= DRAG_THRESHOLD_PX
         ) {
-          return;
-        }
-        if (!isDragging) {
-          isDragging = true;
-          // The click following a drag must not activate the pressed radio.
-          track.setPointerCapture(pointerId);
-          setPointerChoice(false);
-          setScrubbing(true);
-        }
-        lens.style.transform = transform(position(move.clientY));
-        lens.dispatchEvent(new Event("glass-measure"));
-      };
-      const removeListeners = () => {
-        window.removeEventListener("pointermove", handleMove);
-        window.removeEventListener("pointerup", handleUp);
-        window.removeEventListener("pointercancel", handleCancel);
-        track.removeEventListener("lostpointercapture", handleLostCapture);
-        window.removeEventListener("blur", stop);
-      };
-      const stop = () => {
-        removeListeners();
-        if (track.hasPointerCapture(pointerId)) {
-          track.releasePointerCapture(pointerId);
-        }
-        settle?.cancel();
-        stopDragRef.current = null;
-        setScrubbing(false);
-      };
-      const handleUp = (up: PointerEvent) => {
-        if (up.pointerId !== pointerId) {
-          return;
-        }
-        if (!isDragging) {
-          stop();
-          return;
-        }
-        removeListeners();
-        const y = position(up.clientY);
-        const dest = stops.reduce((a, b) =>
-          Math.abs(a.y - y) <= Math.abs(b.y - y) ? a : b
-        );
-        handleChange(dest.value);
-        dest.item.focus({ preventScroll: true });
-        lens.style.transform = transform(dest.y);
-        if (
-          y === dest.y ||
-          window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ) {
-          stop();
-        } else {
-          settle = lens.animate(
-            [{ transform: transform(y) }, { transform: transform(dest.y) }],
-            { duration: 140, easing: "ease-out" }
-          );
-          followGlass(lens);
-          settle.onfinish = stop;
+          setPointerChoice("drag");
+          removeEventListener("pointermove", handleMove);
         }
       };
-      const handleCancel = (cancel: PointerEvent) => {
-        if (cancel.pointerId === pointerId) {
-          stop();
+      const handleEnd = (end: PointerEvent) => {
+        if (end.pointerId === pointerId) {
+          removeEventListener("pointermove", handleMove);
+          removeEventListener("pointerup", handleEnd);
+          removeEventListener("pointercancel", handleEnd);
         }
       };
-      const handleLostCapture = (lost: PointerEvent) => {
-        if (lost.target === track) {
-          handleCancel(lost);
-        }
-      };
-      window.addEventListener("pointermove", handleMove);
-      window.addEventListener("pointerup", handleUp);
-      window.addEventListener("pointercancel", handleCancel);
-      track.addEventListener("lostpointercapture", handleLostCapture);
-      window.addEventListener("blur", stop);
-      stopDragRef.current = stop;
+      addEventListener("pointermove", handleMove);
+      addEventListener("pointerup", handleEnd);
+      addEventListener("pointercancel", handleEnd);
     },
-    [handleChange]
+    []
   );
 
   return (
@@ -378,30 +259,27 @@ const ColorSchemeControl = () => {
           aria-label="Color scheme"
           className={tw(
             SCHEME_TABS,
-            !scrubbing &&
-              launchFrom !== null && [LAUNCH_HIDE, LAUNCH_FROM[launchFrom]]
+            launchFrom !== null && [LAUNCH_HIDE, LAUNCH_FROM[launchFrom]]
           )}
           data-glass-host=""
           onValueChange={handleChange}
           orientation="vertical"
           value={scheme}
         >
-          {scrubbing ? null : (
-            <GlassLens key={tabsNight ? "night" : "day"} value={displayed} />
-          )}
+          <GlassLens value={displayed} />
           {SCHEME_OPTIONS.map((option) => (
             <SegmentedControlItem
               aria-label={option["aria-label"]}
               className={tw(
                 SCHEME_OPTION,
-                displayed === option.value && !scrubbing
+                displayed === option.value
                   ? "[[data-glass-traveling]_&]:text-foreground1/50 text-neutral-900 dark:text-white dark:[[data-glass-traveling]_&]:text-neutral-400"
                   : "text-foreground1/50 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"
               )}
               key={option.value}
               value={option.value}
             >
-              {displayed === option.value && !scrubbing && (
+              {displayed === option.value && (
                 <span
                   aria-hidden
                   className={RESTING_PILL}
@@ -412,27 +290,6 @@ const ColorSchemeControl = () => {
             </SegmentedControlItem>
           ))}
         </SegmentedControl>
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-1 top-1 z-30 aspect-square"
-          hidden={!scrubbing}
-        >
-          <div
-            className="absolute -inset-x-[6%] -inset-y-[17.5%] rounded-full border border-white/50 bg-white/25 shadow-sm dark:bg-neutral-700/40"
-            data-glass-host=""
-            ref={dragLensRef}
-          >
-            {scrubbing ? (
-              <GlassLayer
-                backdrop="[data-scheme-surface]"
-                optics={DRAG_GLASS}
-                slack={{ y: 100 }}
-                swell={false}
-                tint={0.12}
-              />
-            ) : null}
-          </div>
-        </div>
       </div>
     </div>
   );

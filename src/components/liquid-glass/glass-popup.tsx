@@ -35,11 +35,12 @@
 // canvas, the surface's, draws both glasses while it is out. It closes by a calmer motion of its
 // own: the content goes first, the surface slides back into the control and slows as it lands.
 // `useGlassPopup({ opening: 'grow' })` is the third way: the control's glass is the surface.
-// One shape on one spring: the control's outline grows into the surface's, wherever the surface
-// lies (below, above or beside the control: no negative `sideOffset`), and shrinks back along the
-// same path. The side the surface lies on runs ahead, the other follows. The control's label
-// goes as the glass leaves it, and the surface's content stays in place while the glass opens
-// over it. Reversed half way, it carries on from where it is. The press that opens it lights the
+// One shape: the control's outline is thrown towards the surface, wherever the surface lies
+// (below, above or beside the control: no negative `sideOffset`), and swells into it. Along the
+// way and across it, the edge that leads and the size each run on a spring of their own (MENU in
+// engine.ts), so the glass lands past the surface and comes back; it shrinks back into the
+// control as one. The control's label goes at once, and the surface's content comes into focus
+// under the glass, a little larger than it is, and settles. Reversed half way, it carries on from where it is. The press that opens it lights the
 // glass where it landed, and that light fades in its place: it does not widen with the glass as
 // the others' does, and nothing spills past its edge.
 // GlassMenu is built on it.
@@ -232,7 +233,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   let tempo: GlassTempo | undefined
   const quick = () => tempoOf(tempo) === 'quick'
   const morphs = opening === 'morph'
-  /** `opening: 'grow'`: one shape, the control's outline growing into the surface's, on `open` alone. */
+  /** `opening: 'grow'`: one shape, the control's outline growing into the surface's; `open` is its pace, and the shape has springs of its own. */
   const grows = opening === 'grow'
   /** Which way a morphing surface comes into place: 1 from above (the control is thrown down), -1 from below. */
   const way = from === 'bottom' ? -1 : 1
@@ -250,6 +251,13 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
   // `cross` the other one, and `calm` what follows without a bounce (corners, frost, focus).
   const cross: Spring = { x: 0, v: 0 }
   const calm: Spring = { x: 0, v: 0 }
+  // `opening: 'grow'`: the shape's own springs (MENU in engine.ts). Along the way to the surface,
+  // the edge that leads (`edgeA`) and the size (`sizeA`); across it, the same two (`edgeX`, `sizeX`).
+  const edgeA: Spring = { x: 0, v: 0 }
+  const sizeA: Spring = { x: 0, v: 0 }
+  const edgeX: Spring = { x: 0, v: 0 }
+  const sizeX: Spring = { x: 0, v: 0 }
+  const shapeSprings = [edgeA, sizeA, edgeX, sizeX]
   /** Seconds since a morphing control was pressed open: its surface comes out after the throw. */
   let waited = 0
   /** The surface's way into place: it comes down from above on a soft spring of its own (0 = still up, 1 = in place). */
@@ -663,24 +671,31 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       }
     }
     // `opening: 'grow'`: one shape. The control's outline (as it is right now, swollen under the
-    // pointer or not) grows into the surface's box, the side the surface lies on ahead of the other.
-    let grown: { cx: number; cy: number; hx: number; hy: number; r: number; list: Box | null } | undefined
+    // pointer or not) grows into the surface's box, thrown towards the side the surface lies on.
+    let grown: { cx: number; cy: number; hx: number; hy: number; r: number; alongY: boolean; dir: number; list: Box | null } | undefined
     if (c && grows && content) {
       const p = open.x
-      // Which side leads: the one the surface lies on. Below or above the control, it pours down or up first.
+      // Which way the surface lies: below or above the control, the shape is thrown down or up.
       const apartY = c.top >= a.bottom - 0.5 || c.bottom <= a.top + 0.5
       const apartX = c.left >= a.right - 0.5 || c.right <= a.left + 0.5
       const offX = Math.abs(c.left + c.width / 2 - body.cx) / Math.max(c.width, 1)
       const offY = Math.abs(c.top + c.height / 2 - body.cy) / Math.max(c.height, 1)
       const alongY = apartY === apartX ? offY >= offX : apartY
-      // (Past the end the spring is followed as it is: the shape lands a little past its box and comes back.)
-      const ease = (leads: boolean) => (p >= 1 ? p : leads ? 1 - (1 - Math.max(p, 0)) ** MENU.lead : Math.max(p, 0) ** MENU.follow)
-      const px = ease(!alongY)
-      const py = ease(alongY)
-      const hx = Math.max(lerp(body.hx, c.width / 2, px), 0.5)
-      const hy = Math.max(lerp(body.hy, c.height / 2, py), 0.5)
-      const cx = lerp(body.cx, c.left + c.width / 2, px)
-      const cy = lerp(body.cy, c.top + c.height / 2, py)
+      // One axis: the edge on the surface's side goes by `e` and the size by `s`, so the edge on
+      // the control's side is whatever the two leave it (carried along, then back). A surface
+      // whose middle is the control's has no such side: both its edges go by `e`.
+      const axis = (c0: number, h0: number, c1: number, h1: number, e: number, s: number) => {
+        const dh = h1 - h0
+        const w = clamp(Math.abs(c1 - c0) / Math.max(Math.abs(dh), 1))
+        const q = lerp(e, s, w)
+        return { half: Math.max(h0 + dh * q, 0.5), mid: c0 + (c1 - c0) * e + w * Math.sign(c1 - c0) * dh * (e - q) }
+      }
+      const X = axis(body.cx, body.hx, c.left + c.width / 2, c.width / 2, alongY ? edgeX.x : edgeA.x, alongY ? sizeX.x : sizeA.x)
+      const Y = axis(body.cy, body.hy, c.top + c.height / 2, c.height / 2, alongY ? edgeA.x : edgeX.x, alongY ? sizeA.x : sizeX.x)
+      const hx = X.half
+      const hy = Y.half
+      const cx = X.mid
+      const cy = Y.mid
       // Corners: from the control's (a pill) to the surface's own, and no tighter than MENU.round of the shorter side on the way.
       const half = Math.min(hx, hy)
       const far = clamp(p)
@@ -691,7 +706,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       out = smooth(0, 48, 2 * Math.max(hx - body.hx, hy - body.hy))
       // The same shape as a blob of the control's, for what follows the surface: its light and its CSS shadow.
       blob = { x: cx - body.cx, y: cy - body.cy, hx, hy, r, k: 0.05, material: surfaceGlass() }
-      grown = { cx, cy, hx, hy, r, list: list && { L: c.left + content.clientLeft + list.offsetLeft, T: c.top + content.clientTop + list.offsetTop, W: list.offsetWidth, H: list.offsetHeight } }
+      grown = { cx, cy, hx, hy, r, alongY, dir: Math.sign(alongY ? c.top + c.height / 2 - body.cy : c.left + c.width / 2 - body.cx) || 1, list: list && { L: c.left + content.clientLeft + list.offsetLeft, T: c.top + content.clientTop + list.offsetTop, W: list.offsetWidth, H: list.offsetHeight } }
     }
     const t = clamp(open.x)
     // The surface turns into the card as the neck lets go, and back before it forms again. A
@@ -774,13 +789,25 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       }
       set(host, '--glass-label', (1 - away).toFixed(3), '1.000')
       set(host, '--glass-label-blur', `${(MENU.labelBlur * away).toFixed(2)}px`, '0.00px')
-      // The content stays in its place: the glass opens over it. It is cut to the glass only while
-      // it shows and the glass is still smaller than it on some side, and softened only while it fades.
+      // The content lies under the glass, a little larger than it is until the glass has landed,
+      // from the edge by the control. It is cut to the glass only while it shows and the glass is
+      // still smaller than it on some side, and softened only while it fades.
       const g = s.grow
       const l = g?.list
-      const inset = g && l ? [g.cy - g.hy - l.T, l.L + l.W - (g.cx + g.hx), l.T + l.H - (g.cy + g.hy), g.cx - g.hx - l.L] : null
+      const far = clamp((s.t - MENU.contentZoomFrom) / Math.max(1 - MENU.contentZoomFrom, 0.01))
+      const z = g && l && out > 0 ? 1 + MENU.contentZoom * (1 - far) ** 1.5 : 1
+      const zoomed = Math.abs(z - 1) > 5e-4
+      const rx = g && l && zoomed && !g.alongY ? (g.dir * (z - 1) * l.W) / 2 : 0
+      const ry = g && l && zoomed && g.alongY ? (g.dir * (z - 1) * l.H) / 2 : 0
+      set(list, '--glass-zoom', zoomed ? z.toFixed(4) : '', '')
+      set(list, '--glass-ride-x', rx ? `${rx.toFixed(2)}px` : '', '')
+      set(list, '--glass-ride-y', ry ? `${ry.toFixed(2)}px` : '', '')
+      // (The glass's box in the list's own space, before its zoom.)
+      const lx = l ? l.L + l.W / 2 : 0
+      const ly = l ? l.T + l.H / 2 : 0
+      const inset = g && l ? [l.H / 2 + (g.cy - g.hy - ry - ly) / z, l.W / 2 - (g.cx + g.hx - rx - lx) / z, l.H / 2 - (g.cy + g.hy - ry - ly) / z, l.W / 2 + (g.cx - g.hx - rx - lx) / z] : null
       const cut = !!g && !!inset && out > 0 && inset.some((v) => v > 0.5)
-      set(list, '--glass-clip', cut ? `inset(${inset.map((v) => `${v.toFixed(1)}px`).join(' ')} round ${g.r.toFixed(1)}px)` : '', '')
+      set(list, '--glass-clip', cut ? `inset(${inset.map((v) => `${v.toFixed(1)}px`).join(' ')} round ${(g.r / z).toFixed(1)}px)` : '', '')
       const soft = out > 0 && out < 1 ? MENU.contentBlur * (1 - out) : 0
       set(list, '--glass-soft', softBlur(soft, 1), '')
       return
@@ -1043,6 +1070,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       if (still) {
         open.x = cross.x = calm.x = drop.x = goal
         open.v = cross.v = calm.v = drop.v = bridge.x = bridge.v = recoil.x = recoil.v = 0
+        for (const sp of shapeSprings) (sp.x = goal), (sp.v = 0)
         rebounding = false
         stepItems(goal, dt, true)
         rec = []
@@ -1066,10 +1094,19 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
           ? { omega: (2 * Math.PI) / Math.max(quick() ? QUICK.menu.open : MENU.open, 0.05), zeta: 1 - clamp(MENU.openBounce, 0, 0.95) }
           : { omega: (2 * Math.PI) / Math.max(quick() ? QUICK.menu.close : MENU.close, 0.05), zeta: 1 - clamp(MENU.closeBounce, 0, 0.95) }
         moving = stepSpring(open, goal, spring, dt)
+        // The shape: opening, each of its springs at its own pace, over the same time; closing, all of them as one.
+        const pace = quick() ? QUICK.menu.open / Math.max(MENU.open, 0.05) : 1
+        const own = (period: number, bounce: number) => (goal ? { omega: (2 * Math.PI) / Math.max(period * pace, 0.05), zeta: 1 - clamp(bounce, 0, 0.95) } : spring)
+        const m1 = stepSpring(edgeA, goal, own(MENU.reach, MENU.reachBounce), dt)
+        const m2 = stepSpring(sizeA, goal, own(MENU.size, MENU.sizeBounce), dt)
+        const m3 = stepSpring(edgeX, goal, own(MENU.reachAcross, MENU.reachAcrossBounce), dt)
+        const m4 = stepSpring(sizeX, goal, own(MENU.sizeAcross, MENU.sizeAcrossBounce), dt)
+        moving = moving || m1 || m2 || m3 || m4
         stepItems(goal, dt, false)
         // Back on the control, as good as still: the popup leaves.
         if (!goal && open.x <= 0.012 && Math.abs(open.v) <= 0.15) {
           open.x = open.v = 0
+          for (const sp of shapeSprings) sp.x = sp.v = 0
           if (!landed) {
             landed = true
             stepItems(0, dt, true)

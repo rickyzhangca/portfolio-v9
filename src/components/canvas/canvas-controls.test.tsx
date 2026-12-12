@@ -171,47 +171,6 @@ describe("CanvasControls", () => {
     expect(store.get(lightingModeAtom)).toBe("nocturne");
   });
 
-  it("scrubs between options without selecting them, then chooses from the release position", () => {
-    mockSystemScheme(false);
-    const store = renderLit("lamp");
-    const radios = screen.getAllByRole("radio");
-    // Upright 32px options, one under the other.
-    for (const [index, radio] of radios.entries()) {
-      vi.spyOn(radio, "getBoundingClientRect").mockReturnValue(
-        new DOMRect(0, index * 32, 32, 32)
-      );
-    }
-    const press = () =>
-      fireEvent.pointerDown(screen.getByRole("radio", { name: "Auto" }), {
-        button: 0,
-        clientY: 16,
-        isPrimary: true,
-        pointerId: 1,
-      });
-
-    press();
-    fireEvent.pointerMove(window, { clientY: 80, pointerId: 1 });
-    expect(
-      screen.getByRole("radio", { checked: true, name: "Auto" })
-    ).toBeDefined();
-    expect(store.get(colorSchemeAtom)).toBe("auto");
-    expect(store.get(lightingModeAtom)).toBe("lamp");
-
-    fireEvent.pointerUp(window, { clientY: 48, pointerId: 1 });
-    expect(store.get(colorSchemeAtom)).toBe("light");
-    fireEvent.pointerMove(window, { clientY: 80, pointerId: 1 });
-    expect(store.get(colorSchemeAtom)).toBe("light");
-
-    // A cancelled press leaves the choice, and the lens, where they were.
-    press();
-    fireEvent.pointerMove(window, { clientY: 80, pointerId: 1 });
-    fireEvent.pointerCancel(window, { pointerId: 1 });
-    expect(store.get(colorSchemeAtom)).toBe("light");
-    expect(
-      screen.getByRole("radio", { checked: true, name: "Light" })
-    ).toBeDefined();
-  });
-
   describe("lamp debug toggle", () => {
     const toggleName = "Lamp mode (localhost only)";
 

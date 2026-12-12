@@ -198,6 +198,59 @@ test("the glass lands with the new scheme's icon before handing it back to the p
   expect((await sampleLanding(light)).contrast).toBeGreaterThan(140);
 });
 
+test("a tap that turns day into night leaves the old option once", async ({
+  page,
+}) => {
+  const track = await openSchemeControl(page);
+  const light = track.getByRole("radio", { name: "Light" });
+  const dark = track.getByRole("radio", { name: "Dark" });
+  await light.press("Space");
+  await expect(light).toBeChecked();
+  await expect(track).not.toHaveAttribute("data-glass-moving");
+  await expect(light.locator("[data-glass-highlight]")).toHaveCSS(
+    "opacity",
+    "1"
+  );
+  // Every frame from the press: whether Light still shows its pill (its own
+  // highlight, or the launch pill it wears until the lens sets off). It may
+  // go once; remounting the lens on the day/night turn brought it back and
+  // replayed the trip from Light.
+  const box = await dark.boundingBox();
+  if (!box) {
+    throw new Error("Dark has no box");
+  }
+  type Sampler = Window & { lightPill?: boolean[] };
+  await light.evaluate((el) => {
+    const shows: boolean[] = [];
+    (window as Sampler).lightPill = shows;
+    const started = performance.now();
+    const sample = () => {
+      const highlight = el.querySelector<HTMLElement>("[data-glass-highlight]");
+      const pill =
+        getComputedStyle(el).backgroundColor !== "rgba(0, 0, 0, 0)" ||
+        (highlight !== null && getComputedStyle(highlight).opacity !== "0");
+      if (shows.at(-1) !== pill) {
+        shows.push(pill);
+      }
+      if (performance.now() - started < 1200) {
+        requestAnimationFrame(sample);
+      }
+    };
+    sample();
+  });
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.locator("html")).toContainClass("dark");
+  await expect(dark.locator("[data-glass-highlight]")).toHaveCSS(
+    "opacity",
+    "1"
+  );
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => (window as Sampler).lightPill)).toEqual([
+    true,
+    false,
+  ]);
+});
+
 test("both round toolbar buttons use live native glass at rest and hand off to the kit on morph", async ({
   page,
 }) => {
@@ -294,7 +347,7 @@ test("night scheme glass shows the lit folder while the desk is still moving", a
   expect(pill.green).toBeGreaterThan(abovePill.green + 15);
 });
 
-test("a diagonal scheme drag follows the pointer between stops and commits only on release", async ({
+test("a diagonal scheme drag carries the lens and commits only on release", async ({
   page,
 }) => {
   const track = await openSchemeControl(page);
@@ -307,21 +360,13 @@ test("a diagonal scheme drag follows the pointer between stops and commits only 
   });
   await page.mouse.move(x, y);
   await page.mouse.down();
-  // A sideways wobble used to leave the kit's lens stuck at its starting
-  // row. Pause between stops, cross Dark, reverse, then release near Dark.
+  // A sideways wobble used to leave the lens stuck at its starting row.
+  // Pause between stops, cross Dark, reverse, then release near Dark. The
+  // kit's lens draws on a canvas, so what can be seen is that it is out
+  // (data-glass-moving) while nothing has been chosen yet.
   const moveTo = async (dy: number) => {
-    await page.mouse.move(x + 7, y + dy);
-    const glass = page.locator(
-      "[data-scheme-surface] [aria-hidden] > [data-glass-host]:visible"
-    );
-    await expect
-      .poll(() =>
-        glass.evaluate((el) => {
-          const box = el.getBoundingClientRect();
-          return box.top + box.height / 2;
-        })
-      )
-      .toBeCloseTo(y + dy, 1);
+    await page.mouse.move(x + 7, y + dy, { steps: 3 });
+    await expect(track).toHaveAttribute("data-glass-moving", "");
     await expect(auto).toBeChecked();
     await expect(page.locator("html")).not.toContainClass("dark");
     expect(
@@ -333,7 +378,36 @@ test("a diagonal scheme drag follows the pointer between stops and commits only 
   await moveTo(68);
   await moveTo(29);
   await moveTo(65);
+  // Dropped on Dark, the lens stays there: the day/night turn must not send
+  // it back to Auto to travel again, as a tap does. Sample every frame from
+  // release (the old option's launch pill lasts up to 250ms): Auto never
+  // wears the pill again.
   await page.mouse.up();
+  const sampleAuto = auto.evaluate(
+    (el) =>
+      new Promise<string[]>((resolve) => {
+        const seen = new Set<string>();
+        const started = performance.now();
+        const sample = () => {
+          seen.add(getComputedStyle(el).backgroundColor);
+          if (el.querySelector("[data-glass-highlight]")) {
+            seen.add("highlight");
+          }
+          if (performance.now() - started < 400) {
+            requestAnimationFrame(sample);
+          } else {
+            resolve([...seen]);
+          }
+        };
+        sample();
+      })
+  );
+  // Dropping on Dark also turns day into night, which remounts the lens in
+  // night's colours: that must wait until it has landed, not cut it short.
+  await expect(track).toHaveAttribute("data-glass-moving", "", {
+    timeout: 150,
+  });
+  expect(await sampleAuto).toEqual(["rgba(0, 0, 0, 0)"]);
   await expect(dark).toBeChecked();
   await expect(dark).toBeFocused();
   await expect(dark.locator("[data-glass-highlight]")).toBeVisible();

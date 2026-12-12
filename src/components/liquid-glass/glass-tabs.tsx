@@ -27,6 +27,8 @@ export type GlassTabsProps<T extends string> = {
   value: T | null
   onValueChange: (value: T) => void
   'aria-label': string
+  /** Side by side (default) or stacked. */
+  orientation?: 'horizontal' | 'vertical'
   /** Submits the selected value under this name with the form around it. */
   name?: string
   size?: 'sm' | 'md' | 'lg'
@@ -41,16 +43,26 @@ const sizes = {
   lg: 'h-10 px-4 text-sm gap-2 [&_svg]:size-4',
 }
 
+// Outer corners concentric with the pill items (`item half-height + p-1`).
+const stacked = {
+  sm: 'rounded-[18px]',
+  md: 'rounded-[20px]',
+  lg: 'rounded-[24px]',
+}
+
 export function GlassTabs<T extends string>({
   options,
   value,
   onValueChange,
+  orientation = 'horizontal',
   name,
   size = 'md',
   highlightClassName = 'bg-white dark:bg-neutral-700',
   className = '',
   ...aria
 }: GlassTabsProps<T>) {
+  const vertical = orientation === 'vertical'
+  const corners = /(^|\s)!?rounded-/.test(className) ? '' : vertical ? stacked[size] : 'rounded-full'
   return (
     <SegmentedControl<T>
       aria-label={aria['aria-label']}
@@ -58,11 +70,12 @@ export function GlassTabs<T extends string>({
       onValueChange={(next) => {
         if (next !== null) onValueChange(next)
       }}
+      orientation={orientation}
       name={name}
       data-glass-host=""
-      className={`relative isolate inline-flex items-center gap-1 rounded-full bg-black/5 p-1 dark:bg-white/10 ${className}`}
+      className={`relative isolate inline-flex ${vertical ? 'flex-col items-stretch' : 'items-center'} gap-1 ${corners} bg-black/5 p-1 dark:bg-white/10 ${className}`}
     >
-      <GlassLens value={value} />
+      <GlassLens value={value} orientation={orientation} />
       {options.map((o) => {
         const selected = o.value === value
         return (

@@ -3,6 +3,7 @@ import { drawDom } from "@/components/liquid-glass/dom-snapshot";
 import {
   defaultStyle,
   duration,
+  lightStyle,
   makeParticles,
   newFront,
   type Palette,
@@ -380,8 +381,12 @@ export const sweepPlayground = (change: () => void, from?: Element | null) => {
   list.style.opacity = "0";
   list.style.pointerEvents = "none";
 
-  const style = defaultStyle("center");
-  style.palette = paletteOf(isNight ? NIGHT_COLORS : DAY_COLORS);
+  const base = defaultStyle("center");
+  base.palette = paletteOf(isNight ? NIGHT_COLORS : DAY_COLORS);
+  // By day the popover is white frost: Distortion Waves' look for a light
+  // surface (fainter colour, a third of the blur, a near-black edge line and
+  // particles, no milky core), as the kit's Sweep takes it since 3.4.9.
+  const style = isNight ? base : lightStyle(base);
   const total = duration(style);
   const particles = makeParticles(style);
   const dots: DotBuffer = {
@@ -557,8 +562,22 @@ export const sweepPlayground = (change: () => void, from?: Element | null) => {
       ),
       dots,
       handedBack
-        ? { floor: 0, gain: 1, release: 1, round: true, same: false }
-        : { floor: 1, gain: 1, release: 0, round: true, same: false }
+        ? {
+            floor: 0,
+            gain: 1,
+            light: !isNight,
+            release: 1,
+            round: true,
+            same: false,
+          }
+        : {
+            floor: 1,
+            gain: 1,
+            light: !isNight,
+            release: 0,
+            round: true,
+            same: false,
+          }
     );
     request = requestAnimationFrame(frame);
   };
