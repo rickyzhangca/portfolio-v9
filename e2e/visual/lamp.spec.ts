@@ -4,9 +4,8 @@ import { expectVisualSnapshot, waitForPinnedFonts } from "./helpers";
 
 /**
  * The desk as desktop Chromium and Safari show it: lit by the WebGPU lamp, by
- * day and by night. Local only (`PW_VISUAL=local`): hosted runners have no
- * GPU adapter, and GPU output differs between machines, so these compare a
- * machine only with its own reference shots.
+ * day and by night. Its shots come from this machine's GPU: another GPU
+ * draws differently, so they are retaken there rather than compared.
  */
 test.use({ enableLamp: true, pinVisualFonts: true });
 

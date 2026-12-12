@@ -1,0 +1,30 @@
+- main:
+  - paragraph: Opening Ricky’s portfolio…
+  - navigation "Site index":
+    - list:
+      - listitem:
+        - link "Design should own the UI layer":
+          - /url: /writing/en/design-should-own-the-ui-layer
+      - listitem:
+        - link "Three kinds of design engineers":
+          - /url: /writing/en/design-engineer-types
+      - listitem:
+        - link "Ephemeral Design":
+          - /url: /writing/en/ephemeral-design
+      - listitem:
+        - link "Verification asymmetry":
+          - /url: /writing/en/verification-asymmetry
+      - listitem:
+        - link "Resume":
+          - /url: /RickyZhang_Resume.pdf
+      - listitem:
+        - link "GitHub":
+          - /url: https://github.com/rickyzhangca
+      - listitem:
+        - link "LinkedIn":
+          - /url: https://www.linkedin.com/in/ricky-zhang/
+- heading "Ricky Zhang - Design Engineer" [level=1]
+- main:
+  - heading "Page not found" [level=1]
+  - link "Return to portfolio":
+    - /url: /

@@ -1,0 +1,11 @@
+- dialog "Time machine":
+  - button "Back to the current portfolio"
+  - button /Open the portfolio from Jan \d+/
+  - button /Open the portfolio from Dec \d+/
+  - button /Open the portfolio from May \d+/
+  - button /Open the portfolio from Aug \d+/
+  - button /Open the portfolio from Aug \d+/
+  - button "Newer version"
+  - button "Older version"
+  - button "Back to all versions"
+- heading "Ricky Zhang - Design Engineer" [level=1]

@@ -1,0 +1,356 @@
+- button "Toggle GitHub":
+  - img "GitHub"
+  - paragraph: GitHub
+  - paragraph: Senior Design Engineer
+- button "Toggle Wealthsimple":
+  - img "Wealthsimple"
+  - paragraph: Wealthsimple
+  - paragraph: Design Engineer, DS
+- button "Toggle Mintlify":
+  - img "Mintlify"
+  - paragraph: Mintlify
+  - paragraph: Design Engineer
+- button "Toggle RBC":
+  - img "RBC"
+  - paragraph: RBC
+  - paragraph: UX Engineer, AIOps
+- button "Toggle Mosaic":
+  - img "Mosaic"
+  - paragraph: Mosaic
+  - paragraph: UI/UX Designer
+- button "Open resume":
+  - article:
+    - heading "Ricky Zhang" [level=2]
+    - link "rickyzhang.me":
+      - /url: https://rickyzhang.me
+    - link "ricky.zhang@queensu.ca":
+      - /url: mailto:ricky.zhang@queensu.ca
+    - paragraph: /\+1 \d+-\d+-\d+/
+    - heading "Experience" [level=2]
+    - img "GitHub"
+    - heading "Senior Design Engineer, Design System GitHub" [level=3]
+    - paragraph: /\d+\/\d+ – Current/
+    - paragraph: Exploring AI x design system
+    - img "Wealthsimple"
+    - heading "Design Engineer, Design System Wealthsimple" [level=3]
+    - paragraph: /\d+\/\d+ – \d+\/\d+/
+    - list:
+      - listitem: Shipped web dark mode, snackbar, chart segments and animations, rolling ticker
+      - listitem: Shipped mobile redesign, bar charts, new font, gradients, swipeables
+      - listitem: Shipped Android native sheets
+      - listitem: Shipped iOS home screen widgets
+    - img "Mintlify"
+    - heading "Design Engineer Mintlify" [level=3]
+    - paragraph: /\d+\/\d+ – \d+\/\d+/
+    - list:
+      - listitem: Shipped new search & chat menu and Mintlify widget
+      - listitem: Shipped custom fonts, advanced footer, and Gitlab integration to users
+      - listitem: Shipped redesigned auth flows, onboarding, and support forms
+    - img "RBC"
+    - heading "UX Engineer, AIOps RBC" [level=3]
+    - paragraph: /\d+\/\d+ – \d+\/\d+/
+    - list:
+      - listitem: Owned product design and front-end for 4 AIOps products end-to-end
+      - listitem: Defined UI and experience strategy, implemented features to scale 2 ML products to consume complex data and serve multiple times more teams
+      - listitem: On the side, built a internal dev tool for data engineers managing PySpark jobs
+    - img "Mosaic Manufacturing"
+    - heading "Product Designer Mosaic Manufacturing" [level=3]
+    - paragraph: /\d+\/\d+ – \d+\/\d+ · Full-time \d+\/\d+ – \d+\/\d+ · Part-time \d+\/\d+ – \d+\/\d+ · Intern/
+    - list:
+      - listitem: /Built a scalable and multi-device design system with \d+% less components/
+      - listitem: Designed and helped building redesigned web app to deliver better UX
+      - listitem: Designed and built the UI for 3 3D printing devices
+      - listitem: /Designed B2B solutions with insights from \d+ exploratory user researches/
+      - listitem: Designed materials for marketing, branding, packaging, fund raising, events
+    - heading "Education" [level=2]
+    - img "Queen's University logo"
+    - heading "BCH in Cognitive Science Queen's University" [level=3]
+    - paragraph: /\d+–\d+/
+    - paragraph: "Courses: Computer Science, Artificial Intelligence, Psychology, Linguistics"
+    - heading "Skills" [level=2]
+    - heading "Design" [level=3]
+    - list:
+      - listitem: Design system
+      - listitem: High-fidelity craft
+      - listitem: Vector tools
+    - heading "Front-end" [level=3]
+    - list:
+      - listitem: React, React Native, TypeScript
+      - listitem: Prototyping
+      - listitem: Component composition
+    - heading "Domain knowledge" [level=3]
+    - list:
+      - listitem: Fintech
+      - listitem: Dev tools
+      - listitem: 3D printing
+- button "Open about":
+  - article:
+    - heading "Make designs happen" [level=1]
+    - paragraph: I'm a design engineer working on design systems and tooling, with a background in fintech and dev tools. I help designers and engineers move faster together.
+    - heading "What got me here?" [level=2]
+    - paragraph: I designed my first UI in grade 8, and knew right away it was what I wanted to do for the rest of my life. I also loved programming, though for a long time I didn't know how to combine the two.
+    - paragraph:
+      - text: Then I read
+      - link "Prototyping a Smoother Map":
+        - /url: https://medium.com/google-design/google-maps-cb0326d165f5
+      - text: by a Google UX engineer, and got hooked on the idea of working across design and engineering.
+    - heading "What is design engineering to me?" [level=2]
+    - paragraph: To me, it is about making designs happen and delivering experiences in their best form.
+    - paragraph: Good designs often get left on the shelf because of technical uncertainty or a lack of buy-in, and over time that drains designers. Other times they get built, but lose the details along the way and turn into mediocre software.
+    - paragraph: Sometimes it's also just faster and better to design in code. I jump between Figma and code all the time depending on what the work needs. I use Figma to explore open-ended problems, and I write code to build prototypes people can actually try, and to ship the real thing.
+    - paragraph: I care about holding a designer's bar for quality while having an engineer's control over how things are built, and picking the right tool for the job.
+    - heading "Good software should be beautiful" [level=2]
+    - paragraph: Beauty is the natural outcome of solving problems well and taking care with the details.
+    - paragraph: Craft shows how much the people behind a product cared about making it. Look and feel is also the quickest way for users to judge the quality of software and decide whether they trust it.
+    - heading "How I like to work" [level=2]
+    - list:
+      - listitem:
+        - strong: Iterate in small steps
+        - text: ": Consistent small wins beat draining our momentum in endless back-and-forth. Keep shipping."
+      - listitem:
+        - strong: Own the problem
+        - text: ": I like being the DRI on a problem area and seeing it through end to end."
+      - listitem:
+        - strong: Build tools for others
+        - text: ": Some of my favorite work is building systems and tools that make other people faster."
+      - listitem:
+        - strong: Remote-first, non-corporate teams
+        - text: ": Life is short. Energy spent commuting is better spent building things we're proud of with ambitious people."
+- img "Profile pic"
+- img "Profile pic"
+- button "Copy ricky.zhang@queensu.ca"
+- status
+- button "Copy email address"
+- link "Send email":
+  - /url: mailto:ricky.zhang@queensu.ca
+- link "LinkedIn":
+  - /url: https://www.linkedin.com/in/ricky-zhang/
+- link "Twitter":
+  - /url: https://x.com/rickyrickyriri
+- link "GitHub":
+  - /url: https://github.com/rickyzhangca
+- button "Open macbook":
+  - img "MacBook"
+  - img "I'm a seasoned anime fan"
+  - img "I love playing badminton!"
+  - img "I love my long-haired grey cat"
+  - 'img "I play a lot of Cities: Skylines 2"'
+  - img "I love hackathons, sometimes as a judge too"
+  - img /I have run 7 marathons since \d+/
+  - img "Two turtles are sunbathing next to me"
+- button "Open streetmap":
+  - img "Tiny Toronto street map"
+- button "Time travel to earlier portfolios"
+- button "Toggle fun projects"
+- button "Toggle swag collection" [expanded]: My swag collection
+- button /Notion Toronto Community Meetup Dec \d+/:
+  - img /Notion Toronto Community Meetup Dec \d+/
+- 'button "FUSE: A Designathon by UW/UX"':
+  - 'img "FUSE: A Designathon by UW/UX"'
+- button "Spark - UW/UX & UXL Design Conference":
+  - img "Spark - UW/UX & UXL Design Conference"
+- button /Ladders Conference \d+/:
+  - img /Ladders Conference \d+/
+- button /MongoDB\.local \d+/:
+  - img /MongoDB\.local \d+/
+- button /Ladders Conference \d+/:
+  - img /Ladders Conference \d+/
+- 'button "Founder Mode Live: AI Startups & Scaling Lessons"':
+  - 'img "Founder Mode Live: AI Startups & Scaling Lessons"'
+- button "Designing for Fintech":
+  - img "Designing for Fintech"
+- button "Crafting Design's AI Moment":
+  - img "Crafting Design's AI Moment"
+- button /Ladders Conference \d+/:
+  - img /Ladders Conference \d+/
+- button "Framer Meetup - Toronto":
+  - img "Framer Meetup - Toronto"
+- 'button "Founder Mode Live: AI Startups & Scaling Lessons"':
+  - 'img "Founder Mode Live: AI Startups & Scaling Lessons"'
+- button /Pantones & Patio \d+/:
+  - img /Pantones & Patio \d+/
+- button /Pantones & Patio \d+/:
+  - img /Pantones & Patio \d+/
+- button "Figma Make-a-Thon":
+  - img "Figma Make-a-Thon"
+- button "Wealthsimple's end of year gift":
+  - img "Wealthsimple's end of year gift"
+- button "Spark - UW/UX & UXL Design Conference":
+  - img "Spark - UW/UX & UXL Design Conference"
+- button "Figma Make-a-Thon":
+  - img "Figma Make-a-Thon"
+- button "Wealthsimple office":
+  - img "Wealthsimple office"
+- button /RBC Amplify AmpExpo \d+/:
+  - img /RBC Amplify AmpExpo \d+/
+- button "React Toronto <> Supabase LW14 @ TempoLabs":
+  - img "React Toronto <> Supabase LW14 @ TempoLabs"
+- button /QHacks \d+/:
+  - img /QHacks \d+/
+- button /Ladders Conference \d+/:
+  - img /Ladders Conference \d+/
+- button /Hack the North \d+/:
+  - img /Hack the North \d+/
+- button /Notion Toronto Community Meetup Aug \d+/:
+  - img /Notion Toronto Community Meetup Aug \d+/
+- button /Hack the North \d+/:
+  - img /Hack the North \d+/
+- button /Blueprint \d+/:
+  - img /Blueprint \d+/
+- button /Ladders Conference \d+/:
+  - img /Ladders Conference \d+/
+- button /Ladders Conference \d+/:
+  - img /Ladders Conference \d+/
+- button "Crafting Design's AI Moment":
+  - img "Crafting Design's AI Moment"
+- button "Mintlify office":
+  - img "Mintlify office"
+- button "Design for Scale":
+  - img "Design for Scale"
+- 'button "Founder Mode Live: AI Startups & Scaling Lessons"':
+  - 'img "Founder Mode Live: AI Startups & Scaling Lessons"'
+- button /Notion Toronto Community Meetup Aug \d+/:
+  - img /Notion Toronto Community Meetup Aug \d+/
+- button "Google Mountain View campus":
+  - img "Google Mountain View campus"
+- button "Wealthsimple office":
+  - img "Wealthsimple office"
+- 'button "Founder Mode Live: AI Startups & Scaling Lessons"':
+  - 'img "Founder Mode Live: AI Startups & Scaling Lessons"'
+- 'button "Founder Mode Live: AI Startups & Scaling Lessons"':
+  - 'img "Founder Mode Live: AI Startups & Scaling Lessons"'
+- button /Pantones & Patio \d+/:
+  - img /Pantones & Patio \d+/
+- button /Notion Toronto Community Meetup Aug \d+/:
+  - img /Notion Toronto Community Meetup Aug \d+/
+- button "Wealthsimple office":
+  - img "Wealthsimple office"
+- button "Spark - UW/UX & UXL Design Conference":
+  - img "Spark - UW/UX & UXL Design Conference"
+- button "Designing for Fintech":
+  - img "Designing for Fintech"
+- button /Notion Toronto Community Meetup Aug \d+/:
+  - img /Notion Toronto Community Meetup Aug \d+/
+- button "Mintlify office":
+  - img "Mintlify office"
+- 'button "FUSE: A Designathon by UW/UX"':
+  - 'img "FUSE: A Designathon by UW/UX"'
+- button "Crafting Design's AI Moment":
+  - img "Crafting Design's AI Moment"
+- button "Transitioning Into UX":
+  - img "Transitioning Into UX"
+- button "Wealthsimple office":
+  - img "Wealthsimple office"
+- button /Hack the North \d+/:
+  - img /Hack the North \d+/
+- button "Mintlify office":
+  - img "Mintlify office"
+- button /Notion Toronto Community Meetup Aug \d+/:
+  - img /Notion Toronto Community Meetup Aug \d+/
+- button "React Toronto <> Supabase LW13 @ TempoLabs":
+  - img "React Toronto <> Supabase LW13 @ TempoLabs"
+- button "Spark - UW/UX & UXL Design Conference":
+  - img "Spark - UW/UX & UXL Design Conference"
+- 'button "Founder Mode Live: AI Startups & Scaling Lessons"':
+  - 'img "Founder Mode Live: AI Startups & Scaling Lessons"'
+- button /Pantones & Patio \d+/:
+  - img /Pantones & Patio \d+/
+- 'button "FUSE: A Designathon by UW/UX"':
+  - 'img "FUSE: A Designathon by UW/UX"'
+- button "Designing for Fintech":
+  - img "Designing for Fintech"
+- button /Ladders Conference \d+/:
+  - img /Ladders Conference \d+/
+- button "RBC AIOps office":
+  - img "RBC AIOps office"
+- button "Wealthsimple office":
+  - img "Wealthsimple office"
+- button /Notion Toronto Community Meetup Aug \d+/:
+  - img /Notion Toronto Community Meetup Aug \d+/
+- button "Crafting Design's AI Moment":
+  - img "Crafting Design's AI Moment"
+- button /Canadian Undergraduate Conference on Artificial Intelligence \d+/:
+  - img /Canadian Undergraduate Conference on Artificial Intelligence \d+/
+- button /Ladders Conference \d+/:
+  - img /Ladders Conference \d+/
+- button /Notion Toronto Community Meetup Aug \d+/:
+  - img /Notion Toronto Community Meetup Aug \d+/
+- button "Crafting Design's AI Moment":
+  - img "Crafting Design's AI Moment"
+- 'button "Founder Mode Live: AI Startups & Scaling Lessons"':
+  - 'img "Founder Mode Live: AI Startups & Scaling Lessons"'
+- button /Hack the North \d+/:
+  - img /Hack the North \d+/
+- 'button "Founder Mode Live: AI Startups & Scaling Lessons"':
+  - 'img "Founder Mode Live: AI Startups & Scaling Lessons"'
+- button /Canadian Undergraduate Conference on Artificial Intelligence \d+/:
+  - img /Canadian Undergraduate Conference on Artificial Intelligence \d+/
+- 'button "Founder Mode Live: AI Startups & Scaling Lessons"':
+  - 'img "Founder Mode Live: AI Startups & Scaling Lessons"'
+- button "Designing for Fintech":
+  - img "Designing for Fintech"
+- button "Framer Meetup - Toronto":
+  - img "Framer Meetup - Toronto"
+- button /Notion Toronto Community Meetup Aug \d+/:
+  - img /Notion Toronto Community Meetup Aug \d+/
+- button /RBC Amphacks \d+/:
+  - img /RBC Amphacks \d+/
+- button /Notion Toronto Community Meetup Aug \d+/:
+  - img /Notion Toronto Community Meetup Aug \d+/
+- button "Framer Meetup - Toronto":
+  - img "Framer Meetup - Toronto"
+- 'button "Founder Mode Live: AI Startups & Scaling Lessons"':
+  - 'img "Founder Mode Live: AI Startups & Scaling Lessons"'
+- button "Mosaic office":
+  - img "Mosaic office"
+- button /QHacks \d+/:
+  - img /QHacks \d+/
+- button /RBC Amphacks \d+/:
+  - img /RBC Amphacks \d+/
+- button "Crafting Design's AI Moment":
+  - img "Crafting Design's AI Moment"
+- 'button "Design x AI: What Are We Actually Figuring Out?"':
+  - 'img "Design x AI: What Are We Actually Figuring Out?"'
+- button "Spark - UW/UX & UXL Design Conference":
+  - img "Spark - UW/UX & UXL Design Conference"
+- button "Design for Scale":
+  - img "Design for Scale"
+- button /Pantones & Patio \d+/:
+  - img /Pantones & Patio \d+/
+- button "Crafting Design's AI Moment":
+  - img "Crafting Design's AI Moment"
+- button /QHacks \d+/:
+  - img /QHacks \d+/
+- button "Figma Make-a-Thon":
+  - img "Figma Make-a-Thon"
+- button "Crafting Design's AI Moment":
+  - img "Crafting Design's AI Moment"
+- button /Hack the North \d+/:
+  - img /Hack the North \d+/
+- button /Pantones & Patio \d+/:
+  - img /Pantones & Patio \d+/
+- button "Mosaic office":
+  - img "Mosaic office"
+- button "Designing for Fintech":
+  - img "Designing for Fintech"
+- button "Wealthsimple office":
+  - img "Wealthsimple office"
+- button "Design for Scale":
+  - img "Design for Scale"
+- button "Google Mountain View campus":
+  - img "Google Mountain View campus"
+- button "Figma Make-a-Thon":
+  - img "Figma Make-a-Thon"
+- button /Ladders Conference \d+/:
+  - img /Ladders Conference \d+/
+- button "Designing for Fintech":
+  - img "Designing for Fintech"
+- button "UX Round Table Networking":
+  - img "UX Round Table Networking"
+- button "Toggle Thoughts folder":
+  - paragraph: Thoughts
+- toolbar "Canvas controls"
+- heading "Ricky Zhang - Design Engineer" [level=1]
+- tooltip /Notion Toronto Community Meetup Dec \d+ Notion/:
+  - paragraph: /Notion Toronto Community Meetup Dec \d+/
+  - paragraph: Notion

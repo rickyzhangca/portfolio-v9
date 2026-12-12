@@ -1,4 +1,10 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { join, relative } from "node:path";
 import type {
   FullConfig,
@@ -15,7 +21,7 @@ import type {
  *
  * - `unchanged`: pixels and accessibility tree match the reference.
  * - `changed`: a screenshot or tree differs; the diff images are listed.
- * - `missing`: no reference yet (run `pnpm visual:baseline`).
+ * - `missing`: no reference yet (run `pnpm visual:update`).
  * - `error`: the state could not be reached (a selector, a timeout): this
  *   is a broken spec or a behavioural change, not a pixel difference.
  */
@@ -157,12 +163,42 @@ const formatState = (state: StateSummary) => {
   return lines.join("\n");
 };
 
+/** Every committed shot and its modification time. */
+const snapshotTimes = (dir: string) => {
+  const times = new Map<string, number>();
+  if (!existsSync(dir)) {
+    return times;
+  }
+  for (const name of readdirSync(dir, { recursive: true })) {
+    const path = join(dir, String(name));
+    const stat = statSync(path);
+    if (stat.isFile()) {
+      times.set(path, stat.mtimeMs);
+    }
+  }
+  return times;
+};
+
 export default class VisualSummaryReporter implements Reporter {
   private readonly states = new Map<string, StateSummary>();
   private outputDir = "test-results";
+  private snapshotDir = "";
+  private before = new Map<string, number>();
 
   onBegin(config: FullConfig) {
     this.outputDir = config.projects[0]?.outputDir ?? this.outputDir;
+    // An update run passes every state it rewrites, so what it wrote is
+    // read from the files themselves.
+    this.snapshotDir = join(config.rootDir, "visual", "__snapshots__");
+    this.before = snapshotTimes(this.snapshotDir);
+  }
+
+  /** The shots this run wrote or rewrote, relative to the snapshot folder. */
+  private written() {
+    return [...snapshotTimes(this.snapshotDir)]
+      .filter(([path, time]) => this.before.get(path) !== time)
+      .map(([path]) => relative(this.snapshotDir, path))
+      .sort();
   }
 
   onTestEnd(test: TestCase, result: TestResult) {
@@ -190,18 +226,23 @@ export default class VisualSummaryReporter implements Reporter {
     let hint = "";
     if (count("missing") > 0) {
       hint =
-        "\nNo reference for some states: run `pnpm visual:baseline` before changing code.";
+        "\nNo shot for some states yet: take them with `pnpm visual:update`.";
     } else if (different.length > 0) {
       hint =
         "\nOpen the diffs above, or `pnpm visual:report` for side-by-side views.";
     }
-    const text = [headline, body, hint].filter(Boolean).join("\n");
+    const written = this.written();
+    const updates =
+      written.length > 0
+        ? `\nRetook ${written.length} file${written.length === 1 ? "" : "s"} in e2e/visual/__snapshots__ (review them in the diff before committing):\n${written.map((path) => `  ${path}`).join("\n")}`
+        : "";
+    const text = [headline, body, hint, updates].filter(Boolean).join("\n");
 
     mkdirSync(this.outputDir, { recursive: true });
     writeFileSync(join(this.outputDir, "visual-summary.md"), `${text}\n`);
     writeFileSync(
       join(this.outputDir, "visual-summary.json"),
-      `${JSON.stringify({ status: result.status, states }, null, 2)}\n`
+      `${JSON.stringify({ status: result.status, states, written }, null, 2)}\n`
     );
     process.stdout.write(`\n${text}\n`);
   }

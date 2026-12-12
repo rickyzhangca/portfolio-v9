@@ -3,12 +3,14 @@
 //
 //   pnpm verify                  format, lint, unit tests, build, Chromium
 //                                desktop + touch browser specs, visual check
-//   pnpm verify --all-browsers   browser specs on every CI project
-//   pnpm verify --skip-visual    when no reference shots exist on purpose
+//   pnpm verify --all-browsers   browser specs on WebKit and Firefox too
+//   pnpm verify --skip-browser   leave out the browser specs (~8 minutes)
+//   pnpm verify --skip-visual    leave out the visual check (~4 minutes)
 //
-// The visual check compares against `pnpm visual:baseline`, taken before the
-// change. Behavioural specs never reuse a server already on their port, so a
-// stale preview or dev server cannot stand in for this build.
+// The visual check compares every state with the shots committed in
+// e2e/visual/__snapshots__ (`pnpm visual:update` retakes the changed ones).
+// Behavioural specs never reuse a server already on their port, so a stale
+// preview or dev server cannot stand in for this build.
 
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -31,21 +33,25 @@ const steps = [
   step("lint", "pnpm", ["lint"]),
   step("unit tests", "pnpm", ["test"]),
   step("build", "pnpm", ["build"]),
-  step(
-    "browser specs",
-    "pnpm",
-    [
-      "exec",
-      "playwright",
-      "test",
-      // Parallel browsers drop animation frames, and the specs that sample
-      // mid-motion then fail at random (even at two workers); CI runs one too.
-      "--workers=1",
-      ...browserProjects.map((project) => `--project=${project}`),
-    ],
-    { env: { PW_FRESH_SERVER: "1" } }
-  ),
 ];
+if (!args.has("--skip-browser")) {
+  steps.push(
+    step(
+      "browser specs",
+      "pnpm",
+      [
+        "exec",
+        "playwright",
+        "test",
+        // Parallel browsers drop animation frames, and the specs that sample
+        // mid-motion then fail at random (even at two workers).
+        "--workers=1",
+        ...browserProjects.map((project) => `--project=${project}`),
+      ],
+      { env: { PW_FRESH_SERVER: "1" } }
+    )
+  );
+}
 // Last: every Playwright run clears test-results/, where the diffs land.
 if (!args.has("--skip-visual")) {
   steps.push(
@@ -54,11 +60,7 @@ if (!args.has("--skip-visual")) {
       "pnpm",
       ["exec", "playwright", "test", "--project=visual-*"],
       {
-        env: { PW_VISUAL: "local" },
-        precondition: () =>
-          existsSync("e2e/visual/.local")
-            ? null
-            : "no reference shots: run `pnpm visual:baseline` before changing code",
+        env: { PW_VISUAL: "1" },
       }
     )
   );

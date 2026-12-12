@@ -1,0 +1,21 @@
+- dialog "Moss World":
+  - button "Back to desk":
+    - img
+  - complementary "Project details":
+    - heading "Slides" [level=2]:
+      - link "Slides":
+        - /url: https://www.figma.com/community/plugin/1050766825375940133/slides
+    - paragraph: /Automatically wired and updated forward and backward deck interactions across selected Figma frames, even after reordering slides\. Retired after Figma launched native Figma Slides in \d+\./
+    - paragraph: /[\d,.]+[bkmBKM]+ Figma installs/
+    - button "Next project slide"
+    - navigation "Fun projects dock":
+      - button "FPSR"
+      - button "Fprints"
+      - button "Apple summary slides"
+      - button "SVGOUI"
+      - button "fig-kiwi-toolbox"
+      - button "Octicons Extended"
+      - button "Paopao Stickers"
+      - button "Mirror Actual Size"
+      - button "Slides"
+- heading "Ricky Zhang - Design Engineer" [level=1]

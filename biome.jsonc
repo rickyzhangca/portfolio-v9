@@ -4,7 +4,7 @@
   // Liquid Glass UI is vendored verbatim (its look lives in exact constants);
   // update it from the upstream registry, never by hand.
   "files": {
-    "includes": ["!src/components/liquid-glass"]
+    "includes": ["!src/components/liquid-glass", "!e2e/visual/__snapshots__"]
   },
   "linter": {
     "rules": {
