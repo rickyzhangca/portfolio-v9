@@ -84,20 +84,40 @@ export const SPIN_FRICTION = 7;
 export const HOME_STIFFNESS = 4;
 export const ENTER_STIFFNESS = 150;
 export const ENTER_DAMPING = 13;
-export const LEAVE_ACCELERATION = 3400;
+/**
+ * Opening, the pile shoots up out of the window: thrown at `LEAVE_SPEED`
+ * and pulled on by `LEAVE_ACCELERATION`, it empties in ~0.3s, before the
+ * first DOM stickers land (they fly 0.62s), so the window does not still
+ * pour while the collection lies spread on the desk.
+ */
+export const LEAVE_ACCELERATION = 9000;
+export const LEAVE_SPEED = 420;
+/**
+ * The pile's delays and its flight out follow real time up to this step:
+ * the bag's frames run late while a hundred DOM stickers mount or fly, and
+ * at the solver's 1/30s cap the pile fell behind the DOM stickers, which
+ * keep wall-clock time.
+ */
+export const REAL_TIME_MAX_STEP_S = 0.1;
 /** Flings below this (px/s²) leave the stickers where they lie: static friction. */
 export const STATIC_FRICTION_ACCELERATION = 900;
 export const INERTIA_COUPLING = 0.8;
-/** The whole pile leaves (or drops back in) over this many seconds. */
-export const LEAVE_SPREAD_S = 0.4;
-export const ENTER_SPREAD_S = 0.45;
-/** Closing waits for the loose stickers to fly back over the mouth. */
-export const ENTER_DELAY_S = 0.55;
+/** The whole pile sets off over this many seconds. */
+export const LEAVE_SPREAD_S = 0.12;
+/**
+ * Closing, the window refills as the DOM stickers drop into the bag: each
+ * sinks behind the front lip ~0.5s after it sets off (a 0.6s flight), and
+ * they set off over ~0.25s (`swag-group-flight.ts`), so the pile slides
+ * back in from 0.48s to 0.78s. Fixed at 0.55s to 1s, it was full while
+ * most stickers were still in the air.
+ */
+export const ENTER_SPREAD_S = 0.3;
+export const ENTER_DELAY_S = 0.48;
 /**
  * Closing, the zip stays open until the last sticker has dropped back in
- * (here and in the DOM, ~1s), then a fingertip presses it shut.
+ * (here and in the DOM, ~0.85s), then a fingertip presses it shut.
  */
-export const ZIP_CLOSE_HOLD_S = 1.05;
+export const ZIP_CLOSE_HOLD_S = 0.95;
 
 /** Settled when nothing moves more than this per frame. */
 export const REST_FILM_DELTA = 0.002;

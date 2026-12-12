@@ -1,14 +1,13 @@
 "use no memo";
 
 import { type RefObject, useEffect, useState } from "react";
-import { SWAG_MAX_VISIBLE_ROW } from "./swag-group-flight";
 
 const BELOW_FOLD_ROOT_MARGIN = "250px";
 
 export function useSwagVisibility(
   isExpanded: boolean,
   swagCount: number,
-  columns: number,
+  aboveFoldCount: number,
   itemsContainerRef: RefObject<HTMLDivElement | null>
 ) {
   const [visibleBelowFold, setVisibleBelowFold] = useState<ReadonlySet<number>>(
@@ -18,7 +17,6 @@ export function useSwagVisibility(
     setVisibleBelowFold(new Set());
   }
   useEffect(() => {
-    const aboveFoldCount = (SWAG_MAX_VISIBLE_ROW + 1) * columns;
     if (
       !isExpanded ||
       swagCount <= aboveFoldCount ||
@@ -82,6 +80,6 @@ export function useSwagVisibility(
     return () => {
       observer.disconnect();
     };
-  }, [columns, isExpanded, itemsContainerRef, swagCount]);
+  }, [aboveFoldCount, isExpanded, itemsContainerRef, swagCount]);
   return visibleBelowFold;
 }

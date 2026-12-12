@@ -13,7 +13,8 @@ import type {
   SwagPoint,
 } from "@/lib/swag-physics";
 
-const SWAG_OPEN_SETTLE_MS = 1450;
+/** After the last sticker lands (delay up to ~0.32s plus a 0.62s flight). */
+const SWAG_OPEN_SETTLE_MS = 1000;
 type ComputeHoverRipple = (
   positions: readonly SwagPoint[],
   hoveredIndex: number | null,

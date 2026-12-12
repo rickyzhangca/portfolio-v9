@@ -7,6 +7,7 @@ import {
   ENTER_STIFFNESS,
   ENTER_DAMPING,
   LEAVE_ACCELERATION,
+  REAL_TIME_MAX_STEP_S,
   STATIC_FRICTION_ACCELERATION,
   INERTIA_COUPLING,
   REST_SPEED,
@@ -17,20 +18,28 @@ import {
 import type { BagSticker } from "./swag-bag-types";
 import { cornersOf, confineSticker } from "./swag-bag-confine";
 
+/** A frame's real duration, for timers kept in step with the DOM's. */
+export const toRealStep = (realDt: number, solverDt: number) =>
+  Math.min(Math.max(realDt, solverDt), REAL_TIME_MAX_STEP_S);
+
 export const stepBagSticker = (
   sticker: BagSticker,
-  dt: number,
+  solverDt: number,
   accelerationX: number,
   accelerationY: number,
   pileLift: number,
   pileLiftTarget: number,
-  restYOf: (sticker: BagSticker) => number
+  restYOf: (sticker: BagSticker) => number,
+  realDt = solverDt
 ) => {
   if (sticker.phase === "out") {
     return false;
   }
+  const realStep = toRealStep(realDt, solverDt);
+  // The entering spring is too stiff for long steps; its delay is not.
+  const dt = sticker.phase === "leaving" ? realStep : solverDt;
   if (sticker.delay > 0) {
-    sticker.delay = Math.max(0, sticker.delay - dt);
+    sticker.delay = Math.max(0, sticker.delay - realStep);
     return sticker.phase === "entering" && sticker.delay === 0;
   }
   const before = sticker.x + sticker.y + sticker.angle * 40;

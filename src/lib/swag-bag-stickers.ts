@@ -2,6 +2,7 @@ import {
   BAG_WIDTH,
   BAG_POCKET,
   LEAVE_SPREAD_S,
+  LEAVE_SPEED,
   ENTER_SPREAD_S,
   ENTER_DELAY_S,
   REST_SPEED,
@@ -93,7 +94,7 @@ export const setStickersOpen = (
     if (next && sticker.phase !== "out") {
       sticker.phase = immediate ? "out" : "leaving";
       sticker.delay = immediate ? 0 : (1 - order) * LEAVE_SPREAD_S;
-      sticker.vy = Math.min(sticker.vy, -60);
+      sticker.vy = Math.min(sticker.vy, -LEAVE_SPEED);
     } else if (!next && sticker.phase !== "in") {
       if (immediate) {
         sticker.phase = "in";

@@ -3,7 +3,7 @@
 
 import { motion } from "framer-motion";
 import { useAtomValue } from "jotai";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useRef } from "react";
 import { fanConfigAtom } from "@/context/atoms";
 import { useCanvasEnvironment } from "@/context/canvas-layout";
 import { useDraggable } from "@/hooks/use-draggable";
@@ -19,12 +19,13 @@ import { useSwagFlight } from "./swag-group-flight";
 import { SwagLabel, useSwagLabelReady } from "./swag-group-label";
 import { useSwagLabelInteractions } from "./swag-group-label-interactions";
 import { useSwagRelaxation } from "./swag-group-relaxation";
+import { useRetainExpandedSwags } from "./swag-group-retain";
 import { useSwagRipple } from "./swag-group-ripple";
 import { useSwagStacking } from "./swag-group-stacking";
 import { SwagSticker } from "./swag-group-sticker";
 import { useSwagVisibility } from "./swag-group-visibility";
 
-export const SWAG_RETURN_MS = 1100;
+export { SWAG_RETURN_MS } from "./swag-group-retain";
 
 interface SwagGroupProps {
   dragDisabled: boolean;
@@ -61,19 +62,7 @@ export const SwagGroup = ({
     onToggleExpanded,
     onCardHeightMeasured
   );
-  // Keep expanded stickers mounted while they glide back under the cover.
-  const [retainExpandedSwags, setRetainExpandedSwags] = useState(isExpanded);
-  useEffect(() => {
-    if (isExpanded) {
-      setRetainExpandedSwags(true);
-      return;
-    }
-    const timer = setTimeout(
-      () => setRetainExpandedSwags(false),
-      SWAG_RETURN_MS
-    );
-    return () => clearTimeout(timer);
-  }, [isExpanded]);
+  const retainExpandedSwags = useRetainExpandedSwags(isExpanded);
 
   const labelsReady = useSwagLabelReady(isExpanded);
   const labels = useSwagLabelInteractions(isExpanded, item.swags);
@@ -101,19 +90,21 @@ export const SwagGroup = ({
     expandedPositions
   );
 
-  const visibleBelowFold = useSwagVisibility(
-    isExpanded,
-    swagCount,
-    swagLayout.columns,
-    itemsContainerRef
-  );
   const flight = useSwagFlight({
     coverWidth: cover.coverWidth,
     expandedPositions,
     fanConfig,
+    isExpanded,
+    scale,
     swagCount,
     swagLayout,
   });
+  const visibleBelowFold = useSwagVisibility(
+    isExpanded,
+    swagCount,
+    (flight.maxVisibleRow + 1) * swagLayout.columns,
+    itemsContainerRef
+  );
   const applyStickerZ = useSwagStacking(
     isExpanded,
     swagCount,

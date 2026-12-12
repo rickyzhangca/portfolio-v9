@@ -3,10 +3,7 @@ import { TRANSITIONS } from "@/lib/animation";
 import type { SwagPhysicsOffset } from "@/lib/swag-physics";
 import {
   BAG_INSIDE_SCALE,
-  SWAG_BASE_DELAY_S,
   SWAG_IN_S,
-  SWAG_MAX_VISIBLE_ROW,
-  SWAG_OPEN_ROW_STEP_S,
   SWAG_OUT_S,
   type useSwagFlight,
 } from "./swag-group-flight";
@@ -89,8 +86,7 @@ export function getSwagAnimation({
             opacity: {
               duration: 0.2,
               ease: "easeOut",
-              delay:
-                SWAG_BASE_DELAY_S + SWAG_MAX_VISIBLE_ROW * SWAG_OPEN_ROW_STEP_S,
+              delay: timing.belowFoldFadeDelay,
             },
           },
     };

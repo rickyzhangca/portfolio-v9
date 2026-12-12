@@ -37,7 +37,11 @@ export interface SwagFlightOptions {
   liftScale: number;
 }
 
-const SAMPLES = 18;
+const SAMPLES = 24;
+/** How much an outward flight's keyframes crowd its start. */
+const OUT_TIME_CROWDING = 1.6;
+/** Steps of `s` over which the path's length is measured. */
+const ARC_STEPS = 96;
 /** Room above the higher of the bag's top and the target. */
 const CREST_LIFT = 50;
 /** Wider flights arc higher. */
@@ -57,9 +61,15 @@ const smoothstep = (edge0: number, edge1: number, value: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** Sets off briskly, lands softly. */
+/** Back in, played backwards: gathers pace, then drops into the bag. */
 const easeAlong = (u: number) =>
   0.4 * smoothstep(0, 1, u) + 0.6 * (1 - (1 - u) ** 3);
+
+/**
+ * Out: thrown from the zip at full speed, then settling into place, with
+ * no ease-in, which read as the sticker dragging against the bag.
+ */
+const easeOut = (u: number) => 1 - (1 - u) ** 4;
 
 /**
  * The pose `s` (0 inside .. 1 in place) along the path from `from` to `to`.
@@ -89,6 +99,51 @@ const poseAt = (
 };
 
 /**
+ * Maps a share of the distance travelled (0..1) to the path's `s`. Rising,
+ * swinging across and coming down ease in and out separately, so at an
+ * even `s` a sticker nearly stopped at the crest and then dropped fast: a
+ * stall halfway that grew with how far below the bag its place lies. Easing
+ * along the distance instead keeps it moving through the crest.
+ */
+const getArcLengthShare = (
+  from: SwagFlightPose,
+  to: SwagFlightPose,
+  crest: number,
+  liftScale: number
+) => {
+  const lengths = [0];
+  let previous = poseAt(from, to, crest, liftScale, 0);
+  for (let index = 1; index <= ARC_STEPS; index += 1) {
+    const pose = poseAt(from, to, crest, liftScale, index / ARC_STEPS);
+    lengths.push(
+      (lengths.at(-1) ?? 0) +
+        Math.hypot(pose.x - previous.x, pose.y - previous.y)
+    );
+    previous = pose;
+  }
+  const total = lengths.at(-1) ?? 0;
+  return (share: number) => {
+    if (total <= 0) {
+      return share;
+    }
+    const target = share * total;
+    let low = 0;
+    let high = ARC_STEPS;
+    while (high - low > 1) {
+      const middle = Math.floor((low + high) / 2);
+      if ((lengths[middle] ?? 0) < target) {
+        low = middle;
+      } else {
+        high = middle;
+      }
+    }
+    const start = lengths[low] ?? 0;
+    const span = (lengths[high] ?? start) - start;
+    return (low + (span > 0 ? (target - start) / span : 0)) / ARC_STEPS;
+  };
+};
+
+/**
  * Keyframes out of the bag (`direction` "out") or back into it ("in"),
  * between the pose inside the bag and the pose in place.
  */
@@ -112,10 +167,16 @@ export const getSwagFlight = (
     x: [],
     y: [],
   };
+  const toPathShare = getArcLengthShare(inside, placed, crest, liftScale);
   for (let index = 0; index <= SAMPLES; index += 1) {
-    const time = index / SAMPLES;
-    // Back in is the way out played backwards.
-    const s = easeAlong(direction === "out" ? time : 1 - time);
+    // Out sets off fastest, so its keyframes crowd the start: at even times
+    // the first linear step cut the corner out of the zip.
+    const even = index / SAMPLES;
+    const time = direction === "out" ? even ** OUT_TIME_CROWDING : even;
+    // Back in retraces the path, with its own ease.
+    const s = toPathShare(
+      direction === "out" ? easeOut(time) : easeAlong(1 - time)
+    );
     const pose = poseAt(inside, placed, crest, liftScale, s);
     flight.times.push(time);
     flight.rotate.push(pose.rotate);

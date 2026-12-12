@@ -17,7 +17,7 @@ import {
   isBagStickerMoving,
   setStickersOpen,
 } from "./swag-bag-stickers";
-import { stepBagSticker } from "./swag-bag-sticker-step";
+import { stepBagSticker, toRealStep } from "./swag-bag-sticker-step";
 import { createZip, ZIP_OPEN_PULL, ZIP_PEEK_PULL } from "./swag-zip";
 
 /**
@@ -56,7 +56,7 @@ export const createBagSimulation = (
 
   const sealedPressure = () => solver.sealedPressure(restVolume);
 
-  const stepSticker = (sticker: BagSticker, dt: number) =>
+  const stepSticker = (sticker: BagSticker, dt: number, realDt: number) =>
     stepBagSticker(
       sticker,
       dt,
@@ -64,7 +64,8 @@ export const createBagSimulation = (
       accelerationY,
       pileLift,
       pileLiftTarget,
-      restYOf
+      restYOf,
+      realDt
     );
 
   const isStickerMoving = (sticker: BagSticker) =>
@@ -144,7 +145,7 @@ export const createBagSimulation = (
         }
       }
       if (zipHold > 0) {
-        zipHold -= dt;
+        zipHold -= toRealStep(rawDt, dt);
         if (zipHold <= 0) {
           zipHold = 0;
           updateZipTarget();
@@ -154,7 +155,7 @@ export const createBagSimulation = (
       zipOpen = zip.open;
       let moved = false;
       for (const sticker of stickers) {
-        moved = stepSticker(sticker, dt) || moved;
+        moved = stepSticker(sticker, dt, rawDt) || moved;
       }
       accelerationX = 0;
       accelerationY = 0;
