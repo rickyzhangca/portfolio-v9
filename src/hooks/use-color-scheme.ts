@@ -1,5 +1,5 @@
 import { useStore } from "jotai";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect } from "react";
 import { colorSchemeAtom, lightingModeAtom } from "@/context/atoms";
 import {
   type ColorScheme,
@@ -12,19 +12,6 @@ export const prefersDarkScheme = () =>
   typeof window !== "undefined" &&
   typeof window.matchMedia === "function" &&
   window.matchMedia(DARK_SCHEME_QUERY).matches;
-
-const subscribeToSystemScheme = (onChange: () => void) => {
-  if (typeof window.matchMedia !== "function") {
-    return () => undefined;
-  }
-  const query = window.matchMedia(DARK_SCHEME_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-};
-
-/** The system's light or dark preference, as it changes. */
-export const usePrefersDarkScheme = () =>
-  useSyncExternalStore(subscribeToSystemScheme, prefersDarkScheme, () => false);
 
 /** The lamp mode a scheme shows right now. */
 export const resolveLightingMode = (scheme: ColorScheme) =>

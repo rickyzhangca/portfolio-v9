@@ -12,7 +12,6 @@ import {
   getCutBlend,
   getDriveDistance,
   getDriveOffset,
-  getFlameBlue,
   getFrost,
   getLightBlend,
   getOrb,
@@ -92,13 +91,6 @@ describe("flux charge", () => {
     expect(start.x).toBeCloseTo(-charged.lead);
     const { opensAt } = getSliceTimes(width, rear);
     expect(getOrb(opensAt, width, rear, charged).size).toBe(1);
-  });
-
-  it("turns the flames blue as they die down", () => {
-    const { flameFadeMs, flameHoldMs } = DEPARTURE;
-    expect(getFlameBlue(flameHoldMs)).toBe(0);
-    expect(getFlameBlue(flameHoldMs + flameFadeMs * 0.225)).toBeCloseTo(0.5);
-    expect(getFlameBlue(flameHoldMs + flameFadeMs * 0.45)).toBe(1);
   });
 
   it("plays the steam from as the car stops, easing out at its end", () => {

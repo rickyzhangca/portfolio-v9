@@ -14,11 +14,6 @@ const WAVE_MS_PER_PX = 0.24;
 export const MAX_ENTRANCE_STAGGER_MS = 520;
 /** How long one card takes to settle; matches `canvas-item-rise` in CSS. */
 export const ENTRANCE_RISE_MS = 820;
-/**
- * When a card has visibly landed, for details that follow it: papers sliding
- * out of a folder, icons popping onto a card.
- */
-export const ENTRANCE_LANDED_MS = 340;
 
 const FALLBACK_SIZE = { height: 340, width: 240 } as const;
 

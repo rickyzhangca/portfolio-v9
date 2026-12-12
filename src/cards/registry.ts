@@ -1,5 +1,5 @@
 import type { CardKind, LazyCardDefinition } from "./registry-instances";
-import type { ActivationType, InteractionPolicy } from "./registry-policies";
+import type { InteractionPolicy } from "./registry-policies";
 
 export type {
   ArticleCardContent,
@@ -167,28 +167,4 @@ export const CARD_REGISTRY: Readonly<Record<CardKind, LazyCardDefinition>> =
  */
 export function getInteractionPolicy(kind: CardKind): InteractionPolicy {
   return CARD_REGISTRY[kind].interactionPolicy;
-}
-
-/**
- * Check if a card kind has a specific activation type
- */
-export function hasActivationType(
-  kind: CardKind,
-  type: ActivationType
-): boolean {
-  return getInteractionPolicy(kind).activate === type;
-}
-
-/**
- * Get all card kinds
- */
-export function getCardKinds(): readonly CardKind[] {
-  return Object.keys(CARD_REGISTRY) as readonly CardKind[];
-}
-
-/**
- * Type guard to check if a kind is a valid card kind
- */
-export function isCardKind(value: string): value is CardKind {
-  return Object.hasOwn(CARD_REGISTRY, value);
 }

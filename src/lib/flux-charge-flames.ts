@@ -29,19 +29,6 @@ export const getFlameIntensity = (age: number) => {
   return Math.max(0, 1 - (age - flameHoldMs) / flameFadeMs);
 };
 
-/**
- * How far a spot's flames have turned from orange to blue, 0 to 1: through
- * the first part of dying down.
- */
-export const getFlameBlue = (age: number) => {
-  const { flameFadeMs, flameHoldMs } = DEPARTURE;
-  const share = Math.min(
-    1,
-    Math.max(0, (age - flameHoldMs) / (flameFadeMs * 0.45))
-  );
-  return share * share * (3 - 2 * share);
-};
-
 /** How thick the smoke over a spot of the trails is, 0 to 1. */
 export const getSmoke = (age: number) => {
   const { flameFadeMs, flameHoldMs, smokeFadeMs } = DEPARTURE;

@@ -1,7 +1,6 @@
 import { act, cleanup } from "@testing-library/react";
 import { createStore, Provider } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { deskLampAtom } from "@/context/atoms";
 import { renderWithDesktopCanvas } from "@/test-utils/render-desktop-canvas";
 import { createMockSwagStack } from "@/test-utils/test-helpers";
@@ -63,9 +62,7 @@ describe("SwagGroup below-fold sprites", () => {
       const actions = { ...props(), item: largeItem };
       const { rerender } = renderWithDesktopCanvas(
         <Provider store={store}>
-          <TooltipProvider>
-            <SwagGroup {...actions} isExpanded={true} />
-          </TooltipProvider>
+          <SwagGroup {...actions} isExpanded={true} />
         </Provider>
       );
 
@@ -108,9 +105,7 @@ describe("SwagGroup below-fold sprites", () => {
 
       rerender(
         <Provider store={store}>
-          <TooltipProvider>
-            <SwagGroup {...actions} isExpanded={false} />
-          </TooltipProvider>
+          <SwagGroup {...actions} isExpanded={false} />
         </Provider>
       );
       expect(disconnect).toHaveBeenCalledTimes(1);
@@ -138,9 +133,7 @@ describe("SwagGroup below-fold sprites", () => {
       const actions = { ...props(), item: largeItem };
       renderWithDesktopCanvas(
         <Provider store={store}>
-          <TooltipProvider>
-            <SwagGroup {...actions} isExpanded={true} />
-          </TooltipProvider>
+          <SwagGroup {...actions} isExpanded={true} />
         </Provider>
       );
       expect(

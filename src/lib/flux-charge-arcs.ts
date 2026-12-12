@@ -37,33 +37,6 @@ export const findEdgePoints = (
 };
 
 /**
- * Two outline points for an arc to jump between, `minLength` to
- * `maxLength` px apart, or undefined when none were found in a few tries.
- */
-export const pickArcEnds = (
-  edges: readonly Point[],
-  random: () => number,
-  minLength: number,
-  maxLength: number
-): [Point, Point] | undefined => {
-  if (edges.length < 2) {
-    return undefined;
-  }
-  for (let attempt = 0; attempt < 12; attempt += 1) {
-    const from = edges[Math.floor(random() * edges.length)];
-    const to = edges[Math.floor(random() * edges.length)];
-    if (!(from && to)) {
-      continue;
-    }
-    const length = Math.hypot(to.x - from.x, to.y - from.y);
-    if (length >= minLength && length <= maxLength) {
-      return [from, to];
-    }
-  }
-  return undefined;
-};
-
-/**
  * A lightning path from `from` to `to`: midpoint displacement, each level
  * bending the segment sideways by up to `roughness` of its length and
  * halving the bend for the next, so the bolt is jagged at every scale.

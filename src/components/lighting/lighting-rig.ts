@@ -38,12 +38,6 @@ export const NOCTURNE_AMBIENT_LINEAR = 0.032;
 /** Cool nocturnal slate tint applied to the overhead ambient fill. */
 export const NOCTURNE_AMBIENT_TINT = [0.78, 0.86, 1.0] as const;
 
-/** Cool moonlit silver temperature at horizon strip endpoint A. */
-export const NOCTURNE_STRIP_COOL = [0.88, 0.94, 1.0] as const;
-
-/** Warm architectural tungsten-ivory temperature at horizon strip endpoint B. */
-export const NOCTURNE_STRIP_WARM = [1.0, 0.9, 0.78] as const;
-
 const clamp = (value: number, min: number, max: number) =>
   Math.min(Math.max(value, min), max);
 

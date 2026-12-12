@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   clampSlideIndex,
   clampStationIndex,
-  findProjectIndexById,
   formatGlowRgbCss,
   MOSS_STATION_COUNT,
   stepStationIndex,
@@ -100,12 +99,6 @@ describe("station and slide index helpers", () => {
     expect(wrapSlideIndex(-1, 2)).toBe(1);
     expect(wrapSlideIndex(2, 2)).toBe(0);
     expect(wrapSlideIndex(0, 1)).toBe(0);
-  });
-
-  it("finds projects by id", () => {
-    expect(findProjectIndexById(mossProjects, "fpsr")).toBe(0);
-    expect(findProjectIndexById(mossProjects, "slides")).toBe(8);
-    expect(findProjectIndexById(mossProjects, "missing")).toBe(-1);
   });
 
   it("formats normalized glow colors as CSS rgb strings", () => {

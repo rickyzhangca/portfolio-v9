@@ -11,10 +11,8 @@ import {
   isCoilColor,
   MOTES,
   makeArc,
-  pickArcEnds,
   stepCharge,
 } from "./flux-charge";
-import { sequence } from "./flux-charge-test-helpers";
 
 describe("flux charge", () => {
   it("fills over the charge time and empties faster", () => {
@@ -83,21 +81,6 @@ describe("flux charge", () => {
     expect(points).toHaveLength(12);
     expect(points).not.toContainEqual({ x: 2, y: 2 });
     expect(points).toContainEqual({ x: 1, y: 1 });
-  });
-
-  it("picks arc ends within the length range, or none", () => {
-    const edges = [
-      { x: 0, y: 0 },
-      { x: 30, y: 0 },
-      { x: 500, y: 0 },
-    ];
-    const ends = pickArcEnds(edges, sequence([0, 0.5]), 10, 60);
-    expect(ends).toEqual([
-      { x: 0, y: 0 },
-      { x: 30, y: 0 },
-    ]);
-    expect(pickArcEnds(edges, sequence([0, 0.9]), 10, 60)).toBeUndefined();
-    expect(pickArcEnds([{ x: 0, y: 0 }], Math.random, 0, 10)).toBeUndefined();
   });
 
   it("bends a bolt between its ends and keeps them fixed", () => {

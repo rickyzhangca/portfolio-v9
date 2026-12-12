@@ -1,29 +1,11 @@
 import { describe, expect, it } from "vitest";
-import {
-  CARD_REGISTRY,
-  getCardKinds,
-  getInteractionPolicy,
-  isCardKind,
-} from "./registry";
+import { CARD_REGISTRY, getInteractionPolicy } from "./registry";
+import type { CardKind } from "./registry-instances";
 import { RenderCard } from "./render-card";
 
 describe("Card Registry Contract", () => {
-  it("has consistent card kinds between CARD_REGISTRY and isCardKind", () => {
-    // Get all registered kinds using the exported function
-    const registeredKinds = getCardKinds();
-
-    // Each registered kind should pass isCardKind
-    for (const kind of registeredKinds) {
-      expect(isCardKind(kind)).toBe(true);
-    }
-
-    // Non-registered kinds should fail isCardKind
-    expect(isCardKind("invalid")).toBe(false);
-    expect(isCardKind("unknown")).toBe(false);
-  });
-
   it("has valid interaction policies for all card kinds", () => {
-    const registeredKinds = getCardKinds();
+    const registeredKinds = Object.keys(CARD_REGISTRY) as CardKind[];
 
     for (const kind of registeredKinds) {
       const policy = getInteractionPolicy(kind);

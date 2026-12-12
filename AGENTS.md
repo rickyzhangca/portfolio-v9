@@ -88,7 +88,6 @@ Use `pnpm` only (`packageManager` is pinned in `package.json`).
 - Phone and gesture coverage is `e2e/touch.spec.ts`: it runs on the `touch` and `webkit-iphone` projects only, and its CDP swipe cases are Chromium-only. Keep the test that taps must not surface mouse presses; it fails when the echo guard is removed.
 - Browser specs live in `e2e/`; Vitest runs colocated `src/**/*.test.{ts,tsx}` and `tools/**/*.test.ts`, not browser/performance specs. Measure frame time and media transfer separately before adding virtualization.
 - The isolated performance suite lives in `perf/`, with JSON and text reports in ignored `perf/results/`. It retains real animations and reports observed interaction signals, RAF intervals, long frames, network transfer, and DOM/heap trends. These are lab measurements, not INP, display FPS, or proof of memory leaks. Reports do not impose hard timing gates, and no instrumentation is included in production.
-- The lockfile resolves Base UI to 1.8.0: 1.1.0's Slider incorrectly reads the global `event`. Keep the real keyboard-slider regression when updating this dependency.
 
 ## Single-test and focused-test recipes
 - Generate content before invoking Vitest directly: `pnpm content:generate`

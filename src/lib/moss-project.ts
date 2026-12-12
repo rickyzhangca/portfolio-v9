@@ -84,12 +84,6 @@ export const clampSlideIndex = (index: number, slideCount: number): number =>
 export const wrapSlideIndex = (index: number, slideCount: number): number =>
   wrapStationIndex(index, slideCount);
 
-/** Finds a project's station index by its stable slug `id`, or `-1` if absent. */
-export const findProjectIndexById = (
-  projects: readonly MossProject[],
-  id: string
-): number => projects.findIndex((project) => project.id === id);
-
 const clampUnit = (value: number): number =>
   Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
 

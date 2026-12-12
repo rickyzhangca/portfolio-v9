@@ -9,7 +9,6 @@ import {
   getDriveOffset,
   getDriveTime,
   getFirePass,
-  getFlameBlue,
   getFlameIntensity,
   getLaunchLift,
   getScorch,
@@ -72,9 +71,6 @@ describe("flux charge", () => {
     const farAge = OPEN_MS - getFirePass(500, igniteAt);
     expect(getFlameIntensity(nearAge)).toBe(1);
     expect(getFlameIntensity(farAge)).toBe(1);
-    expect(getFlameBlue(nearAge)).toBe(0);
-    // The part nearest the slice starts turning blue during the zoom.
-    expect(getFlameBlue(nearAge + 350)).toBeGreaterThan(0);
   });
 
   it("squats on launch, then settles a little", () => {
