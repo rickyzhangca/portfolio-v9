@@ -1,14 +1,16 @@
 import { AnimatePresence, LayoutGroup } from "framer-motion";
-import { type HTMLAttributes, useMemo } from "react";
+import { type HTMLAttributes, Suspense, useMemo } from "react";
 import { TransformComponent, TransformWrapper } from "react-zoom-pan-pinch";
 import { CanvasEnvironmentContext } from "@/context/canvas-layout";
 import { useCoarsePointer } from "@/hooks/use-touch-input";
 import { type CanvasLayout, DESKTOP_CANVAS_LAYOUT } from "@/lib/canvas-layout";
+import { tw } from "@/lib/utils";
 import type { CanvasItem } from "@/types/canvas";
 import { renderCloseButton } from "./canvas-close-button";
 import { renderDofOverlays } from "./canvas-dof";
+import { CanvasControls, DeskLampRoom } from "./canvas-lazy";
 import { useCanvasScene } from "./canvas-scene";
-import { renderCanvasChrome, renderCanvasItems } from "./canvas-scene-view";
+import { renderCanvasItems } from "./canvas-scene-view";
 
 interface CanvasProps {
   initialItems: CanvasItem[];
@@ -44,21 +46,27 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
   const scene = useCanvasScene(initialItems);
   const {
     activeItem,
+    controlsHidden,
     DocumentModals,
     entrance,
     handleCloseClick,
+    handleLampShadowsCast,
     handleTransform,
     interaction,
+    isContentOpen,
     isCoarsePointer,
     isDragging,
     isLampOn,
+    layout,
     lightingMode,
     lockAxisX,
     overlays,
     registerDofBackdrop,
+    session,
     shadowHostRef,
     showCloseButton,
     state,
+    toolbarHiddenBy,
     viewport,
   } = scene;
   return (
@@ -118,7 +126,39 @@ const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
                   })}
                 </AnimatePresence>
               </TransformComponent>
-              {renderCanvasChrome(scene)}
+              {isLampOn ? (
+                <Suspense fallback={null}>
+                  <DeskLampRoom
+                    onShadowsCast={handleLampShadowsCast}
+                    shadowHostRef={shadowHostRef}
+                  />
+                </Suspense>
+              ) : null}
+              {layout.compact ? null : (
+                <div
+                  className={tw(
+                    "canvas-entrance-chrome relative z-50",
+                    controlsHidden && "pointer-events-none",
+                    session.timeMachineOpen && "invisible"
+                  )}
+                  data-controls-hidden={controlsHidden ? "" : undefined}
+                  data-controls-map-return={
+                    !controlsHidden && toolbarHiddenBy === "map"
+                      ? ""
+                      : undefined
+                  }
+                  inert={
+                    entrance === "waiting" ||
+                    isContentOpen ||
+                    session.timeMachineOpen ||
+                    session.mossWorldOpen
+                  }
+                >
+                  <Suspense fallback={null}>
+                    <CanvasControls />
+                  </Suspense>
+                </div>
+              )}
               {renderCloseButton(showCloseButton, handleCloseClick)}
             </>
           )}

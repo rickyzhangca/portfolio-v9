@@ -1,3 +1,5 @@
+"use no memo";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { warmMossWorld } from "@/components/moss-world/load-moss-world";
 import { useCanvasSession } from "@/context/canvas-session";

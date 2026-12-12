@@ -1,3 +1,5 @@
+"use no memo";
+
 import { motion } from "framer-motion";
 import { useCallback, useLayoutEffect, useRef } from "react";
 import type { ReactZoomPanPinchRef } from "react-zoom-pan-pinch";

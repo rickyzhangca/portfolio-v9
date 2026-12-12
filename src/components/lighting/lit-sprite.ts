@@ -24,7 +24,7 @@ import {
   takeOutlineTurn,
   ZOOM_DRIFT,
 } from "./lit-sprite-draw";
-import { readShape, type SpriteOutline } from "./lit-sprite-shape";
+import { readShape, type Shape, type SpriteOutline } from "./lit-sprite-shape";
 
 export type { SpriteOutline } from "./lit-sprite-shape";
 

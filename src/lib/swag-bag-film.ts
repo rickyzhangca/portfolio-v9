@@ -1,18 +1,17 @@
+import { blurField, isFreeCell, isStickerVisible } from "./swag-bag-confine";
 import {
   BAG_POCKET,
   BAG_STICKER_THICKNESS,
   FILM_CELL,
   FILM_COLS,
   FILM_ROWS,
-  OVER_RELAXATION,
-  PILE_BLUR_CELLS,
+  FINGER_DEPTH,
   FINGER_RADIUS,
   FINGER_REACH,
-  FINGER_DEPTH,
+  PILE_BLUR_CELLS,
 } from "./swag-bag-constants";
 import { clamp } from "./swag-bag-math";
-import type { BagSticker, BagFinger } from "./swag-bag-types";
-import { isFreeCell, isStickerVisible, blurField } from "./swag-bag-confine";
+import type { BagFinger, BagSticker } from "./swag-bag-types";
 
 /** Which film cells can lift: inside the seals, below the zip. */
 export const createFreeCells = (count: number) => {
@@ -121,64 +120,4 @@ export const fillFingerField = (
         fingerFloor + (dx * dx + dy * dy) / (2 * FINGER_RADIUS);
     }
   }
-};
-
-export const relaxFilm = (
-  film: Float32Array,
-  lower: Float32Array,
-  upper: Float32Array,
-  free: Uint8Array,
-  sweeps: number,
-  pressure: number
-) => {
-  const source = pressure * FILM_CELL * FILM_CELL;
-  let maxDelta = 0;
-  for (let sweep = 0; sweep < sweeps; sweep += 1) {
-    for (let color = 0; color < 2; color += 1) {
-      for (let row = 1; row < FILM_ROWS - 1; row += 1) {
-        const rowStart = row * FILM_COLS;
-        for (let col = 1 + ((row + color) % 2); col < FILM_COLS - 1; col += 2) {
-          const index = rowStart + col;
-          const current = film[index] ?? 0;
-          if (!free[index]) {
-            film[index] = 0;
-            maxDelta = Math.max(maxDelta, Math.abs(current));
-            continue;
-          }
-          const neighbours =
-            (film[index - 1] ?? 0) +
-            (film[index + 1] ?? 0) +
-            (film[index - FILM_COLS] ?? 0) +
-            (film[index + FILM_COLS] ?? 0);
-          let next =
-            current +
-            OVER_RELAXATION * ((neighbours + source) * 0.25 - current);
-          // A pressing fingertip shoves the loose pile aside: it wins.
-          next = Math.max(next, lower[index] ?? 0);
-          next = Math.min(next, upper[index] ?? next);
-          film[index] = next;
-          maxDelta = Math.max(maxDelta, Math.abs(next - current));
-        }
-      }
-    }
-  }
-  return maxDelta;
-};
-
-/** Total film volume over the free cells, and its mean height. */
-export const measureFilmVolume = (
-  film: Float32Array,
-  free: Uint8Array,
-  count: number
-) => {
-  let volume = 0;
-  let cells = 0;
-  for (let index = 0; index < count; index += 1) {
-    if (free[index]) {
-      volume += film[index] ?? 0;
-      cells += 1;
-    }
-  }
-  const fill = cells > 0 ? volume / cells : 0;
-  return { fill, volume };
 };

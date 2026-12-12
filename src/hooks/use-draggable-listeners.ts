@@ -1,3 +1,5 @@
+"use no memo";
+
 import { type RefObject, useEffect } from "react";
 import type { DragInput } from "./use-draggable-input";
 

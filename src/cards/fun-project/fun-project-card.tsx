@@ -8,9 +8,9 @@ import { useItemEntrance } from "@/context/canvas-entrance";
 import { useCanvasSession } from "@/context/canvas-session";
 import { SPRING_PRESETS } from "@/lib/animation";
 import { tw } from "@/lib/utils";
-import { useKeycapLit } from "./fun-project-keycap-lit";
 import { getShadowStyle } from "./fun-project-helpers";
 import { useKeycapInteraction } from "./fun-project-keycap-interaction";
+import { useKeycapLit } from "./fun-project-keycap-lit";
 
 // Loaded only when the desk lamp is switched on, outside the first view's JS.
 const LitKeycaps = lazy(() =>
@@ -19,7 +19,7 @@ const LitKeycaps = lazy(() =>
   }))
 );
 
-interface FunProjectCardProps {
+export interface FunProjectCardProps {
   content: FunProjectCardContent;
   isExpanded?: boolean;
   isFocused?: boolean;

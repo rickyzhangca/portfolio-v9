@@ -3,16 +3,25 @@ import { useCallback, useEffect, useLayoutEffect } from "react";
 import { clampScroll, getTimelineCamera } from "@/lib/time-machine";
 import { CAMERA_SPRING } from "./time-machine-constants";
 import { getSidewaysDelta, isBetweenWindows } from "./time-machine-helpers";
-import type { TimeMachineProps } from "./time-machine-types";
 import type { useTimeMachineState } from "./time-machine-state";
-import type { useTimeMachineStage } from "./time-machine-stage";
+import type { TimeMachineProps } from "./time-machine-types";
 
-type Env = TimeMachineProps &
-  ReturnType<typeof useTimeMachineState> &
-  ReturnType<typeof useTimeMachineStage>;
+type Env = TimeMachineProps & ReturnType<typeof useTimeMachineState>;
 
 export const useTimeMachineScroll = (env: Env) => {
-  const { camera, geometry, glideRef, phase, reducedMotion, scrollRef, scrolledAtRef, scrollerRef, setAdrift, setTimelineIndex, writtenTopRef } = env;
+  const {
+    camera,
+    geometry,
+    glideRef,
+    phase,
+    reducedMotion,
+    scrollRef,
+    scrolledAtRef,
+    scrollerRef,
+    setAdrift,
+    setTimelineIndex,
+    writtenTopRef,
+  } = env;
   /**
    * Glides the row to `scroll` world px on the camera's spring, which keeps
    * the camera's speed: a second press while it is still moving carries on
@@ -59,7 +68,17 @@ export const useTimeMachineScroll = (env: Env) => {
         },
       });
     },
-    [camera, geometry, reducedMotion]
+    [
+      camera,
+      geometry,
+      glideRef,
+      reducedMotion,
+      scrollRef,
+      scrollerRef,
+      setAdrift,
+      setTimelineIndex,
+      writtenTopRef,
+    ]
   );
   /** Stops a glide where it is, for the wheel or a scroll to take over. */
   const stopGlide = useCallback(() => {
@@ -68,7 +87,7 @@ export const useTimeMachineScroll = (env: Env) => {
       camera.x.stop();
       setAdrift(isBetweenWindows(geometry, scrollRef.current));
     }
-  }, [camera, geometry]);
+  }, [camera, geometry, glideRef, scrollRef, setAdrift]);
   /** The window the timeline rests on, or is gliding to. */
   const getTimelineTarget = useCallback(
     () =>
@@ -76,7 +95,7 @@ export const useTimeMachineScroll = (env: Env) => {
         (glideRef.current ??
           clampScroll(scrollRef.current, geometry.maxScroll)) / geometry.step
       ),
-    [geometry]
+    [geometry, glideRef, scrollRef]
   );
 
   // The row scrolls natively: a transparent scroller over the timeline
@@ -135,7 +154,19 @@ export const useTimeMachineScroll = (env: Env) => {
       scroller.removeEventListener("scroll", handleScroll);
       scroller.removeEventListener("wheel", handleWheel);
     };
-  }, [camera, geometry, phase, stopGlide]);
+  }, [
+    camera,
+    geometry,
+    glideRef,
+    phase,
+    scrollRef,
+    scrolledAtRef,
+    scrollerRef,
+    setAdrift,
+    setTimelineIndex,
+    stopGlide,
+    writtenTopRef,
+  ]);
 
   // The scroller's range follows the geometry; it keeps its place in the row.
   useLayoutEffect(() => {
@@ -147,7 +178,7 @@ export const useTimeMachineScroll = (env: Env) => {
       writtenTopRef.current = top;
       scroller.scrollTop = top;
     }
-  }, [geometry]);
+  }, [geometry, scrollRef, scrollerRef, writtenTopRef]);
   return {
     getTimelineTarget,
     glideTo,

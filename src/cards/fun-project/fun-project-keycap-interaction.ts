@@ -1,20 +1,19 @@
+"use no memo";
+
 import type { PointerEvent } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { computeMagneticLift, type IconLiftEffect } from "@/lib/magnetic-lift";
-import { readPop } from "./fun-project-helpers";
-import { useKeycapPress } from "./fun-project-keycap-press";
+import type { FunProjectCardProps } from "./fun-project-card";
+import {
+  getKeycapRef,
+  KEYCAP_CLICK_MOVE_THRESHOLD_PX,
+  readPop,
+} from "./fun-project-helpers";
 
 // Hover lift, press state and click detection for the keycaps; the card
 // wires the handlers it returns onto the desk and each icon.
 export const useKeycapInteraction = (
-  onSelectProject:
-    | ((
-        index: number,
-        origin: { x: number; y: number },
-        keycapRect: DOMRect,
-        trigger: HTMLElement
-      ) => void)
-    | undefined,
+  onSelectProject: FunProjectCardProps["onSelectProject"],
   mossWorldOpen: boolean | undefined
 ) => {
   const iconRefs = useRef<Map<number, HTMLDivElement>>(new Map());
@@ -34,17 +33,89 @@ export const useKeycapInteraction = (
   const rafRef = useRef<number | null>(null);
   const pendingPointerRef = useRef<{ x: number; y: number } | null>(null);
 
-  const {
-    clearPressed,
-    handleTilePointerDown,
-    handleTilePointerLeave,
-    handleTilePointerUp,
-  } = useKeycapPress({
-    onSelectProject,
-    pressedIndex,
-    pressStartRef,
-    setPressedIndex,
-  });
+  useEffect(() => {
+    if (pressedIndex === null) {
+      return;
+    }
+    const clear = () => {
+      pressStartRef.current = null;
+      setPressedIndex(null);
+    };
+    window.addEventListener("pointerup", clear, { passive: true });
+    window.addEventListener("pointercancel", clear, { passive: true });
+    window.addEventListener("blur", clear);
+    return () => {
+      window.removeEventListener("pointerup", clear);
+      window.removeEventListener("pointercancel", clear);
+      window.removeEventListener("blur", clear);
+    };
+  }, [pressedIndex]);
+
+  const handleTilePointerDown = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      if (event.button !== 0) {
+        return;
+      }
+      const index = Number(event.currentTarget.dataset.keycapIndex);
+      if (!Number.isNaN(index)) {
+        pressStartRef.current = {
+          index,
+          x: event.clientX,
+          y: event.clientY,
+        };
+        setPressedIndex(index);
+      }
+    },
+    []
+  );
+
+  const handleTilePointerUp = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      const start = pressStartRef.current;
+      pressStartRef.current = null;
+      setPressedIndex(null);
+      if (!(start && onSelectProject)) {
+        return;
+      }
+      const index = Number(event.currentTarget.dataset.keycapIndex);
+      if (Number.isNaN(index) || start.index !== index) {
+        return;
+      }
+      const moved = Math.hypot(
+        event.clientX - start.x,
+        event.clientY - start.y
+      );
+      if (moved < KEYCAP_CLICK_MOVE_THRESHOLD_PX) {
+        const rect = event.currentTarget.getBoundingClientRect();
+        onSelectProject(
+          index,
+          {
+            x: rect.left + rect.width / 2,
+            y: rect.top + rect.height / 2,
+          },
+          rect,
+          event.currentTarget
+        );
+      }
+    },
+    [onSelectProject]
+  );
+
+  const clearPressed = useCallback(() => {
+    pressStartRef.current = null;
+    setPressedIndex(null);
+  }, []);
+
+  const handleTilePointerLeave = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      const index = Number(event.currentTarget.dataset.keycapIndex);
+      if (pressStartRef.current?.index === index) {
+        pressStartRef.current = null;
+      }
+      setPressedIndex((current) => (current === index ? null : current));
+    },
+    []
+  );
   const popAt = useCallback(
     (index: number) => readPop(iconRefs.current.get(index)),
     []
@@ -105,20 +176,11 @@ export const useKeycapInteraction = (
     setPressedIndex(null);
   }, []);
 
-  const getIconRef = useCallback((index: number) => {
-    let callback = iconRefCallbacksRef.current.get(index);
-    if (!callback) {
-      callback = (el: HTMLDivElement | null) => {
-        if (el) {
-          iconRefs.current.set(index, el);
-        } else {
-          iconRefs.current.delete(index);
-        }
-      };
-      iconRefCallbacksRef.current.set(index, callback);
-    }
-    return callback;
-  }, []);
+  const getIconRef = useCallback(
+    (index: number) =>
+      getKeycapRef(index, iconRefs.current, iconRefCallbacksRef.current),
+    []
+  );
 
   return {
     clearPressed,

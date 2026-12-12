@@ -13,7 +13,7 @@ interface RootCanvasProps {
   showTimeMachine: boolean;
 }
 
-export function RootCanvas({
+export function renderRootCanvas({
   articleOpen,
   canvasWindowRef,
   mossCoversDesk,

@@ -3,9 +3,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { getTimelineGeometry, type Point } from "@/lib/time-machine";
 import { createRoomGlassScene } from "./room-button-glass";
 import { INITIAL_INDEX, WINDOW_COUNT } from "./time-machine-constants";
-import { type CameraValues, type Phase } from "./time-machine-types";
-import { getPose, prefersReducedMotion, useViewportSize } from "./time-machine-helpers";
-import type { TimeMachineProps } from "./time-machine-types";
+import {
+  getPose,
+  prefersReducedMotion,
+  useViewportSize,
+} from "./time-machine-helpers";
+import type {
+  CameraValues,
+  Phase,
+  TimeMachineProps,
+} from "./time-machine-types";
 
 export const useTimeMachineState = (props: TimeMachineProps) => {
   const { onApproaching, onClosed, onLanding } = props;

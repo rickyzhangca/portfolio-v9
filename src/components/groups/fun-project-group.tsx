@@ -1,19 +1,15 @@
+// Preserve the original group's React Compiler bailout across its split hooks.
+"use no memo";
+
 import { motion } from "framer-motion";
 import { useAtomValue } from "jotai";
-import {
-  type PointerEvent as ReactPointerEvent,
-  useCallback,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { RenderCard } from "@/cards/render-card";
 import { warmMossWorld } from "@/components/moss-world/load-moss-world";
 import { deskLampAtom } from "@/context/atoms";
 import { useCanvasEnvironment } from "@/context/canvas-layout";
 import { useCanvasSession } from "@/context/canvas-session";
 import { useDraggable } from "@/hooks/use-draggable";
-import { useTogglePress } from "@/hooks/use-toggle-press";
 import {
   REPULSION_TRANSITION,
   SPRING_PRESETS,

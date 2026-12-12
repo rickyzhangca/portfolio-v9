@@ -1,5 +1,3 @@
-import type { Gpu } from "./gpu";
-import { DEFAULT_LAMP_CONFIG } from "@/lib/lamp-config";
 import {
   areLampShadowsHeld,
   getEffectiveLampHeight,
@@ -17,14 +15,15 @@ import {
 } from "./desk-shadow-plane-casters";
 import {
   CASTER_FLOATS,
-  easeOutCubic,
   type EntranceMeta,
+  easeOutCubic,
   FADE_IN_MS,
   HEADER_FLOATS,
   MAX_PLANE_DIM,
   PLANE_SCALE,
   readEntranceState,
 } from "./desk-shadow-plane-entrance";
+import type { Gpu } from "./gpu";
 import { drawQuad } from "./gpu";
 import { enqueueGpuDraw } from "./lit-surface";
 
@@ -90,10 +89,7 @@ export const createShadowPlaneUpdate = ({
     const heightPx = getEffectiveLampHeight();
     const nocturneMix = getNocturneMix();
     const studioRig = getStudioRig();
-    const nocturneGlow =
-      lampConfig.nocturneGlow ?? DEFAULT_LAMP_CONFIG.nocturneGlow;
-    const nocturneAngleDeg =
-      lampConfig.nocturneAngleDeg ?? DEFAULT_LAMP_CONFIG.nocturneAngleDeg;
+    const { nocturneAngleDeg, nocturneGlow } = lampConfig;
     const cameraScale = getCameraScale();
     const cameraOrigin = getCameraOrigin();
     const pixelWidth = Math.max(

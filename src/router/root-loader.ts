@@ -1,3 +1,5 @@
+"use no memo";
+
 import { useCallback, useEffect, useState } from "react";
 
 /** Matches the placeholder's fade-out transition. */

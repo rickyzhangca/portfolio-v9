@@ -1,3 +1,4 @@
+import type { GlassView } from "@/components/liquid-glass/engine";
 import type { Size } from "@/lib/time-machine";
 
 export type RoomGlassButtonId = "close" | "newer" | "older";

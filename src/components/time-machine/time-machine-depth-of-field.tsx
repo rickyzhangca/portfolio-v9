@@ -1,5 +1,5 @@
-import { type RefObject } from "react";
-import { getTimelineCamera, LABEL_SPACE_PX, type TimelineGeometry } from "@/lib/time-machine";
+import type { RefObject } from "react";
+import { LABEL_SPACE_PX, type TimelineGeometry } from "@/lib/time-machine";
 import { DEPTH_BAND_MARGIN_PX, DEPTH_LAYERS } from "./time-machine-constants";
 
 export interface DepthOfFieldProps {
@@ -12,7 +12,11 @@ export interface DepthOfFieldProps {
  * The timeline's soft sides, from the screen's edges to the middle window's,
  * over the band its windows and labels rest in; the stage fades them.
  */
-export const DepthOfField = ({ geometry, leftRef, rightRef }: DepthOfFieldProps) => {
+export const DepthOfField = ({
+  geometry,
+  leftRef,
+  rightRef,
+}: DepthOfFieldProps) => {
   const { timelineScale, viewport } = geometry;
   const windowHeight = geometry.window.height * timelineScale;
   // getTimelineCamera centres the row, labels included, a little high.

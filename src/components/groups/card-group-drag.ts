@@ -1,3 +1,5 @@
+"use no memo";
+
 import { useEffect, useRef } from "react";
 import { useDraggable } from "@/hooks/use-draggable";
 import { AnalyticsEvents, track } from "@/lib/analytics";

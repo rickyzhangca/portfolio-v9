@@ -1,46 +1,27 @@
 import { useAtom } from "jotai";
 import {
-  type ComponentType,
   type FocusEvent,
-  lazy,
   type MouseEvent,
-  Suspense,
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
 import type { TimecarCardContent } from "@/cards/registry";
 import { createCarGlow } from "@/components/lighting/car-glow";
-import { HoldFirstView } from "@/components/lighting/hold-first-view";
 import { warmTimeMachine } from "@/components/time-machine/load-time-machine";
 import { deskLampAtom } from "@/context/atoms";
 import { useCanvasSession } from "@/context/canvas-session";
 import { AnalyticsEvents, track } from "@/lib/analytics";
 import { tw } from "@/lib/utils";
-import type { FluxCharge as FluxChargeComponent, Trip } from "./flux-charge";
-
-// Loaded only when WebGPU lighting is active, outside the first view's JS.
-const LitCar = lazy(() =>
-  import("@/components/lighting/lit-car").then((module) => ({
-    default: module.LitCar,
-  }))
-);
+import type { Trip } from "./flux-charge";
+import { type FluxChargeType, loadFluxCharge } from "./load-flux-charge";
+import { TimecarBody } from "./timecar-body";
 
 const WIDTH = 248;
 const HEIGHT = 117;
 /** Without a time machine to open, the car comes back on its own. */
 const RETURN_WITHOUT_TIME_MACHINE_MS = 1200;
-
-type FluxChargeType = ComponentType<Parameters<typeof FluxChargeComponent>[0]>;
-
-let fluxCharge: Promise<FluxChargeType> | undefined;
-// The effect stays out of the first load; the first hover or focus loads it.
-const loadFluxCharge = () => {
-  fluxCharge ??= import("./flux-charge").then((module) => module.FluxCharge);
-  return fluxCharge;
-};
 
 interface TimecarCardProps {
   content: TimecarCardContent;
@@ -79,15 +60,6 @@ export const TimecarCard = ({
   const isDomHidden = isLampOn && isLitReady;
   const handleLitFail = useCallback(() => setLampOn(false), [setLampOn]);
   const handleLitReady = useCallback(() => setLitReady(true), []);
-  const maps = useMemo(
-    () => ({
-      normal: content.normalMap,
-      photo: content.image,
-      prt: content.prtMap,
-      surface: content.surfaceMap,
-    }),
-    [content.image, content.normalMap, content.prtMap, content.surfaceMap]
-  );
 
   useEffect(() => {
     if (!isLampOn) {
@@ -198,33 +170,18 @@ export const TimecarCard = ({
       style={{ height: HEIGHT, width: WIDTH }}
       type="button"
     >
-      <div className="relative h-full w-full" ref={bodyRef}>
-        <img
-          alt=""
-          className={tw(
-            "pointer-events-none h-full w-full select-none",
-            isDomHidden && "opacity-0"
-          )}
-          decoding="async"
-          draggable={false}
-          height={HEIGHT}
-          sizes={`${WIDTH}px`}
-          src={content.image}
-          srcSet={`${content.image2x} ${WIDTH * 2}w, ${content.image} ${WIDTH * 3}w`}
-          width={WIDTH}
-        />
-        {isLampOn ? (
-          <Suspense fallback={<HoldFirstView />}>
-            <LitCar
-              glow={glow}
-              maps={maps}
-              onFail={handleLitFail}
-              onReady={handleLitReady}
-              parked={trip === "parked"}
-            />
-          </Suspense>
-        ) : null}
-      </div>
+      <TimecarBody
+        bodyRef={bodyRef}
+        content={content}
+        glow={glow}
+        height={HEIGHT}
+        isDomHidden={isDomHidden}
+        isLampOn={isLampOn}
+        onLitFail={handleLitFail}
+        onLitReady={handleLitReady}
+        parked={trip === "parked"}
+        width={WIDTH}
+      />
       {FluxCharge ? (
         <FluxCharge
           bodyRef={bodyRef}

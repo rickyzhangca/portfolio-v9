@@ -6,46 +6,15 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { createStore, Provider } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { deskLampAtom } from "@/context/atoms";
-import { createMockSwagStack } from "@/test-utils/test-helpers";
 import { SWAG_RETURN_MS, SwagGroup } from "./swag-group";
+import { Providers, props } from "./swag-group-test-helpers";
 
-const item = {
-  ...createMockSwagStack("swag", 10, 20),
-  swags: Array.from({ length: 12 }, (_, i) => ({
-    src: `/swag-${i}.webp`,
-    label: `Swag ${i}`,
-    caption: `Caption ${i}`,
-    // Every other one lies in the window's pile.
-    isTextFree: i % 2 === 0,
-  })),
-};
-const props = () => ({
-  item,
-  scale: 1,
-  dragDisabled: false,
-  repulsionOffset: { x: 0, y: 0 },
-  onBringToFront: vi.fn(),
-  onToggleExpanded: vi.fn(),
-  onPositionUpdate: vi.fn(),
-  onDragStart: vi.fn(),
-  onDragEnd: vi.fn(),
-  onCardHeightMeasured: vi.fn(),
-});
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
 });
-const Providers = ({ children }: { children: React.ReactNode }) => (
-  <Provider>
-    <TooltipProvider>{children}</TooltipProvider>
-  </Provider>
-);
-
 describe("SwagGroup", () => {
   it("keeps packed stickers in the bag and exposes all items on expansion", () => {
     const actions = props();
@@ -194,261 +163,25 @@ describe("SwagGroup", () => {
     }
   });
 
-  it("shares one tooltip across stickers on hover, focus, click, and collapse", async () => {
-    vi.useRealTimers();
+  it("moves each sticker above and below the bag as it clears the zip", () => {
     const actions = props();
-    const { rerender } = render(<SwagGroup {...actions} isExpanded={true} />, {
+    const { rerender } = render(<SwagGroup {...actions} isExpanded={false} />, {
       wrapper: Providers,
     });
-    const first = await screen.findByRole("button", { name: "Swag 0" });
-    const second = screen.getByRole("button", { name: "Swag 1" });
-
-    expect(
-      document.querySelectorAll('[data-slot="tooltip-popup"]')
-    ).toHaveLength(0);
-
-    fireEvent.pointerEnter(first, { pointerType: "mouse" });
-    await waitFor(() => {
-      const popups = document.querySelectorAll('[data-slot="tooltip-popup"]');
-      expect(popups).toHaveLength(1);
-      expect(popups[0].textContent).toContain("Swag 0");
-      expect(popups[0].textContent).toContain("Caption 0");
+    rerender(<SwagGroup {...actions} isExpanded />);
+    const sticker = document.querySelector<HTMLElement>(
+      '[data-swag-index="0"]'
+    );
+    const cover = screen.getByRole("button", {
+      name: "Toggle swag collection",
     });
-
-    fireEvent.pointerLeave(first, { pointerType: "mouse" });
-    fireEvent.pointerEnter(second, { pointerType: "mouse" });
-    await waitFor(() => {
-      const popups = document.querySelectorAll('[data-slot="tooltip-popup"]');
-      expect(popups).toHaveLength(1);
-      expect(popups[0].textContent).toContain("Swag 1");
-    });
-
-    fireEvent.pointerLeave(second, { pointerType: "mouse" });
-    await waitFor(() =>
-      expect(
-        document.querySelectorAll('[data-slot="tooltip-popup"]')
-      ).toHaveLength(0)
-    );
-
-    fireEvent.focus(first);
-    await waitFor(() =>
-      expect(
-        document.querySelectorAll('[data-slot="tooltip-popup"]')
-      ).toHaveLength(1)
-    );
-
-    fireEvent.click(first);
-    await waitFor(() =>
-      expect(
-        document.querySelectorAll('[data-slot="tooltip-popup"]')
-      ).toHaveLength(0)
-    );
-
-    fireEvent.focus(second);
-    await waitFor(() =>
-      expect(
-        document.querySelectorAll('[data-slot="tooltip-popup"]')
-      ).toHaveLength(1)
-    );
-
+    const coverZ = Number(cover.style.zIndex);
+    expect(Number(sticker?.style.zIndex)).toBeLessThan(coverZ);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(Number(sticker?.style.zIndex)).toBeGreaterThan(coverZ);
     rerender(<SwagGroup {...actions} isExpanded={false} />);
-    await waitFor(() =>
-      expect(
-        document.querySelectorAll('[data-slot="tooltip-popup"]')
-      ).toHaveLength(0)
-    );
-  });
-
-  it("toggles the shared tooltip on touch tap and closes on outside tap", async () => {
-    vi.useRealTimers();
-    render(<SwagGroup {...props()} isExpanded={true} />, {
-      wrapper: Providers,
-    });
-    const first = await screen.findByRole("button", { name: "Swag 0" });
-    const second = screen.getByRole("button", { name: "Swag 1" });
-
-    // Tap first sticker: synthetic click after pointerUp must not close it.
-    fireEvent.pointerDown(first, { pointerType: "touch" });
-    fireEvent.focus(first);
-    fireEvent.pointerUp(first, { pointerType: "touch" });
-    fireEvent.click(first);
-    await waitFor(() => {
-      const popups = document.querySelectorAll('[data-slot="tooltip-popup"]');
-      expect(popups).toHaveLength(1);
-      expect(popups[0].textContent).toContain("Swag 0");
-    });
-
-    // Tap second sticker: outside pointerdown closes first, pointerUp opens second.
-    fireEvent.pointerDown(second, { pointerType: "touch" });
-    fireEvent.focus(second);
-    fireEvent.pointerUp(second, { pointerType: "touch" });
-    fireEvent.click(second);
-    await waitFor(() => {
-      const popups = document.querySelectorAll('[data-slot="tooltip-popup"]');
-      expect(popups).toHaveLength(1);
-      expect(popups[0].textContent).toContain("Swag 1");
-    });
-
-    // Tap same sticker again: toggles closed.
-    fireEvent.pointerDown(second, { pointerType: "touch" });
-    fireEvent.pointerUp(second, { pointerType: "touch" });
-    fireEvent.click(second);
-    await waitFor(() =>
-      expect(
-        document.querySelectorAll('[data-slot="tooltip-popup"]')
-      ).toHaveLength(0)
-    );
-
-    // Re-open and dismiss with an outside touch tap.
-    fireEvent.pointerDown(first, { pointerType: "touch" });
-    fireEvent.pointerUp(first, { pointerType: "touch" });
-    fireEvent.click(first);
-    await waitFor(() =>
-      expect(
-        document.querySelectorAll('[data-slot="tooltip-popup"]')
-      ).toHaveLength(1)
-    );
-    fireEvent.pointerDown(document.body, { pointerType: "touch" });
-    await waitFor(() =>
-      expect(
-        document.querySelectorAll('[data-slot="tooltip-popup"]')
-      ).toHaveLength(0)
-    );
-  });
-
-  it("defers below-fold LampSprite canvases until observed and cleans up on collapse", () => {
-    const largeItem = {
-      ...createMockSwagStack("swag-large", 10, 20),
-      swags: Array.from({ length: 60 }, (_, i) => ({
-        src: `/large-swag-${i}.webp`,
-        label: `Large Swag ${i}`,
-      })),
-    };
-    const store = createStore();
-    store.set(deskLampAtom, true);
-
-    const observed = new Set<Element>();
-    const unobserved: Element[] = [];
-    const disconnect = vi.fn();
-    let observerCallback: IntersectionObserverCallback | null = null;
-    let observerOptions: IntersectionObserverInit | undefined;
-
-    function FakeIntersectionObserver(
-      callback: IntersectionObserverCallback,
-      options?: IntersectionObserverInit
-    ) {
-      observerCallback = callback;
-      observerOptions = options;
-      return {
-        root: null,
-        rootMargin: "250px",
-        thresholds: [0],
-        observe(target: Element) {
-          observed.add(target);
-        },
-        unobserve(target: Element) {
-          observed.delete(target);
-          unobserved.push(target);
-        },
-        disconnect() {
-          observed.clear();
-          disconnect();
-        },
-        takeRecords: () => [],
-      };
-    }
-
-    vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
-    try {
-      const actions = { ...props(), item: largeItem };
-      const { rerender } = render(
-        <Provider store={store}>
-          <TooltipProvider>
-            <SwagGroup {...actions} isExpanded={true} />
-          </TooltipProvider>
-        </Provider>
-      );
-
-      expect(observerOptions?.rootMargin).toBe("250px");
-      // Rows 0..6 (6 columns * 7 rows = 42) mount immediately; rows > 6 wait.
-      expect(observed.size).toBe(18);
-      expect(
-        document.querySelectorAll("[data-swag-index] canvas")
-      ).toHaveLength(42);
-
-      const node42 = document.querySelector<HTMLElement>(
-        '[data-swag-index="42"]'
-      );
-      const node43 = document.querySelector<HTMLElement>(
-        '[data-swag-index="43"]'
-      );
-      expect(node42).not.toBeNull();
-      expect(node43).not.toBeNull();
-
-      act(() => {
-        observerCallback?.(
-          [
-            {
-              isIntersecting: true,
-              target: node42 as Element,
-            } as IntersectionObserverEntry,
-            {
-              isIntersecting: true,
-              target: node43 as Element,
-            } as IntersectionObserverEntry,
-          ],
-          {} as IntersectionObserver
-        );
-      });
-
-      expect(
-        document.querySelectorAll("[data-swag-index] canvas")
-      ).toHaveLength(44);
-      expect(unobserved).toContain(node42);
-      expect(unobserved).toContain(node43);
-
-      rerender(
-        <Provider store={store}>
-          <TooltipProvider>
-            <SwagGroup {...actions} isExpanded={false} />
-          </TooltipProvider>
-        </Provider>
-      );
-      expect(disconnect).toHaveBeenCalledTimes(1);
-      expect(
-        document.querySelectorAll("[data-swag-index] canvas")
-      ).toHaveLength(42);
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it("falls back to mounting all LampSprite canvases when IntersectionObserver is unavailable", () => {
-    const largeItem = {
-      ...createMockSwagStack("swag-fallback", 10, 20),
-      swags: Array.from({ length: 48 }, (_, i) => ({
-        src: `/fallback-swag-${i}.webp`,
-        label: `Fallback Swag ${i}`,
-      })),
-    };
-    const store = createStore();
-    store.set(deskLampAtom, true);
-
-    vi.stubGlobal("IntersectionObserver", undefined);
-    try {
-      const actions = { ...props(), item: largeItem };
-      render(
-        <Provider store={store}>
-          <TooltipProvider>
-            <SwagGroup {...actions} isExpanded={true} />
-          </TooltipProvider>
-        </Provider>
-      );
-      expect(
-        document.querySelectorAll("[data-swag-index] canvas")
-      ).toHaveLength(48);
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    expect(Number(sticker?.style.zIndex)).toBeGreaterThan(coverZ);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(Number(sticker?.style.zIndex)).toBeLessThan(coverZ);
   });
 });

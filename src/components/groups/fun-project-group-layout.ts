@@ -1,11 +1,16 @@
+"use no memo";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FUN_STACK_LAYOUT } from "@/lib/card-layout";
 import type { CanvasFunStackItem } from "@/types/canvas";
-import { useReportContentHeight } from "./fun-project-group-report";
+import { useObserveFunContent } from "./fun-project-group-observer";
+import {
+  MEASUREMENT_SETTLE_MS,
+  useReportContentHeight,
+} from "./fun-project-group-report";
 
 const VERTICAL_GAP = FUN_STACK_LAYOUT.verticalGap;
 const CONTENT_CARD_HEIGHT = FUN_STACK_LAYOUT.estimatedCardHeight;
-import_placeholder
 const COLD_MEASUREMENT_SETTLE_MS = 280;
 const MEASUREMENT_MAX_WAIT_MS = 1500;
 
@@ -88,37 +93,16 @@ export function useFunContentLayout(
     }
   }, []);
 
+  useObserveFunContent(
+    isExpanded,
+    contentCardElementsRef,
+    handleContentCardMeasure
+  );
+
   useEffect(() => {
     if (!isExpanded) {
       clearMeasurementTimeouts();
       setIsContentLayoutReady(false);
-      return;
-    }
-
-    const observers = new Map<number, ResizeObserver>();
-    for (const [index, element] of contentCardElementsRef.current.entries()) {
-      const observer = new ResizeObserver((entries) => {
-        for (const entry of entries) {
-          const height =
-            entry.borderBoxSize && entry.borderBoxSize.length > 0
-              ? entry.borderBoxSize[0].blockSize
-              : element.offsetHeight;
-          handleContentCardMeasure(index, height);
-        }
-      });
-      observer.observe(element);
-      observers.set(index, observer);
-    }
-
-    return () => {
-      for (const observer of observers.values()) {
-        observer.disconnect();
-      }
-    };
-  }, [clearMeasurementTimeouts, isExpanded, handleContentCardMeasure]);
-
-  useEffect(() => {
-    if (!isExpanded) {
       return;
     }
 

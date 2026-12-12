@@ -17,6 +17,10 @@ import {
 } from "@/lib/id1";
 import { isFocusVisible } from "./id1-card-styles";
 
+export type Id1ControlProps = ReturnType<
+  ReturnType<typeof useId1Controls>["controlProps"]
+>;
+
 export function useId1Controls(content: Id1CardContent) {
   const [hovered, setHovered] = useState<Id1Control | null>(null);
   const [focused, setFocused] = useState<Id1Control | null>(null);

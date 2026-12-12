@@ -1,11 +1,25 @@
 import { getWindowRect, toScreen } from "@/lib/time-machine";
-import { TIMELINE_CONTROLS_GAP_PX, STEP_BUTTON_PX, CLOSE_PILL_HX, smoothstep } from "./time-machine-constants";
+import {
+  CLOSE_PILL_HX,
+  STEP_BUTTON_PX,
+  smoothstep,
+  TIMELINE_CONTROLS_GAP_PX,
+} from "./time-machine-constants";
+import type { FrameEnv, FrameValues } from "./time-machine-frame-types";
 import { toTransform } from "./time-machine-helpers";
-import { type FrameEnv, type FrameValues } from "./time-machine-frame-types";
 
 export const writeFrameControls = (env: FrameEnv, fv: FrameValues) => {
-  const { camera, closeButtonRef, closeIconRef, closeRef, geometry, glassScene, newerRef, olderRef, viewport } = env;
-  const { crop, from, opened, scale, view } = fv;
+  const {
+    closeButtonRef,
+    closeIconRef,
+    closeRef,
+    geometry,
+    glassScene,
+    newerRef,
+    olderRef,
+    viewport,
+  } = env;
+  const { crop, opened, scale, view } = fv;
   // The controls hang from the bottom edge of the window in the middle
   // of the screen (the one centred on the timeline, the open one zoomed
   // in), so they move with the camera and nothing fades in from
@@ -14,10 +28,7 @@ export const writeFrameControls = (env: FrameEnv, fv: FrameValues) => {
   const restingRect = getWindowRect(geometry, 0);
   const bottom = toScreen(viewport, view, {
     x: 0,
-    y:
-      restingRect.y +
-      restingRect.height +
-      (1 - crop) * geometry.bottomPadding,
+    y: restingRect.y + restingRect.height + (1 - crop) * geometry.bottomPadding,
   }).y;
   // Centred in the room below an open window.
   const roomGap = (geometry.bottomPadding - STEP_BUTTON_PX) / 2;

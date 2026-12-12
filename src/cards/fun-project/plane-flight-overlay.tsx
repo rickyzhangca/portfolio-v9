@@ -9,13 +9,11 @@ import {
   sampleLandingFlight,
   sampleTakeoffFlight,
 } from "@/lib/plane-flight";
-import type {
-  PlaneFlightOverlayProps,
-} from "./plane-flight-overlay-types";
 import { applyDomFallback } from "./plane-flight-overlay-dom";
 import { PlaneFlightFallback } from "./plane-flight-overlay-fallback";
 import { renderGpuFrame } from "./plane-flight-overlay-gpu";
 import { measureElementCenter } from "./plane-flight-overlay-support";
+import type { PlaneFlightOverlayProps } from "./plane-flight-overlay-types";
 
 export type {
   PlaneFlightMode,

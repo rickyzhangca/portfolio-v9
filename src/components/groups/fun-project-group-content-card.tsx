@@ -1,3 +1,5 @@
+"use no memo";
+
 import { ArrowUpRightIcon } from "@phosphor-icons/react";
 import { motion } from "framer-motion";
 import { Suspense } from "react";
@@ -11,6 +13,7 @@ import { ProjectDescription } from "./fun-project-group-markdown";
 const STAGGER_DELAY = 0.1;
 
 interface FunContentCardProps {
+  contentWidth: number;
   funItem: CanvasFunStackItem["card"]["content"]["items"][number];
   getRefCallback: (index: number) => (el: HTMLDivElement | null) => void;
   index: number;
@@ -20,7 +23,6 @@ interface FunContentCardProps {
   offsetY: number;
   onDescriptionReady: (index: number) => void;
   shouldAnimateContent: boolean;
-  contentWidth: number;
 }
 
 export const FunContentCard = ({

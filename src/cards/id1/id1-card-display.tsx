@@ -1,5 +1,6 @@
+import type { Id1Control, Id1Notice } from "@/lib/id1";
 import { tw } from "@/lib/utils";
-import type { Id1Notice, Id1Control } from "@/lib/id1";
+import type { Id1ControlProps } from "./id1-card-controls";
 import {
   FOCUS_RING,
   GLASS,
@@ -14,10 +15,10 @@ interface Id1DisplayProps {
   notice: Id1Notice | null;
   readout: string;
   readoutAnimClass: string | undefined;
-  screenProps: object;
+  screenProps: Id1ControlProps;
 }
 
-export const Id1Display = ({
+export const renderId1Display = ({
   active,
   email,
   isDomHidden,

@@ -1,4 +1,3 @@
-import { DEFAULT_LAMP_CONFIG } from "@/lib/lamp-config";
 import {
   getEffectiveLampHeight,
   getFrameTransformCache,
@@ -89,8 +88,7 @@ export const measure = (
   const centerAwayY = window.innerHeight * 0.5 - rectCenterY;
   const lampConfig = getLampConfig();
   const nocturne = getNocturneMix();
-  const nocturneGlow =
-    lampConfig.nocturneGlow ?? DEFAULT_LAMP_CONFIG.nocturneGlow;
+  const { nocturneGlow } = lampConfig;
   const heightPx = getEffectiveLampHeight();
   const screenRig = getStudioRig();
   const rig = projectStudioRigToLocal({

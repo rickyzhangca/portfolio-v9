@@ -1,10 +1,13 @@
-import { getGlassEngine } from "@/components/liquid-glass/engine";
+import {
+  type GlassView,
+  getGlassEngine,
+} from "@/components/liquid-glass/engine";
+import type { Size } from "@/lib/time-machine";
 import { MAX_SAMPLE_WIDTH } from "./room-button-glass-constants";
 import type {
   RoomGlassButtonId,
   RoomGlassScene,
 } from "./room-button-glass-types";
-import type { Size } from "@/lib/time-machine";
 
 interface CachedSample {
   canvas: HTMLCanvasElement;

@@ -1,5 +1,24 @@
 export const KEYCAP_CLICK_MOVE_THRESHOLD_PX = 6;
 
+export const getKeycapRef = (
+  index: number,
+  elements: Map<number, HTMLDivElement>,
+  callbacks: Map<number, (element: HTMLDivElement | null) => void>
+) => {
+  let callback = callbacks.get(index);
+  if (!callback) {
+    callback = (element: HTMLDivElement | null) => {
+      if (element) {
+        elements.set(index, element);
+      } else {
+        elements.delete(index);
+      }
+    };
+    callbacks.set(index, callback);
+  }
+  return callback;
+};
+
 const SHADOW_BASE_OPACITY = 0.08;
 const SHADOW_BASE_BLUR = 8;
 const SHADOW_MAX_OPACITY = 0.16;

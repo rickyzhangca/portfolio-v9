@@ -1,3 +1,5 @@
+"use no memo";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { loadTimeMachine } from "@/components/time-machine/load-time-machine";
 

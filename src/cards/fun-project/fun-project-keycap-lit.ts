@@ -1,3 +1,5 @@
+"use no memo";
+
 import { useAtomValue } from "jotai";
 import { type RefObject, useCallback, useEffect, useState } from "react";
 import { startLampSheen } from "@/components/lighting/lamp-sheen";

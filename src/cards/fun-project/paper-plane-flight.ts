@@ -1,3 +1,5 @@
+"use no memo";
+
 import { useCallback, useEffect } from "react";
 import { wakeLamp } from "@/components/lighting/desk-lamp";
 import { PLANE_LANDING_DELAY_MS, REST_LOCAL_POSE } from "@/lib/plane-flight";
@@ -6,8 +8,7 @@ import { prefersReducedMotion } from "./paper-plane-shapes";
 
 // Takeoff, landing and pointer handling on top of the plane's core state.
 export const usePaperPlaneFlight = (
-  core: ReturnType<typeof usePaperPlaneCore>,
-  _launchTick: number
+  core: ReturnType<typeof usePaperPlaneCore>
 ) => {
   const {
     away,

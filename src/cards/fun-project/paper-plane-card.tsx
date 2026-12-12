@@ -1,3 +1,5 @@
+"use no memo";
+
 import { Suspense, useId } from "react";
 import { HoldFirstView } from "@/components/lighting/hold-first-view";
 import {
@@ -9,8 +11,8 @@ import { usePaperPlaneCore } from "./paper-plane-core";
 import { getDomBodyAnimate, getDomShadowAnimate } from "./paper-plane-dom-pose";
 import { usePaperPlaneFlight } from "./paper-plane-flight";
 import { usePaperPlaneLaunch } from "./paper-plane-launch";
-import { usePaperPlanePointer } from "./paper-plane-pointer";
 import { LitPaperPlane, PlaneFlightOverlay } from "./paper-plane-lazy";
+import { usePaperPlanePointer } from "./paper-plane-pointer";
 import {
   FALLBACK_SHAPES,
   PLANE_NUDGE_X,

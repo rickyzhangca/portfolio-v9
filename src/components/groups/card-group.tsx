@@ -1,12 +1,18 @@
+// Preserve the original stack's React Compiler bailout across its split modules.
+"use no memo";
+
 import { motion } from "framer-motion";
 import { useAtomValue } from "jotai";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { deskLampAtom, fanConfigAtom } from "@/context/atoms";
 import { useCanvasEnvironment } from "@/context/canvas-layout";
 import { useCanvasSession } from "@/context/canvas-session";
 import {
   REPULSION_TRANSITION,
   SPRING_PRESETS,
+  STACK_FLIGHT_MS,
+  STACK_RETURN_MS,
+  type StackFlight,
   TRANSITIONS,
 } from "@/lib/animation";
 import { getStackPage } from "@/lib/card-layout";
@@ -16,14 +22,13 @@ import {
   COVER_PRESS_SCALE,
   ZERO_REPULSION_OFFSET,
 } from "./card-group-constants";
+import { StackContents } from "./card-group-contents";
 import { useStackCover } from "./card-group-cover";
 import { useStackDrag } from "./card-group-drag";
-import { useStackFlight } from "./card-group-flight";
-import { useMeasuredSizes, useStackPapers } from "./card-group-papers";
 import { useCoverInteraction } from "./card-group-interaction";
-import type { CardStackProps } from "./card-group-types";
-import { StackContents } from "./card-group-contents";
 import { StackPager } from "./card-group-pager";
+import { useMeasuredSizes, useStackPapers } from "./card-group-papers";
+import type { CardStackProps } from "./card-group-types";
 
 export const CardStack = ({
   cardRepulsionOffsets,
@@ -48,23 +53,38 @@ export const CardStack = ({
   const { layout } = useCanvasEnvironment();
   const { articleOpen, articleSource } = useCanvasSession();
   const stackPage = useMemo(() => getStackPage(stack, page), [stack, page]);
-  const { flight, retainExpandedCards } = useStackFlight(isExpanded);
+  const [retainExpandedCards, setRetainExpandedCards] = useState(isExpanded);
+  useEffect(() => {
+    if (isExpanded) {
+      setRetainExpandedCards(true);
+      return;
+    }
+    const timer = setTimeout(
+      () => setRetainExpandedCards(false),
+      STACK_RETURN_MS
+    );
+    return () => clearTimeout(timer);
+  }, [isExpanded]);
+  // The render that flips isExpanded must already carry flight transitions.
+  const [flight, setFlight] = useState<StackFlight | null>(null);
+  const [flightFor, setFlightFor] = useState(isExpanded);
+  if (flightFor !== isExpanded) {
+    setFlightFor(isExpanded);
+    setFlight(isExpanded ? "out" : "in");
+  }
+  useEffect(() => {
+    if (!flight) {
+      return;
+    }
+    const timer = setTimeout(() => setFlight(null), STACK_FLIGHT_MS);
+    return () => clearTimeout(timer);
+  }, [flight]);
   const { handleCardMeasure, measuredSizes } =
     useMeasuredSizes(onCardHeightMeasured);
 
-  const {
-    cardPreviews,
-    coverCaustic,
-    coverLogoRect,
-    coverMaterial,
-    coverOptics,
-    coverPressOrigin,
-    coverWithSize,
-    hasOptics,
-    isTransmissiveLitReady,
-    setFolderLitReady,
-  } = useStackCover(stack, stackPage, measuredSizes, isLampOn);
-  const { expandedLayout, projectsWithSizes, renderedCards } = useStackPapers({
+  const cover = useStackCover(stack, stackPage, measuredSizes, isLampOn);
+  const { coverPressOrigin, coverWithSize } = cover;
+  const papers = useStackPapers({
     columns: layout.stackColumns,
     coverWithSize,
     fanConfig,
@@ -76,7 +96,6 @@ export const CardStack = ({
   const coverRepulsionOffset =
     cardRepulsionOffsets?.get(stack.cover.id) ?? ZERO_REPULSION_OFFSET;
 
-  const isWritingFolder = stack.cover.kind === "folder-cover";
   const { isDragging, isDragged, handleMouseDown, currentPosition } =
     useStackDrag({
       dragDisabled,
@@ -87,16 +106,7 @@ export const CardStack = ({
       scale,
       stack,
     });
-  const {
-    coverAngle,
-    coverEdgeShift,
-    coverHandlers,
-    coverOpenDeg,
-    coverOpenTransition,
-    isFolderPressed,
-    isPanelPressed,
-    isPeeking,
-  } = useCoverInteraction({
+  const interaction = useCoverInteraction({
     coverWidth: coverWithSize?.size.width ?? 240,
     isDragged,
     isExpanded,
@@ -141,7 +151,9 @@ export const CardStack = ({
         {/* A press gives the whole closed folder a little, around the
             cover's center: back panel, tucked papers and cover together. */}
         <motion.div
-          animate={{ scale: isFolderPressed ? COVER_PRESS_SCALE : 1 }}
+          animate={{
+            scale: interaction.isFolderPressed ? COVER_PRESS_SCALE : 1,
+          }}
           className="absolute top-0 left-0"
           initial={false}
           style={{ transformOrigin: coverPressOrigin }}
@@ -150,34 +162,16 @@ export const CardStack = ({
           <StackContents
             articleOpen={articleOpen}
             articleSource={articleSource}
-            cardCount={projectsWithSizes.length}
-            cardPreviews={cardPreviews}
             cardRepulsionOffsets={cardRepulsionOffsets}
-            coverAngle={coverAngle}
-            coverCaustic={coverCaustic}
-            coverEdgeShift={coverEdgeShift}
-            coverHandlers={coverHandlers}
-            coverLogoRect={coverLogoRect}
-            coverMaterial={coverMaterial}
-            coverOpenDeg={coverOpenDeg}
-            coverOpenTransition={coverOpenTransition}
-            coverOptics={coverOptics}
-            coverPressOrigin={coverPressOrigin}
+            cover={cover}
             coverRepulsionOffset={coverRepulsionOffset}
-            coverWithSize={coverWithSize}
-            expandedLayout={expandedLayout}
             flight={flight}
-            hasOptics={hasOptics}
+            interaction={interaction}
             isDragged={isDragged}
             isExpanded={isExpanded}
-            isPanelPressed={isPanelPressed}
-            isPeeking={isPeeking}
-            isTransmissiveLitReady={isTransmissiveLitReady}
-            isWritingFolder={isWritingFolder}
             onActivateCard={onActivateCard}
             onMeasure={handleCardMeasure}
-            onReadyChange={setFolderLitReady}
-            renderedCards={renderedCards}
+            papers={papers}
             stack={stack}
           />
         </motion.div>
@@ -190,8 +184,8 @@ export const CardStack = ({
             position={
               layout.compact
                 ? {
-                    left: expandedLayout.contentBounds.minX,
-                    top: expandedLayout.contentBounds.maxY + 24,
+                    left: papers.expandedLayout.contentBounds.minX,
+                    top: papers.expandedLayout.contentBounds.maxY + 24,
                   }
                 : { left: 0, top: (coverWithSize?.size.height ?? 340) + 24 }
             }

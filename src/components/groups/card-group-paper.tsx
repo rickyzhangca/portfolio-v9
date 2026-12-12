@@ -1,3 +1,5 @@
+"use no memo";
+
 import { motion } from "framer-motion";
 import {
   ARTICLE_CARD_PREVIEW_INSET,

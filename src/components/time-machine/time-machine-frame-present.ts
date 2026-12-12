@@ -1,7 +1,12 @@
-import { getSquirclePath, getWindowRect, toScreen, WINDOW_RADIUS_PX } from "@/lib/time-machine";
+import {
+  getSquirclePath,
+  getWindowRect,
+  toScreen,
+  WINDOW_RADIUS_PX,
+} from "@/lib/time-machine";
 import { VEIL_OPACITY } from "./time-machine-constants";
+import type { FrameEnv, FrameValues } from "./time-machine-frame-types";
 import { getPushedRect, toTransform } from "./time-machine-helpers";
-import { type FrameEnv, type FrameValues } from "./time-machine-frame-types";
 
 export const writeFramePresent = (env: FrameEnv, fv: FrameValues) => {
   const { canvas, geometry, glassScene, viewport } = env;

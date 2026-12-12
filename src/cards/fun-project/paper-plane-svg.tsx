@@ -1,8 +1,14 @@
+"use no memo";
+
 import { motion } from "framer-motion";
-import { PLANE_HEIGHT, PLANE_WIDTH } from "@/lib/origami-plane";
-import { SPRING_PRESETS } from "@/lib/animation";
-import { tw } from "@/lib/utils";
 import sideProjectsInkUrl from "@/assets/paper-plane/side-projects-ink.webp";
+import { SPRING_PRESETS } from "@/lib/animation";
+import { PLANE_HEIGHT, PLANE_WIDTH } from "@/lib/origami-plane";
+import { tw } from "@/lib/utils";
+import type {
+  getDomBodyAnimate,
+  getDomShadowAnimate,
+} from "./paper-plane-dom-pose";
 import {
   PaperPlaneDefs,
   type PaperPlaneIds,
@@ -17,7 +23,7 @@ export const PaperPlaneShadow = ({
   shadowBlurId,
   shape,
 }: {
-  animate: object;
+  animate: ReturnType<typeof getDomShadowAnimate>;
   elevated: boolean;
   shadowBlurId: string;
   shape: PaperPlaneShape;
@@ -53,7 +59,7 @@ export const PaperPlaneBody = ({
   isLit,
   shape,
 }: {
-  animate: object;
+  animate: ReturnType<typeof getDomBodyAnimate>;
   away: boolean;
   ids: PaperPlaneIds;
   isLit: boolean;

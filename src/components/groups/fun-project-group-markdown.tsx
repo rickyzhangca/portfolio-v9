@@ -21,6 +21,8 @@ export const ProjectDescription = ({
 };
 
 export function usePrewarmMarkdown() {
+  "use no memo";
+
   const hasPrewarmedMarkdownRef = useRef(false);
   const prewarmMarkdownRenderer = useCallback(() => {
     // biome-ignore lint/suspicious/noUnnecessaryConditions: Biome narrows the ref's initial false, but loading flips it

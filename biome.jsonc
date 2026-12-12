@@ -34,15 +34,11 @@
   "overrides": [
     {
       // Rendered in the browser through an import map, not from node_modules.
-      // A one-page render harness, kept whole so it opens on its own.
-      "includes": ["tools/render-timecar.html"],
+      "includes": ["tools/render-timecar*.js"],
       "linter": {
         "rules": {
           "correctness": {
             "noUndeclaredDependencies": "off"
-          },
-          "style": {
-            "noExcessiveLinesPerFile": "off"
           }
         }
       }

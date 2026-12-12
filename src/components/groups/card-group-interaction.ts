@@ -1,3 +1,5 @@
+"use no memo";
+
 import { type Transition, useMotionValue, useTransform } from "framer-motion";
 import {
   type PointerEvent,

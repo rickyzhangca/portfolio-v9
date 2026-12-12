@@ -24,7 +24,8 @@ const createLamp = () => ({
 const shared = globalThis as {
   litSurfaceTestLamp?: ReturnType<typeof createLamp>;
 };
-export const lamp = (shared.litSurfaceTestLamp ??= createLamp());
+export const lamp = shared.litSurfaceTestLamp ?? createLamp();
+shared.litSurfaceTestLamp = lamp;
 
 // The lamp's frames are stepped by hand.
 export const deskLampMock = {

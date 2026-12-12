@@ -4,6 +4,7 @@ import type { TimeMachineComponent } from "./root-time-machine";
 
 interface RootOverlaysProps {
   canvasWindowRef: RefObject<HTMLDivElement | null>;
+  MossWorld: MossWorldComponent | null;
   mossCoversDesk: boolean;
   mossHandlers: {
     onAscentComplete: () => void;
@@ -13,7 +14,6 @@ interface RootOverlaysProps {
       origin: { x: number; y: number }
     ) => void;
   };
-  MossWorld: MossWorldComponent | null;
   mossWorldState: {
     initialIndex: number;
     phase: "entering" | "open" | "exiting";
@@ -28,7 +28,7 @@ interface RootOverlaysProps {
   };
 }
 
-export function RootOverlays({
+export function renderRootOverlays({
   canvasWindowRef,
   mossCoversDesk,
   mossHandlers,

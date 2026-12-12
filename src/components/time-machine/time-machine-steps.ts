@@ -1,21 +1,31 @@
-import { animate } from "framer-motion";
-import { type MouseEvent, useCallback, useEffect, useRef } from "react";
+import { type MouseEvent, useCallback } from "react";
 import { isWindowInView } from "@/lib/time-machine";
-import { LIFT_SPRING, PRESSED_LIFT, SCROLL_SETTLE_MS, SETTLED_SPEED_PX, SETTLED_ZOOM_SPEED, TIMELINE, WINDOW_COUNT } from "./time-machine-constants";
-import type { TimeMachineProps } from "./time-machine-types";
-import type { useTimeMachineState } from "./time-machine-state";
-import type { useTimeMachineStage } from "./time-machine-stage";
-import type { useTimeMachineScroll } from "./time-machine-scroll";
+import { TIMELINE, WINDOW_COUNT } from "./time-machine-constants";
+import { useTimeMachineLifts } from "./time-machine-lifts";
 import type { useTimeMachineOpen } from "./time-machine-open";
+import type { useTimeMachineScroll } from "./time-machine-scroll";
+import type { useTimeMachineState } from "./time-machine-state";
+import type { TimeMachineProps } from "./time-machine-types";
 
 type Env = TimeMachineProps &
   ReturnType<typeof useTimeMachineState> &
-  ReturnType<typeof useTimeMachineStage> &
   ReturnType<typeof useTimeMachineScroll> &
   ReturnType<typeof useTimeMachineOpen>;
 
 export const useTimeMachineSteps = (env: Env) => {
-  const { camera, close, geometry, getPointerWindow, getTimelineTarget, glideTo, keyboardIndex, liftTargetsRef, liftTimerRef, lifts, newerButtonRef, olderButtonRef, openIndex, openVersion, phase, pointerRef, pressedRef, reducedMotion, scrolledAtRef } = env;
+  const {
+    camera,
+    close,
+    geometry,
+    getPointerWindow,
+    getTimelineTarget,
+    glideTo,
+    newerButtonRef,
+    olderButtonRef,
+    openIndex,
+    openVersion,
+    phase,
+  } = env;
   /** The open version's neighbour: -1 is newer (left), 1 older (right). */
   const getSibling = useCallback(
     (direction: -1 | 1) => {
@@ -52,7 +62,16 @@ export const useTimeMachineSteps = (env: Env) => {
         openVersion(sibling.index, sibling.version);
       }
     },
-    [geometry, getSibling, getTimelineTarget, glideTo, openVersion, phase]
+    [
+      geometry,
+      getSibling,
+      getTimelineTarget,
+      glideTo,
+      newerButtonRef,
+      olderButtonRef,
+      openVersion,
+      phase,
+    ]
   );
   const showNewer = useCallback(() => showSibling(-1), [showSibling]);
   const showOlder = useCallback(() => showSibling(1), [showSibling]);
@@ -84,85 +103,7 @@ export const useTimeMachineSteps = (env: Env) => {
     },
     [camera, close, geometry, getPointerWindow, glideTo, openVersion]
   );
-  const phaseRef = useRef(phase);
-  const keyboardIndexRef = useRef(keyboardIndex);
-  /**
-   * Lifts the window one click would open: the one under the pointer when it
-   * lies wholly on screen (a cut-off one only slides to the middle, so it
-   * stays down), or the one with keyboard focus. Rechecked as the camera
-   * moves, since the row slides under a still pointer.
-   */
-  const updateLifts = useCallback(() => {
-    let hovered: number | null = null;
-    const pointer = pointerRef.current;
-    clearTimeout(liftTimerRef.current);
-    const sinceScroll = performance.now() - scrolledAtRef.current;
-    if (sinceScroll < SCROLL_SETTLE_MS) {
-      // Native scrolls stop without a last change: check back once they
-      // have.
-      liftTimerRef.current = setTimeout(
-        updateLifts,
-        SCROLL_SETTLE_MS - sinceScroll + 1
-      );
-    }
-    const isMoving =
-      sinceScroll < SCROLL_SETTLE_MS ||
-      Math.abs(camera.x.getVelocity()) * camera.scale.get() >
-        SETTLED_SPEED_PX ||
-      Math.abs(camera.scale.getVelocity()) > SETTLED_ZOOM_SPEED;
-    if (phaseRef.current === "timeline" && pointer && !isMoving) {
-      const index = getPointerWindow(pointer.x, pointer.y);
-      const view = {
-        scale: camera.scale.get(),
-        x: camera.x.get(),
-        y: camera.y.get(),
-      };
-      if (index !== null && isWindowInView(geometry, view, index)) {
-        hovered = index;
-      }
-    }
-    const focused =
-      phaseRef.current === "timeline" ? keyboardIndexRef.current : null;
-    lifts.forEach((lift, index) => {
-      let target = 0;
-      if (index === hovered) {
-        target = pressedRef.current ? PRESSED_LIFT : 1;
-      } else if (index === focused) {
-        target = 1;
-      }
-      if (liftTargetsRef.current[index] === target) {
-        return;
-      }
-      liftTargetsRef.current[index] = target;
-      if (reducedMotion) {
-        lift.jump(target);
-      } else {
-        animate(lift, target, LIFT_SPRING);
-      }
-    });
-  }, [camera, geometry, getPointerWindow, lifts, reducedMotion]);
-  useEffect(() => {
-    phaseRef.current = phase;
-    keyboardIndexRef.current = keyboardIndex;
-    updateLifts();
-  }, [keyboardIndex, phase, updateLifts]);
-  useEffect(() => {
-    // An animation reports completion just before it lets go of the
-    // value; check once it has.
-    const settle = () => queueMicrotask(updateLifts);
-    const unsubscribe = [
-      camera.x.on("change", updateLifts),
-      camera.scale.on("change", updateLifts),
-      camera.x.on("animationComplete", settle),
-      camera.scale.on("animationComplete", settle),
-    ];
-    return () => {
-      for (const stop of unsubscribe) {
-        stop();
-      }
-      clearTimeout(liftTimerRef.current);
-    };
-  }, [camera, updateLifts]);
+  const updateLifts = useTimeMachineLifts(env);
   return {
     getSibling,
     handleScrollerClick,

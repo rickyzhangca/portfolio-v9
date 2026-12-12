@@ -26,6 +26,7 @@ const CONTENT_TYPES: Record<string, string> = {
   ".bin": "application/octet-stream",
   ".gltf": "model/gltf+json",
   ".html": "text/html",
+  ".js": "text/javascript",
   ".jpeg": "image/jpeg",
   ".jpg": "image/jpeg",
   ".png": "image/png",
@@ -38,6 +39,12 @@ if (!modelFolder) {
   );
 }
 const page = path.join(PROJECT_ROOT, "tools/render-timecar.html");
+const browserModules = new Map(
+  ["browser", "images", "scene"].map((part) => {
+    const name = `render-timecar-${part}.js`;
+    return [`/${name}`, path.join(PROJECT_ROOT, "tools", name)];
+  })
+);
 const output = path.join(PROJECT_ROOT, "src/assets/timecar");
 const work = mkdtempSync(path.join(tmpdir(), "timecar-"));
 
@@ -52,10 +59,11 @@ try {
     const file =
       pathname === "/"
         ? page
-        : path.join(
+        : (browserModules.get(pathname) ??
+          path.join(
             modelFolder,
             decodeURIComponent(pathname.slice(1)).replace(MODEL_PREFIX, "")
-          );
+          ));
     route.fulfill({
       body: readFileSync(file),
       contentType:

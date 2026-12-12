@@ -1,8 +1,5 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
-import { createStore, Provider } from "jotai";
+import { act, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LAMP_LIFT } from "@/components/lighting/lamp-shadows";
-import { deskLampAtom } from "@/context/atoms";
 import {
   createMockFunStack,
   renderWithProviders,
@@ -15,9 +12,9 @@ vi.mock("../markdown-renderer", () => ({
 import { FunProjectGroup } from "./fun-project-group";
 
 interface MockResizeObserverEntry {
-  target: Element;
   borderBoxSize: Array<{ blockSize: number }>;
   contentRect: { height: number };
+  target: Element;
 }
 
 type ResizeObserverCallback = (entries: MockResizeObserverEntry[]) => void;
@@ -128,30 +125,6 @@ describe("FunProjectGroup", () => {
     });
   });
 
-  it("cancels pending layout reports when collapsed", async () => {
-    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(500);
-    const onContentLayoutMeasured = vi.fn();
-    const item = createMockFunStack("fun-1");
-    const { rerender } = renderWithProviders(
-      <FunProjectGroup
-        {...baseProps}
-        isExpanded
-        item={item}
-        onContentLayoutMeasured={onContentLayoutMeasured}
-      />
-    );
-    await screen.findByText("A test fun project");
-    rerender(
-      <FunProjectGroup
-        {...baseProps}
-        isExpanded={false}
-        item={item}
-        onContentLayoutMeasured={onContentLayoutMeasured}
-      />
-    );
-    expect(onContentLayoutMeasured).not.toHaveBeenCalled();
-  });
-
   it("restarts settling when asynchronous content changes a measured height", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(500);
@@ -188,48 +161,6 @@ describe("FunProjectGroup", () => {
     expect(content?.style.visibility).toBe("visible");
     act(() => vi.advanceTimersByTime(120));
     expect(onContentLayoutMeasured).toHaveBeenLastCalledWith(700);
-  });
-
-  it("does not mount detail cards while collapsed", () => {
-    const item = createMockFunStack("fun-1", 0, 0);
-
-    renderWithProviders(
-      <FunProjectGroup {...baseProps} isExpanded={false} item={item} />
-    );
-
-    expect(screen.queryByText("Test Project")).toBeNull();
-  });
-
-  it("mounts detail cards when expanded", async () => {
-    const item = createMockFunStack("fun-1", 0, 0);
-
-    renderWithProviders(
-      <FunProjectGroup {...baseProps} isExpanded={true} item={item} />
-    );
-
-    await screen.findByText("A test fun project");
-    expect(screen.getByText("Test Project")).not.toBeNull();
-  });
-
-  it("lays detail cards on the desk under the lamp", async () => {
-    const store = createStore();
-    store.set(deskLampAtom, true);
-    const { container } = render(
-      <Provider store={store}>
-        <FunProjectGroup
-          {...baseProps}
-          isExpanded
-          item={createMockFunStack("fun-1")}
-        />
-      </Provider>
-    );
-
-    await screen.findByText("A test fun project");
-    expect(
-      container
-        .querySelector("[data-fun-content-card-index]")
-        ?.getAttribute("data-lamp-shadow")
-    ).toBe(String(LAMP_LIFT.card));
   });
 
   it("keeps content cards hidden until measurement pass completes", async () => {

@@ -1,12 +1,27 @@
 import { CaretLeftIcon, CaretRightIcon, XIcon } from "@phosphor-icons/react";
-import { frame } from "framer-motion";
 import { tw } from "@/lib/utils";
 import { RoomButtonGlass } from "./room-button-glass";
 import { STEP_BUTTON_CLASS, STEP_BUTTON_STYLE } from "./time-machine-constants";
-import { type TimeMachineEnv } from "./time-machine-env";
+import type { TimeMachineEnv } from "./time-machine-env";
 
 export const renderTimeMachineControls = (env: TimeMachineEnv) => {
-  const { close, closeButtonRef, closeIconRef, closeRef, glassScene, hasNewer, hasOlder, newerButtonRef, newerRef, olderButtonRef, olderRef, phase, showNewer, showOlder, showTimeline, stepsAway } = env;
+  const {
+    closeButtonRef,
+    closeIconRef,
+    closeRef,
+    glassScene,
+    hasNewer,
+    hasOlder,
+    newerButtonRef,
+    newerRef,
+    olderButtonRef,
+    olderRef,
+    phase,
+    showNewer,
+    showOlder,
+    showTimeline,
+    stepsAway,
+  } = env;
   return (
     <>
       {/* Newer and older: on the timeline they slide the row a window;

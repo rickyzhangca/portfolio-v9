@@ -1,3 +1,5 @@
+"use no memo";
+
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Location, NavigateFunction } from "react-router";
 import { getArticleSource } from "@/context/canvas-session";

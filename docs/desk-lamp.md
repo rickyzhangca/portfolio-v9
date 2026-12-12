@@ -4,6 +4,10 @@ Read this before changing the desk lamp (`desk-lamp.ts`, `DeskLampRoom`), lit su
 
 ## Current state
 
+The lamp's public API stays in `desk-lamp.ts`, with singleton state in `desk-lamp-state.ts`. Scheduling and input wakeups live in `desk-lamp-scheduler.ts`, frame advancement in `desk-lamp-frame.ts`, and ordered early/normal/late listeners in `desk-lamp-listeners.ts`. `desk-lamp-lifecycle.ts` owns pauses and entrance holds; `desk-lamp-rig.ts` owns rig changes. The room delegates its gradient and placement to `desk-lamp-room-gradient.ts` and `desk-lamp-room-position.ts`, while `desk-lamp-shadows.ts` coordinates the shadow scene, casters and proxies.
+
+ID-9's card retains its original uncompiled React behavior with `use no memo`; its hook-free DOM rendering helpers are ordinary functions, keeping the original inline React tree. The first split grew its eager output by about 6.4 KB, partly from newly generated memo caches; its explicit `memo` wrapper and control callbacks remain unchanged.
+
 The paper airplane reconstructs its 16 projected area-light silhouettes with a separable Gaussian filter before averaging them. The filter footprint follows the live mesh's maximum transformed height and the projected light-source radius, with sampling clamped inside each atlas tile. Bilinear filtering alone exposed the individual samples as concentric penumbra bands, especially while hovering. Intermediate coverage uses `r16float` to avoid adding quantization steps; the folded mesh, unfolding and flight share this path.
 
 Pressing the hovering paper airplane makes a small pullback from its live pose at pointerdown. Keep that target fixed until release or cancellation so a held press does not repeatedly lower the hover height toward the desk.

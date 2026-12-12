@@ -1,6 +1,6 @@
-import { type Camera } from "@/lib/time-machine";
-import { type RefObject } from "react";
-import { type MotionValue } from "framer-motion";
+import type { MotionValue } from "framer-motion";
+import type { RefObject } from "react";
+import type { Camera } from "@/lib/time-machine";
 
 /**
  * - timeline: zoomed out, initially centred on the newest earlier version.

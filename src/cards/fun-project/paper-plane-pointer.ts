@@ -1,3 +1,5 @@
+"use no memo";
+
 import { type PointerEvent, useCallback } from "react";
 import { getPressedPlanePose } from "@/lib/plane-flight";
 import type { usePaperPlaneCore } from "./paper-plane-core";

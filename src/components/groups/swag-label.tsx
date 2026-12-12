@@ -8,12 +8,15 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { GlassCard } from "@/components/liquid-glass/glass-card";
-import {
-  followGlass,
-  type GlassOptics,
-} from "@/components/liquid-glass/glass-layer";
+import { followGlass } from "@/components/liquid-glass/glass-layer";
 import { fitSpan } from "@/lib/fit-span";
 import type { Position } from "@/types/canvas";
+import {
+  POP_TRANSITION,
+  TIP_BLUR,
+  TIP_OPTICS,
+  TIP_TINT,
+} from "./swag-label-style";
 
 export interface SwagLabelProps {
   anchor: HTMLElement;
@@ -28,33 +31,6 @@ const CURSOR_OFFSET_PX = 12;
 const ANCHOR_GAP_PX = 10;
 const EDGE_MARGIN_PX = 16;
 const SIDE_FLIP_THRESHOLD_PX = 220;
-
-/**
- * The kit's card with a light tint (40% white) and a lit rim, so the
- * stickers behind show and bend at the edges without competing with the
- * text. Keep the frost light: bending a heavily frosted (8px) picture smeared
- * it into stripes near the ends. The rim mirrors nothing: the kit retakes
- * that picture of the surroundings only once everything is still, so a
- * tooltip that follows the pointer showed where it had been and then jumped
- * when it stopped. (The kit's own card is unlit, and unlit glass mirrors
- * nothing.)
- */
-const TIP_TINT = 0.4;
-const TIP_BLUR = 3;
-const TIP_OPTICS: GlassOptics = {
-  borderAlpha: 0.55,
-  borderColor: "#ffffff",
-  dispersion: 0.1,
-  light: 0.9,
-  mirror: 0,
-  refraction: 1,
-};
-
-const POP_TRANSITION = {
-  bounce: 0.24,
-  duration: 0.36,
-  type: "spring",
-} as const;
 
 /**
  * Single shared cursor-following tooltip for stickers: Swag and the MacBook's

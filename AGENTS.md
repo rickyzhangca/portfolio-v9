@@ -159,7 +159,12 @@ Four features carry long rendering histories (what was tried, measured and rejec
   - `verbatimModuleSyntax`
 
 ## Formatting and linting rules
+
 - Biome is the source of truth for formatting and linting.
+- `noExcessiveLinesPerFile` caps linted source and test files at 200 lines, including blank lines and comments. Split by responsibility; do not pack statements, suppress the rule or raise the limit. Only the vendored Liquid Glass folder is excluded from source linting.
+- Preserve React Compiler behavior when extracting JSX: a formerly skipped large component can become many automatically memoized components and grow the bundle. Where measured, retain its uncompiled behavior with `use no memo` on the extracted rendering modules; do not disable compilation globally or raise bundle budgets.
+- The extracted root hooks keep their explicit `useCallback`/`useMemo` contracts without a second layer of generated caches (`use no memo`); the root remains compiled. Hook-free rendering helpers keep the original inline React tree rather than adding component boundaries.
+- The timecar render harness keeps its import map in `tools/render-timecar.html` and its scene, passes and image encoding in `tools/render-timecar-*.js`; `tools/render-timecar.ts` serves those modules alongside the model.
 - Do not introduce ESLint/Prettier-specific directives.
 - Keep `noExcessiveCognitiveComplexity` disabled unless explicitly requested.
 - VS Code settings expect Biome formatter + explicit organize/fix actions.
@@ -232,6 +237,8 @@ Four features carry long rendering histories (what was tried, measured and rejec
 - Keep semantic headings/labels intact during refactors.
 
 ## Performance guardrails
+
+- Cache imported grid constants and helpers before solver hot loops. Vite/Vitest live import getters made the split swag film solver exceed its existing 4ms-per-step test; local reads restore the original loop cost without changing its arithmetic.
 - Memoize heavy render branches/components when profiling supports it.
 - Avoid repeated expensive calculations inside render.
 - Use `requestAnimationFrame` for animation-driven updates.

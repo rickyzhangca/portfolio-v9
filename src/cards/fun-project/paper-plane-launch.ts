@@ -1,3 +1,5 @@
+"use no memo";
+
 import { useEffect } from "react";
 import type { ScreenPoint } from "@/lib/plane-flight";
 import type { usePaperPlaneCore } from "./paper-plane-core";

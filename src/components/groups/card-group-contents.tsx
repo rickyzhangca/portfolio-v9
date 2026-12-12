@@ -1,100 +1,106 @@
-import type { MotionValue, Transition } from "framer-motion";
-import type { ComponentProps } from "react";
-import type { FolderCardPreview } from "@/components/lighting/folder-renderer";
+"use no memo";
+
+import { motion } from "framer-motion";
+import { FolderBack } from "@/components/lighting/folder-back";
 import type { StackFlight } from "@/lib/animation";
-import type { getExpandedStackLayout } from "@/lib/card-layout";
+import { SPRING_PRESETS } from "@/lib/animation";
 import type { ArticleSource } from "@/types/article";
 import type { CanvasStackItem, Position } from "@/types/canvas";
+import {
+  COVER_EDGE_SHADOW,
+  COVER_EDGE_SHADOW_INSET,
+  COVER_EDGE_SHADOW_MASK,
+  COVER_EDGE_SHADOW_WIDTH,
+  COVER_PRESS,
+  COVER_PRESS_SCALE,
+  FOLDER_COVER_COLOR,
+  PAPER_SLIDE_DELAY_S,
+} from "./card-group-constants";
 import type { useStackCover } from "./card-group-cover";
-import { StackCoverBack, StackEdgeShadow } from "./card-group-cover-back";
 import { StackCoverFace } from "./card-group-cover-face";
+import type { useCoverInteraction } from "./card-group-interaction";
 import { StackPaper } from "./card-group-paper";
-import type { StackPaperCard } from "./card-group-paper-pose";
+import type { useStackPapers } from "./card-group-papers";
 import { CardRepulsionFrame } from "./card-group-repulsion-frame";
-
-type CoverState = ReturnType<typeof useStackCover>;
-type FaceProps = ComponentProps<typeof StackCoverFace>;
 
 interface StackContentsProps {
   articleOpen: boolean;
   articleSource: ArticleSource | null;
-  cardCount: number;
-  cardPreviews: FolderCardPreview[];
   cardRepulsionOffsets?: ReadonlyMap<string, Position>;
-  coverAngle: MotionValue<number>;
-  coverCaustic: string | undefined;
-  coverEdgeShift: MotionValue<number>;
-  coverHandlers: FaceProps["coverHandlers"];
-  coverLogoRect: CoverState["coverLogoRect"];
-  coverMaterial: CoverState["coverMaterial"];
-  coverOpenDeg: number;
-  coverOpenTransition: Transition;
-  coverOptics: CoverState["coverOptics"];
-  coverPressOrigin: string;
+  cover: ReturnType<typeof useStackCover>;
   coverRepulsionOffset: Position;
-  coverWithSize: CoverState["coverWithSize"];
-  expandedLayout: ReturnType<typeof getExpandedStackLayout>;
   flight: StackFlight | null;
-  hasOptics: boolean;
+  interaction: ReturnType<typeof useCoverInteraction>;
   isDragged: boolean;
   isExpanded: boolean;
-  isPanelPressed: boolean;
-  isPeeking: boolean;
-  isTransmissiveLitReady: boolean;
-  isWritingFolder: boolean;
   onActivateCard?: (cardId: string, trigger: HTMLElement) => void;
   onMeasure: (id: string, height: number) => void;
-  onReadyChange: FaceProps["onReadyChange"];
-  renderedCards: StackPaperCard[];
+  papers: ReturnType<typeof useStackPapers>;
   stack: CanvasStackItem;
 }
 
 export function StackContents({
   articleOpen,
   articleSource,
-  cardCount,
-  cardPreviews,
   cardRepulsionOffsets,
-  coverAngle,
-  coverCaustic,
-  coverEdgeShift,
-  coverHandlers,
-  coverLogoRect,
-  coverMaterial,
-  coverOpenDeg,
-  coverOpenTransition,
-  coverOptics,
-  coverPressOrigin,
+  cover,
   coverRepulsionOffset,
-  coverWithSize,
-  expandedLayout,
   flight,
-  hasOptics,
+  interaction,
   isDragged,
   isExpanded,
-  isPanelPressed,
-  isPeeking,
-  isTransmissiveLitReady,
-  isWritingFolder,
   onActivateCard,
   onMeasure,
-  onReadyChange,
-  renderedCards,
+  papers,
   stack,
 }: StackContentsProps) {
+  const { coverOptics, coverPressOrigin, coverWithSize, hasOptics } = cover;
+  const { coverEdgeShift, isPanelPressed, isPeeking } = interaction;
+  const { expandedLayout, projectsWithSizes, renderedCards } = papers;
+  const cardCount = projectsWithSizes.length;
+  const isWritingFolder = stack.cover.kind === "folder-cover";
   return (
     <>
       {coverWithSize ? (
         // Rear assembly (back cover sheet, pastel divider tab) at
         // zIndex = 0 behind the live cards.
-        <StackCoverBack
-          coverOptics={coverOptics}
-          coverPressOrigin={coverPressOrigin}
-          coverRepulsionOffset={coverRepulsionOffset}
-          coverWithSize={coverWithSize}
-          hasOptics={hasOptics}
-          isPanelPressed={isPanelPressed}
-        />
+        <motion.div
+          animate={{
+            x: coverRepulsionOffset.x,
+            y: coverRepulsionOffset.y,
+          }}
+          className="absolute top-0 left-0 will-change-transform"
+          initial={false}
+          style={{ zIndex: 0 }}
+          transition={SPRING_PRESETS.smooth}
+        >
+          <motion.div
+            animate={{ scale: isPanelPressed ? COVER_PRESS_SCALE : 1 }}
+            initial={false}
+            style={{ transformOrigin: coverPressOrigin }}
+            transition={COVER_PRESS}
+          >
+            <FolderBack
+              color={
+                coverWithSize.kind === "folder-cover"
+                  ? FOLDER_COVER_COLOR
+                  : coverWithSize.content.board.base
+              }
+              hasOptics={hasOptics}
+              image={
+                coverWithSize.kind === "folder-cover"
+                  ? coverWithSize.content.image
+                  : undefined
+              }
+              size={{
+                height: coverWithSize.size.height ?? 340,
+                width: coverWithSize.size.width ?? 240,
+              }}
+              tabY={coverOptics?.tabY}
+              tint={coverOptics?.tint}
+            />
+          </motion.div>
+        </motion.div>
       ) : null}
       {coverWithSize ? (
         // The lifted free edge overhangs the papers it lets out, and they
@@ -103,14 +109,42 @@ export function StackContents({
         // a fling left a lit strip of paper between the two. It stays
         // mounted and fades as the folder opens: unmounting dropped the
         // band in one frame as the papers set off.
-        <StackEdgeShadow
-          coverEdgeShift={coverEdgeShift}
-          coverRepulsionOffset={coverRepulsionOffset}
-          coverWithSize={coverWithSize}
-          isExpanded={isExpanded}
-          isPeeking={isPeeking}
-          zIndex={cardCount + 1}
-        />
+        <motion.div
+          animate={{
+            opacity: isPeeking && !isExpanded ? 1 : 0,
+            x: coverRepulsionOffset.x,
+            y: coverRepulsionOffset.y,
+          }}
+          aria-hidden="true"
+          className="pointer-events-none absolute"
+          data-folder-edge-shadow=""
+          initial={false}
+          style={{
+            height: coverWithSize.size.height ?? 340,
+            left: (coverWithSize.size.width ?? 240) - COVER_EDGE_SHADOW_INSET,
+            top: 0,
+            width: COVER_EDGE_SHADOW_WIDTH,
+            zIndex: cardCount + 1,
+          }}
+          transition={{
+            opacity:
+              isPeeking && !isExpanded
+                ? { delay: PAPER_SLIDE_DELAY_S, duration: 0.32 }
+                : { duration: 0.2 },
+            x: SPRING_PRESETS.smooth,
+            y: SPRING_PRESETS.smooth,
+          }}
+        >
+          <motion.div
+            className="absolute inset-0"
+            style={{
+              background: COVER_EDGE_SHADOW,
+              maskImage: COVER_EDGE_SHADOW_MASK,
+              WebkitMaskImage: COVER_EDGE_SHADOW_MASK,
+              x: coverEdgeShift,
+            }}
+          />
+        </motion.div>
       ) : null}
       {coverWithSize ? (
         <CardRepulsionFrame
@@ -120,24 +154,12 @@ export function StackContents({
         >
           <StackCoverFace
             cardCount={cardCount}
-            cardPreviews={cardPreviews}
-            coverAngle={coverAngle}
-            coverCaustic={coverCaustic}
-            coverHandlers={coverHandlers}
-            coverLogoRect={coverLogoRect}
-            coverMaterial={coverMaterial}
-            coverOpenDeg={coverOpenDeg}
-            coverOpenTransition={coverOpenTransition}
-            coverOptics={coverOptics}
+            cover={cover}
             coverWithSize={coverWithSize}
-            hasOptics={hasOptics}
+            interaction={interaction}
             isDragged={isDragged}
             isExpanded={isExpanded}
-            isPanelPressed={isPanelPressed}
-            isPeeking={isPeeking}
-            isTransmissiveLitReady={isTransmissiveLitReady}
             onMeasure={onMeasure}
-            onReadyChange={onReadyChange}
             stack={stack}
           />
         </CardRepulsionFrame>

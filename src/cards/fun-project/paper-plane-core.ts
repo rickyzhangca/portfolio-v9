@@ -1,11 +1,13 @@
+"use no memo";
+
 import { useAtomValue } from "jotai";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PlaneInteractionState } from "@/components/lighting/lit-plane";
 import { deskLampAtom, paperPlaneVariantAtom } from "@/context/atoms";
 import { useCanvasSession } from "@/context/canvas-session";
 import {
-  REST_LOCAL_POSE,
   type LocalPlanePose,
+  REST_LOCAL_POSE,
   type ScreenPoint,
 } from "@/lib/plane-flight";
 import type { PlaneFlightMode } from "./plane-flight-overlay";

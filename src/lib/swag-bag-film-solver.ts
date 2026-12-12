@@ -8,9 +8,8 @@ import {
   createFreeCells,
   fillFingerField,
   fillObstacleField,
-  measureFilmVolume,
-  relaxFilm,
 } from "./swag-bag-film";
+import { measureFilmVolume, relaxFilm } from "./swag-bag-film-relax";
 import { clamp } from "./swag-bag-math";
 import type { BagFinger, BagSticker } from "./swag-bag-types";
 

@@ -1,12 +1,12 @@
 import {
-  BAG_WIDTH,
-  BAG_HEIGHT,
-  BAG_SIDE_SEAL,
   BAG_BOTTOM_SEAL,
-  BAG_ZIP_Y,
-  BAG_ZIP_GAP,
-  BAG_ZIP_BAND,
+  BAG_HEIGHT,
   BAG_POCKET,
+  BAG_SIDE_SEAL,
+  BAG_WIDTH,
+  BAG_ZIP_BAND,
+  BAG_ZIP_GAP,
+  BAG_ZIP_Y,
   FILM_COLS,
   FILM_ROWS,
 } from "./swag-bag-constants";
@@ -100,26 +100,28 @@ export const blurField = (
   radius: number,
   passes: number
 ) => {
+  const columns = FILM_COLS;
+  const rows = FILM_ROWS;
+  const clampCell = clamp;
   const width = 2 * radius + 1;
   for (let pass = 0; pass < passes; pass += 1) {
-    for (let row = 0; row < FILM_ROWS; row += 1) {
-      const start = row * FILM_COLS;
-      for (let col = 0; col < FILM_COLS; col += 1) {
+    for (let row = 0; row < rows; row += 1) {
+      const start = row * columns;
+      for (let col = 0; col < columns; col += 1) {
         let sum = 0;
         for (let k = -radius; k <= radius; k += 1) {
-          sum += field[start + clamp(col + k, 0, FILM_COLS - 1)] ?? 0;
+          sum += field[start + clampCell(col + k, 0, columns - 1)] ?? 0;
         }
         scratch[start + col] = sum / width;
       }
     }
-    for (let col = 0; col < FILM_COLS; col += 1) {
-      for (let row = 0; row < FILM_ROWS; row += 1) {
+    for (let col = 0; col < columns; col += 1) {
+      for (let row = 0; row < rows; row += 1) {
         let sum = 0;
         for (let k = -radius; k <= radius; k += 1) {
-          sum +=
-            scratch[clamp(row + k, 0, FILM_ROWS - 1) * FILM_COLS + col] ?? 0;
+          sum += scratch[clampCell(row + k, 0, rows - 1) * columns + col] ?? 0;
         }
-        field[row * FILM_COLS + col] = sum / width;
+        field[row * columns + col] = sum / width;
       }
     }
   }

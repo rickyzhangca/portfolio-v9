@@ -36,11 +36,15 @@ const content: TimecarCardContent = {
 const mockFluxFrames = () => {
   expect(FluxCharge).toBeDefined();
   let frameCallback: FrameRequestCallback | undefined;
-  vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
-    frameCallback = callback;
-    return 1;
-  });
-  vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => undefined);
+  vi.spyOn(globalThis, "requestAnimationFrame").mockImplementation(
+    (callback) => {
+      frameCallback = callback;
+      return 1;
+    }
+  );
+  vi.spyOn(globalThis, "cancelAnimationFrame").mockImplementation(
+    () => undefined
+  );
   vi.spyOn(window, "matchMedia").mockReturnValue({
     addEventListener: vi.fn(),
     addListener: vi.fn(),

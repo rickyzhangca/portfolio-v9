@@ -1,9 +1,28 @@
-import { type Camera, type Point, type Size, WINDOW_RADIUS_PX } from "@/lib/time-machine";
-import { DEPTH_ZOOM_RANGE, LIFT_PX, LIFT_SCALE } from "./time-machine-constants";
-import { type FrameEnv, type FrameValues } from "./time-machine-frame-types";
+import {
+  type Camera,
+  type Point,
+  type Size,
+  WINDOW_RADIUS_PX,
+} from "@/lib/time-machine";
+import {
+  DEPTH_ZOOM_RANGE,
+  LIFT_PX,
+  LIFT_SCALE,
+} from "./time-machine-constants";
+import type { FrameEnv, FrameValues } from "./time-machine-frame-types";
 
 export const computeFrameValues = (env: FrameEnv): FrameValues => {
-  const { camera, canvas, depthLeftRef, depthRightRef, geometry, glassScene, lifts, pushFrom, reducedMotion, viewport } = env;
+  const {
+    camera,
+    depthLeftRef,
+    depthRightRef,
+    geometry,
+    glassScene,
+    lifts,
+    pushFrom,
+    reducedMotion,
+    viewport,
+  } = env;
   glassScene.viewport = viewport;
   const scale = camera.scale.get();
   const crop = Math.min(1, Math.max(0, camera.crop.get()));
@@ -20,8 +39,7 @@ export const computeFrameValues = (env: FrameEnv): FrameValues => {
   // make it their backdrop root, so they would blur nothing until the
   // fade ended (Safari showed the blur a second late).
   const zoomed = Math.abs(scale / geometry.timelineScale - 1);
-  const depthLight =
-    timelineLight * Math.max(0, 1 - zoomed / DEPTH_ZOOM_RANGE);
+  const depthLight = timelineLight * Math.max(0, 1 - zoomed / DEPTH_ZOOM_RANGE);
   for (const side of [depthLeftRef.current, depthRightRef.current]) {
     if (side) {
       for (const layer of side.children) {

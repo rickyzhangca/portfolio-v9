@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { LocalStudioRig } from "./lighting-rig";
 import {
   createElement,
   ctx,

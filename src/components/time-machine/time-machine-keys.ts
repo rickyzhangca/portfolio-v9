@@ -1,23 +1,33 @@
 import { useEffect } from "react";
 import { WINDOW_COUNT } from "./time-machine-constants";
-import type { TimeMachineProps } from "./time-machine-types";
-import type { useTimeMachineState } from "./time-machine-state";
-import type { useTimeMachineStage } from "./time-machine-stage";
-import type { useTimeMachineScroll } from "./time-machine-scroll";
-import type { useTimeMachineOpen } from "./time-machine-open";
-import type { useTimeMachineSteps } from "./time-machine-steps";
 import type { useTimeMachineHandlers } from "./time-machine-handlers";
+import type { useTimeMachineOpen } from "./time-machine-open";
+import type { useTimeMachineScroll } from "./time-machine-scroll";
+import type { useTimeMachineState } from "./time-machine-state";
+import type { useTimeMachineSteps } from "./time-machine-steps";
+import type { TimeMachineProps } from "./time-machine-types";
 
 type Env = TimeMachineProps &
   ReturnType<typeof useTimeMachineState> &
-  ReturnType<typeof useTimeMachineStage> &
   ReturnType<typeof useTimeMachineScroll> &
   ReturnType<typeof useTimeMachineOpen> &
   ReturnType<typeof useTimeMachineSteps> &
   ReturnType<typeof useTimeMachineHandlers>;
 
 export const useTimeMachineKeys = (env: Env) => {
-  const { buttonsRef, close, geometry, getSibling, getTimelineTarget, glideTo, isAdrift, phase, showSibling, showTimeline, timelineIndex } = env;
+  const {
+    buttonsRef,
+    close,
+    geometry,
+    getSibling,
+    getTimelineTarget,
+    glideTo,
+    isAdrift,
+    phase,
+    showSibling,
+    showTimeline,
+    timelineIndex,
+  } = env;
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) {
@@ -54,6 +64,7 @@ export const useTimeMachineKeys = (env: Env) => {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [
+    buttonsRef,
     close,
     geometry,
     getTimelineTarget,

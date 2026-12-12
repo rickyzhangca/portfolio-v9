@@ -1,19 +1,39 @@
-import { animate, frame, cancelFrame } from "framer-motion";
+import { animate } from "framer-motion";
 import { useEffect, useLayoutEffect } from "react";
 import { pauseLamp } from "@/components/lighting/desk-lamp";
 import { clampScroll } from "@/lib/time-machine";
-import { APPROACH_SCALE, CAMERA_KEYS, CAMERA_SPRING, LANDING_SCALE, ROOM_FADE_MS } from "./time-machine-constants";
+import {
+  APPROACH_SCALE,
+  CAMERA_KEYS,
+  CAMERA_SPRING,
+  LANDING_SCALE,
+  ROOM_FADE_MS,
+} from "./time-machine-constants";
+import { useTimeMachineFrameWriter } from "./time-machine-frame-writer";
 import { getPose } from "./time-machine-helpers";
-import { writeTimeMachineFrame } from "./time-machine-frame";
-import { type FrameEnv } from "./time-machine-frame-types";
-import type { TimeMachineProps } from "./time-machine-types";
 import type { useTimeMachineState } from "./time-machine-state";
+import type { TimeMachineProps } from "./time-machine-types";
 
-type Env = TimeMachineProps &
-  ReturnType<typeof useTimeMachineState>;
+type Env = TimeMachineProps & ReturnType<typeof useTimeMachineState>;
 
 export const useTimeMachineStage = (env: Env) => {
-  const { buttonsRef, camera, canvasWindow, closeButtonRef, closeIconRef, closeProgressRef, closeRef, depthLeftRef, depthRightRef, deskColor, geometry, glassScene, glideRef, labelsRef, lifts, newerRef, olderRef, onApproachingRef, onClosedRef, onLandingRef, openIndex, phase, pushFrom, reducedMotion, rimsRef, roomRef, scrollRef, shadowsRef, veilsRef, viewport, windowsRef } = env;
+  const {
+    camera,
+    canvasWindow,
+    closeProgressRef,
+    deskColor,
+    geometry,
+    glideRef,
+    onApproachingRef,
+    onClosedRef,
+    onLandingRef,
+    openIndex,
+    phase,
+    pushFrom,
+    reducedMotion,
+    roomRef,
+    scrollRef,
+  } = env;
   // The canvas becomes a window: a fixed desk colour behind it, its own
   // layer, above the backdrop. Restored as it was when the stage unmounts,
   // so this runs before the first camera write.
@@ -41,55 +61,7 @@ export const useTimeMachineStage = (env: Env) => {
   }, [canvasWindow, deskColor]);
 
   // Writes every element's place from the camera, once per frame.
-  useLayoutEffect(() => {
-    const canvas = canvasWindow.current;
-    const frameEnv: FrameEnv = {
-      buttonsRef,
-      camera,
-      canvas,
-      closeButtonRef,
-      closeIconRef,
-      closeRef,
-      depthLeftRef,
-      depthRightRef,
-      geometry,
-      glassScene,
-      labelsRef,
-      lifts,
-      newerRef,
-      olderRef,
-      pushFrom,
-      reducedMotion,
-      rimsRef,
-      shadowsRef,
-      veilsRef,
-      viewport,
-      windowsRef,
-    };
-    const write = () => writeTimeMachineFrame(frameEnv);
-    write();
-    const schedule = () => frame.render(write);
-    const unsubscribe = [
-      ...CAMERA_KEYS.map((key) => camera[key].on("change", schedule)),
-      ...lifts.map((lift) => lift.on("change", schedule)),
-      pushFrom.on("change", schedule),
-    ];
-    return () => {
-      for (const stop of unsubscribe) {
-        stop();
-      }
-      cancelFrame(write);
-    };
-  }, [
-    camera,
-    canvasWindow,
-    geometry,
-    glassScene,
-    lifts,
-    pushFrom,
-    reducedMotion,
-    viewport,
-  ]);
+  useTimeMachineFrameWriter(env);
 
   // The room deepens from flat cool charcoal into its vignette.
   useLayoutEffect(() => {
@@ -97,7 +69,7 @@ export const useTimeMachineStage = (env: Env) => {
       duration: reducedMotion ? 0 : ROOM_FADE_MS,
       easing: "ease-out",
     });
-  }, [reducedMotion]);
+  }, [reducedMotion, roomRef]);
 
   // Flies the camera to the phase's pose.
   useEffect(() => {
@@ -166,5 +138,18 @@ export const useTimeMachineStage = (env: Env) => {
         animation.stop();
       }
     };
-  }, [camera, geometry, openIndex, phase, pushFrom, reducedMotion]);
+  }, [
+    camera,
+    closeProgressRef,
+    geometry,
+    glideRef,
+    onApproachingRef,
+    onClosedRef,
+    onLandingRef,
+    openIndex,
+    phase,
+    pushFrom,
+    reducedMotion,
+    scrollRef,
+  ]);
 };

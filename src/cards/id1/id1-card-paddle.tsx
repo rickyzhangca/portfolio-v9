@@ -6,7 +6,7 @@ import {
   type Id1Paddle,
 } from "@/lib/id1";
 import { tw } from "@/lib/utils";
-import { ID1_GLYPHS } from "./id1-glyphs";
+import type { Id1ControlProps } from "./id1-card-controls";
 import {
   BAKE_STYLE,
   FOCUS_RING,
@@ -14,9 +14,10 @@ import {
   keysAt,
   PADDLE_LABELS,
 } from "./id1-card-styles";
+import { ID1_GLYPHS } from "./id1-glyphs";
 
 interface Id1PaddleKeyProps {
-  controlProps: object;
+  controlProps: Id1ControlProps;
   drop: number;
   href: string;
   index: number;
@@ -24,7 +25,7 @@ interface Id1PaddleKeyProps {
   paddle: Id1Paddle;
 }
 
-export const Id1PaddleKey = ({
+export const renderId1PaddleKey = ({
   controlProps,
   drop,
   href,
@@ -48,6 +49,7 @@ export const Id1PaddleKey = ({
       )}
       data-id1-part="paddle"
       href={href}
+      key={paddle}
       rel="noopener noreferrer"
       style={{
         borderRadius: cornerRadius,

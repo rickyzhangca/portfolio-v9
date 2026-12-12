@@ -1,3 +1,5 @@
+"use no memo";
+
 import { type RefObject, useEffect, useLayoutEffect } from "react";
 import { pauseLamp, wakeLamp } from "@/components/lighting/desk-lamp";
 import { watchLampScene } from "@/components/lighting/lamp-scene";

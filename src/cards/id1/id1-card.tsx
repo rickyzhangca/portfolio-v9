@@ -1,3 +1,5 @@
+"use no memo";
+
 import { useAtomValue } from "jotai";
 import { lazy, memo, Suspense, useCallback, useEffect, useState } from "react";
 import chassisImage from "@/assets/id1/id1-chassis.webp";
@@ -15,11 +17,11 @@ import {
   type Id1Paddle,
 } from "@/lib/id1";
 import { tw } from "@/lib/utils";
-import { Id1Display } from "./id1-card-display";
-import { Id1CopyKey, Id1MailKey } from "./id1-card-keys";
-import { Id1PaddleKey } from "./id1-card-paddle";
-import { BAKE_STYLE, ROOT_STYLE } from "./id1-card-styles";
 import { useId1Controls } from "./id1-card-controls";
+import { renderId1Display } from "./id1-card-display";
+import { renderId1CopyKey, renderId1MailKey } from "./id1-card-keys";
+import { renderId1PaddleKey } from "./id1-card-paddle";
+import { BAKE_STYLE, ROOT_STYLE } from "./id1-card-styles";
 import { Id1Wordmark } from "./id1-glyphs";
 
 // Loaded only when the desk lamp is switched on, outside the first view's JS.
@@ -134,15 +136,15 @@ const Id1CardComponent = ({ content, size }: Id1CardProps) => {
         </div>
 
         {/* The 2.5D curved obsidian OLED display window: clicking it copies too. */}
-        <Id1Display
-          active={active}
-          email={content.email}
-          isDomHidden={isDomHidden}
-          notice={notice}
-          readout={readout}
-          readoutAnimClass={readoutAnimClass}
-          screenProps={screenProps}
-        />
+        {renderId1Display({
+          active,
+          email: content.email,
+          isDomHidden,
+          notice,
+          readout,
+          readoutAnimClass,
+          screenProps,
+        })}
         <span aria-live="polite" className="sr-only" role="status">
           {notice === "copied" ? "Email address copied" : ""}
           {notice === "failed" ? "Could not copy the email address" : ""}
@@ -162,32 +164,27 @@ const Id1CardComponent = ({ content, size }: Id1CardProps) => {
         </span>
 
         {/* Middle column top: proud TX-6 circular CNC aluminium copy button. */}
-        <Id1CopyKey
-          copyDip={copyDip}
-          copyProps={copyProps}
-          isDomHidden={isDomHidden}
-        />
+        {renderId1CopyKey({ copyDip, copyProps, isDomHidden })}
 
         {/* Middle column: proud TX-6 circular CNC aluminium mail button. */}
-        <Id1MailKey
-          email={content.email}
-          isDomHidden={isDomHidden}
-          mailDip={mailDip}
-          mailProps={mailProps}
-        />
+        {renderId1MailKey({
+          email: content.email,
+          isDomHidden,
+          mailDip,
+          mailProps,
+        })}
 
         {/* Three equal-width hinged TP-7 aluminium paddles breaking the bottom-right corner flush. */}
-        {ID1_PADDLE_ORDER.map((paddle, index) => (
-          <Id1PaddleKey
-            controlProps={controlProps(paddle)}
-            drop={dropOf(paddle)}
-            href={content.links[paddle]}
-            index={index}
-            isDomHidden={isDomHidden}
-            key={paddle}
-            paddle={paddle}
-          />
-        ))}
+        {ID1_PADDLE_ORDER.map((paddle, index) =>
+          renderId1PaddleKey({
+            controlProps: controlProps(paddle),
+            drop: dropOf(paddle),
+            href: content.links[paddle],
+            index,
+            isDomHidden,
+            paddle,
+          })
+        )}
       </div>
     </div>
   );

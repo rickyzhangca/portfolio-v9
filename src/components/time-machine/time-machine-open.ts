@@ -1,20 +1,44 @@
 import { useCallback, useEffect, useRef } from "react";
 import { AnalyticsEvents, track } from "@/lib/analytics";
 import { clampScroll, getWindowAt } from "@/lib/time-machine";
-import { type PortfolioVersion } from "./versions";
-import { FRAME_REVEAL_AFTER_OPEN_MS, FRAME_SETTLE_MS, LABEL_HIT_PAD_X, LABEL_HIT_PAD_Y, WINDOW_COUNT } from "./time-machine-constants";
-import type { TimeMachineProps } from "./time-machine-types";
-import type { useTimeMachineState } from "./time-machine-state";
-import type { useTimeMachineStage } from "./time-machine-stage";
+import {
+  FRAME_REVEAL_AFTER_OPEN_MS,
+  FRAME_SETTLE_MS,
+  LABEL_HIT_PAD_X,
+  LABEL_HIT_PAD_Y,
+  WINDOW_COUNT,
+} from "./time-machine-constants";
 import type { useTimeMachineScroll } from "./time-machine-scroll";
+import type { useTimeMachineState } from "./time-machine-state";
+import type { TimeMachineProps } from "./time-machine-types";
+import type { PortfolioVersion } from "./versions";
 
 type Env = TimeMachineProps &
   ReturnType<typeof useTimeMachineState> &
-  ReturnType<typeof useTimeMachineStage> &
   ReturnType<typeof useTimeMachineScroll>;
 
 export const useTimeMachineOpen = (env: Env) => {
-  const { buttonsRef, camera, closeButtonRef, frameTimersRef, geometry, glideRef, labelsRef, openIndex, phase, scrollRef, scrollerRef, setAdrift, setMountedFrames, setOpenIndex, setOpenedFrames, setPhase, setReadyFrames, setTimelineIndex, writtenTopRef } = env;
+  const {
+    buttonsRef,
+    camera,
+    closeButtonRef,
+    frameTimersRef,
+    geometry,
+    glideRef,
+    labelsRef,
+    openIndex,
+    phase,
+    scrollRef,
+    scrollerRef,
+    setAdrift,
+    setMountedFrames,
+    setOpenIndex,
+    setOpenedFrames,
+    setPhase,
+    setReadyFrames,
+    setTimelineIndex,
+    writtenTopRef,
+  } = env;
   /**
    * The window under a pointer on the scroller, which covers them all. A
    * window's date label counts as part of its hit target so hovering or
@@ -50,7 +74,7 @@ export const useTimeMachineOpen = (env: Env) => {
       }
       return null;
     },
-    [camera, geometry]
+    [camera, geometry, labelsRef]
   );
 
   useEffect(() => {
@@ -60,7 +84,7 @@ export const useTimeMachineOpen = (env: Env) => {
         clearTimeout(timer);
       }
     };
-  }, []);
+  }, [frameTimersRef]);
 
   // Focus follows the camera: the close button while a version is open,
   // the window it came from back on the timeline. Stepping between open
@@ -80,23 +104,29 @@ export const useTimeMachineOpen = (env: Env) => {
       buttonsRef.current[openIndex]?.focus({ preventScroll: true });
     }
     wasOpenRef.current = phase === "open";
-  }, [phase, openIndex]);
+  }, [buttonsRef, closeButtonRef, phase, openIndex]);
 
-  const mountFrame = useCallback((id: string) => {
-    setMountedFrames((value) =>
-      value.has(id) ? value : new Set(value).add(id)
-    );
-  }, []);
-
-  const handleFrameLoad = useCallback((id: string) => {
-    const timer = setTimeout(() => {
-      frameTimersRef.current.delete(timer);
-      setReadyFrames((value) =>
+  const mountFrame = useCallback(
+    (id: string) => {
+      setMountedFrames((value) =>
         value.has(id) ? value : new Set(value).add(id)
       );
-    }, FRAME_SETTLE_MS);
-    frameTimersRef.current.add(timer);
-  }, []);
+    },
+    [setMountedFrames]
+  );
+
+  const handleFrameLoad = useCallback(
+    (id: string) => {
+      const timer = setTimeout(() => {
+        frameTimersRef.current.delete(timer);
+        setReadyFrames((value) =>
+          value.has(id) ? value : new Set(value).add(id)
+        );
+      }, FRAME_SETTLE_MS);
+      frameTimersRef.current.add(timer);
+    },
+    [frameTimersRef, setReadyFrames]
+  );
 
   const openVersion = useCallback(
     (index: number, version: PortfolioVersion) => {
@@ -114,7 +144,7 @@ export const useTimeMachineOpen = (env: Env) => {
       setOpenIndex(index);
       setPhase("open");
     },
-    [mountFrame]
+    [frameTimersRef, mountFrame, setOpenIndex, setOpenedFrames, setPhase]
   );
 
   const showTimeline = useCallback(() => {
@@ -131,9 +161,19 @@ export const useTimeMachineOpen = (env: Env) => {
     setTimelineIndex(openIndex);
     setAdrift(false);
     setPhase("timeline");
-  }, [geometry, openIndex]);
+  }, [
+    geometry,
+    glideRef,
+    openIndex,
+    scrollRef,
+    scrollerRef,
+    setAdrift,
+    setPhase,
+    setTimelineIndex,
+    writtenTopRef,
+  ]);
 
-  const close = useCallback(() => setPhase("closing"), []);
+  const close = useCallback(() => setPhase("closing"), [setPhase]);
   return {
     close,
     getPointerWindow,

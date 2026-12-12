@@ -1,3 +1,5 @@
+"use no memo";
+
 import { type PointerEvent as ReactPointerEvent, useCallback } from "react";
 import { useCanvasSession } from "@/context/canvas-session";
 import { useTogglePress } from "@/hooks/use-toggle-press";

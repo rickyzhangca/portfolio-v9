@@ -1,3 +1,5 @@
+"use no memo";
+
 import { useMemo } from "react";
 import type { CanvasSession } from "@/context/canvas-session";
 import type { ArticleLocale, ArticleSource } from "@/types/article";

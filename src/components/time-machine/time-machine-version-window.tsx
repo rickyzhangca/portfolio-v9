@@ -1,8 +1,7 @@
-import { frame } from "framer-motion";
 import { type FocusEvent, useCallback, useEffect, useRef } from "react";
 import { formatVersionDate, type Size } from "@/lib/time-machine";
-import { type PortfolioVersion } from "./versions";
 import { WindowLight } from "./time-machine-window-light";
+import type { PortfolioVersion } from "./versions";
 
 export interface VersionWindowProps {
   hasFrame: boolean;

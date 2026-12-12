@@ -1,3 +1,5 @@
+"use no memo";
+
 import { useEffect, useMemo, useState } from "react";
 import { getCoverLogoRect } from "@/cards/cover/cover-layout";
 import { getResponsiveImageSources } from "@/cards/responsive-image";

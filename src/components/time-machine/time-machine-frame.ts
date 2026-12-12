@@ -1,6 +1,6 @@
-import { type FrameEnv } from "./time-machine-frame-types";
 import { writeFrameControls } from "./time-machine-frame-controls";
 import { writeFramePresent } from "./time-machine-frame-present";
+import type { FrameEnv } from "./time-machine-frame-types";
 import { computeFrameValues } from "./time-machine-frame-values";
 import { writeFrameWindows } from "./time-machine-frame-windows";
 

@@ -1,8 +1,15 @@
-import { getGlassEngine } from "@/components/liquid-glass/engine";
 import { useEffect, useState } from "react";
-import { type Rect, type Size, type TimelineGeometry, getTimelineCamera, getWindowCamera, getWindowRect } from "@/lib/time-machine";
+import { getGlassEngine } from "@/components/liquid-glass/engine";
+import {
+  getTimelineCamera,
+  getWindowCamera,
+  getWindowRect,
+  type Rect,
+  type Size,
+  type TimelineGeometry,
+} from "@/lib/time-machine";
 import { LINE_HEIGHT_PX } from "./time-machine-constants";
-import { type Phase, type Pose } from "./time-machine-types";
+import type { Phase, Pose } from "./time-machine-types";
 import { EARLIER_VERSIONS } from "./versions";
 
 let warmed = false;
@@ -100,7 +107,10 @@ export const getPushedRect = (
 };
 
 /** Whether a timeline scroll rests off every window by over a screen px. */
-export const isBetweenWindows = (geometry: TimelineGeometry, scroll: number) => {
+export const isBetweenWindows = (
+  geometry: TimelineGeometry,
+  scroll: number
+) => {
   const offset = scroll - Math.round(scroll / geometry.step) * geometry.step;
   return Math.abs(offset) * geometry.timelineScale > 1;
 };

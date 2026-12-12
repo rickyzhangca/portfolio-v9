@@ -1,8 +1,7 @@
-import { motion, type MotionValue, type Transition } from "framer-motion";
-import type { ComponentProps } from "react";
-import type { getCoverLogoRect } from "@/cards/cover/cover-layout";
+"use no memo";
+
+import { motion } from "framer-motion";
 import { RenderCard } from "@/cards/render-card";
-import type { FolderCardPreview } from "@/components/lighting/folder-renderer";
 import { LAMP_DEPTH, LAMP_LIFT } from "@/components/lighting/lamp-shadows";
 import { LampSprite } from "@/components/lighting/lamp-sprite";
 import {
@@ -20,63 +19,48 @@ import {
   FOLDER_COVER_COLOR,
   FOLDER_OUTLINE,
 } from "./card-group-constants";
-import type { StackCoverWithSize } from "./card-group-cover";
-
-type FolderLightingProps = ComponentProps<typeof FolderLighting>;
+import type { StackCoverWithSize, useStackCover } from "./card-group-cover";
+import type { useCoverInteraction } from "./card-group-interaction";
 
 interface StackCoverFaceProps {
   cardCount: number;
-  cardPreviews: FolderCardPreview[];
-  coverAngle: MotionValue<number>;
-  coverCaustic: string | undefined;
-  coverHandlers: Pick<
-    ComponentProps<typeof motion.div>,
-    | "onKeyDown"
-    | "onPointerCancel"
-    | "onPointerDown"
-    | "onPointerEnter"
-    | "onPointerLeave"
-    | "onPointerUp"
-  >;
-  coverLogoRect: ReturnType<typeof getCoverLogoRect>;
-  coverMaterial: FolderLightingProps["material"] | undefined;
-  coverOpenDeg: number;
-  coverOpenTransition: Transition;
-  coverOptics: FolderLightingProps["optics"];
+  cover: ReturnType<typeof useStackCover>;
   coverWithSize: StackCoverWithSize;
-  hasOptics: boolean;
+  interaction: ReturnType<typeof useCoverInteraction>;
   isDragged: boolean;
   isExpanded: boolean;
-  isPanelPressed: boolean;
-  isPeeking: boolean;
-  isTransmissiveLitReady: boolean;
   onMeasure: (id: string, height: number) => void;
-  onReadyChange: FolderLightingProps["onReadyChange"];
   stack: CanvasStackItem;
 }
 
 export function StackCoverFace({
   cardCount,
-  cardPreviews,
-  coverAngle,
-  coverCaustic,
-  coverHandlers,
-  coverLogoRect,
-  coverMaterial,
-  coverOpenDeg,
-  coverOpenTransition,
-  coverOptics,
+  cover,
   coverWithSize,
-  hasOptics,
+  interaction,
   isDragged,
   isExpanded,
-  isPanelPressed,
-  isPeeking,
-  isTransmissiveLitReady,
   onMeasure,
-  onReadyChange,
   stack,
 }: StackCoverFaceProps) {
+  const {
+    cardPreviews,
+    coverCaustic,
+    coverLogoRect,
+    coverMaterial,
+    coverOptics,
+    hasOptics,
+    isTransmissiveLitReady,
+    setFolderLitReady,
+  } = cover;
+  const {
+    coverAngle,
+    coverHandlers,
+    coverOpenDeg,
+    coverOpenTransition,
+    isPanelPressed,
+    isPeeking,
+  } = interaction;
   return (
     <motion.div
       animate={{
@@ -130,15 +114,15 @@ export function StackCoverFace({
           className="relative"
           data-folder-open=""
           initial={false}
-          // The folder shader reads this inline angle every frame;
-          // a WAAPI transform would leave it flat until the end and
-          // the frost, lift and light would jump as it settled.
-          transformTemplate={KEEP_TRANSFORM_ON_MAIN_THREAD}
           style={{
             rotateY: coverAngle,
             transformOrigin: "0 50%",
             transformPerspective: COVER_PEEK_PERSPECTIVE_PX,
           }}
+          // The folder shader reads this inline angle every frame;
+          // a WAAPI transform would leave it flat until the end and
+          // the frost, lift and light would jump as it settled.
+          transformTemplate={KEEP_TRANSFORM_ON_MAIN_THREAD}
           transition={coverOpenTransition}
         >
           <FolderLighting
@@ -167,7 +151,7 @@ export function StackCoverFace({
                 : undefined
             }
             material={coverMaterial ?? "cardstock"}
-            onReadyChange={onReadyChange}
+            onReadyChange={setFolderLitReady}
             optics={coverOptics}
             papers={isExpanded ? 0 : stack.stack.length}
             pattern={

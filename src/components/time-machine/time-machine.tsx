@@ -1,13 +1,13 @@
 import { renderTimeMachineControls } from "./time-machine-controls";
-import { renderTimeMachineRoom } from "./time-machine-room";
-import type { TimeMachineProps } from "./time-machine-types";
-import { useTimeMachineState } from "./time-machine-state";
-import { useTimeMachineStage } from "./time-machine-stage";
-import { useTimeMachineScroll } from "./time-machine-scroll";
-import { useTimeMachineOpen } from "./time-machine-open";
-import { useTimeMachineSteps } from "./time-machine-steps";
 import { useTimeMachineHandlers } from "./time-machine-handlers";
 import { useTimeMachineKeys } from "./time-machine-keys";
+import { useTimeMachineOpen } from "./time-machine-open";
+import { renderTimeMachineRoom } from "./time-machine-room";
+import { useTimeMachineScroll } from "./time-machine-scroll";
+import { useTimeMachineStage } from "./time-machine-stage";
+import { useTimeMachineState } from "./time-machine-state";
+import { useTimeMachineSteps } from "./time-machine-steps";
+import type { TimeMachineProps } from "./time-machine-types";
 
 export { warmTimeMachine } from "./time-machine-helpers";
 
@@ -27,10 +27,9 @@ export { warmTimeMachine } from "./time-machine-helpers";
 export const TimeMachine = (props: TimeMachineProps) => {
   const state0 = useTimeMachineState(props);
   const env0 = { ...props, ...state0 };
-  const state1 = useTimeMachineStage(env0);
-  const env1 = { ...env0, ...state1 };
-  const state2 = useTimeMachineScroll(env1);
-  const env2 = { ...env1, ...state2 };
+  useTimeMachineStage(env0);
+  const state2 = useTimeMachineScroll(env0);
+  const env2 = { ...env0, ...state2 };
   const state3 = useTimeMachineOpen(env2);
   const env3 = { ...env2, ...state3 };
   const state4 = useTimeMachineSteps(env3);

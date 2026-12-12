@@ -4,8 +4,8 @@ import {
   ROOM_VIGNETTE_EDGE,
   SQUIRCLE_HANDLE,
 } from "./room-button-glass-constants";
-import type { RoomGlassScene } from "./room-button-glass-types";
 import { getSampleSource } from "./room-button-glass-scene";
+import type { RoomGlassScene } from "./room-button-glass-types";
 
 export const traceSquircle = (
   ctx: CanvasRenderingContext2D,

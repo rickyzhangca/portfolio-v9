@@ -1,3 +1,5 @@
+"use no memo";
+
 import { motion } from "framer-motion";
 import type { ReactNode } from "react";
 import { SPRING_PRESETS } from "@/lib/animation";

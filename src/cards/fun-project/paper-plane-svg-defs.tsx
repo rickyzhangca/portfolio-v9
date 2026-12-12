@@ -1,3 +1,5 @@
+"use no memo";
+
 import type { PaperPlaneVariant } from "@/lib/origami-plane";
 import type { FALLBACK_SHAPES } from "./paper-plane-shapes";
 

@@ -14,17 +14,17 @@ import alloFontUrl from "@/assets/fonts/allo/allo-latin-variable.woff2?url";
 import { CanvasSessionContext, getOpenItem } from "@/context/canvas-session";
 import { SITE_DESCRIPTION, SITE_TITLE } from "@/lib/site";
 import "../index.css";
+import { useRootArticles } from "./root-articles";
+import { renderRootCanvas } from "./root-canvas";
 import {
   CSS_LAYER_ORDER,
   NOCTURNE_FIRST_PAINT,
   NOCTURNE_FIRST_PAINT_STYLE,
 } from "./root-first-paint";
-import { RootCanvas } from "./root-canvas";
-import { useRootArticles } from "./root-articles";
 import { useRootLoader } from "./root-loader";
 import { PortfolioLoading } from "./root-loading";
 import { useRootMossWorld } from "./root-moss";
-import { RootOverlays } from "./root-overlays";
+import { renderRootOverlays } from "./root-overlays";
 import { useRootSession } from "./root-session";
 import { useRootTimeMachine } from "./root-time-machine";
 
@@ -184,35 +184,35 @@ export default function Root() {
       {location.pathname === "/" && loader !== "gone" ? (
         <PortfolioLoading leaving={loader === "leaving"} />
       ) : null}
-      {hasCanvas ? (
-        <RootCanvas
-          articleOpen={articleOpen}
-          canvasWindowRef={canvasWindowRef}
-          mossCoversDesk={mossCoversDesk}
-          showCanvas={showCanvas}
-          showMossWorld={showMossWorld}
-          showTimeMachine={showTimeMachine}
-        />
-      ) : null}
-      <RootOverlays
-        canvasWindowRef={canvasWindowRef}
-        mossCoversDesk={mossCoversDesk}
-        mossHandlers={{
+      {hasCanvas
+        ? renderRootCanvas({
+            articleOpen,
+            canvasWindowRef,
+            mossCoversDesk,
+            showCanvas,
+            showMossWorld,
+            showTimeMachine,
+          })
+        : null}
+      {renderRootOverlays({
+        canvasWindowRef,
+        mossCoversDesk,
+        mossHandlers: {
           onAscentComplete: handleMossAscentComplete,
           onDescentStart: handleMossDescentStart,
           onRequestClose: handleMossRequestClose,
-        }}
-        MossWorld={MossWorld}
-        mossWorldState={mossWorldState}
-        showMossWorld={showMossWorld}
-        showTimeMachine={showTimeMachine}
-        TimeMachine={TimeMachine}
-        timeMachineHandlers={{
+        },
+        MossWorld,
+        mossWorldState,
+        showMossWorld,
+        showTimeMachine,
+        TimeMachine,
+        timeMachineHandlers: {
           onApproaching: handleTimeMachineApproaching,
           onClosed: handleTimeMachineClosed,
           onLanding: handleTimeMachineLanding,
-        }}
-      />
+        },
+      })}
       <Outlet />
     </CanvasSessionContext.Provider>
   );

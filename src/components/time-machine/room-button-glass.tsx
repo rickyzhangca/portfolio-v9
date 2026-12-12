@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 import {
   DESIGN_HEIGHT,
-  getGlassEngine,
   type GlassView,
+  getGlassEngine,
 } from "@/components/liquid-glass/engine";
 import { GlassStyles } from "@/components/liquid-glass/glass-layer";
 import {
@@ -16,11 +16,11 @@ import {
   ROOM_SURFACE,
   UNIT,
 } from "./room-button-glass-constants";
+import { paintRoomScene } from "./room-button-glass-paint";
 import type {
   RoomGlassButtonId,
   RoomGlassScene,
 } from "./room-button-glass-types";
-import { paintRoomScene } from "./room-button-glass-paint";
 
 interface RoomButtonGlassProps {
   id: RoomGlassButtonId;

@@ -1,15 +1,16 @@
 import { ID1_COPY, ID1_MAIL, ID1_TRAVEL } from "@/lib/id1";
 import { tw } from "@/lib/utils";
+import type { Id1ControlProps } from "./id1-card-controls";
 import { BAKE_STYLE, FOCUS_RING, keyStyle, keysAt } from "./id1-card-styles";
 import { CopyGlyph, MailGlyph } from "./id1-glyphs";
 
 interface Id1CopyKeyProps {
   copyDip: number;
-  copyProps: object;
+  copyProps: Id1ControlProps;
   isDomHidden: boolean;
 }
 
-export const Id1CopyKey = ({
+export const renderId1CopyKey = ({
   copyDip,
   copyProps,
   isDomHidden,
@@ -73,10 +74,10 @@ interface Id1MailKeyProps {
   email: string;
   isDomHidden: boolean;
   mailDip: number;
-  mailProps: object;
+  mailProps: Id1ControlProps;
 }
 
-export const Id1MailKey = ({
+export const renderId1MailKey = ({
   email,
   isDomHidden,
   mailDip,

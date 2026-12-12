@@ -1,15 +1,50 @@
 import { formatVersionDate } from "@/lib/time-machine";
-import { CURRENT_VERSION_LABEL } from "./versions";
 import { TIMELINE, WINDOW_COUNT } from "./time-machine-constants";
-import { WindowLabel } from "./time-machine-window-label";
-import { VersionWindow } from "./time-machine-version-window";
-import { WindowLight } from "./time-machine-window-light";
-import { LiftShadow } from "./time-machine-lift-shadow";
 import { DepthOfField } from "./time-machine-depth-of-field";
-import { type TimeMachineEnv } from "./time-machine-env";
+import type { TimeMachineEnv } from "./time-machine-env";
+import { LiftShadow } from "./time-machine-lift-shadow";
+import { VersionWindow } from "./time-machine-version-window";
+import { WindowLabel } from "./time-machine-window-label";
+import { WindowLight } from "./time-machine-window-light";
+import { CURRENT_VERSION_LABEL } from "./versions";
 
 export const renderTimeMachineRoom = (env: TimeMachineEnv) => {
-  const { close, depthLeftRef, depthRightRef, geometry, handleFrameLoad, handleImageLoad, handlePresentFocus, handleScrollerClick, handleScrollerPointerDown, handleScrollerPointerLeave, handleScrollerPointerMove, handleScrollerPointerUp, handleWindowBlur, handleWindowFocus, keyboardIndex, mountedFrames, openIndex, openVersion, openedFrames, phase, readyFrames, registerButton, registerImage, registerLabel, registerPresentButton, registerPresentRim, registerPresentVeil, registerRim, registerShadow, registerVeil, registerWindow, roomRef, scrollerRef, viewport } = env;
+  const {
+    close,
+    depthLeftRef,
+    depthRightRef,
+    geometry,
+    handleFrameLoad,
+    handleImageLoad,
+    handlePresentFocus,
+    handleScrollerClick,
+    handleScrollerPointerDown,
+    handleScrollerPointerLeave,
+    handleScrollerPointerMove,
+    handleScrollerPointerUp,
+    handleWindowBlur,
+    handleWindowFocus,
+    keyboardIndex,
+    mountedFrames,
+    openIndex,
+    openVersion,
+    openedFrames,
+    phase,
+    readyFrames,
+    registerButton,
+    registerImage,
+    registerLabel,
+    registerPresentButton,
+    registerPresentRim,
+    registerPresentVeil,
+    registerRim,
+    registerShadow,
+    registerVeil,
+    registerWindow,
+    roomRef,
+    scrollerRef,
+    viewport,
+  } = env;
   return (
     <>
       {/* Behind every window. Empty dark room space is non-interactive. */}

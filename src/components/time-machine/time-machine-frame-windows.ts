@@ -1,13 +1,47 @@
-import { getSquirclePath, toScreen, WINDOW_RADIUS_PX } from "@/lib/time-machine";
-import { VEIL_OPACITY, RIM_OPACITY, TIMELINE_CONTROLS_GAP_PX, smoothstep, WINDOW_COUNT } from "./time-machine-constants";
+import {
+  getSquirclePath,
+  toScreen,
+  WINDOW_RADIUS_PX,
+} from "@/lib/time-machine";
+import {
+  RIM_OPACITY,
+  smoothstep,
+  TIMELINE_CONTROLS_GAP_PX,
+  VEIL_OPACITY,
+  WINDOW_COUNT,
+} from "./time-machine-constants";
+import type { writeFramePresent } from "./time-machine-frame-present";
+import type { FrameEnv, FrameValues } from "./time-machine-frame-types";
 import { getPushedRect, toTransform } from "./time-machine-helpers";
-import { type FrameEnv, type FrameValues } from "./time-machine-frame-types";
-import { type writeFramePresent } from "./time-machine-frame-present";
 
-export const writeFrameWindows = (env: FrameEnv, fv: FrameValues,
-  presentLift: ReturnType<typeof writeFramePresent>) => {
-  const { buttonsRef, canvas, geometry, glassScene, labelsRef, rimsRef, shadowsRef, veilsRef, viewport, windowsRef } = env;
-  const { crop, from, getLift, motionShare, opened, push, radius, scale, timelineLight, view } = fv;
+export const writeFrameWindows = (
+  env: FrameEnv,
+  fv: FrameValues,
+  presentLift: ReturnType<typeof writeFramePresent>
+) => {
+  const {
+    buttonsRef,
+    geometry,
+    glassScene,
+    labelsRef,
+    rimsRef,
+    shadowsRef,
+    veilsRef,
+    viewport,
+    windowsRef,
+  } = env;
+  const {
+    crop,
+    from,
+    getLift,
+    motionShare,
+    opened,
+    push,
+    radius,
+    scale,
+    timelineLight,
+    view,
+  } = fv;
   const windowPath = getSquirclePath(
     { ...geometry.window, x: 0, y: 0 },
     radius
@@ -32,22 +66,14 @@ export const writeFrameWindows = (env: FrameEnv, fv: FrameValues,
     }
     const element = windowsRef.current[index];
     if (element) {
-      element.style.transform = toTransform(
-        lifted.x,
-        lifted.y,
-        scale * grow
-      );
+      element.style.transform = toTransform(lifted.x, lifted.y, scale * grow);
       element.style.clipPath = windowClip;
     }
     const button = buttonsRef.current[index];
     if (index === 0 && button) {
       // The canvas is inert; this takes the present's clicks and holds
       // its veil and rim, in the same world units as the past windows.
-      button.style.transform = toTransform(
-        lifted.x,
-        lifted.y,
-        scale * grow
-      );
+      button.style.transform = toTransform(lifted.x, lifted.y, scale * grow);
       button.style.clipPath =
         timelineLight > 0
           ? `path("${getSquirclePath(
@@ -58,9 +84,7 @@ export const writeFrameWindows = (env: FrameEnv, fv: FrameValues,
     }
     const veil = veilsRef.current[index];
     if (veil) {
-      veil.style.opacity = String(
-        VEIL_OPACITY * timelineLight * (1 - light)
-      );
+      veil.style.opacity = String(VEIL_OPACITY * timelineLight * (1 - light));
     }
     const rim = rimsRef.current[index];
     if (rim) {
@@ -72,10 +96,7 @@ export const writeFrameWindows = (env: FrameEnv, fv: FrameValues,
         if (index === 0) {
           path.setAttribute(
             "d",
-            getSquirclePath(
-              { ...geometry.window, x: 0, y: 0 },
-              crop * radius
-            )
+            getSquirclePath({ ...geometry.window, x: 0, y: 0 }, crop * radius)
           );
           path.setAttribute("stroke-width", String(2 / (scale * grow)));
         } else {
@@ -86,11 +107,7 @@ export const writeFrameWindows = (env: FrameEnv, fv: FrameValues,
     }
     const shadow = shadowsRef.current[index];
     if (shadow) {
-      shadow.style.transform = toTransform(
-        lifted.x,
-        lifted.y,
-        scale * grow
-      );
+      shadow.style.transform = toTransform(lifted.x, lifted.y, scale * grow);
       shadow.style.opacity = String(timelineLight * light * motionShare);
     }
     const label = labelsRef.current[index];
