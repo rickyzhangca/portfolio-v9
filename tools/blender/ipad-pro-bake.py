@@ -522,7 +522,10 @@ def main():
         "bodyHalf": [round(body_hw_m / M_PER_PX, 2), round(body_hh_m / M_PER_PX, 2)],
         "glassHalf": [round(glass_hw_m / M_PER_PX, 2), round(glass_hh_m / M_PER_PX, 2)],
         "screenHalf": [round(scr_hw_m / M_PER_PX, 2), round(scr_hh_m / M_PER_PX, 2)],
-        "screenCornerPx": 18.0,
+        # Measured from the render: the display opening's corners fit a
+        # 12px circle (within ~0.3px on all four), so the screenshot's
+        # corners meet the bezel with no black wedge.
+        "screenCornerPx": 12.0,
         "glassCornerPx": 38.0,
         "texSize": [res_x, res_y],
     }

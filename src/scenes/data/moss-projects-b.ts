@@ -1,7 +1,5 @@
 import afterMirrorContent from "@/assets/fun-projects/content/after-mirror.webp";
-import beforeMirrorContent from "@/assets/fun-projects/content/before-mirror.webp";
 import slidesDemoContent from "@/assets/fun-projects/content/demo.webm";
-import octiconsFigmaContent from "@/assets/fun-projects/content/octicons-figma.webp";
 import octiconsWebContent from "@/assets/fun-projects/content/octicons-web.webp";
 import paopaoContent from "@/assets/fun-projects/content/paopao.webp";
 import slidesPosterContent from "@/assets/fun-projects/content/slides-poster.webp";
@@ -20,18 +18,13 @@ export const mossProjectsB: readonly MossProject[] = [
     slides: [
       {
         kind: "image",
-        label: "Figma community library",
-        src: octiconsFigmaContent,
-      },
-      {
-        kind: "image",
         label: "Web icon browser",
         src: octiconsWebContent,
       },
     ],
     summary: "GitHub's Octicons with more icons, same API.",
     title: "Octicons Extended",
-    url: "https://www.figma.com/community/file/1150065417044869754/octicons-extended",
+    url: "https://octicons.rickyzhang.me/",
     year: 2022,
   },
   {
@@ -59,11 +52,6 @@ export const mossProjectsB: readonly MossProject[] = [
         kind: "image",
         label: "Actual size wrapper",
         src: afterMirrorContent,
-      },
-      {
-        kind: "image",
-        label: "Default Figma Mirror fit",
-        src: beforeMirrorContent,
       },
     ],
     summary: "Previews Figma frames at true size in Figma Mirror.",

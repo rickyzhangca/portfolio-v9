@@ -174,12 +174,14 @@ export const useMossMediaPreload = ({
     if (!isHudVisible) {
       return;
     }
-    const next = getNextMossStill(
-      activeIndex,
-      activeSlideIndex,
-      refs.slideIndicesRef.current
-    );
-    return scheduleStillPrefetch(() => loadStill(next, "low"));
+    const indices = refs.slideIndicesRef.current;
+    const next = getNextMossStill(activeIndex, activeSlideIndex, indices);
+    // A swipe can reveal either neighbour, so both wait in the cache.
+    const previous = getMossStill(getMossSlide(activeIndex - 1, indices));
+    return scheduleStillPrefetch(() => {
+      loadStill(next, "low");
+      loadStill(previous, "low");
+    });
   }, [activeIndex, activeSlideIndex, isHudVisible, loadStill, refs]);
 
   const prefetchProject = useCallback(

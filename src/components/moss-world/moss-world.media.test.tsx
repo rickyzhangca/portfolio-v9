@@ -17,6 +17,11 @@ const rendererMocks = vi.hoisted(() => ({
 }));
 
 vi.mock("./moss-renderer", () => rendererMocks);
+// happy-dom never upgrades NumberFlow's element; the year's roll is the
+// browser's to check.
+vi.mock("@number-flow/react", () => ({
+  default: ({ value }: { value: number }) => <span>{value}</span>,
+}));
 vi.mock("./moss-sweep", () => ({
   captureDeskSnapshot: () => null,
 }));

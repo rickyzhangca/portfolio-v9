@@ -1,5 +1,4 @@
 import { MOSS_CLOUD_SEAL } from "@/lib/moss-flight";
-import { MOSS_MEDIA_RADIUS } from "@/lib/moss-screen-layout";
 
 /**
  * WGSL shaders for Moss World's Real-Time WebGPU 3D Volumetric Rolling Cloud Sea
@@ -1177,19 +1176,24 @@ fn vs_main(
 
 const OBSIDIAN = vec3f(0.0157, 0.0196, 0.0275); // #040507
 
-// The screenshot sits in the screen's top media box (getMossMediaBox, in
-// frame.theme.yz as world px: its inset and its foot), contained with rounded
-// corners; the rest of the screen is a dim, blurred wallpaper of the same
-// picture under the DOM title and blurb.
-const MEDIA_RADIUS: f32 = ${MOSS_MEDIA_RADIUS.toFixed(1)};
+// The screenshot covers the screen's top media box (MOSS_MEDIA_BOX, in
+// frame.theme.yz as world px: its inset and its foot), cropped to it; the rest
+// of the screen is a dim, blurred wallpaper of the same picture under the DOM
+// title and blurb. The picture's four corners take the screen's own radius
+// (frame.ipadBody.z), so its top ones sit exactly in the screen's corners.
+// Changing slides pages the pictures sideways as one strip,
+// SLIDE_GAP apart, as the iOS Photos app does; the wallpaper stays put.
+const SLIDE_GAP: f32 = 20.0;
 
+// The picture at screen uv (already shifted for paging): rgb, and how much of
+// the pixel it covers.
 fn sampleScreenMedia(
   tex: texture_2d<f32>,
   uv: vec2f,
   fit: vec2f,
   hasTex: f32,
   screenHalf: vec2f
-) -> vec3f {
+) -> vec4f {
   let screenSize = screenHalf * 2.0;
   let inset = frame.theme.y / screenSize;
   let mediaUv = vec4f(inset, 1.0 - inset.x, frame.theme.z / screenSize.y);
@@ -1197,14 +1201,31 @@ fn sampleScreenMedia(
   let boxUv = (uv - mediaUv.xy) / boxSize;
   let texUv = (boxUv - vec2f(0.5)) * fit + vec2f(0.5);
   let sharp = textureSample(tex, anisoSamp, clamp(texUv, vec2f(0.001), vec2f(0.999))).rgb;
-  let echo = textureSampleLevel(tex, linSamp, clamp(uv, vec2f(0.02), vec2f(0.98)), 7.0).rgb;
   let screenPx = screenHalf * 2.0;
   let boxCenterPx = ((mediaUv.xy + mediaUv.zw) * 0.5 - vec2f(0.5)) * screenPx;
-  let imageHalfPx = boxSize * screenHalf / fit;
-  let dImage = sdRoundBox((uv - vec2f(0.5)) * screenPx - boxCenterPx, imageHalfPx, MEDIA_RADIUS);
+  let imageHalfPx = min(boxSize * screenHalf / fit, boxSize * screenHalf);
+  let dImage = sdRoundBox((uv - vec2f(0.5)) * screenPx - boxCenterPx, imageHalfPx, frame.ipadBody.z);
   let inside = 1.0 - smoothstep(-0.6, 0.6, dImage);
-  let wallpaper = mix(OBSIDIAN, echo, 0.16);
-  return mix(OBSIDIAN, mix(wallpaper, sharp, inside), hasTex);
+  return vec4f(sharp, inside * hasTex);
+}
+
+// The media box itself, standing still while the pictures page through it:
+// a window with the same rounded corners, so a picture cut by the box's side
+// mid-swipe keeps round corners there too.
+fn mediaWindow(uv: vec2f, screenHalf: vec2f) -> f32 {
+  let screenPx = screenHalf * 2.0;
+  let top = frame.theme.y;
+  let foot = frame.theme.z;
+  let center = vec2f(0.0, (top + foot) * 0.5 - screenHalf.y);
+  let boxHalf = vec2f(screenHalf.x - top, (foot - top) * 0.5);
+  let d = sdRoundBox((uv - vec2f(0.5)) * screenPx - center, boxHalf, frame.ipadBody.z);
+  return 1.0 - smoothstep(-0.6, 0.6, d);
+}
+
+// The dim, blurred wallpaper of a picture behind everything on the screen.
+fn screenWallpaper(tex: texture_2d<f32>, uv: vec2f, hasTex: f32) -> vec3f {
+  let echo = textureSampleLevel(tex, linSamp, clamp(uv, vec2f(0.02), vec2f(0.98)), 7.0).rgb;
+  return mix(OBSIDIAN, mix(OBSIDIAN, echo, 0.16), hasTex);
 }
 
 @fragment
@@ -1222,14 +1243,21 @@ fn fs_main(in: VOut) -> @location(0) vec4f {
   let uv = local / (screenHalf * 2.0) + vec2f(0.5);
   let slideMix = clamp(frame.screenFlags.z, 0.0, 1.0);
   let slideDir = frame.screenFlags.w;
-  let invW = 1.0 / max(screenHalf.x * 2.0, 1.0);
-  let curUv = uv + vec2f(slideDir * 14.0 * (1.0 - slideMix) * invW, 0.0);
-  let prevUv = uv + vec2f(-slideDir * 14.0 * slideMix * invW, 0.0);
+  // One page: a picture's width plus the gap. Next (slideDir 1) comes in
+  // from the right and pushes the old one out to the left.
+  let page = 1.0 + SLIDE_GAP / max(screenHalf.x * 2.0, 1.0);
+  let curUv = uv - vec2f(slideDir * page * (1.0 - slideMix), 0.0);
+  let prevUv = uv + vec2f(slideDir * page * slideMix, 0.0);
 
   // Sample textures in uniform control flow for anisotropic mipmapping.
   let bakedIpad = textureSample(ipadTex, anisoSamp, clamp(spriteUv, vec2f(0.0005), vec2f(0.9995)));
-  let curRgb = sampleScreenMedia(curTex, curUv, frame.slide.xy, frame.screenFlags.x, screenHalf);
-  let prevRgb = sampleScreenMedia(prevTex, prevUv, frame.slide.zw, frame.screenFlags.y, screenHalf);
+  let curMedia = sampleScreenMedia(curTex, curUv, frame.slide.xy, frame.screenFlags.x, screenHalf);
+  let prevMedia = sampleScreenMedia(prevTex, prevUv, frame.slide.zw, frame.screenFlags.y, screenHalf);
+  let wallpaper = mix(
+    screenWallpaper(prevTex, uv, frame.screenFlags.y),
+    screenWallpaper(curTex, uv, frame.screenFlags.x),
+    slideMix
+  );
   // Sample live sky & rolling clouds right behind and around the iPad for real environmental fusion!
   let screenUv = clamp(in.pos.xy / max(frame.viewportCam.xy, vec2f(1.0)), vec2f(0.002), vec2f(0.998));
   let envCloud = textureSampleLevel(cloudTex, linSamp, screenUv, 0.0).rgb;
@@ -1302,7 +1330,13 @@ fn fs_main(in: VOut) -> @location(0) vec4f {
   chassisCol += envCloud * rimBand * 0.16 + skyTint * outerHalation * (0.08 + 0.18 * envLuma);
 
   let inScreen = 1.0 - smoothstep(-aa, aa, dScreen);
-  var screenColor = mix(prevRgb, curRgb, slideMix) * frame.screenStyle.x;
+  let mediaMask = mediaWindow(uv, screenHalf);
+  let paged = mix(
+    mix(wallpaper, prevMedia.rgb, prevMedia.a * mediaMask),
+    curMedia.rgb,
+    curMedia.a * mediaMask
+  );
+  var screenColor = paged * frame.screenStyle.x;
 
   var surface = mix(chassisCol, screenColor, inScreen);
 

@@ -1,9 +1,13 @@
 import { useCallback, useLayoutEffect } from "react";
 import { pauseLamp } from "@/components/lighting/desk-lamp";
 import { getMossFlightProgress } from "@/lib/moss-flight";
-import { getDefaultMossCamera, zoomMossCameraAtPoint } from "@/lib/moss-floor";
-import { getBaseMossScale } from "@/lib/moss-floor-camera";
-import { getMossMediaBox, isInMossMedia } from "@/lib/moss-screen-layout";
+import {
+  getDefaultMossCamera,
+  MOSS_FLOOR,
+  worldToViewport,
+  zoomMossCameraAtPoint,
+} from "@/lib/moss-floor";
+import { isInMossMedia, MOSS_MEDIA_BOX } from "@/lib/moss-screen-layout";
 import { applyDeskFlightStyle } from "./moss-flight-style";
 import type { MossRenderFrameState } from "./moss-renderer-types";
 import { captureDeskSnapshot } from "./moss-sweep";
@@ -47,14 +51,18 @@ export const useMossControls = ({
     }
     wakeLoop();
   }, [refs, wakeLoop]);
-  const zoomAtPoint = useCallback(
-    (nextZoom: number, cursorX: number, cursorY: number) => {
+  // The camera never pans: zooming grows the iPad about its own centre.
+  const zoomInPlace = useCallback(
+    (nextZoom: number) => {
       const { height: vh, width: vw } = getViewportSize();
+      const rest = getDefaultMossCamera(vw, vh);
+      const { ipad } = MOSS_FLOOR;
+      const anchor = worldToViewport(ipad.x, ipad.y, rest, vw, vh);
       const next = zoomMossCameraAtPoint(
         refs.targetCameraRef.current,
         nextZoom,
-        cursorX,
-        cursorY,
+        anchor.x,
+        anchor.y,
         vw,
         vh
       );
@@ -133,10 +141,7 @@ export const useMossControls = ({
           clientY / vh,
           getFrameState()
         );
-        return (
-          hit !== null &&
-          isInMossMedia(hit.u, hit.v, getMossMediaBox(getBaseMossScale(vw, vh)))
-        );
+        return hit !== null && isInMossMedia(hit.u, hit.v, MOSS_MEDIA_BOX);
       }
       const fallbackScreen = refs.fallbackScreenRef.current;
       if (!fallbackScreen) {
@@ -178,6 +183,6 @@ export const useMossControls = ({
     hitTestScreenPoint,
     requestClose,
     resetCamera,
-    zoomAtPoint,
+    zoomInPlace,
   };
 };

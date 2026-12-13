@@ -105,7 +105,7 @@ export const MossHud = ({
         className={tw(
           "pointer-events-none absolute top-0 left-0 z-20 origin-top-left select-none",
           isFallback &&
-            "rounded-[18px] bg-[#040507] shadow-[0_0_0_22px_#16181d,0_32px_90px_-10px_rgba(0,0,0,0.8)]"
+            "rounded-[12px] bg-[#040507] shadow-[0_0_0_22px_#16181d,0_32px_90px_-10px_rgba(0,0,0,0.8)]"
         )}
         data-moss-screen=""
         ref={screenRef}

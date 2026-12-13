@@ -1,12 +1,7 @@
 import type { RefObject } from "react";
+import { MOSS_FLOOR } from "@/lib/moss-floor";
 import type { MossProjectSlide } from "@/lib/moss-project";
-import {
-  MOSS_INFO_GAP_PX,
-  MOSS_INFO_HEIGHT_PX,
-  MOSS_MEDIA_RADIUS,
-  MOSS_SCREEN_PAD_PX,
-} from "@/lib/moss-screen-layout";
-import { restPx } from "./moss-rest-px";
+import { MOSS_MEDIA_BOX } from "@/lib/moss-screen-layout";
 
 interface MossFallbackMediaProps {
   screenRef: RefObject<HTMLDivElement | null>;
@@ -23,40 +18,34 @@ export const MossFallbackMedia = ({
   title,
 }: MossFallbackMediaProps) => (
   <div
-    className="absolute flex items-center justify-center"
+    className="absolute inset-x-0 top-0 overflow-hidden"
     data-moss-fallback-screen=""
     data-tap-pulse={tapPulse}
     ref={screenRef}
     style={{
-      // `getMossMediaBox`, in rest px.
-      bottom: restPx(
-        MOSS_SCREEN_PAD_PX + MOSS_INFO_GAP_PX + MOSS_INFO_HEIGHT_PX
-      ),
-      left: restPx(MOSS_SCREEN_PAD_PX),
-      right: restPx(MOSS_SCREEN_PAD_PX),
-      top: restPx(MOSS_SCREEN_PAD_PX),
+      // `MOSS_MEDIA_BOX`, its four corners the screen's own radius.
+      borderRadius: MOSS_FLOOR.ipad.screenCornerPx,
+      height: MOSS_MEDIA_BOX.height,
     }}
   >
     {slide.kind === "video" ? (
       <video
         autoPlay
-        className="h-auto max-h-full w-auto max-w-full object-contain"
+        className="h-full w-full object-cover"
         key={slide.src}
         loop
         muted
         playsInline
         poster={slide.poster}
         src={slide.src}
-        style={{ borderRadius: MOSS_MEDIA_RADIUS }}
       />
     ) : (
       <img
         alt={`${title} — ${slide.label}`}
-        className="h-auto max-h-full w-auto max-w-full object-contain"
+        className="h-full w-full object-cover"
         height={900}
         key={slide.src}
         src={slide.src}
-        style={{ borderRadius: MOSS_MEDIA_RADIUS }}
         width={1200}
       />
     )}

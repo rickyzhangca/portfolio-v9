@@ -1,7 +1,6 @@
 import ipadProMeta from "@/assets/moss-world/ipad-pro.json";
 import { getMossCameraScale, MOSS_FLOOR } from "@/lib/moss-floor";
-import { getBaseMossScale } from "@/lib/moss-floor-camera";
-import { getMossMediaBox } from "@/lib/moss-screen-layout";
+import { MOSS_MEDIA_ASPECT, MOSS_MEDIA_BOX } from "@/lib/moss-screen-layout";
 import type { CloudTargets, SharedMossGpu } from "./moss-renderer-gpu-types";
 import { writeLens } from "./moss-renderer-lens";
 import type { SlideSlot } from "./moss-renderer-media";
@@ -33,17 +32,15 @@ interface FrameOptions {
   targets: CloudTargets;
 }
 
-const fitContain = (
-  slot: SlideSlot,
-  screenAspect: number
-): [number, number] => {
+/** Texture-space scale that covers the media box with `slot`, cropping. */
+const fitCover = (slot: SlideSlot, screenAspect: number): [number, number] => {
   if (!(slot.width && slot.height)) {
     return [1, 1];
   }
   const aspect = slot.width / slot.height;
   return aspect > screenAspect
-    ? [1, aspect / screenAspect]
-    : [screenAspect / aspect, 1];
+    ? [screenAspect / aspect, 1]
+    : [1, aspect / screenAspect];
 };
 
 export const writeMossFrame = ({
@@ -73,12 +70,11 @@ export const writeMossFrame = ({
     floor
   );
   const glowColor = curSource?.glowColor ?? [0.42, 0.72, 1.0];
-  const media = getMossMediaBox(getBaseMossScale(cssWidth, cssHeight, floor));
-  const mediaAspect = media.width / media.height;
-  const fitCur = fitContain(curSlot, mediaAspect);
-  const fitPrev = fitContain(
+  const media = MOSS_MEDIA_BOX;
+  const fitCur = fitCover(curSlot, MOSS_MEDIA_ASPECT);
+  const fitPrev = fitCover(
     prevSlot.texture ? prevSlot : curSlot,
-    mediaAspect
+    MOSS_MEDIA_ASPECT
   );
   const tr = state.transition;
   const skyProgress = tr ? tr.skyProgress : 1;
@@ -150,7 +146,9 @@ export const writeMossFrame = ({
   f[FRAME.slide + 2] = fitPrev[0];
   f[FRAME.slide + 3] = fitPrev[1];
   f[FRAME.screenFlags] = curSlot.texture ? 1 : 0;
-  f[FRAME.screenFlags + 1] = prevSlot.texture || curSlot.texture ? 1 : 0;
+  // No previous picture draws nothing there: a swipe past the last project
+  // pulls the current one aside with an empty slot beside it.
+  f[FRAME.screenFlags + 1] = prevSlot.texture ? 1 : 0;
   f[FRAME.screenFlags + 2] = state.slideMix ?? 1;
   f[FRAME.screenFlags + 3] = state.slideDir ?? 0;
   f[FRAME.screenStyle] = SCREEN_BRIGHTNESS;

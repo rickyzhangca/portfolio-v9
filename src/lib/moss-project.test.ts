@@ -40,10 +40,9 @@ describe("mossProjects catalogue", () => {
     }
   });
 
-  it("provides the expected slide counts and media kinds for each project", () => {
-    const expectedCounts = [1, 1, 2, 1, 1, 2, 1, 2, 1];
+  it("gives every project exactly one picture or video", () => {
     expect(mossProjects.map((project) => project.slides.length)).toEqual(
-      expectedCounts
+      mossProjects.map(() => 1)
     );
 
     for (const project of mossProjects) {

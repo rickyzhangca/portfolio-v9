@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 import { MOSS_STATION_COUNT } from "@/lib/moss-project";
-import { getViewportSize } from "./moss-world-environment";
 import type { MossWorldRefs } from "./moss-world-refs";
 
 interface KeyboardOptions {
@@ -10,7 +9,7 @@ interface KeyboardOptions {
   resetCamera: () => void;
   selectProject: (index: number) => void;
   wakeLoop: () => void;
-  zoomAtPoint: (zoom: number, x: number, y: number) => void;
+  zoomInPlace: (zoom: number) => void;
 }
 
 const KEYBOARD_ZOOM_FACTOR = 1.18;
@@ -22,7 +21,7 @@ export const useMossKeyboard = ({
   resetCamera,
   selectProject,
   wakeLoop,
-  zoomAtPoint,
+  zoomInPlace,
 }: KeyboardOptions) => {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -51,22 +50,12 @@ export const useMossKeyboard = ({
       }
       if (event.key === "+" || event.key === "=") {
         event.preventDefault();
-        const { height: vh, width: vw } = getViewportSize();
-        zoomAtPoint(
-          refs.targetCameraRef.current.zoom * KEYBOARD_ZOOM_FACTOR,
-          vw / 2,
-          vh / 2
-        );
+        zoomInPlace(refs.targetCameraRef.current.zoom * KEYBOARD_ZOOM_FACTOR);
         return;
       }
       if (event.key === "-" || event.key === "_") {
         event.preventDefault();
-        const { height: vh, width: vw } = getViewportSize();
-        zoomAtPoint(
-          refs.targetCameraRef.current.zoom / KEYBOARD_ZOOM_FACTOR,
-          vw / 2,
-          vh / 2
-        );
+        zoomInPlace(refs.targetCameraRef.current.zoom / KEYBOARD_ZOOM_FACTOR);
         return;
       }
       if (event.key === "0") {
@@ -90,6 +79,6 @@ export const useMossKeyboard = ({
     resetCamera,
     selectProject,
     wakeLoop,
-    zoomAtPoint,
+    zoomInPlace,
   ]);
 };

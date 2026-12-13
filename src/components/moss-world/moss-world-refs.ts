@@ -14,6 +14,16 @@ import type { MossWorldProps } from "./moss-world-props";
 
 const ref = <T>(current: T) => ({ current });
 
+/** A sideways drag paging the projects (`moss-world-swipe.ts`). */
+interface MossSwipeState {
+  active: boolean;
+  lastMs: number;
+  offsetPx: number;
+  origin: number;
+  shown: [MossSlideSource | null, MossSlideSource | null];
+  velocity: number;
+}
+
 const createRefs = (
   props: MossWorldProps,
   deskHidden: boolean,
@@ -114,10 +124,19 @@ const createRefs = (
     renderModeRef: ref<MossRenderMode>("ascii"),
     slideAnimStartRef: ref<number | null>(null),
     slideDirRef: ref(0),
+    slideFromRef: ref(0),
     slideIndicesRef: ref<number[]>(mossProjects.map(() => 0)),
     slideMixRef: ref(1),
     screenRef: ref<HTMLDivElement | null>(null),
     stageRef: ref<HTMLDivElement | null>(null),
+    swipeRef: ref<MossSwipeState>({
+      active: false,
+      lastMs: 0,
+      offsetPx: 0,
+      origin: safeInitialIndex,
+      shown: [null, null],
+      velocity: 0,
+    }),
     targetCameraRef: ref<MossCamera>(initialCamera),
     timeSecondsRef: ref(0),
     transitionPhaseRef: ref<"ascent" | "open" | "descent">(

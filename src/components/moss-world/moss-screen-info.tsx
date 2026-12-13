@@ -1,6 +1,7 @@
+import NumberFlow, { type Format } from "@number-flow/react";
 import { ArrowUpRightIcon } from "@phosphor-icons/react";
 import type { MossProject } from "@/lib/moss-project";
-import { MOSS_SCREEN_PAD_PX } from "@/lib/moss-screen-layout";
+import { MOSS_INFO_HEIGHT_PX, MOSS_INFO_STRIP } from "@/lib/moss-screen-layout";
 import { restPx } from "./moss-rest-px";
 
 interface MossScreenInfoProps {
@@ -9,11 +10,19 @@ interface MossScreenInfoProps {
   projects: readonly MossProject[];
 }
 
-const BODY = { fontSize: "var(--moss-body)", lineHeight: restPx(19) };
+const BODY = {
+  fontSize: "var(--moss-body)",
+  lineHeight: restPx(MOSS_INFO_HEIGHT_PX),
+};
+/** A year, not a quantity: no thousands separator. */
+const YEAR_FORMAT: Format = { useGrouping: false };
+/** What the line leaves of the strip, split evenly (`getMossInfoPadding`). */
+const PADDING = `calc((${MOSS_INFO_STRIP.toFixed(3)}px - ${restPx(MOSS_INFO_HEIGHT_PX)}) / 2)`;
 
 /**
  * The strip under the screenshot: the year and the linked title as wide as
- * they need on the left, the blurb on one line filling the rest.
+ * they need on the left, the blurb on one line filling the rest, centred in
+ * the strip with the same space on every side.
  */
 export const MossScreenInfo = ({
   activeIndex,
@@ -23,21 +32,23 @@ export const MossScreenInfo = ({
   const project = projects[activeIndex] ?? projects[0];
   return (
     <div
-      className="absolute flex items-start"
+      className="absolute inset-x-0 bottom-0 flex items-center"
       style={{
-        bottom: restPx(MOSS_SCREEN_PAD_PX),
         columnGap: restPx(24),
-        left: restPx(MOSS_SCREEN_PAD_PX),
-        right: restPx(MOSS_SCREEN_PAD_PX),
+        height: MOSS_INFO_STRIP,
+        paddingInline: PADDING,
       }}
     >
       <div
         className="flex shrink-0 items-baseline whitespace-nowrap"
         style={{ columnGap: restPx(8) }}
       >
-        <span className="font-semibold text-white/50 tabular-nums" style={BODY}>
-          {project.year}
-        </span>
+        <NumberFlow
+          className="font-semibold text-white/50"
+          format={YEAR_FORMAT}
+          style={BODY}
+          value={project.year}
+        />
         <h2 className="font-semibold text-white" style={BODY}>
           <a
             className="pointer-events-auto inline-flex items-center gap-1 rounded-xs hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"

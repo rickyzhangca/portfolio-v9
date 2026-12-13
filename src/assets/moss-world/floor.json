@@ -33,7 +33,7 @@
     "screenHalf": [327.71, 245.08],
     "glassHalf": [351.77, 269.15],
     "bodyHalf": [352.0, 269.37],
-    "screenCornerPx": 18.0,
+    "screenCornerPx": 12.0,
     "glassCornerPx": 38.0,
     "mask": null
   }

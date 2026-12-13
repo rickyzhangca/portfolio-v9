@@ -134,7 +134,7 @@ export const MossWorld = ({
     hitTestScreenPoint,
     requestClose,
     resetCamera,
-    zoomAtPoint,
+    zoomInPlace,
   } = useMossControls({
     getFrameState,
     measureGlassLenses,
@@ -151,7 +151,7 @@ export const MossWorld = ({
     resetCamera,
     selectProject,
     wakeLoop,
-    zoomAtPoint,
+    zoomInPlace,
   });
 
   useMossInput({
@@ -159,11 +159,12 @@ export const MossWorld = ({
     hitTestScreenPoint,
     refs,
     resetCamera,
+    selectProject,
     setIsDragging,
     setIsHoveringScreen,
     setTapPulse,
     wakeLoop,
-    zoomAtPoint,
+    zoomInPlace,
   });
 
   return (

@@ -3,22 +3,23 @@ import { MOSS_FLOOR } from "./moss-floor-manifest";
 import type { MossCamera, MossFloorV3Manifest } from "./moss-floor-types";
 
 /**
- * The iPad screen's own layout. The screenshot fills the top; the year and
- * title (left, as wide as they need) and a one-line blurb (right) share the strip
- * below. Sizes are CSS px at rest: the text reads at 14px on any viewport,
- * so in world px (from the screen's top-left) the boxes depend on the
- * resting scale. The WebGPU screen shader draws the screenshot into
- * `getMossMediaBox` and the DOM overlay lays the text out to match.
+ * The iPad screen's own layout, in screen world px from its top-left. The
+ * screenshot fills the top edge to edge at one fixed ratio (the screen's own
+ * corners round it off), so every capture fits it exactly; the year and
+ * title (left, as wide as they need) and a one-line blurb (right) share the
+ * strip left below it. The text reads at 14px on any viewport, so the strip's
+ * padding takes up the rest: the line sits in its middle with the same space
+ * above, below and at the sides (20px at 1440 x 900).
  */
 export const MOSS_SCREEN_WIDTH = MOSS_FLOOR.ipad.screenHalf[0] * 2;
 export const MOSS_SCREEN_HEIGHT = MOSS_FLOOR.ipad.screenHalf[1] * 2;
-/** Inset from the screen's edges (CSS px at rest). */
-export const MOSS_SCREEN_PAD_PX = 20;
-/** Gap between the screenshot and the text strip (CSS px at rest). */
-export const MOSS_INFO_GAP_PX = 16;
-/** Room the strip keeps: one 14px line (19px tall). */
+/**
+ * Project screenshots are taken in a 1332 x 900 browser viewport at 2x
+ * (2664 x 1800), the ratio the box keeps on every screen.
+ */
+export const MOSS_MEDIA_ASPECT = 1332 / 900;
+/** The strip's one 14px line is 19px tall (CSS px at rest). */
 export const MOSS_INFO_HEIGHT_PX = 19;
-export const MOSS_MEDIA_RADIUS = 10;
 
 export interface MossMediaBox {
   height: number;
@@ -27,17 +28,22 @@ export interface MossMediaBox {
   y: number;
 }
 
-/** The screenshot's box in screen world px at resting scale `restScale`. */
-export const getMossMediaBox = (restScale: number): MossMediaBox => {
-  const toWorld = 1 / Math.max(restScale, 0.01);
-  const pad = MOSS_SCREEN_PAD_PX * toWorld;
-  const below = (MOSS_INFO_GAP_PX + MOSS_INFO_HEIGHT_PX) * toWorld;
-  const height = Math.max(
-    MOSS_SCREEN_HEIGHT * 0.35,
-    MOSS_SCREEN_HEIGHT - pad * 2 - below
-  );
-  return { height, width: MOSS_SCREEN_WIDTH - pad * 2, x: pad, y: pad };
+/** The screenshot's box. */
+export const MOSS_MEDIA_BOX: MossMediaBox = {
+  height: MOSS_SCREEN_WIDTH / MOSS_MEDIA_ASPECT,
+  width: MOSS_SCREEN_WIDTH,
+  x: 0,
+  y: 0,
 };
+/** Height of the strip under the screenshot (world px). */
+export const MOSS_INFO_STRIP = MOSS_SCREEN_HEIGHT - MOSS_MEDIA_BOX.height;
+
+/**
+ * The strip's padding in CSS px at rest for resting scale `restScale`: what
+ * the line leaves of the strip, split evenly above and below it.
+ */
+export const getMossInfoPadding = (restScale: number): number =>
+  (MOSS_INFO_STRIP * restScale - MOSS_INFO_HEIGHT_PX) / 2;
 
 /**
  * The app dock beside the Close button at the foot of the viewport, in CSS

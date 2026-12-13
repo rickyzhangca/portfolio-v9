@@ -1,13 +1,10 @@
-import {
-  panMossCameraByScreenDelta,
-  viewportToWorld,
-  zoomMossCameraAtPoint,
-} from "@/lib/moss-floor";
+import { viewportToWorld } from "@/lib/moss-floor";
 import { clamp, getViewportSize } from "./moss-world-environment";
 import {
   DRAG_THRESHOLD_PX,
   type MossInputOptions,
 } from "./moss-world-input-types";
+import { beginMossSwipe, moveMossSwipe } from "./moss-world-swipe";
 
 export const handleMossPointerMove = (
   {
@@ -16,6 +13,7 @@ export const handleMossPointerMove = (
     setIsDragging,
     setIsHoveringScreen,
     wakeLoop,
+    zoomInPlace,
   }: MossInputOptions,
   event: globalThis.PointerEvent
 ) => {
@@ -31,36 +29,16 @@ export const handleMossPointerMove = (
     const entries = Array.from(pointers.entries());
     const [idA, ptA] = entries[0];
     const [idB, ptB] = entries[1];
-    const oldMidX = (ptA.x + ptB.x) / 2;
-    const oldMidY = (ptA.y + ptB.y) / 2;
     const oldDist = Math.hypot(ptB.x - ptA.x, ptB.y - ptA.y);
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     const nextA =
       idA === event.pointerId ? { x: event.clientX, y: event.clientY } : ptA;
     const nextB =
       idB === event.pointerId ? { x: event.clientX, y: event.clientY } : ptB;
-    const newMidX = (nextA.x + nextB.x) / 2;
-    const newMidY = (nextA.y + nextB.y) / 2;
     const newDist = Math.hypot(nextB.x - nextA.x, nextB.y - nextA.y);
-    let nextCam = panMossCameraByScreenDelta(
-      refs.currentCameraRef.current,
-      newMidX - oldMidX,
-      newMidY - oldMidY,
-      vw,
-      vh
-    );
     if (oldDist > 4 && newDist > 4) {
-      nextCam = zoomMossCameraAtPoint(
-        nextCam,
-        nextCam.zoom * (newDist / oldDist),
-        newMidX,
-        newMidY,
-        vw,
-        vh
-      );
+      zoomInPlace(refs.targetCameraRef.current.zoom * (newDist / oldDist));
     }
-    refs.currentCameraRef.current = nextCam;
-    refs.targetCameraRef.current = nextCam;
     refs.dragStateRef.current.moved = true;
     setIsDragging(true);
     wakeLoop();
@@ -78,15 +56,11 @@ export const handleMossPointerMove = (
     if (refs.dragStateRef.current.travel >= DRAG_THRESHOLD_PX) {
       refs.dragStateRef.current.moved = true;
       setIsDragging(true);
-      const nextCam = panMossCameraByScreenDelta(
-        refs.currentCameraRef.current,
-        dx,
-        dy,
-        vw,
-        vh
-      );
-      refs.currentCameraRef.current = nextCam;
-      refs.targetCameraRef.current = nextCam;
+      // Sideways drags page the projects; the camera itself never pans.
+      if (!refs.swipeRef.current.active) {
+        beginMossSwipe(refs);
+      }
+      moveMossSwipe(refs, dx);
       wakeLoop();
     }
     return;

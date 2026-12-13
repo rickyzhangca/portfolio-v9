@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MossRenderer, MossRenderFrameState } from "./moss-renderer";
 
@@ -18,10 +18,17 @@ vi.mock("./moss-renderer", () => ({
   createMossRenderer: createMossRendererMock,
 }));
 
+// happy-dom never upgrades NumberFlow's element; the year's roll is the
+// browser's to check.
+vi.mock("@number-flow/react", () => ({
+  default: ({ value }: { value: number }) => <span>{value}</span>,
+}));
 vi.mock("./moss-sweep", () => ({
   captureDeskSnapshot: captureDeskSnapshotMock,
 }));
 
+import { MOSS_FLOOR, type MossCamera, worldToViewport } from "@/lib/moss-floor";
+import { mossProjects } from "@/scenes/data/moss-projects";
 import { MossWorld } from "./moss-world";
 
 describe("MossWorld", () => {
@@ -35,7 +42,7 @@ describe("MossWorld", () => {
     vi.restoreAllMocks();
   });
 
-  it("handles wheel zoom, drag pan, screen tap vs drag, and keyboard zoom/reset with WebGPU renderer", async () => {
+  it("zooms in place, swipes between projects and never pans the camera", async () => {
     vi.spyOn(HTMLImageElement.prototype, "src", "set").mockImplementation(
       function (this: HTMLImageElement) {
         queueMicrotask(() => this.dispatchEvent(new Event("load")));
@@ -92,6 +99,18 @@ describe("MossWorld", () => {
 
     // Wheel zoom in increases camera zoom.
     const beforeZoom = renderedStates.at(-1)?.camera.zoom ?? 1;
+    const restX = renderedStates.at(-1)?.camera.centerX ?? 0;
+    const restY = renderedStates.at(-1)?.camera.centerY ?? 0;
+    const ipadAt = (camera: MossCamera | undefined) =>
+      camera &&
+      worldToViewport(
+        MOSS_FLOOR.ipad.x,
+        MOSS_FLOOR.ipad.y,
+        camera,
+        window.innerWidth,
+        window.innerHeight
+      );
+    const ipadAtRest = ipadAt(renderedStates.at(-1)?.camera);
     fireEvent.wheel(stage as HTMLElement, {
       clientX: 600,
       clientY: 400,
@@ -100,6 +119,10 @@ describe("MossWorld", () => {
     await waitFor(() => {
       expect((renderedStates.at(-1)?.camera.zoom ?? 0) > beforeZoom).toBe(true);
     });
+    // The wheel grows the iPad about its own centre, not around the cursor.
+    const ipadZoomed = ipadAt(renderedStates.at(-1)?.camera);
+    expect(ipadZoomed?.x).toBeCloseTo(ipadAtRest?.x ?? Number.NaN, 2);
+    expect(ipadZoomed?.y).toBeCloseTo(ipadAtRest?.y ?? Number.NaN, 2);
 
     // Keyboard '0' resets zoom back to 1.
     fireEvent.keyDown(window, { key: "0" });
@@ -107,7 +130,7 @@ describe("MossWorld", () => {
       expect(renderedStates.at(-1)?.camera.zoom).toBeCloseTo(1, 3);
     });
 
-    // Clean tap on multi-slide project iPad screen cycles to next slide.
+    // Each project has one picture, so a clean tap on the screen leaves it.
     const setActiveMedia = vi.mocked(mockRenderer.setActiveMedia);
     setActiveMedia.mockClear();
     fireEvent.pointerDown(stage as HTMLElement, {
@@ -124,14 +147,11 @@ describe("MossWorld", () => {
       pointerId: 1,
       pointerType: "mouse",
     });
-    await waitFor(() =>
-      expect(setActiveMedia).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ image: expect.anything() }),
-        null
-      )
-    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(setActiveMedia).not.toHaveBeenCalled();
 
-    // Dragging past threshold pans the camera without toggling the slide.
+    // A quick drag to the right flicks to the previous project; the camera
+    // stays where it rests.
     fireEvent.pointerDown(stage as HTMLElement, {
       button: 0,
       clientX: 500,
@@ -152,6 +172,11 @@ describe("MossWorld", () => {
       pointerId: 2,
       pointerType: "mouse",
     });
-    expect(setActiveMedia).toHaveBeenCalledTimes(1);
+    expect(setActiveMedia).toHaveBeenCalled();
+    await waitFor(() => {
+      expect(screen.getByText(mossProjects[1].title)).not.toBeNull();
+    });
+    expect(renderedStates.at(-1)?.camera.centerX).toBeCloseTo(restX, 3);
+    expect(renderedStates.at(-1)?.camera.centerY).toBeCloseTo(restY, 3);
   });
 });

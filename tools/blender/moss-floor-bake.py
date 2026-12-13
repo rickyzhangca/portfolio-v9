@@ -2088,7 +2088,7 @@ def main():
                     round(ipad_metrics["body_half_m"][0] / M_PER_PX, 2),
                     round(ipad_metrics["body_half_m"][1] / M_PER_PX, 2),
                 ],
-                "screenCornerPx": 16.0,
+                "screenCornerPx": 12.0,  # measured from ipad-pro.webp (see ipad-pro-bake.py)
                 "glassCornerPx": 40.5,
                 "mask": {
                     "file": "ipad-mask.webp",

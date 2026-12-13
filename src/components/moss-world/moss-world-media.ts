@@ -1,5 +1,7 @@
 import { useCallback } from "react";
+import type { MossProjectSlide } from "@/lib/moss-project";
 import { mossProjects } from "@/scenes/data/moss-projects";
+import type { MossSlideSource } from "./moss-renderer-types";
 import { prefersReducedMotion } from "./moss-world-environment";
 import type { MossWorldRefs } from "./moss-world-refs";
 import { getMossSlide, getMossStill } from "./moss-world-still";
@@ -38,22 +40,32 @@ export const loadSelectedMossVideo = (
   video.src = slide.src;
 };
 
+/** What the screen draws for a project's slide, from whatever has loaded. */
+export const getMossSlideSource = (
+  refs: MossWorldRefs,
+  projectIndex: number,
+  slide: MossProjectSlide
+): MossSlideSource => {
+  const still = getMossStill(slide);
+  return {
+    glowColor: mossProjects[projectIndex].glowColor,
+    image: (still && refs.imageCacheRef.current.get(still)) || null,
+    video:
+      slide.kind === "video"
+        ? (refs.videoCacheRef.current.get(slide.src) ?? null)
+        : null,
+  };
+};
+
 export const useMossMedia = (refs: MossWorldRefs) => {
   const pushActiveMedia = useCallback(() => {
     const renderer = refs.rendererRef.current;
     const slide = getSelectedSlide(refs);
-    if (!(renderer && slide)) {
+    // A swipe in progress owns the screen until the finger lets go.
+    if (!(renderer && slide) || refs.swipeRef.current.active) {
       return;
     }
-    const still = getMossStill(slide);
-    const source = {
-      glowColor: mossProjects[refs.activeIndexRef.current].glowColor,
-      image: (still && refs.imageCacheRef.current.get(still)) || null,
-      video:
-        slide.kind === "video"
-          ? (refs.videoCacheRef.current.get(slide.src) ?? null)
-          : null,
-    };
+    const source = getMossSlideSource(refs, refs.activeIndexRef.current, slide);
     const presented = refs.presentedSlideRef.current;
     const playable =
       source.video &&
@@ -78,6 +90,7 @@ export const useMossMedia = (refs: MossWorldRefs) => {
       const animate = presented && direction !== 0 && !prefersReducedMotion();
       refs.previousSlideSourceRef.current = animate ? presented.source : null;
       refs.slideMixRef.current = animate ? 0 : 1;
+      refs.slideFromRef.current = 0;
       refs.slideDirRef.current = animate ? direction : 0;
       refs.slideAnimStartRef.current = animate ? performance.now() : null;
     }

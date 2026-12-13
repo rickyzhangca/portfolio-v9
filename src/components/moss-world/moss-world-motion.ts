@@ -6,7 +6,13 @@ const CAMERA_LERP_RATE = 18;
 const SETTLE_EPSILON = 0.0005;
 const CENTER_SETTLE_EPSILON = 0.05;
 const POINTER_LERP_RATE = 8.5;
-const SLIDE_MIX_DURATION_MS = 280;
+/**
+ * Paging between slides follows a critically damped spring, as iOS Photos
+ * does: ~90% of the way in 260ms, landed (within a pixel) by 650ms. A
+ * swipe hands over part way (`slideFromRef`), so the spring starts there.
+ */
+const SLIDE_SPRING_RATE = 15;
+const SLIDE_SETTLE_MS = 650;
 
 export const advanceMossMotion = (
   refs: MossWorldRefs,
@@ -33,9 +39,11 @@ export const advanceMossMotion = (
     currentCameraRef.current = clampMossCamera(targetCameraRef.current, vw, vh);
     pointerCurrentRef.current.x = 0;
     pointerCurrentRef.current.y = 0;
-    slideMixRef.current = 1;
-    slideDirRef.current = 0;
-    slideAnimStartRef.current = null;
+    if (!refs.swipeRef.current.active) {
+      slideMixRef.current = 1;
+      slideDirRef.current = 0;
+      slideAnimStartRef.current = null;
+    }
     return;
   }
   const cur = currentCameraRef.current;
@@ -83,13 +91,14 @@ export const advanceMossMotion = (
     backPressCurRef.current = backPressTargetRef.current;
   }
   if (slideAnimStartRef.current !== null) {
-    const raw = clamp(
-      (now - slideAnimStartRef.current) / SLIDE_MIX_DURATION_MS,
-      0,
-      1
-    );
-    slideMixRef.current = raw * raw * (3 - 2 * raw);
-    if (raw >= 1) {
+    const elapsed = Math.max(0, now - slideAnimStartRef.current);
+    const x = (SLIDE_SPRING_RATE * elapsed) / 1000;
+    const done = elapsed >= SLIDE_SETTLE_MS;
+    const from = refs.slideFromRef.current;
+    slideMixRef.current = done
+      ? 1
+      : clamp(1 - (1 - from) * (1 + x) * Math.exp(-x), 0, 1);
+    if (done) {
       slideAnimStartRef.current = null;
       slideDirRef.current = 0;
     }

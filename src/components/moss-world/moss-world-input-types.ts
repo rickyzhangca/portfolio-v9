@@ -6,11 +6,12 @@ export interface MossInputOptions {
   hitTestScreenPoint: (x: number, y: number) => boolean;
   refs: MossWorldRefs;
   resetCamera: () => void;
+  selectProject: (index: number, direction?: number) => void;
   setIsDragging: Dispatch<SetStateAction<boolean>>;
   setIsHoveringScreen: Dispatch<SetStateAction<boolean>>;
   setTapPulse: Dispatch<SetStateAction<number>>;
   wakeLoop: () => void;
-  zoomAtPoint: (zoom: number, x: number, y: number) => void;
+  zoomInPlace: (zoom: number) => void;
 }
 
 export const DRAG_THRESHOLD_PX = 5;

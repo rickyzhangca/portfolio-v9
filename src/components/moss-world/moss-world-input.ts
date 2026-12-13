@@ -8,6 +8,7 @@ import {
   normalizeWheelDeltaY,
 } from "./moss-world-input-types";
 import { handleMossPointerMove } from "./moss-world-pointer-move";
+import { endMossSwipe } from "./moss-world-swipe";
 
 const WHEEL_ZOOM_SENSITIVITY = 0.0014;
 const PINCH_WHEEL_MULTIPLIER = 3.0;
@@ -18,11 +19,12 @@ export const useMossInput = ({
   hitTestScreenPoint,
   refs,
   resetCamera,
+  selectProject,
   setIsDragging,
   setIsHoveringScreen,
   setTapPulse,
   wakeLoop,
-  zoomAtPoint,
+  zoomInPlace,
 }: MossInputOptions) => {
   useEffect(() => {
     const stage = refs.stageRef.current;
@@ -40,11 +42,7 @@ export const useMossInput = ({
         ? WHEEL_ZOOM_SENSITIVITY * PINCH_WHEEL_MULTIPLIER
         : WHEEL_ZOOM_SENSITIVITY;
       const factor = Math.exp(-rawDelta * sensitivity);
-      zoomAtPoint(
-        refs.targetCameraRef.current.zoom * factor,
-        event.clientX,
-        event.clientY
-      );
+      zoomInPlace(refs.targetCameraRef.current.zoom * factor);
     };
     const handlePointerDown = (event: globalThis.PointerEvent) => {
       if (event.pointerType === "mouse" && event.button !== 0) {
@@ -68,7 +66,9 @@ export const useMossInput = ({
           travel: 0,
         };
       } else {
+        // A second finger turns the swipe into a pinch.
         refs.dragStateRef.current.moved = true;
+        endMossSwipe(refs, selectProject, wakeLoop);
       }
     };
     const pointerOptions = {
@@ -76,11 +76,12 @@ export const useMossInput = ({
       hitTestScreenPoint,
       refs,
       resetCamera,
+      selectProject,
       setIsDragging,
       setIsHoveringScreen,
       setTapPulse,
       wakeLoop,
-      zoomAtPoint,
+      zoomInPlace,
     };
     const handlePointerMove = (event: globalThis.PointerEvent) =>
       handleMossPointerMove(pointerOptions, event);
@@ -108,6 +109,7 @@ export const useMossInput = ({
         drag.active = false;
         drag.pointerId = -1;
         setIsDragging(false);
+        endMossSwipe(refs, selectProject, wakeLoop);
       }
       if (!wasPrimaryTap) {
         return;
@@ -157,7 +159,7 @@ export const useMossInput = ({
         if (refs.targetCameraRef.current.zoom > 1.18) {
           resetCamera();
         } else {
-          zoomAtPoint(DOUBLE_CLICK_INSPECT_ZOOM, event.clientX, event.clientY);
+          zoomInPlace(DOUBLE_CLICK_INSPECT_ZOOM);
         }
         return;
       }
@@ -186,10 +188,11 @@ export const useMossInput = ({
     hitTestScreenPoint,
     refs,
     resetCamera,
+    selectProject,
     setIsDragging,
     setIsHoveringScreen,
     setTapPulse,
     wakeLoop,
-    zoomAtPoint,
+    zoomInPlace,
   ]);
 };

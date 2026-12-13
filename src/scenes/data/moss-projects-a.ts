@@ -1,4 +1,3 @@
-import communityLoveContent from "@/assets/fun-projects/content/community-love.webp";
 import figKiwiContent from "@/assets/fun-projects/content/fig-kiwi.webp";
 import fprintsContent from "@/assets/fun-projects/content/fprints.webp";
 import fpsrContent from "@/assets/fun-projects/content/fpsr.webp";
@@ -55,13 +54,8 @@ export const mossProjectsA: readonly MossProject[] = [
         label: "2019–2025 Bento archive",
         src: summarySlidesContent,
       },
-      {
-        kind: "image",
-        label: "Community reactions",
-        src: communityLoveContent,
-      },
     ],
-    summary: "Apple's Bento-style keynote summary slides, 2019 to 2025.",
+    summary: "Apple's Bento-style keynote summary slides, 2019 to today.",
     title: "Apple summary slides",
     url: "https://apple-summary-slides.vercel.app/",
     year: 2022,
@@ -79,7 +73,7 @@ export const mossProjectsA: readonly MossProject[] = [
     ],
     summary: "A modern SVGO web interface with cleaner controls.",
     title: "SVGOUI",
-    url: "https://svgoui.pages.dev/",
+    url: "https://svgoui.rickyzhang.me/",
     year: 2025,
   },
   {
@@ -95,7 +89,7 @@ export const mossProjectsA: readonly MossProject[] = [
     ],
     summary: "Decodes Figma's Kiwi clipboard data into JSON.",
     title: "fig-kiwi-toolbox",
-    url: "https://github.com/interlace-app/fig-kiwi-toolbox",
+    url: "https://fig-kiwi.rickyzhang.me/",
     year: 2023,
   },
 ];

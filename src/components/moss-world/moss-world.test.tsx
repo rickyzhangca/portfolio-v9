@@ -27,6 +27,11 @@ vi.mock("./moss-renderer", () => ({
   createMossRenderer: createMossRendererMock,
 }));
 
+// happy-dom never upgrades NumberFlow's element; the year's roll is the
+// browser's to check.
+vi.mock("@number-flow/react", () => ({
+  default: ({ value }: { value: number }) => <span>{value}</span>,
+}));
 vi.mock("./moss-sweep", () => ({
   captureDeskSnapshot: captureDeskSnapshotMock,
 }));
@@ -96,9 +101,7 @@ describe("MossWorld", () => {
       screen
         .getByRole("link", { name: "Octicons Extended" })
         .getAttribute("href")
-    ).toBe(
-      "https://www.figma.com/community/file/1150065417044869754/octicons-extended"
-    );
+    ).toBe("https://octicons.rickyzhang.me/");
 
     await waitFor(() => {
       expect(document.querySelector("[data-moss-fallback]")).not.toBeNull();
@@ -156,9 +159,8 @@ describe("MossWorld", () => {
     expect(dockButtons[7]?.getAttribute("aria-current")).toBe("true");
   });
 
-  it("cycles the fallback screen without rendering a slide tab list", async () => {
-    const onRequestClose = vi.fn();
-    render(<MossWorld initialIndex={7} onRequestClose={onRequestClose} />);
+  it("shows one picture per project on the fallback screen", async () => {
+    render(<MossWorld initialIndex={7} onRequestClose={vi.fn()} />);
 
     await waitFor(() => {
       expect(
@@ -170,18 +172,8 @@ describe("MossWorld", () => {
     expect(
       screen.getByAltText("Mirror Actual Size — Actual size wrapper")
     ).not.toBeNull();
-
-    const nextSlide = screen.getByRole("button", {
-      name: "Next project slide",
-    });
-    fireEvent.click(nextSlide);
     expect(
-      screen.getByAltText("Mirror Actual Size — Default Figma Mirror fit")
-    ).not.toBeNull();
-
-    fireEvent.click(nextSlide);
-    expect(
-      screen.getByAltText("Mirror Actual Size — Actual size wrapper")
-    ).not.toBeNull();
+      screen.queryByRole("button", { name: "Next project slide" })
+    ).toBeNull();
   });
 });

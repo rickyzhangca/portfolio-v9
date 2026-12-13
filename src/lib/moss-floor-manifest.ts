@@ -17,7 +17,7 @@ export const DEFAULT_MOSS_FLOOR_V3: MossFloorV3Manifest = {
       rect: [690, 490, 1430, 1070],
     },
     rotationDeg: 0,
-    screenCornerPx: 16.0,
+    screenCornerPx: 12.0,
     screenHalf: [326.25, 246.62],
     x: 1200,
     y: 800,
