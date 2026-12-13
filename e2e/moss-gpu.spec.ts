@@ -50,6 +50,11 @@ test("Moss adapts only clouds, skips unused targets and returns to full quality 
         };
       } else if (texture.label.startsWith("Moss frost")) {
         targets.frost += 1;
+        const destroy = texture.destroy.bind(texture);
+        texture.destroy = () => {
+          targets.frost -= 1;
+          destroy();
+        };
       } else if (texture.label === "Moss scene") {
         targets.scenes += 1;
       }
@@ -80,7 +85,8 @@ test("Moss adapts only clouds, skips unused targets and returns to full quality 
   await expect.poll(targets, { timeout: 15_000 }).toEqual({
     ascii: 1,
     cloudWidths: [1224, 1008],
-    frost: 0,
+    // The dock's and Close's glass blur what they bend: half + two quarters.
+    frost: 3,
     scenes: 1,
   });
   await page.keyboard.press("m");

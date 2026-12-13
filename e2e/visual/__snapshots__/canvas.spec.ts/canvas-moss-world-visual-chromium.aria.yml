@@ -1,20 +1,20 @@
 - dialog "Moss World":
   - img "FPSR — Blueprint layout renderer"
-  - button "Back to desk":
-    - img
   - complementary "Project details":
     - heading "FPSR" [level=2]:
       - link "FPSR":
         - /url: https://fpsr.fprints.xyz/
-    - paragraph: Renders Factorio blueprint strings into full layout images right in the browser. Paste a blueprint or pick a demo to inspect its game version, dimensions, byte size, and component counts.
-    - navigation "Fun projects dock":
-      - button "FPSR"
-      - button "Fprints"
-      - button "Apple summary slides"
-      - button "SVGOUI"
-      - button "fig-kiwi-toolbox"
-      - button "Octicons Extended"
-      - button "Paopao Stickers"
-      - button "Mirror Actual Size"
-      - button "Slides"
+    - paragraph: Renders Factorio blueprint strings into full layout images, right in the browser.
+  - button "Back to desk":
+    - img
+  - navigation "Fun projects dock":
+    - button "FPSR"
+    - button "Fprints"
+    - button "Apple summary slides"
+    - button "SVGOUI"
+    - button "fig-kiwi-toolbox"
+    - button "Octicons Extended"
+    - button "Paopao Stickers"
+    - button "Mirror Actual Size"
+    - button "Slides"
 - heading "Ricky Zhang - Design Engineer" [level=1]

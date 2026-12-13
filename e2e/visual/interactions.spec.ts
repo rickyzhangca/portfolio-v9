@@ -137,6 +137,8 @@ test.describe("inside opened items", () => {
     });
     await dock.getByRole("button").last().click();
     await page.mouse.move(0, 0);
+    // The freeze passes at once while no video is on screen yet.
+    await expect(mossWorld.locator("video")).toBeVisible();
     await freezeVisibleVideosAtStart(mossWorld.locator("video"));
     await expectVisualSnapshot(page, "moss-last-project.png");
   });

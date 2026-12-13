@@ -99,14 +99,13 @@ export const createMossDraw = ({
     const presentation = volume ? { volume } : { ascii: rt.ensureAscii() };
 
     const scene = viewport.ensureScene();
-    const lens = state.glassLenses?.[0];
+    // The dock and Close soften what they bend with the frost blur, so it
+    // runs only while either is on screen.
+    const lensUp = (state.glassLenses ?? []).some(
+      (lens) => lens !== null && lens.width > 1 && lens.height > 1
+    );
     const frostPipelines = getFrost(
-      Boolean(
-        lens &&
-          lens.width > 1 &&
-          lens.height > 1 &&
-          (state.transition?.skyProgress ?? 1) > 0.96
-      )
+      lensUp && (state.transition?.skyProgress ?? 1) > 0.96
     );
     const frostTargets = viewport.blur(Boolean(frostPipelines));
     const frost =
@@ -121,7 +120,6 @@ export const createMossDraw = ({
       curSource: screen.curSource,
       dpr: viewport.dpr,
       f,
-      frostReady: Boolean(frost),
       isVolumetricMode,
       prevSlot: screen.prevSlot,
       reduced,

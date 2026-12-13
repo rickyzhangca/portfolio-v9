@@ -35,7 +35,6 @@ export const advanceMossFlight = ({
   refs,
   resetDeskWindowStyle,
   showHud,
-  width: vw,
 }: FlightOptions): boolean => {
   const deskEl = refs.canvasWindowRef.current?.current ?? null;
   const phase = refs.transitionPhaseRef.current;
@@ -55,6 +54,7 @@ export const advanceMossFlight = ({
   refs.flightHeightRef.current = height;
   const foregroundRefs = {
     backButton: refs.backButtonRef,
+    dock: refs.dockRef,
     flightLens: refs.flightBackLensRef,
     glassLenses: refs.glassLensesRef,
     hudCard: refs.hudCardRef,
@@ -66,7 +66,6 @@ export const advanceMossFlight = ({
     cloud,
     computeAscentZ(cloud),
     computePierceMist(cloud),
-    vw,
     vh
   );
   if (cloud < MOSS_CLOUD_SEAL && deskEl) {

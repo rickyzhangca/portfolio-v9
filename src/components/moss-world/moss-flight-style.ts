@@ -1,14 +1,10 @@
 import type { RefObject } from "react";
+import { type FlightLens, getRowBox } from "./moss-flight-lens";
 import type { MossGlassLens, MossTransitionState } from "./moss-renderer-types";
-
-interface FlightLens {
-  dy: number;
-  scale: number;
-  visible: boolean;
-}
 
 interface ForegroundRefs {
   backButton: RefObject<HTMLButtonElement | null>;
+  dock: RefObject<HTMLElement | null>;
   flightLens: RefObject<FlightLens>;
   glassLenses: RefObject<[MossGlassLens | null, MossGlassLens | null]>;
   hudCard: RefObject<HTMLElement | null>;
@@ -68,9 +64,17 @@ export const applyDeskFlightStyle = (
 };
 
 export const resetHudFlightStyle = (refs: ForegroundRefs) => {
-  refs.flightLens.current = { dy: 0, scale: 1, visible: false };
-  const hudEl = refs.hudCard.current;
-  if (hudEl) {
+  refs.flightLens.current = {
+    dy: 0,
+    originX: 0,
+    originY: 0,
+    scale: 1,
+    visible: false,
+  };
+  for (const hudEl of [refs.hudCard.current, refs.dock.current]) {
+    if (!hudEl) {
+      continue;
+    }
     hudEl.style.transition = "";
     hudEl.style.pointerEvents = "";
     hudEl.style.willChange = "";
@@ -80,6 +84,7 @@ export const resetHudFlightStyle = (refs: ForegroundRefs) => {
   }
   const backEl = refs.backButton.current;
   if (backEl) {
+    backEl.style.transformOrigin = "";
     backEl.style.transition = "";
     backEl.style.pointerEvents = "";
     backEl.style.scale = "";
@@ -95,7 +100,6 @@ export const applyForegroundFlight = (
   alt: number,
   ascentZ: number,
   pierceMist: number,
-  vw: number,
   vh: number
 ) => {
   const scale = Math.exp(1.65 * ip);
@@ -112,38 +116,50 @@ export const applyForegroundFlight = (
     ipadScale: scale,
     skyProgress: alt,
   };
+  // The screen layer follows the iPad (`syncMossScreenLayer`) but not its
+  // pitch, so its text leaves before the tilt shows.
+  const hudFade = clamp(ip / 0.3, 0, 1);
   const hudEl = refs.hudCard.current;
   if (hudEl) {
     hudEl.style.transition = "none";
     hudEl.style.pointerEvents = "none";
-    hudEl.style.willChange = "transform, opacity";
-    if (vw >= 900) {
-      hudEl.style.transformOrigin = "left center";
-      hudEl.style.transform = `translate3d(${(460 * grow).toFixed(2)}px, ${(-24 * grow).toFixed(2)}px, 0) scale(${(1 + 0.85 * grow).toFixed(4)})`;
-    } else {
-      hudEl.style.transformOrigin = "center top";
-      hudEl.style.transform = `translate3d(0, ${(340 * grow).toFixed(2)}px, 0) scale(${(1 + 0.7 * grow).toFixed(4)})`;
-    }
-    hudEl.style.opacity = elemOpacity.toFixed(4);
+    hudEl.style.opacity = (1 - hudFade * hudFade * (3 - 2 * hudFade)).toFixed(
+      4
+    );
   }
-  const backEl = refs.backButton.current;
+  // Close and the dock fly as one row: scaled about its centre and moved down.
   const btnDy = 220 * grow;
   const btnScale = 1 + 0.8 * grow;
-  const [, rawBackLens] = refs.glassLenses.current;
+  const [rawDockLens, rawBackLens] = refs.glassLenses.current;
+  const row = getRowBox([rawDockLens, rawBackLens]);
+  const originX = row?.originX ?? 0;
+  const originY = row?.originY ?? 0;
   const stillOnScreen =
-    rawBackLens !== null &&
-    rawBackLens.y + btnDy < vh + rawBackLens.height * btnScale;
+    row !== null && originY + (row.top - originY) * btnScale + btnDy < vh;
   refs.flightLens.current = {
     dy: btnDy,
+    originX,
+    originY,
     scale: btnScale,
     visible: elemOpacity > 0.01 && stillOnScreen,
   };
-  if (backEl) {
-    backEl.style.transition = "none";
-    backEl.style.pointerEvents = "none";
-    backEl.style.scale = "1";
-    backEl.style.willChange = "transform, opacity";
-    backEl.style.transform = `translate3d(0, ${btnDy.toFixed(2)}px, 0) scale(${btnScale.toFixed(4)})`;
-    backEl.style.opacity = elemOpacity.toFixed(4);
+  const transform = `translate3d(0, ${btnDy.toFixed(2)}px, 0) scale(${btnScale.toFixed(4)})`;
+  const controls = [
+    [refs.backButton.current, rawBackLens],
+    [refs.dock.current, rawDockLens],
+  ] as const;
+  for (const [el, lens] of controls) {
+    if (!el) {
+      continue;
+    }
+    el.style.transition = "none";
+    el.style.pointerEvents = "none";
+    el.style.scale = "1";
+    el.style.willChange = "transform, opacity";
+    el.style.transformOrigin = lens
+      ? `${(originX - lens.x).toFixed(2)}px ${(originY - lens.y).toFixed(2)}px`
+      : "";
+    el.style.transform = transform;
+    el.style.opacity = elemOpacity.toFixed(4);
   }
 };

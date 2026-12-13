@@ -57,9 +57,6 @@ export const MossWorld = ({
     safeInitialIndex,
     night
   );
-  const { backButtonRef, canvasRef, fallbackScreenRef, hudCardRef, stageRef } =
-    refs;
-
   usePauseDeskLamp();
 
   const { pushActiveMedia, syncVideoPlayback } = useMossMedia(refs);
@@ -132,6 +129,7 @@ export const MossWorld = ({
 
   const {
     handleBackHoverChange,
+    handleDockLayout,
     handleBackPressChange,
     hitTestScreenPoint,
     requestClose,
@@ -171,10 +169,11 @@ export const MossWorld = ({
   return (
     <MossWorldView
       activeIndex={activeIndex}
-      backButtonRef={backButtonRef}
-      canvasRef={canvasRef}
-      fallbackScreenRef={fallbackScreenRef}
-      hudCardRef={hudCardRef}
+      backButtonRef={refs.backButtonRef}
+      canvasRef={refs.canvasRef}
+      dockRef={refs.dockRef}
+      fallbackScreenRef={refs.fallbackScreenRef}
+      hudCardRef={refs.hudCardRef}
       hudShown={hudShown}
       isDragging={isDragging}
       isFallback={isFallback}
@@ -182,11 +181,13 @@ export const MossWorld = ({
       onBackHoverChange={handleBackHoverChange}
       onBackPressChange={handleBackPressChange}
       onClose={requestClose}
+      onDockLayout={handleDockLayout}
       onNextSlide={handleNextSlide}
       onPrefetchProject={prefetchProject}
       onSelectProject={selectProject}
+      screenRef={refs.screenRef}
       slideIndices={slideIndices}
-      stageRef={stageRef}
+      stageRef={refs.stageRef}
       tapPulse={tapPulse}
     />
   );

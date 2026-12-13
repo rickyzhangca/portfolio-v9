@@ -2,12 +2,14 @@ import type { RefObject } from "react";
 import { clampSlideIndex, formatGlowRgbCss } from "@/lib/moss-project";
 import { tw } from "@/lib/utils";
 import { mossProjects } from "@/scenes/data/moss-projects";
+import { MossFallbackMedia } from "./moss-fallback-media";
 import { MossHud } from "./moss-hud";
 
 interface MossWorldViewProps {
   activeIndex: number;
   backButtonRef: RefObject<HTMLButtonElement | null>;
   canvasRef: RefObject<HTMLCanvasElement | null>;
+  dockRef: RefObject<HTMLElement | null>;
   fallbackScreenRef: RefObject<HTMLDivElement | null>;
   hudCardRef: RefObject<HTMLElement | null>;
   hudShown: boolean;
@@ -17,9 +19,11 @@ interface MossWorldViewProps {
   onBackHoverChange: (hovered: boolean) => void;
   onBackPressChange: (pressed: boolean) => void;
   onClose: (origin?: { x: number; y: number }) => void;
+  onDockLayout: () => void;
   onNextSlide: () => void;
   onPrefetchProject: (index: number) => void;
   onSelectProject: (index: number) => void;
+  screenRef: RefObject<HTMLDivElement | null>;
   slideIndices: number[];
   stageRef: RefObject<HTMLDivElement | null>;
   tapPulse: number;
@@ -28,6 +32,7 @@ interface MossWorldViewProps {
 export const MossWorldView = ({
   activeIndex,
   backButtonRef,
+  dockRef,
   canvasRef,
   fallbackScreenRef,
   hudCardRef,
@@ -38,9 +43,11 @@ export const MossWorldView = ({
   onBackHoverChange,
   onBackPressChange,
   onClose,
+  onDockLayout,
   onNextSlide,
   onPrefetchProject,
   onSelectProject,
+  screenRef,
   slideIndices,
   stageRef,
   tapPulse,
@@ -79,46 +86,12 @@ export const MossWorldView = ({
       )}
       {isFallback ? (
         <div
-          className="pointer-events-none absolute inset-0 flex items-center justify-center p-8 pb-36 md:pb-16"
+          className="pointer-events-none absolute inset-0"
           data-moss-fallback=""
           style={{
-            background: `radial-gradient(ellipse 68% 58% at 50% 42%, ${formatGlowRgbCss(activeProject.glowColor, 0.24)} 0%, rgb(18 38 68 / 0.88) 45%, rgb(9 19 34) 100%)`,
+            background: `radial-gradient(ellipse 68% 58% at 50% 46%, ${formatGlowRgbCss(activeProject.glowColor, 0.24)} 0%, rgb(18 38 68 / 0.88) 45%, rgb(9 19 34) 100%)`,
           }}
-        >
-          <div
-            className="relative w-full max-w-[680px] overflow-hidden rounded-[28px] border border-white/15 bg-neutral-950 p-3 shadow-[0_32px_90px_-16px_rgba(0,0,0,0.8)] transition-transform duration-300"
-            data-moss-fallback-screen=""
-            data-tap-pulse={tapPulse}
-            ref={fallbackScreenRef}
-            style={{
-              boxShadow: `0 32px 90px -16px rgba(0,0,0,0.82), 0 0 80px -10px ${formatGlowRgbCss(activeProject.glowColor, 0.32)}`,
-            }}
-          >
-            <div className="aspect-[4/3] w-full overflow-hidden rounded-[18px] bg-[#040507]">
-              {activeSlide.kind === "video" ? (
-                <video
-                  autoPlay
-                  className="h-full w-full object-contain"
-                  key={activeSlide.src}
-                  loop
-                  muted
-                  playsInline
-                  poster={activeSlide.poster}
-                  src={activeSlide.src}
-                />
-              ) : (
-                <img
-                  alt={`${activeProject.title} — ${activeSlide.label}`}
-                  className="h-full w-full object-contain"
-                  height={900}
-                  key={activeSlide.src}
-                  src={activeSlide.src}
-                  width={1200}
-                />
-              )}
-            </div>
-          </div>
-        </div>
+        />
       ) : null}
       <div
         className={tw(
@@ -131,15 +104,28 @@ export const MossWorldView = ({
       <MossHud
         activeIndex={activeIndex}
         backButtonRef={backButtonRef}
+        dockRef={dockRef}
+        fallbackMedia={
+          isFallback ? (
+            <MossFallbackMedia
+              screenRef={fallbackScreenRef}
+              slide={activeSlide}
+              tapPulse={tapPulse}
+              title={activeProject.title}
+            />
+          ) : null
+        }
         hudCardRef={hudCardRef}
         isFallback={isFallback}
         onBackHoverChange={onBackHoverChange}
         onBackPressChange={onBackPressChange}
         onClose={onClose}
+        onDockLayout={onDockLayout}
         onNextSlide={onNextSlide}
         onPrefetchProject={onPrefetchProject}
         onSelectProject={onSelectProject}
         projects={mossProjects}
+        screenRef={screenRef}
         uiVisible={hudShown || isFallback}
       />
     </div>

@@ -3,10 +3,12 @@ import {
   type SetStateAction,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
 } from "react";
 import { resetDeskWindowStyle as resetDeskStyle } from "./moss-flight-style";
 import type { MossRenderFrameState } from "./moss-renderer-types";
+import { resizeMossScreenLayer, syncMossScreenLayer } from "./moss-screen-sync";
 import {
   clamp,
   getViewportSize,
@@ -72,6 +74,15 @@ export const useMossLoop = ({
     resetDeskStyle(refs.canvasWindowRef.current?.current);
   }, [refs]);
   useEffect(() => resetDeskWindowStyle, [resetDeskWindowStyle]);
+  useLayoutEffect(() => {
+    const place = () => {
+      const { height, width } = getViewportSize();
+      resizeMossScreenLayer(refs, width, height, prefersReducedMotion());
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [refs]);
   useEffect(() => {
     refs.nightRef.current = night;
     wakeLoop();
@@ -123,6 +134,7 @@ export const useMossLoop = ({
       return;
     }
     advanceMossMotion(refs, reduced, dt, now, width, height);
+    syncMossScreenLayer(refs, width, height, reduced);
     const videoPlaying = syncVideoPlayback();
     const renderer = refs.rendererRef.current;
     const frame = renderer ? getFrameState() : null;

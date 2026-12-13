@@ -1,21 +1,21 @@
 - dialog "Moss World":
   - img "Fprints — Factorio blueprint directory"
-  - button "Back to desk":
-    - img
   - complementary "Project details":
     - heading "Fprints" [level=2]:
       - link "Fprints":
         - /url: https://fprints.xyz
-    - paragraph: A community platform where Factorio players publish encoded factory blueprints and browse builds from other engineers. Built to make sharing complex layouts as quick as pasting a string.
     - paragraph: /[\d,.]+[bkmBKM]+\+ visits · \d+\+ users · ~\d+ blueprints/
-    - navigation "Fun projects dock":
-      - button "FPSR"
-      - button "Fprints"
-      - button "Apple summary slides"
-      - button "SVGOUI"
-      - button "fig-kiwi-toolbox"
-      - button "Octicons Extended"
-      - button "Paopao Stickers"
-      - button "Mirror Actual Size"
-      - button "Slides"
+    - paragraph: A community platform for publishing and browsing Factorio factory blueprints.
+  - button "Back to desk":
+    - img
+  - navigation "Fun projects dock":
+    - button "FPSR"
+    - button "Fprints"
+    - button "Apple summary slides"
+    - button "SVGOUI"
+    - button "fig-kiwi-toolbox"
+    - button "Octicons Extended"
+    - button "Paopao Stickers"
+    - button "Mirror Actual Size"
+    - button "Slides"
 - heading "Ricky Zhang - Design Engineer" [level=1]

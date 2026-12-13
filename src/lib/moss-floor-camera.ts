@@ -1,17 +1,21 @@
 import { MOSS_FLOOR } from "./moss-floor-manifest";
 import type { MossCamera, MossFloorV3Manifest } from "./moss-floor-types";
 
-/** Below this CSS width the HUD sits under the iPad rather than beside it. */
+/** Below this CSS width the iPad fills the width rather than the height. */
 export const MOSS_NARROW_VIEWPORT = 900;
-/** Resting world span on desktop so the level iPad pairs cleanly with the right-side info column. */
-const WIDE_FIT_WIDTH = 1440;
-const WIDE_FIT_HEIGHT = 860;
-/** Resting world span on narrow viewports so the iPad fits comfortably above the HUD. */
-const NARROW_FIT_WIDTH = 820;
-const NARROW_FIT_HEIGHT = 1080;
+/**
+ * Resting world span on desktop: the iPad (704 × 539 world px) carries the
+ * screenshot, the project's text and the dock on its screen, so it fills most
+ * of the view, leaving room below for the Close button.
+ */
+const WIDE_FIT_WIDTH = 940;
+const WIDE_FIT_HEIGHT = 720;
+/** Resting world span on narrow viewports: the iPad nearly edge to edge. */
+const NARROW_FIT_WIDTH = 740;
+const NARROW_FIT_HEIGHT = 820;
 /** Where the iPad's centre lands in resting view, as a fraction of viewport size. */
-export const MOSS_WIDE_ANCHOR = { x: 0.37, y: 0.48 } as const;
-export const MOSS_NARROW_ANCHOR = { x: 0.5, y: 0.36 } as const;
+export const MOSS_WIDE_ANCHOR = { x: 0.5, y: 0.465 } as const;
+export const MOSS_NARROW_ANCHOR = { x: 0.5, y: 0.45 } as const;
 /** Minimum allowed zoom floor (further raised if aspect ratio needs more to cover the world). */
 export const MOSS_MIN_ZOOM_FLOOR = 0.66;
 /** Maximum allowed zoom multiplier over `getBaseMossScale`. */
@@ -36,9 +40,9 @@ export const getMinCoverScale = (
 
 /**
  * Resting CSS px per world px (`zoom = 1.0`).
- * On wide viewports (`>= 900px`) fits ~1480 x 920 world px (iPad ~47% of viewport
- * width), while always staying at or above the world-cover minimum so zero
- * out-of-bounds margins ever appear.
+ * On wide viewports (`>= 900px`) fits ~940 x 720 world px (the iPad ~75% of
+ * the viewport height), while always staying at or above the world-cover
+ * minimum so zero out-of-bounds margins ever appear.
  */
 export const getBaseMossScale = (
   viewportWidth: number,
@@ -108,9 +112,8 @@ export const clampMossCamera = (
 };
 
 /**
- * Default resting camera (`zoom = 1.0`): frames the iPad at `(0.42, 0.48)` on
- * desktop so the bottom-right HUD rests over clear mossy basalt, and at
- * `(0.50, 0.36)` on narrow screens above the bottom HUD.
+ * Default resting camera (`zoom = 1.0`): centres the iPad, a little above the
+ * middle so the Close button fits below it.
  */
 export const getDefaultMossCamera = (
   viewportWidth: number,

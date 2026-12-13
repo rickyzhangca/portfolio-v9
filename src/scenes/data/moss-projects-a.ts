@@ -4,11 +4,11 @@ import fprintsContent from "@/assets/fun-projects/content/fprints.webp";
 import fpsrContent from "@/assets/fun-projects/content/fpsr.webp";
 import summarySlidesContent from "@/assets/fun-projects/content/summary-slides.webp";
 import svgouiContent from "@/assets/fun-projects/content/svgoui.webp";
-import appleIcon from "@/assets/fun-projects/icons/apple.webp";
-import fprintsIcon from "@/assets/fun-projects/icons/fprints.webp";
-import fpsrIcon from "@/assets/fun-projects/icons/fpsr.webp";
-import kiwiIcon from "@/assets/fun-projects/icons/kiwi.webp";
-import svgoIcon from "@/assets/fun-projects/icons/svgo.webp";
+import appleIcon from "@/assets/fun-projects/icons/apple-light.webp";
+import fprintsIcon from "@/assets/fun-projects/icons/fprints-light.webp";
+import fpsrIcon from "@/assets/fun-projects/icons/fpsr-light.webp";
+import kiwiIcon from "@/assets/fun-projects/icons/kiwi-light.webp";
+import svgoIcon from "@/assets/fun-projects/icons/svgo-light.webp";
 import type { MossProject } from "@/lib/moss-project";
 
 /** First half of the 9-project catalogue for Moss World. */
@@ -26,7 +26,7 @@ export const mossProjectsA: readonly MossProject[] = [
     ],
     status: "Maintaining",
     summary:
-      "Renders Factorio blueprint strings into full layout images right in the browser. Paste a blueprint or pick a demo to inspect its game version, dimensions, byte size, and component counts.",
+      "Renders Factorio blueprint strings into full layout images, right in the browser.",
     title: "FPSR",
     url: "https://fpsr.fprints.xyz/",
   },
@@ -44,7 +44,7 @@ export const mossProjectsA: readonly MossProject[] = [
     stats: "152K+ visits · 550+ users · ~400 blueprints",
     status: "Maintaining",
     summary:
-      "A community platform where Factorio players publish encoded factory blueprints and browse builds from other engineers. Built to make sharing complex layouts as quick as pasting a string.",
+      "A community platform for publishing and browsing Factorio factory blueprints.",
     title: "Fprints",
     url: "https://fprints.xyz",
   },
@@ -67,7 +67,7 @@ export const mossProjectsA: readonly MossProject[] = [
     stats: "18.6K Figma copies · 30K+ visitors",
     status: "Active",
     summary:
-      "A living archive of Apple's Bento-style keynote summary slides collected from 2019 through 2025. Available both as a browsable web gallery and as an editable Figma Community file.",
+      "An archive of Apple's Bento-style keynote summary slides, 2019 to 2025, on the web and in Figma.",
     title: "Apple summary slides",
     url: "https://apple-summary-slides.vercel.app/",
   },
@@ -84,7 +84,7 @@ export const mossProjectsA: readonly MossProject[] = [
     ],
     status: "Maintaining",
     summary:
-      "A modern web interface for SVGO built while optimizing payment network icons for Kibo UI and react-card-network-icons. Runs on a newer SVGO core than SVGOMG with cleaner controls and quality-of-life tweaks.",
+      "A modern web interface for SVGO, on a newer core than SVGOMG with cleaner controls.",
     title: "SVGOUI",
     url: "https://svgoui.pages.dev/",
   },
@@ -100,8 +100,7 @@ export const mossProjectsA: readonly MossProject[] = [
       },
     ],
     status: "Archived",
-    summary:
-      "Reads and decodes Figma's Kiwi clipboard payload straight into structured JSON. Built as the first step toward copying design system components freely across different tools.",
+    summary: "Decodes Figma's Kiwi clipboard payload into structured JSON.",
     title: "fig-kiwi-toolbox",
     url: "https://github.com/interlace-app/fig-kiwi-toolbox",
   },

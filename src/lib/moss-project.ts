@@ -21,6 +21,7 @@ export type MossProjectSlide = MossImageSlide | MossVideoSlide;
 
 export interface MossProject {
   glowColor: MossGlowColor;
+  /** Dock icon, day and night. */
   icon: string;
   id: string;
   slides: readonly MossProjectSlide[];

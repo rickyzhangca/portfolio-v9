@@ -39,6 +39,9 @@ test("Moss World loads project media only for the open screen and navigation int
   await expect.poll(() => [...requested]).toContain("fpsr.webp");
   expect([...requested]).toEqual(["fpsr.webp"]);
 
+  // The centred iPad's dock lies where the plane was: a pointer left there
+  // would prefetch that dock icon's project.
+  await page.mouse.move(4, 4);
   await plane.press("Enter");
   const moss = page.getByRole("dialog", { name: "Moss World" });
   await expect(
@@ -58,7 +61,7 @@ test("Moss World loads project media only for the open screen and navigation int
 
   const slides = moss.getByRole("button", { exact: true, name: "Slides" });
   await slides.focus();
-  await expect.poll(() => [...requested]).toContain("twitter-quote.webp");
+  await expect.poll(() => [...requested]).toContain("slides-poster.webp");
   expect(requested.has("demo.webm")).toBe(false);
   await expect(moss.locator("video")).toHaveCount(0);
   await slides.press("Enter");

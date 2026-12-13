@@ -80,12 +80,12 @@ describe("MossWorld", () => {
       expect(renderedStates.length).toBeGreaterThan(0);
     });
 
-    // Under WebGPU, HUD stays transparent so the GPU Liquid Glass pass shines through.
+    // Under WebGPU the screen layer paints nothing: the GPU draws the screen beneath it.
     expect(
       document
-        .querySelector("[data-moss-hud]")
-        ?.classList.contains("bg-transparent")
-    ).toBe(true);
+        .querySelector("[data-moss-screen]")
+        ?.classList.contains("bg-[#040507]")
+    ).toBe(false);
 
     const stage = document.querySelector<HTMLElement>("[data-moss-stage]");
     expect(stage).not.toBeNull();

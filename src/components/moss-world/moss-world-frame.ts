@@ -1,3 +1,4 @@
+import { getFlightLens } from "./moss-flight-lens";
 import type {
   MossGlassLens,
   MossMeadowRipple,
@@ -5,6 +6,30 @@ import type {
 } from "./moss-renderer-types";
 import type { MossWorldRefs } from "./moss-world-refs";
 
+const measureLens = (
+  el: HTMLElement | null,
+  bevelWidth: number,
+  refractStrength: number
+): MossGlassLens | null => {
+  if (!el) {
+    return null;
+  }
+  const rect = el.getBoundingClientRect();
+  if (rect.width <= 1 || rect.height <= 1) {
+    return null;
+  }
+  return {
+    bevelWidth,
+    cornerRadius: Number.parseFloat(getComputedStyle(el).borderRadius) || 0,
+    height: rect.height,
+    refractStrength,
+    width: rect.width,
+    x: rect.left,
+    y: rect.top,
+  };
+};
+
+/** Lens 0 is the dock's frosted glass, lens 1 the Close button's clear one. */
 export const measureGlassLenses = (refs: MossWorldRefs) => {
   if (
     refs.transitionPhaseRef.current !== "open" &&
@@ -12,23 +37,11 @@ export const measureGlassLenses = (refs: MossWorldRefs) => {
   ) {
     return;
   }
-  const el = refs.backButtonRef.current;
-  let lens: MossGlassLens | null = null;
-  if (el) {
-    const rect = el.getBoundingClientRect();
-    if (!(rect.width <= 1 || rect.height <= 1)) {
-      lens = {
-        bevelWidth: 22,
-        cornerRadius: 28,
-        height: rect.height,
-        refractStrength: 28,
-        width: rect.width,
-        x: rect.left,
-        y: rect.top,
-      };
-    }
-  }
-  refs.glassLensesRef.current = [null, lens];
+  const back = measureLens(refs.backButtonRef.current, 22, 28);
+  refs.glassLensesRef.current = [
+    measureLens(refs.dockRef.current, 12, 14),
+    back && { ...back, cornerRadius: 28 },
+  ];
 };
 
 export const getMossFrameState = (
@@ -64,23 +77,15 @@ export const getMossFrameState = (
     tr.skyProgress > 0.62;
   const allowLenses =
     (includeLenses && tr.skyProgress > 0.96) || isFlightLensLive;
-  const [hudLens, rawBackLens] = refs.glassLensesRef.current;
+  const [rawDockLens, rawBackLens] = refs.glassLensesRef.current;
+  // In flight the dock's and Close's glass follow the row they share.
+  let hudLens = refs.transitionPhaseRef.current === "open" ? rawDockLens : null;
+  if (rawDockLens && isFlightLensLive) {
+    hudLens = getFlightLens(rawDockLens, flightLens);
+  }
   let backLens = rawBackLens;
   if (rawBackLens && isFlightLensLive) {
-    const nextW = rawBackLens.width * flightLens.scale;
-    const nextH = rawBackLens.height * flightLens.scale;
-    const cx = rawBackLens.x + rawBackLens.width / 2;
-    const cy = rawBackLens.y + rawBackLens.height / 2 + flightLens.dy;
-    backLens = {
-      ...rawBackLens,
-      bevelWidth: (rawBackLens.bevelWidth ?? 22) * flightLens.scale,
-      cornerRadius: Math.max(nextW, nextH) / 2,
-      height: nextH,
-      refractStrength: (rawBackLens.refractStrength ?? 28) * flightLens.scale,
-      width: nextW,
-      x: cx - nextW / 2,
-      y: cy - nextH / 2,
-    };
+    backLens = getFlightLens(rawBackLens, flightLens);
   } else if (rawBackLens) {
     const hover = refs.backHoverCurRef.current;
     const press = refs.backPressCurRef.current;

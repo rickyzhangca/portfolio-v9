@@ -48,13 +48,11 @@ export const freezeVisibleVideosAtStart = async (videos: Locator) => {
       }
 
       element.pause();
-      if (
-        element.error ||
-        element.readyState < 2 ||
-        element.currentTime === 0
-      ) {
+      if (element.error || element.readyState < 2) {
         continue;
       }
+      // Seek even when already at 0: a video paused before it ever played
+      // still shows its poster, and only a seek swaps in the first frame.
 
       const seeked = new Promise<void>((resolve) => {
         element.addEventListener("seeked", () => resolve(), { once: true });

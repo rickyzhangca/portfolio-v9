@@ -38,7 +38,7 @@ describe("mossProjects catalogue", () => {
   });
 
   it("provides the expected slide counts and media kinds for each project", () => {
-    const expectedCounts = [1, 1, 2, 1, 1, 2, 1, 2, 2];
+    const expectedCounts = [1, 1, 2, 1, 1, 2, 1, 2, 1];
     expect(mossProjects.map((project) => project.slides.length)).toEqual(
       expectedCounts
     );
@@ -55,7 +55,6 @@ describe("mossProjects catalogue", () => {
     if (slidesProject?.slides[0]?.kind === "video") {
       expect(slidesProject.slides[0].poster).toBeTruthy();
     }
-    expect(slidesProject?.slides[1]?.kind).toBe("image");
   });
 });
 

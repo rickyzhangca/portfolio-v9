@@ -57,9 +57,10 @@ describe("moss floor v3 geometry & camera", () => {
     const vw = 1440;
     const vh = 860;
     const start = getDefaultMossCamera(vw, vh, FLOOR);
+    const scale = getMossCameraScale(start, vw, vh, FLOOR);
     const panned = panMossCameraByScreenDelta(start, 100, -60, vw, vh, FLOOR);
-    expect(panned.centerX).toBeCloseTo(start.centerX - 100);
-    expect(panned.centerY).toBeCloseTo(start.centerY + 60);
+    expect(panned.centerX).toBeCloseTo(start.centerX - 100 / scale);
+    expect(panned.centerY).toBeCloseTo(start.centerY + 60 / scale);
 
     const clamped = panMossCameraByScreenDelta(
       start,
@@ -69,8 +70,8 @@ describe("moss floor v3 geometry & camera", () => {
       vh,
       FLOOR
     );
-    expect(clamped.centerX).toBeCloseTo(vw / 2);
-    expect(clamped.centerY).toBeCloseTo(vh / 2);
+    expect(clamped.centerX).toBeCloseTo(vw / (2 * scale));
+    expect(clamped.centerY).toBeCloseTo(vh / (2 * scale));
   });
 
   it("hit-tests the rotated iPad Pro screen including its rounded corners", () => {

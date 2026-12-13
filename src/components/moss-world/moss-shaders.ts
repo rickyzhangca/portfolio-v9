@@ -1,4 +1,5 @@
 import { MOSS_CLOUD_SEAL } from "@/lib/moss-flight";
+import { MOSS_MEDIA_RADIUS } from "@/lib/moss-screen-layout";
 
 /**
  * WGSL shaders for Moss World's Real-Time WebGPU 3D Volumetric Rolling Cloud Sea
@@ -58,7 +59,7 @@ struct Frame {
   lens0Style: vec4f,       // radius, bevelWidth, refractStrength, active
   lens1Rect: vec4f,        // x, y, w, h (CSS px)
   lens1Style: vec4f,       // radius, bevelWidth, refractStrength, active
-  theme: vec4f,            // night, reserved.xyz
+  theme: vec4f,            // night, mediaInset, mediaBottom, reserved
 };
 `;
 
@@ -1176,20 +1177,34 @@ fn vs_main(
 
 const OBSIDIAN = vec3f(0.0157, 0.0196, 0.0275); // #040507
 
-fn sampleLetterboxSafe(
+// The screenshot sits in the screen's top media box (getMossMediaBox, in
+// frame.theme.yz as world px: its inset and its foot), contained with rounded
+// corners; the rest of the screen is a dim, blurred wallpaper of the same
+// picture under the DOM title and blurb.
+const MEDIA_RADIUS: f32 = ${MOSS_MEDIA_RADIUS.toFixed(1)};
+
+fn sampleScreenMedia(
   tex: texture_2d<f32>,
   uv: vec2f,
   fit: vec2f,
-  hasTex: f32
+  hasTex: f32,
+  screenHalf: vec2f
 ) -> vec3f {
-  let texUv = (uv - vec2f(0.5)) * fit + vec2f(0.5);
-  let clampedUv = clamp(texUv, vec2f(0.001), vec2f(0.999));
-  let sharp = textureSample(tex, anisoSamp, clampedUv).rgb;
-  let echo = textureSampleLevel(tex, linSamp, clamp(texUv, vec2f(0.02), vec2f(0.98)), 4.0).rgb;
-  let margin = max(abs(texUv.x - 0.5), abs(texUv.y - 0.5)) - 0.5;
-  let inside = 1.0 - smoothstep(-0.0025, 0.0025, margin);
-  let letterbox = OBSIDIAN + echo * 0.025;
-  return mix(OBSIDIAN, mix(letterbox, sharp, inside), hasTex);
+  let screenSize = screenHalf * 2.0;
+  let inset = frame.theme.y / screenSize;
+  let mediaUv = vec4f(inset, 1.0 - inset.x, frame.theme.z / screenSize.y);
+  let boxSize = mediaUv.zw - mediaUv.xy;
+  let boxUv = (uv - mediaUv.xy) / boxSize;
+  let texUv = (boxUv - vec2f(0.5)) * fit + vec2f(0.5);
+  let sharp = textureSample(tex, anisoSamp, clamp(texUv, vec2f(0.001), vec2f(0.999))).rgb;
+  let echo = textureSampleLevel(tex, linSamp, clamp(uv, vec2f(0.02), vec2f(0.98)), 7.0).rgb;
+  let screenPx = screenHalf * 2.0;
+  let boxCenterPx = ((mediaUv.xy + mediaUv.zw) * 0.5 - vec2f(0.5)) * screenPx;
+  let imageHalfPx = boxSize * screenHalf / fit;
+  let dImage = sdRoundBox((uv - vec2f(0.5)) * screenPx - boxCenterPx, imageHalfPx, MEDIA_RADIUS);
+  let inside = 1.0 - smoothstep(-0.6, 0.6, dImage);
+  let wallpaper = mix(OBSIDIAN, echo, 0.16);
+  return mix(OBSIDIAN, mix(wallpaper, sharp, inside), hasTex);
 }
 
 @fragment
@@ -1213,8 +1228,8 @@ fn fs_main(in: VOut) -> @location(0) vec4f {
 
   // Sample textures in uniform control flow for anisotropic mipmapping.
   let bakedIpad = textureSample(ipadTex, anisoSamp, clamp(spriteUv, vec2f(0.0005), vec2f(0.9995)));
-  let curRgb = sampleLetterboxSafe(curTex, curUv, frame.slide.xy, frame.screenFlags.x);
-  let prevRgb = sampleLetterboxSafe(prevTex, prevUv, frame.slide.zw, frame.screenFlags.y);
+  let curRgb = sampleScreenMedia(curTex, curUv, frame.slide.xy, frame.screenFlags.x, screenHalf);
+  let prevRgb = sampleScreenMedia(prevTex, prevUv, frame.slide.zw, frame.screenFlags.y, screenHalf);
   // Sample live sky & rolling clouds right behind and around the iPad for real environmental fusion!
   let screenUv = clamp(in.pos.xy / max(frame.viewportCam.xy, vec2f(1.0)), vec2f(0.002), vec2f(0.998));
   let envCloud = textureSampleLevel(cloudTex, linSamp, screenUv, 0.0).rgb;
@@ -1288,10 +1303,6 @@ fn fs_main(in: VOut) -> @location(0) vec4f {
 
   let inScreen = 1.0 - smoothstep(-aa, aa, dScreen);
   var screenColor = mix(prevRgb, curRgb, slideMix) * frame.screenStyle.x;
-  let homePos = local - vec2f(0.0, screenHalf.y - 9.0);
-  let dHome = sdRoundBox(homePos, vec2f(58.0, 1.65), 1.65);
-  let homeMask = (1.0 - smoothstep(-aa, aa, dHome)) * inScreen;
-  screenColor = mix(screenColor, vec3f(1.0), homeMask * 0.28);
 
   var surface = mix(chassisCol, screenColor, inScreen);
 
@@ -1447,6 +1458,9 @@ fn sampleChromatic(tex: texture_2d<f32>, uv: vec2f, disp: vec2f) -> vec3f {
   return vec3f(r, g, b);
 }
 
+// How much of the frost blur the glass lenses mix in at their middle.
+const LENS_BLUR: f32 = 0.75;
+
 fn applyGlassLens(
   baseColor: vec3f,
   fragCss: vec2f,
@@ -1499,16 +1513,13 @@ fn applyGlassLens(
   let disp = -grad * (meniscus * refractStrength * 0.14) / viewportCss;
   let sharpRgb = sampleChromatic(sceneTex, refractedUv, disp);
 
-  var glassCol: vec3f;
-  if (isClearButton) {
-    // Pure Time-Machine-style crystal-clear Liquid Glass button: zero frost, crisp live sky refraction!
-    glassCol = sharpRgb;
-  } else {
-    // Luminous Apple daylight Liquid Glass card: silk-frosted center transitioning seamlessly into a crystal-clear bent rim!
-    let clearEdge = pow(meniscus, 0.85);
-    let frostedRgb = sampleChromatic(frostedTex, refractedUv, disp * 0.35);
-    glassCol = mix(frostedRgb, sharpRgb, clamp(clearEdge * 0.92, 0.0, 0.96));
-  }
+  // Both lenses (the dock and Close) soften what they bend: most of the
+  // frost blur in the middle, less toward the refracting rim (small Close is
+  // nearly all rim, so the rim keeps some too). Until the frost targets
+  // exist, frostedTex is the sharp scene.
+  let clearEdge = clamp(pow(meniscus, 0.85), 0.0, 1.0);
+  let frostedRgb = sampleChromatic(frostedTex, refractedUv, disp * 0.35);
+  var glassCol = mix(sharpRgb, frostedRgb, LENS_BLUR * (1.0 - 0.3 * clearEdge));
 
   // Subtle daylight vibrancy lift (clean, luminous glass never looks grey or muddy).
   let luma = dot(glassCol, vec3f(0.2126, 0.7152, 0.0722));
@@ -1519,7 +1530,7 @@ fn applyGlassLens(
 
   // Clean luminous white crystal veil (thins out at the curved meniscus rim so refracted sky shines through).
   let verticalFrac = clamp(p.y / max(halfSize.y, 1.0) * 0.5 + 0.5, 0.0, 1.0);
-  let baseVeil = select(mix(0.60, 0.50, verticalFrac), mix(0.30, 0.20, verticalFrac) + hoverGlow * 0.16, isClearButton);
+  let baseVeil = select(mix(0.24, 0.16, verticalFrac), mix(0.30, 0.20, verticalFrac) + hoverGlow * 0.16, isClearButton);
   let veilAlpha = baseVeil * (1.0 - 0.62 * meniscus);
   let whiteCrystal = mix(vec3f(0.985, 0.992, 1.0), vec3f(0.025, 0.04, 0.075), frame.theme.x);
   glassCol = mix(glassCol, whiteCrystal, clamp(veilAlpha, 0.0, 0.78));
@@ -1554,7 +1565,7 @@ fn fs_main(in: VOut) -> @location(0) vec4f {
   let alpha = clamp(sceneSample.a, 0.0, 1.0);
   var color = select(vec3f(0.0), sceneSample.rgb / max(alpha, 1e-4), alpha > 1e-4);
   if (alpha > 0.98) {
-    color = applyGlassLens(color, fragCss, uv, viewportCss, frame.lens0Rect, frame.lens0Style, false);
+    color = applyGlassLens(color, fragCss, uv, viewportCss, frame.lens0Rect, frame.lens0Style, true);
     color = applyGlassLens(color, fragCss, uv, viewportCss, frame.lens1Rect, frame.lens1Style, true);
   }
 

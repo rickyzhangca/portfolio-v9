@@ -2,6 +2,8 @@ import { useCallback, useLayoutEffect } from "react";
 import { pauseLamp } from "@/components/lighting/desk-lamp";
 import { getMossFlightProgress } from "@/lib/moss-flight";
 import { getDefaultMossCamera, zoomMossCameraAtPoint } from "@/lib/moss-floor";
+import { getBaseMossScale } from "@/lib/moss-floor-camera";
+import { getMossMediaBox, isInMossMedia } from "@/lib/moss-screen-layout";
 import { applyDeskFlightStyle } from "./moss-flight-style";
 import type { MossRenderFrameState } from "./moss-renderer-types";
 import { captureDeskSnapshot } from "./moss-sweep";
@@ -92,7 +94,12 @@ export const useMossControls = ({
         refs.descentOriginRef.current = closeOrigin;
         refs.descentLampSyncedRef.current = false;
         measureGlassLenses();
-        refs.flightBackLensRef.current = { dy: 0, scale: 1, visible: true };
+        refs.flightBackLensRef.current = {
+          ...refs.flightBackLensRef.current,
+          dy: 0,
+          scale: 1,
+          visible: true,
+        };
         const deskEl = refs.canvasWindowRef.current.current;
         if (deskEl && refs.ascentNotifiedRef.current) {
           applyDeskFlightStyle(deskEl, "", "0", "0");
@@ -121,12 +128,14 @@ export const useMossControls = ({
       const { height: vh, width: vw } = getViewportSize();
       const renderer = refs.rendererRef.current;
       if (renderer) {
+        const hit = renderer.hitTestScreen(
+          clientX / vw,
+          clientY / vh,
+          getFrameState()
+        );
         return (
-          renderer.hitTestScreen(
-            clientX / vw,
-            clientY / vh,
-            getFrameState()
-          ) !== null
+          hit !== null &&
+          isInMossMedia(hit.u, hit.v, getMossMediaBox(getBaseMossScale(vw, vh)))
         );
       }
       const fallbackScreen = refs.fallbackScreenRef.current;
@@ -150,6 +159,11 @@ export const useMossControls = ({
     },
     [refs, wakeLoop]
   );
+  // The magnifying dock resizes its glass and moves Close beside it.
+  const handleDockLayout = useCallback(() => {
+    measureGlassLenses();
+    wakeLoop();
+  }, [measureGlassLenses, wakeLoop]);
   const handleBackPressChange = useCallback(
     (pressed: boolean) => {
       refs.backPressTargetRef.current = pressed ? 1 : 0;
@@ -160,6 +174,7 @@ export const useMossControls = ({
   return {
     handleBackHoverChange,
     handleBackPressChange,
+    handleDockLayout,
     hitTestScreenPoint,
     requestClose,
     resetCamera,

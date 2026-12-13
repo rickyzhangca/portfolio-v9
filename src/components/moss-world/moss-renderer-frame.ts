@@ -1,5 +1,7 @@
 import ipadProMeta from "@/assets/moss-world/ipad-pro.json";
 import { getMossCameraScale, MOSS_FLOOR } from "@/lib/moss-floor";
+import { getBaseMossScale } from "@/lib/moss-floor-camera";
+import { getMossMediaBox } from "@/lib/moss-screen-layout";
 import type { CloudTargets, SharedMossGpu } from "./moss-renderer-gpu-types";
 import { writeLens } from "./moss-renderer-lens";
 import type { SlideSlot } from "./moss-renderer-media";
@@ -23,7 +25,6 @@ interface FrameOptions {
   curSource: MossSlideSource | null;
   dpr: number;
   f: Float32Array;
-  frostReady: boolean;
   isVolumetricMode: boolean;
   prevSlot: SlideSlot;
   reduced: boolean;
@@ -52,7 +53,6 @@ export const writeMossFrame = ({
   curSource,
   dpr,
   f,
-  frostReady,
   isVolumetricMode,
   prevSlot,
   reduced,
@@ -73,10 +73,12 @@ export const writeMossFrame = ({
     floor
   );
   const glowColor = curSource?.glowColor ?? [0.42, 0.72, 1.0];
-  const fitCur = fitContain(curSlot, screenHalfW / screenHalfH);
+  const media = getMossMediaBox(getBaseMossScale(cssWidth, cssHeight, floor));
+  const mediaAspect = media.width / media.height;
+  const fitCur = fitContain(curSlot, mediaAspect);
   const fitPrev = fitContain(
     prevSlot.texture ? prevSlot : curSlot,
-    screenHalfW / screenHalfH
+    mediaAspect
   );
   const tr = state.transition;
   const skyProgress = tr ? tr.skyProgress : 1;
@@ -160,11 +162,14 @@ export const writeMossFrame = ({
   f[FRAME.asciiGrid + 2] = shared.atlas.glyphCount;
   f[FRAME.asciiGrid + 3] = shared.atlas.rampCount;
   f[FRAME.theme] = state.night ? 1 : 0;
+  // The screenshot's box on the screen (world px): its inset and its foot.
+  f[FRAME.theme + 1] = media.x;
+  f[FRAME.theme + 2] = media.y + media.height;
   writeLens(
     f,
     FRAME.lens0Rect,
     FRAME.lens0Style,
-    frostReady && skyProgress > 0.96 ? state.glassLenses?.[0] : null,
+    skyProgress > 0.96 ? state.glassLenses?.[0] : null,
     26,
     30
   );

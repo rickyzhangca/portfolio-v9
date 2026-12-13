@@ -33,10 +33,10 @@ describe("moss floor v3 geometry & camera", () => {
 
   it("frames the desktop and narrow resting scales while never exposing out-of-bounds borders", () => {
     const desktopScale = getBaseMossScale(1440, 860, FLOOR);
-    expect(desktopScale).toBeCloseTo(1);
-    // iPad glass width (~695 world px) occupies ~48% of the 1440px viewport beside the right-side text column.
-    expect((FLOOR.ipad.glassHalf[0] * 2 * desktopScale) / 1440).toBeCloseTo(
-      0.48,
+    expect(desktopScale).toBeCloseTo(860 / 720);
+    // The iPad carries its own text and dock, so its glass fills ~74% of the viewport height.
+    expect((FLOOR.ipad.glassHalf[1] * 2 * desktopScale) / 860).toBeCloseTo(
+      0.74,
       2
     );
 
