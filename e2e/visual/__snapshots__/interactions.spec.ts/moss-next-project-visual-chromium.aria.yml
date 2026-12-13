@@ -1,11 +1,11 @@
 - dialog "Moss World":
   - img "Fprints — Factorio blueprint directory"
   - complementary "Project details":
+    - text: /\d+/
     - heading "Fprints" [level=2]:
       - link "Fprints":
         - /url: https://fprints.xyz
-    - paragraph: /[\d,.]+[bkmBKM]+\+ visits · \d+\+ users · ~\d+ blueprints/
-    - paragraph: A community platform for publishing and browsing Factorio factory blueprints.
+    - paragraph: A community site for sharing Factorio blueprints.
   - button "Back to desk":
     - img
   - navigation "Fun projects dock":

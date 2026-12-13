@@ -67,7 +67,7 @@ describe("MossWorld", () => {
     expect(createMossRendererMock).toHaveBeenCalledTimes(1);
   });
 
-  it("links the project title to its destination and preserves stats and fallback glass", async () => {
+  it("links the project title to its destination, shows its year and keeps fallback glass", async () => {
     const onRequestClose = vi.fn();
     const { unmount } = render(
       <MossWorld initialIndex={2} onRequestClose={onRequestClose} />
@@ -76,7 +76,7 @@ describe("MossWorld", () => {
     const [, , project] = mossProjects;
     expect(screen.getByText(project.title)).not.toBeNull();
     expect(screen.getByText(project.summary)).not.toBeNull();
-    expect(screen.getByText(project.stats ?? "")).not.toBeNull();
+    expect(screen.getByText(String(project.year))).not.toBeNull();
 
     const heading = screen.getByRole("heading", {
       level: 2,

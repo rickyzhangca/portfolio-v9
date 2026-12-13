@@ -1,6 +1,3 @@
-/** Lifecycle status for a project displayed in Moss World. */
-export type MossProjectStatus = "Active" | "Maintaining" | "Archived";
-
 /** Normalized linear-style RGB accent color in [0, 1] used for screen/ambient glow. */
 export type MossGlowColor = readonly [r: number, g: number, b: number];
 
@@ -25,11 +22,12 @@ export interface MossProject {
   icon: string;
   id: string;
   slides: readonly MossProjectSlide[];
-  stats?: string;
-  status: MossProjectStatus;
+  /** One line under the screenshot. */
   summary: string;
   title: string;
   url: string;
+  /** The year the project was made, shown before its title. */
+  year: number;
 }
 
 /** Total number of fun-project stations in Moss World. */

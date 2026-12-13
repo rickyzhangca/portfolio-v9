@@ -37,7 +37,9 @@ export const measureGlassLenses = (refs: MossWorldRefs) => {
   ) {
     return;
   }
-  const back = measureLens(refs.backButtonRef.current, 22, 28);
+  // Close bends as the dock does: a 22px bevel on a 28px radius curved the
+  // whole disc, smearing its edge into ripples and swelling it.
+  const back = measureLens(refs.backButtonRef.current, 12, 14);
   refs.glassLensesRef.current = [
     measureLens(refs.dockRef.current, 12, 14),
     back && { ...back, cornerRadius: 28 },

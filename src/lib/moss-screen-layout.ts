@@ -3,8 +3,8 @@ import { MOSS_FLOOR } from "./moss-floor-manifest";
 import type { MossCamera, MossFloorV3Manifest } from "./moss-floor-types";
 
 /**
- * The iPad screen's own layout. The screenshot fills the top; the title
- * (left, as wide as it needs) and a one-line blurb (right) share the strip
+ * The iPad screen's own layout. The screenshot fills the top; the year and
+ * title (left, as wide as they need) and a one-line blurb (right) share the strip
  * below. Sizes are CSS px at rest: the text reads at 14px on any viewport,
  * so in world px (from the screen's top-left) the boxes depend on the
  * resting scale. The WebGPU screen shader draws the screenshot into
@@ -16,8 +16,8 @@ export const MOSS_SCREEN_HEIGHT = MOSS_FLOOR.ipad.screenHalf[1] * 2;
 export const MOSS_SCREEN_PAD_PX = 20;
 /** Gap between the screenshot and the text strip (CSS px at rest). */
 export const MOSS_INFO_GAP_PX = 16;
-/** Room the strip keeps: a title and its stats, two 14px lines (19px each). */
-export const MOSS_INFO_HEIGHT_PX = 41;
+/** Room the strip keeps: one 14px line (19px tall). */
+export const MOSS_INFO_HEIGHT_PX = 19;
 export const MOSS_MEDIA_RADIUS = 10;
 
 export interface MossMediaBox {
@@ -41,12 +41,12 @@ export const getMossMediaBox = (restScale: number): MossMediaBox => {
 
 /**
  * The app dock beside the Close button at the foot of the viewport, in CSS
- * px: 40px icons 8px apart and 8px in, so it is as tall as the 56px Close
- * button and both share one centre line.
+ * px: 44px icons 10px apart and 10px in, so it stands 64px tall beside the
+ * 56px Close button, the two sharing one centre line.
  */
-export const MOSS_DOCK_ICON = 40;
-export const MOSS_DOCK_GAP = 8;
-export const MOSS_DOCK_PAD = 8;
+export const MOSS_DOCK_ICON = 44;
+export const MOSS_DOCK_GAP = 10;
+export const MOSS_DOCK_PAD = 10;
 export const MOSS_DOCK_HEIGHT = MOSS_DOCK_ICON + MOSS_DOCK_PAD * 2;
 /** Matches the corners drawn into the icons themselves (~26% of a side). */
 export const MOSS_DOCK_ICON_RADIUS = MOSS_DOCK_ICON * 0.263;

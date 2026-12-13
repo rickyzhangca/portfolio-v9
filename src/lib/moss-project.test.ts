@@ -27,6 +27,9 @@ describe("mossProjects catalogue", () => {
 
       expect(project.summary.trim().length).toBeGreaterThan(20);
       expect(project.summary).not.toContain("—");
+      // One line under the screenshot, even on a 1280px screen.
+      expect(project.summary.length).toBeLessThanOrEqual(60);
+      expect(project.year).toBeGreaterThanOrEqual(2019);
 
       expect(project.url).toMatch(HTTPS_URL);
 

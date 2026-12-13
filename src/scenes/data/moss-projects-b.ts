@@ -1,10 +1,10 @@
 import afterMirrorContent from "@/assets/fun-projects/content/after-mirror.webp";
 import beforeMirrorContent from "@/assets/fun-projects/content/before-mirror.webp";
 import slidesDemoContent from "@/assets/fun-projects/content/demo.webm";
-import slidesPosterContent from "@/assets/fun-projects/content/slides-poster.webp";
 import octiconsFigmaContent from "@/assets/fun-projects/content/octicons-figma.webp";
 import octiconsWebContent from "@/assets/fun-projects/content/octicons-web.webp";
 import paopaoContent from "@/assets/fun-projects/content/paopao.webp";
+import slidesPosterContent from "@/assets/fun-projects/content/slides-poster.webp";
 import mirrorIcon from "@/assets/fun-projects/icons/mirror-light.webp";
 import octiconsIcon from "@/assets/fun-projects/icons/octicons-light.webp";
 import paopaoIcon from "@/assets/fun-projects/icons/paopao-light.webp";
@@ -29,12 +29,10 @@ export const mossProjectsB: readonly MossProject[] = [
         src: octiconsWebContent,
       },
     ],
-    stats: "568 Figma copies · React & Node packages",
-    status: "Archived",
-    summary:
-      "Extends GitHub's Octicons with more icons, a drop-in match for the original API.",
+    summary: "GitHub's Octicons with more icons, same API.",
     title: "Octicons Extended",
     url: "https://www.figma.com/community/file/1150065417044869754/octicons-extended",
+    year: 2022,
   },
   {
     glowColor: [0.95, 0.76, 0.28],
@@ -47,12 +45,10 @@ export const mossProjectsB: readonly MossProject[] = [
         src: paopaoContent,
       },
     ],
-    stats: "679 Figma copies · Vectorized from 32×32",
-    status: "Maintaining",
-    summary:
-      "The classic Paopao meme stickers, redrawn from 32×32 bitmaps as clean vectors.",
+    summary: "The classic Paopao stickers, redrawn as vectors.",
     title: "Paopao Stickers",
     url: "https://www.figma.com/community/file/1070232689050503920",
+    year: 2022,
   },
   {
     glowColor: [0.42, 0.72, 0.88],
@@ -70,12 +66,10 @@ export const mossProjectsB: readonly MossProject[] = [
         src: beforeMirrorContent,
       },
     ],
-    stats: "4.1K+ Figma installs",
-    status: "Maintaining",
-    summary:
-      "Lets Figma Mirror preview frames at their true physical size instead of scaling them.",
+    summary: "Previews Figma frames at true size in Figma Mirror.",
     title: "Mirror Actual Size",
     url: "https://www.figma.com/community/plugin/989887108667938748/mirror-actual-size",
+    year: 2021,
   },
   {
     glowColor: [0.88, 0.48, 0.36],
@@ -89,11 +83,9 @@ export const mossProjectsB: readonly MossProject[] = [
         src: slidesDemoContent,
       },
     ],
-    stats: "13.7K Figma installs",
-    status: "Archived",
-    summary:
-      "Wired forward and back deck interactions across Figma frames, until Figma Slides arrived.",
+    summary: "Forward and back deck interactions across Figma frames.",
     title: "Slides",
     url: "https://www.figma.com/community/plugin/1050766825375940133/slides",
+    year: 2021,
   },
 ];

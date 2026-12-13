@@ -1,10 +1,11 @@
 - dialog "Moss World":
   - img "FPSR — Blueprint layout renderer"
   - complementary "Project details":
+    - text: /\d+/
     - heading "FPSR" [level=2]:
       - link "FPSR":
         - /url: https://fpsr.fprints.xyz/
-    - paragraph: Renders Factorio blueprint strings into full layout images, right in the browser.
+    - paragraph: Renders Factorio blueprints into images in the browser.
   - button "Back to desk":
     - img
   - navigation "Fun projects dock":

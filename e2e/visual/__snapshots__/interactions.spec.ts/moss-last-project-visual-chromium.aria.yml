@@ -1,10 +1,10 @@
 - dialog "Moss World":
   - complementary "Project details":
+    - text: /\d+/
     - heading "Slides" [level=2]:
       - link "Slides":
         - /url: https://www.figma.com/community/plugin/1050766825375940133/slides
-    - paragraph: /[\d,.]+[bkmBKM]+ Figma installs/
-    - paragraph: Wired forward and back deck interactions across Figma frames, until Figma Slides arrived.
+    - paragraph: Forward and back deck interactions across Figma frames.
   - button "Back to desk":
     - img
   - navigation "Fun projects dock":

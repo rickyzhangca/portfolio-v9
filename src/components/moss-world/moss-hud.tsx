@@ -133,7 +133,7 @@ export const MossHud = ({
       {/* Close and the dock sit together, centred as one row on their shared
           centre line; the dock wraps above Close only where the resting row
           (~510px) cannot fit. */}
-      <div className="pointer-events-none absolute bottom-6 left-1/2 z-20 flex -translate-x-1/2 items-center justify-center gap-3 *:pointer-events-auto max-[540px]:max-w-[calc(100vw-32px)] max-[540px]:flex-wrap-reverse">
+      <div className="pointer-events-none absolute bottom-6 left-1/2 z-20 flex -translate-x-1/2 items-center justify-center gap-3 *:pointer-events-auto max-[600px]:max-w-[calc(100vw-32px)] max-[600px]:flex-wrap-reverse">
         <button
           aria-label="Back to desk"
           className={tw(
