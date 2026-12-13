@@ -9,11 +9,6 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
-.react-router
-src/content/generated
-public/writing/og
-public/sitemap.xml
-public/apple-touch-icon.png
 *.local
 
 .vscode/*
@@ -27,8 +22,5 @@ public/apple-touch-icon.png
 *.sw?
 
 coverage
-playwright-report
-test-results
-.playwright-work/
 
 .opencode

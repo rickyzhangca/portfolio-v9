@@ -1,10 +1,14 @@
 import { useCallback, useMemo } from "react";
-import type { RepulsionConfig } from "@/lib/repulsion";
 import type { CanvasItem } from "@/types/canvas";
 
 interface ViewportDimensions {
   width: number;
   height: number;
+}
+
+interface RepulsionConfig {
+  radiusPx: number;
+  strengthPx: number;
 }
 
 interface UseViewportConfigOptions {
@@ -60,11 +64,8 @@ export const useViewportConfig = ({
 export const useArePositionsModified = (
   currentItems: Map<string, CanvasItem>,
   initialItems: CanvasItem[]
-): boolean =>
-  useMemo(() => {
-    if (currentItems.size !== initialItems.length) {
-      return true;
-    }
+): boolean => {
+  return useMemo(() => {
     const initialMap = new Map(
       initialItems.map((item) => [item.id, item.position])
     );
@@ -83,3 +84,4 @@ export const useArePositionsModified = (
     }
     return false;
   }, [currentItems, initialItems]);
+};

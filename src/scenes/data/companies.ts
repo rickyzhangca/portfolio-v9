@@ -1,12 +1,7 @@
-// Served as files, not inlined: data URIs would land in the home page's JS.
-import githubLogo from "@/assets/logos/github.svg?no-inline";
-import mintlifyLitLogo from "@/assets/logos/mintlify-lit.webp?no-inline";
-import mintlifyLogo from "@/assets/logos/mintlify.svg?no-inline";
-import mosaicLogo from "@/assets/logos/mosaic.svg?no-inline";
-import rbcLogo from "@/assets/logos/rbc.svg?no-inline";
-import wealthsimpleLogo from "@/assets/logos/wealthsimple.svg?no-inline";
-import releases from "@/assets/github/releases.webp";
-import storybook from "@/assets/github/storybook.webp";
+import mintlifyLogo from "@/assets/covers/mintlify-logo.webp";
+import mosaicLogo from "@/assets/covers/mosaic-logo.webp";
+import rbcLogo from "@/assets/covers/rbc-logo.webp";
+import wealthsimpleLogo from "@/assets/covers/wealthsimple-logo.webp";
 import auth from "@/assets/mintlify/auth.webp";
 import chat from "@/assets/mintlify/chat.webp";
 import editor from "@/assets/mintlify/editor.webp";
@@ -24,180 +19,42 @@ import amplify from "@/assets/rbc/amplify.webp";
 import rbcProduct from "@/assets/rbc/product.webp";
 import pyspark from "@/assets/rbc/pyspark.webp";
 import redesign from "@/assets/rbc/redesign.webp";
-import appRedesign from "@/assets/wealthsimple/app-redesign.webp";
-import barCharts from "@/assets/wealthsimple/bar-charts.webp";
 import darkMode from "@/assets/wealthsimple/dark-mode.webp";
 import dataViz from "@/assets/wealthsimple/data-viz.webp";
 import homeGradients from "@/assets/wealthsimple/home-gradients.webp";
 import nativeSheet from "@/assets/wealthsimple/native-sheet.webp";
 import newProfileLayout from "@/assets/wealthsimple/new-profile-layout.webp";
 import snackbar from "@/assets/wealthsimple/snackbar.webp";
-import stackedBarCharts from "@/assets/wealthsimple/stacked-bar-charts.webp";
 import swipeable from "@/assets/wealthsimple/swipeable.webp";
 import ticker from "@/assets/wealthsimple/ticker.webp";
 import webChart from "@/assets/wealthsimple/web-chart.webp";
 import widget from "@/assets/wealthsimple/widget.webp";
 import wsSans from "@/assets/wealthsimple/ws-sans.webp";
-import { getBoardGlowGradients } from "@/cards/cover/cover-layout";
-import type { BoardGlow, CoverBoard } from "@/cards/registry";
 import type { CanvasStackItem } from "@/types/canvas";
 
-// Boards sampled from the covers' original artwork: vertical gradients, the
-// title colour, and how each logo was applied. Each folder is made of its own
-// material, which the desk lamp brings out.
-const DARK_BOARD = {
-  accent: "#bbbbbb",
-  logoFinish: "foil",
-} as const;
-
-// Mintlify's green light, pooled along the top and bottom of the board.
-const MINTLIFY_GLOWS: BoardGlow[] = [
-  { at: { x: 0.5, y: 0 }, color: "#016642", size: { x: 1.3, y: 0.22 } },
-  { at: { x: 0.5, y: 1 }, color: "#047343", size: { x: 1.4, y: 0.26 } },
-];
-
-const BOARDS = {
-  github: {
-    ...DARK_BOARD,
-    // A solid disc outweighs the other marks; drawn a little smaller.
-    logoFit: { scale: 0.93 },
-    // The disc is pressed into the silicone around the cat, which stays
-    // part of the surface.
-    logoFinish: "deboss",
-    background:
-      "linear-gradient(180deg, #0f0f0f 0%, #171717 50%, #212121 100%)",
-    base: "#171717",
-    material: "silicone",
-  },
-  mintlify: {
-    accent: "#3be6a9",
-    background: `${getBoardGlowGradients(MINTLIFY_GLOWS)}, #020f12`,
-    base: "#031a15",
-    glows: MINTLIFY_GLOWS,
-    logoFinish: "glass",
-    material: "glass",
-  },
-  mosaic: {
-    ...DARK_BOARD,
-    // The mark starts 15px into its artwork; pulled back to the text's edge.
-    logoFit: { x: -15 },
-    background:
-      "linear-gradient(180deg, #0a0a0a 0%, #1c1c1c 50%, #2b2b2b 100%)",
-    base: "#1c1c1c",
-    logoFinish: "print",
-    material: "kraft",
-    pattern: "grid",
-  },
-  rbc: {
-    accent: "#9be4ff",
-    background:
-      "linear-gradient(180deg, #347eca 0%, #2a6cb6 50%, #205ca5 100%)",
-    base: "#2a6cb6",
-    // Gold leaf stamped into the leather.
-    logoFinish: "hot-foil",
-    material: "leather",
-  },
-  wealthsimple: {
-    ...DARK_BOARD,
-    // A short W in the middle of its artwork: larger, and raised to the
-    // other marks' top edge.
-    logoFit: { scale: 1.08, y: -10 },
-    background:
-      "linear-gradient(180deg, #0a0a0a 0%, #212121 55%, #1b1b1b 100%)",
-    base: "#1b1b1b",
-    material: "frosted-metal",
-  },
-} satisfies Record<string, CoverBoard>;
-
-const GAP_X = 285;
-const GAP_Y = 18;
+const GAP_X = 300;
+const GAP_Y = 20;
 const START_X = 80;
 const START_Y = 200;
-
-export const githubStack: CanvasStackItem = {
-  id: "github-stack",
-  kind: "stack",
-  position: { x: START_X, y: START_Y },
-  zIndex: 0,
-  cover: {
-    id: "github-cover",
-    kind: "cover",
-    size: { width: 240, height: 340 },
-    content: {
-      board: BOARDS.github,
-      company: "GitHub",
-      title: "Senior Design Engineer, DS",
-      logo: githubLogo,
-    },
-  },
-  stack: [
-    {
-      id: "github-storybook",
-      kind: "project",
-      size: { width: 350 },
-      content: {
-        title: "Storybook cleanup",
-        image: storybook,
-      },
-    },
-    {
-      id: "github-releases",
-      kind: "project",
-      size: { width: 350 },
-      content: {
-        title: "New page layout",
-        image: releases,
-      },
-    },
-  ],
-};
 
 export const wealthsimpleStack: CanvasStackItem = {
   id: "wealthsimple-stack",
   kind: "stack",
-  position: { x: START_X + GAP_X, y: START_Y + GAP_Y },
+  position: { x: START_X, y: START_Y },
   zIndex: 2,
   cover: {
     id: "wealthsimple-cover",
     kind: "cover",
     size: { width: 240, height: 340 },
     content: {
-      board: BOARDS.wealthsimple,
       company: "Wealthsimple",
-      title: "Design Engineer, DS",
-      logo: wealthsimpleLogo,
+      title: "Design Engineer, Design System",
+      image: wealthsimpleLogo,
     },
   },
   stack: [
     {
-      id: "wealthsimple-app-redesign",
-      kind: "project",
-      size: { width: 350 },
-      content: {
-        title: "App redesign",
-        image: appRedesign,
-      },
-    },
-    {
-      id: "wealthsimple-stacked-bar-charts",
-      kind: "project",
-      size: { width: 350 },
-      content: {
-        title: "Stacked bar charts",
-        image: barCharts,
-      },
-    },
-    {
-      id: "wealthsimple-bar-charts",
-      kind: "project",
-      size: { width: 350 },
-      content: {
-        title: "Bar charts",
-        image: stackedBarCharts,
-      },
-    },
-    {
-      id: "wealthsimple-ws-sans",
+      id: "project-15",
       kind: "project",
       size: { width: 350 },
       content: {
@@ -206,7 +63,7 @@ export const wealthsimpleStack: CanvasStackItem = {
       },
     },
     {
-      id: "wealthsimple-native-sheets",
+      id: "project-8",
       kind: "project",
       size: { width: 350 },
       content: {
@@ -215,7 +72,7 @@ export const wealthsimpleStack: CanvasStackItem = {
       },
     },
     {
-      id: "wealthsimple-ticker",
+      id: "project-12",
       kind: "project",
       size: { width: 350 },
       content: {
@@ -224,7 +81,7 @@ export const wealthsimpleStack: CanvasStackItem = {
       },
     },
     {
-      id: "wealthsimple-data-viz",
+      id: "project-6",
       kind: "project",
       size: { width: 350 },
       content: {
@@ -233,7 +90,7 @@ export const wealthsimpleStack: CanvasStackItem = {
       },
     },
     {
-      id: "wealthsimple-widget",
+      id: "project-14",
       kind: "project",
       size: { width: 350 },
       content: {
@@ -242,7 +99,7 @@ export const wealthsimpleStack: CanvasStackItem = {
       },
     },
     {
-      id: "wealthsimple-web-chart",
+      id: "project-13",
       kind: "project",
       size: { width: 350 },
       content: {
@@ -251,7 +108,7 @@ export const wealthsimpleStack: CanvasStackItem = {
       },
     },
     {
-      id: "wealthsimple-home-gradients",
+      id: "project-7",
       kind: "project",
       size: { width: 350 },
       content: {
@@ -260,7 +117,7 @@ export const wealthsimpleStack: CanvasStackItem = {
       },
     },
     {
-      id: "wealthsimple-new-profile-layout",
+      id: "project-9",
       kind: "project",
       size: { width: 350 },
       content: {
@@ -269,7 +126,7 @@ export const wealthsimpleStack: CanvasStackItem = {
       },
     },
     {
-      id: "wealthsimple-web-dark-mode",
+      id: "project-5",
       kind: "project",
       size: { width: 350 },
       content: {
@@ -278,7 +135,7 @@ export const wealthsimpleStack: CanvasStackItem = {
       },
     },
     {
-      id: "wealthsimple-swipeable",
+      id: "project-11",
       kind: "project",
       size: { width: 350 },
       content: {
@@ -287,7 +144,7 @@ export const wealthsimpleStack: CanvasStackItem = {
       },
     },
     {
-      id: "wealthsimple-web-snackbar",
+      id: "project-10",
       kind: "project",
       size: { width: 350 },
       content: {
@@ -301,23 +158,21 @@ export const wealthsimpleStack: CanvasStackItem = {
 export const mintlifyStack: CanvasStackItem = {
   id: "mintlify-stack",
   kind: "stack",
-  position: { x: START_X + GAP_X * 2, y: START_Y + GAP_Y * 2 },
+  position: { x: START_X + GAP_X, y: START_Y + GAP_Y },
   zIndex: 3,
   cover: {
     id: "mintlify-cover",
     kind: "cover",
     size: { width: 240, height: 340 },
     content: {
-      board: BOARDS.mintlify,
       company: "Mintlify",
       title: "Design Engineer",
-      logo: mintlifyLogo,
-      litLogo: mintlifyLitLogo,
+      image: mintlifyLogo,
     },
   },
   stack: [
     {
-      id: "mintlify-chat",
+      id: "project-17",
       kind: "project",
       size: { width: 350 },
       content: {
@@ -326,7 +181,7 @@ export const mintlifyStack: CanvasStackItem = {
       },
     },
     {
-      id: "mintlify-editor",
+      id: "project-18",
       kind: "project",
       size: { width: 350 },
       content: {
@@ -335,7 +190,7 @@ export const mintlifyStack: CanvasStackItem = {
       },
     },
     {
-      id: "mintlify-auth",
+      id: "project-16",
       kind: "project",
       size: { width: 350 },
       content: {
@@ -344,7 +199,7 @@ export const mintlifyStack: CanvasStackItem = {
       },
     },
     {
-      id: "mintlify-support",
+      id: "project-22",
       kind: "project",
       size: { width: 350 },
       content: {
@@ -353,7 +208,7 @@ export const mintlifyStack: CanvasStackItem = {
       },
     },
     {
-      id: "mintlify-fonts",
+      id: "project-19",
       kind: "project",
       size: { width: 350 },
       content: {
@@ -362,7 +217,7 @@ export const mintlifyStack: CanvasStackItem = {
       },
     },
     {
-      id: "mintlify-footer",
+      id: "project-20",
       kind: "project",
       size: { width: 350 },
       content: {
@@ -371,7 +226,7 @@ export const mintlifyStack: CanvasStackItem = {
       },
     },
     {
-      id: "mintlify-gitlab",
+      id: "project-21",
       kind: "project",
       size: { width: 350 },
       content: {
@@ -385,22 +240,21 @@ export const mintlifyStack: CanvasStackItem = {
 export const rbcStack: CanvasStackItem = {
   id: "rbc-stack",
   kind: "stack",
-  position: { x: START_X + GAP_X * 3, y: START_Y + GAP_Y * 3 },
+  position: { x: START_X + GAP_X * 2, y: START_Y + GAP_Y * 2 },
   zIndex: 1,
   cover: {
     id: "rbc-cover",
     kind: "cover",
     size: { width: 240, height: 340 },
     content: {
-      board: BOARDS.rbc,
       company: "RBC",
       title: "UX Engineer, AIOps",
-      logo: rbcLogo,
+      image: rbcLogo,
     },
   },
   stack: [
     {
-      id: "rbc-product",
+      id: "project-2",
       kind: "project",
       size: { width: 350 },
       content: {
@@ -409,7 +263,7 @@ export const rbcStack: CanvasStackItem = {
       },
     },
     {
-      id: "rbc-redesign",
+      id: "project-4",
       kind: "project",
       size: { width: 350 },
       content: {
@@ -418,7 +272,7 @@ export const rbcStack: CanvasStackItem = {
       },
     },
     {
-      id: "rbc-pyspark",
+      id: "project-3",
       kind: "project",
       size: { width: 350 },
       content: {
@@ -427,7 +281,7 @@ export const rbcStack: CanvasStackItem = {
       },
     },
     {
-      id: "rbc-amplify",
+      id: "project-1",
       kind: "project",
       size: { width: 350 },
       content: {
@@ -441,22 +295,21 @@ export const rbcStack: CanvasStackItem = {
 export const mosaicStack: CanvasStackItem = {
   id: "mosaic-stack",
   kind: "stack",
-  position: { x: START_X + GAP_X * 4, y: START_Y + GAP_Y * 4 },
+  position: { x: START_X + GAP_X * 3, y: START_Y + GAP_Y * 3 },
   zIndex: 4,
   cover: {
     id: "mosaic-cover",
     kind: "cover",
     size: { width: 240, height: 340 },
     content: {
-      board: BOARDS.mosaic,
       company: "Mosaic",
       title: "UI/UX Designer",
-      logo: mosaicLogo,
+      image: mosaicLogo,
     },
   },
   stack: [
     {
-      id: "mosaic-ds",
+      id: "project-24",
       kind: "project",
       size: { width: 350 },
       content: {
@@ -465,7 +318,7 @@ export const mosaicStack: CanvasStackItem = {
       },
     },
     {
-      id: "mosaic-printers",
+      id: "project-28",
       kind: "project",
       size: { width: 350 },
       content: {
@@ -474,7 +327,7 @@ export const mosaicStack: CanvasStackItem = {
       },
     },
     {
-      id: "mosaic-b2b",
+      id: "project-23",
       kind: "project",
       size: { width: 350 },
       content: {
@@ -483,7 +336,7 @@ export const mosaicStack: CanvasStackItem = {
       },
     },
     {
-      id: "mosaic-icon",
+      id: "project-26",
       kind: "project",
       size: { width: 350 },
       content: {
@@ -492,7 +345,7 @@ export const mosaicStack: CanvasStackItem = {
       },
     },
     {
-      id: "mosaic-graphic",
+      id: "project-25",
       kind: "project",
       size: { width: 350 },
       content: {
@@ -501,7 +354,7 @@ export const mosaicStack: CanvasStackItem = {
       },
     },
     {
-      id: "mosaic-packaging",
+      id: "project-27",
       kind: "project",
       size: { width: 350 },
       content: {
@@ -513,7 +366,6 @@ export const mosaicStack: CanvasStackItem = {
 };
 
 export const companyStacks = [
-  githubStack,
   wealthsimpleStack,
   mintlifyStack,
   rbcStack,

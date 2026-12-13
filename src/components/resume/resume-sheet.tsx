@@ -1,4 +1,5 @@
-import type { ResumeData } from "@/cards/registry";
+import { RESUME_SHEET_SIZE } from "@/cards/resume/resume-data";
+import type { ResumeData } from "@/cards/types";
 import { tw } from "@/lib/utils";
 import { ResumeEducation } from "./resume-education";
 import { ResumeExperience } from "./resume-experience";
@@ -7,25 +8,30 @@ import { ResumeSkills } from "./resume-skills";
 
 interface ResumeSheetProps {
   className?: string;
-  data?: ResumeData;
   interactive?: boolean;
+  data?: ResumeData;
 }
 
 export const ResumeSheet = ({
   className,
   interactive = true,
   data,
-}: ResumeSheetProps) => (
-  <article
-    className={tw(
-      "reader-paper flex h-full w-full flex-col gap-10 bg-white pb-16 text-[17px]/[25px] sm:gap-12",
-      !interactive && "pointer-events-none select-none",
-      className
-    )}
-  >
-    <ResumeHeader data={data?.header} />
-    <ResumeExperience data={data?.experiences} />
-    <ResumeEducation data={data?.education} />
-    <ResumeSkills data={data?.skills} />
-  </article>
-);
+}: ResumeSheetProps) => {
+  return (
+    <article
+      className={tw(
+        "flex h-full w-full flex-col gap-10 bg-white pt-10",
+        !interactive && "pointer-events-none select-none",
+        className
+      )}
+      style={{
+        width: RESUME_SHEET_SIZE.width,
+      }}
+    >
+      <ResumeHeader data={data?.header} />
+      <ResumeExperience data={data?.experiences} />
+      <ResumeEducation data={data?.education} />
+      <ResumeSkills data={data?.skills} />
+    </article>
+  );
+};

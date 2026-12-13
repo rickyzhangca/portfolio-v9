@@ -1,10 +1,11 @@
+@import url("https://fonts.googleapis.com/css2?family=Google+Sans:ital,opsz,wght@0,17..18,400..700;1,17..18,400..700&family=Playpen+Sans&display=swap");
 @import "tailwindcss";
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-  --font-sans: "Inter", sans-serif;
+  --font-sans: "Google Sans", sans-serif;
   --font-hand: "Playpen Sans", sans-serif;
 }
 
@@ -76,8 +77,8 @@
 
   /* Disable text selection for better UX */
   .select-none-important {
-    -webkit-user-select: none !important;
     user-select: none !important;
+    -webkit-user-select: none !important;
   }
 
   /* Smooth cursor transitions */
@@ -98,178 +99,14 @@
   }
 }
 
-/* Only the canvas owns gesture suppression; article pages scroll normally. */
+/* Ensure full viewport usage */
 html,
 body,
 #root {
-  width: 100%;
-  min-height: 100%;
-  padding: 0;
   margin: 0;
-}
-
-/*
- * Canvas entrance (src/lib/canvas-entrance.ts, src/hooks/use-canvas-entrance.ts).
- * Items stay hidden while the first view gets ready, then rise onto the desk
- * in one wave. Only opacity and transform animate, as CSS animations, so the
- * compositor runs them even while React and image decoding hold the main
- * thread. The fill is backwards only: a settled card keeps no transform, no
- * stacking context and no containing block for fixed descendants.
- */
-@keyframes canvas-item-fade {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes canvas-item-rise {
-  from {
-    transform: translate3d(0, 28px, 0) rotate(var(--entrance-tilt, 0deg))
-      scale(0.94);
-  }
-}
-.canvas-entrance-item {
-  position: absolute;
-  top: 0;
-  left: 0;
-}
-/* The toy time machine rises over the room it dims while it travels. */
-.canvas-entrance-item[data-time-travel] {
-  z-index: 100000 !important;
-}
-[data-entrance="waiting"] .canvas-entrance-item,
-[data-entrance="waiting"] .canvas-entrance-chrome {
-  opacity: 0;
-}
-[data-entrance="playing"] .canvas-entrance-item {
-  animation:
-    canvas-item-fade 360ms cubic-bezier(0.33, 1, 0.68, 1)
-    var(--entrance-delay, 0ms) backwards,
-    canvas-item-rise 820ms cubic-bezier(0.16, 1, 0.3, 1)
-    var(--entrance-delay, 0ms) backwards;
-}
-/* Fixed controls fade only: a transform would become their containing block. */
-[data-entrance="playing"] .canvas-entrance-chrome {
-  animation: canvas-item-fade 600ms ease-out 420ms backwards;
-}
-
-/*
- * The home placeholder shows nothing on a normal load. A load still running
- * after three seconds gets a plain spinner, so a slow network never looks
- * like a blank page.
- */
-@keyframes portfolio-spinner-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-.portfolio-spinner {
-  animation:
-    canvas-item-fade 300ms ease-out 3s backwards,
-    portfolio-spinner-spin 1s linear infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  [data-entrance="playing"] .canvas-entrance-item {
-    animation: canvas-item-fade 320ms ease-out backwards;
-  }
-}
-
-/*
- * Reading documents (articles, About, resume) follow Apple Newsroom's type
- * system: 17/25 body and 32/40/48 titles, then 19/27 body from 1024px, a
- * ~34em measure and a 24px phone gutter (20px reader viewport + 4px paper).
- * Chinese keeps the sizes but needs taller lines.
- */
-@layer components {
-  .reader-paper {
-    @apply px-1 pt-8 antialiased sm:px-14 sm:pt-12 lg:pt-16;
-  }
-  .reader-column {
-    @apply mx-auto max-w-[34em] text-[17px] lg:text-[19px];
-  }
-  .reader-meta {
-    @apply font-semibold text-foreground1/65 text-sm/[18px] tabular-nums;
-  }
-  .reader-title {
-    @apply text-balance font-semibold text-[32px]/[36px] sm:text-[40px]/[44px] lg:text-5xl/[52px];
-  }
-  .reader-title:lang(zh) {
-    @apply text-[32px]/[40px] sm:text-[40px]/[50px] lg:text-5xl/[60px];
-  }
-  .article-prose {
-    @apply text-foreground1 leading-[1.47] lg:leading-[1.42];
-  }
-  .article-prose:lang(zh) {
-    @apply leading-[1.65];
-  }
-  .article-prose :is(p, ul, ol) {
-    @apply my-[1.4em] text-pretty;
-  }
-  .article-prose :is(h2, h3, h4) {
-    @apply scroll-mt-8 text-balance font-semibold;
-  }
-  .article-prose :is(h2, h3, h4) + * {
-    @apply mt-0;
-  }
-  .article-prose h2 {
-    @apply mt-11 mb-4 text-[21px]/[25px] sm:mt-12 lg:mt-13 lg:text-2xl/[28px];
-  }
-  .article-prose h2:lang(zh) {
-    @apply text-[21px]/[29px] lg:text-2xl/[32px];
-  }
-  .article-prose h3 {
-    @apply mt-9 mb-3 text-[19px]/[24px] lg:text-[21px]/[26px];
-  }
-  .article-prose h3:lang(zh) {
-    @apply leading-[1.4];
-  }
-  .article-prose h4 {
-    @apply mt-7 mb-2;
-  }
-  .article-prose a,
-  .article-prose .article-preview-link {
-    @apply text-accent underline decoration-accent/30 underline-offset-[0.2em] hover:decoration-accent;
-  }
-  .article-prose .heading-link {
-    @apply text-inherit no-underline hover:underline;
-  }
-  .article-prose strong {
-    @apply font-semibold;
-  }
-  .article-prose ul {
-    @apply list-disc pl-[1.25em];
-  }
-  .article-prose ol {
-    @apply list-decimal pl-[1.25em];
-  }
-  .article-prose li {
-    @apply mt-[0.5em] pl-[0.25em] marker:text-foreground1/50;
-  }
-  .article-prose li > p {
-    @apply my-[0.5em];
-  }
-  .article-prose blockquote {
-    @apply my-[1.8em] rounded-r-xl border-accent border-l-3 bg-background2 px-6 py-[0.2em] text-foreground1/75;
-  }
-  .article-prose hr {
-    @apply my-12 lg:my-14;
-  }
-  .article-prose table {
-    @apply w-full min-w-140 border-collapse text-left text-sm leading-relaxed;
-  }
-  .article-prose th {
-    @apply bg-background2 px-4 py-3 font-medium;
-  }
-  .article-prose td {
-    @apply border-t px-4 py-3 align-top;
-  }
-  .article-prose code {
-    @apply rounded bg-background2 px-1.5 py-0.5 font-mono text-[0.85em];
-  }
-  .article-prose pre {
-    @apply my-8 overflow-x-auto rounded-xl bg-background2 p-5 text-sm/[1.6];
-  }
-  .article-prose pre code {
-    @apply bg-transparent p-0;
-  }
+  padding: 0;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
 }

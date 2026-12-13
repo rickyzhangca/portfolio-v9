@@ -1,33 +1,16 @@
 import { motion } from "framer-motion";
-import { useAtomValue } from "jotai";
-import type { PointerEvent, Ref } from "react";
+import type { PointerEvent } from "react";
 import {
-  lazy,
-  Suspense,
+  forwardRef,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
-import type { FunProjectCardContent } from "@/cards/registry";
-import { LAMP_LIFT } from "@/components/lighting/lamp-shadows";
-import {
-  LAMP_SHEEN_GRADIENT,
-  startLampSheen,
-} from "@/components/lighting/lamp-sheen";
-import { deskLampAtom } from "@/context/atoms";
-import { useItemEntrance } from "@/context/canvas-entrance";
+import type { FunProjectCardContent } from "@/cards/types";
 import { SPRING_PRESETS } from "@/lib/animation";
-import { ENTRANCE_LANDED_MS } from "@/lib/canvas-entrance";
 import { computeMagneticLift, type IconLiftEffect } from "@/lib/magnetic-lift";
-import { tw } from "@/lib/utils";
-
-// Loaded only when the desk lamp is switched on, outside the first view's JS.
-const LitKeycaps = lazy(() =>
-  import("@/components/lighting/lit-keycaps").then((module) => ({
-    default: module.LitKeycaps,
-  }))
-);
 
 interface FunProjectCardProps {
   content: FunProjectCardContent;
@@ -49,283 +32,164 @@ const getShadowStyle = (intensity: number): string => {
   return `drop-shadow(0 ${blur / 2}px ${blur}px rgba(0,0,0,${opacity}))`;
 };
 
-const SCALE_PATTERN = /scale\(([^)]+)\)/u;
-const MATRIX_PATTERN = /^matrix\(([^)]+)\)$/u;
-
-// How far an icon has popped onto the card. Motion runs independent
-// transforms such as `scale` as hardware-accelerated animations, which never
-// write their frames inline, so the computed style is the live source. Inline
-// `scale(...)` covers main-thread animations, and an icon with no scale at all
-// has landed.
-const readPop = (element: HTMLElement | undefined) => {
-  if (!element) {
-    return 0;
-  }
-  const { scale, transform } = getComputedStyle(element);
-  if (scale && scale !== "none") {
-    return Math.max(0, Number.parseFloat(scale) || 0);
-  }
-  const matrix = MATRIX_PATTERN.exec(transform)?.[1]?.split(",");
-  if (matrix) {
-    const [a = "1", b = "0"] = matrix;
-    return Math.hypot(Number.parseFloat(a), Number.parseFloat(b));
-  }
-  const match = SCALE_PATTERN.exec(element.style.transform);
-  return match ? Math.max(0, Number.parseFloat(match[1] ?? "1") || 0) : 1;
-};
-
-export const FunProjectCard = ({
-  content,
-  isExpanded: _isExpanded = false,
-  isFocused: _isFocused = false,
-  onMeasure,
-  ref,
-}: FunProjectCardProps & { ref?: Ref<HTMLDivElement> }) => {
-  const cardRef = useRef<HTMLDivElement>(null);
-  const iconRefs = useRef<Map<number, HTMLDivElement>>(new Map());
-  const iconRefCallbacksRef = useRef(
-    new Map<number, (el: HTMLDivElement | null) => void>()
-  );
-  const [liftEffects, setLiftEffects] = useState<Map<number, IconLiftEffect>>(
-    new Map()
-  );
-  const [pressedIndex, setPressedIndex] = useState<number | null>(null);
-
-  const rafRef = useRef<number | null>(null);
-  const pendingPointerRef = useRef<{ x: number; y: number } | null>(null);
-
-  // Under the lamp the icons become keycaps drawn with WebGPU, which pop
-  // onto the card with them. Until the caps are drawn, or without WebGPU,
-  // each icon casts its own shadow, as high as it is lifted, and catches the
-  // lamp's glint.
-  const isLampOn = useAtomValue(deskLampAtom);
-  const [isLitReady, setLitReady] = useState(false);
-  const isLit = isLampOn && isLitReady;
-  const handleLitReady = useCallback(() => setLitReady(true), []);
-  const popAt = useCallback(
-    (index: number) => readPop(iconRefs.current.get(index)),
-    []
-  );
-
-  useEffect(() => {
-    if (!isLampOn) {
-      setLitReady(false);
-    }
-  }, [isLampOn]);
-
-  const entrance = useItemEntrance();
-  const iconsDelay = (entrance.delayMs + ENTRANCE_LANDED_MS) / 1000;
-
-  const handleMeasure = useCallback(() => {
-    if (cardRef.current && onMeasure) {
-      const height = cardRef.current.offsetHeight;
-      onMeasure(height);
-    }
-  }, [onMeasure]);
-
-  useEffect(() => {
-    handleMeasure();
-  }, [handleMeasure]);
-
-  useEffect(() => {
-    const card = cardRef.current;
-    if (!(isLampOn && card) || isLit) {
-      return;
-    }
-    return startLampSheen(card);
-  }, [isLampOn, isLit]);
-
-  const handlePointerMove = useCallback(
-    (event: PointerEvent<HTMLDivElement>) => {
-      pendingPointerRef.current = { x: event.clientX, y: event.clientY };
-      // RAF-throttle layout reads and state updates to once per frame.
-      if (rafRef.current !== null) {
-        return;
-      }
-      rafRef.current = requestAnimationFrame(() => {
-        rafRef.current = null;
-        const pointer = pendingPointerRef.current;
-        if (!pointer) {
-          return;
-        }
-        pendingPointerRef.current = null;
-        // Measured each frame, never cached: the camera pans and zooms the
-        // card, and the icons mount scaled to nothing for the entrance.
-        // Tiles are not moved by their own lift, so lifting cannot feed back.
-        const iconRects = new Map<number, DOMRect>();
-        for (const [index, element] of iconRefs.current.entries()) {
-          iconRects.set(index, element.getBoundingClientRect());
-        }
-        setLiftEffects(computeMagneticLift(pointer.x, pointer.y, iconRects));
-      });
+export const FunProjectCard = forwardRef<HTMLDivElement, FunProjectCardProps>(
+  (
+    {
+      content,
+      isExpanded: _isExpanded = false,
+      isFocused: _isFocused = false,
+      onMeasure,
     },
-    []
-  );
+    ref
+  ) => {
+    const cardRef = useRef<HTMLDivElement>(null);
+    const iconRefs = useRef<Map<number, HTMLImageElement>>(new Map());
+    const [liftEffects, setLiftEffects] = useState<Map<number, IconLiftEffect>>(
+      new Map()
+    );
+    const [hasMounted, setHasMounted] = useState(false);
 
-  useEffect(() => {
-    if (pressedIndex === null) {
-      return;
-    }
-    const clear = () => setPressedIndex(null);
-    window.addEventListener("pointerup", clear, { passive: true });
-    window.addEventListener("pointercancel", clear, { passive: true });
-    window.addEventListener("blur", clear);
-    return () => {
-      window.removeEventListener("pointerup", clear);
-      window.removeEventListener("pointercancel", clear);
-      window.removeEventListener("blur", clear);
-    };
-  }, [pressedIndex]);
+    // Cache icon rects to avoid layout reads on every pointermove
+    const iconRectsRef = useRef<Map<number, DOMRect>>(new Map());
+    const rafRef = useRef<number | null>(null);
+    const pendingEffectsRef = useRef<Map<number, IconLiftEffect> | null>(null);
 
-  const handleTilePointerDown = useCallback(
-    (event: PointerEvent<HTMLDivElement>) => {
-      if (event.button !== 0) {
-        return;
+    useLayoutEffect(() => {
+      setHasMounted(true);
+    }, []);
+
+    const handleMeasure = useCallback(() => {
+      if (cardRef.current && onMeasure) {
+        const height = cardRef.current.offsetHeight;
+        onMeasure(height);
       }
-      const index = Number(event.currentTarget.dataset.keycapIndex);
-      if (!Number.isNaN(index)) {
-        setPressedIndex(index);
+    }, [onMeasure]);
+
+    useEffect(() => {
+      handleMeasure();
+    }, [handleMeasure]);
+
+    // Update icon rect cache on mount and when icons change
+    useLayoutEffect(() => {
+      const rects = new Map<number, DOMRect>();
+      for (const [index, element] of iconRefs.current.entries()) {
+        const rect = element.getBoundingClientRect();
+        rects.set(index, rect);
       }
-    },
-    []
-  );
+      iconRectsRef.current = rects;
+    }, [content.items]);
 
-  const clearPressed = useCallback(() => {
-    setPressedIndex(null);
-  }, []);
+    // Set up ResizeObserver to update icon rects when layout changes
+    useEffect(() => {
+      const observers = new Map<number, ResizeObserver>();
 
-  const handleTilePointerLeave = useCallback(
-    (event: PointerEvent<HTMLDivElement>) => {
-      const index = Number(event.currentTarget.dataset.keycapIndex);
-      setPressedIndex((current) => (current === index ? null : current));
-    },
-    []
-  );
-
-  const handlePointerLeave = useCallback(() => {
-    // Cancel any pending RAF update
-    if (rafRef.current !== null) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    }
-    pendingPointerRef.current = null;
-    setLiftEffects(new Map());
-    setPressedIndex(null);
-  }, []);
-
-  const setCardRef = useCallback(
-    (el: HTMLDivElement | null) => {
-      cardRef.current = el;
-      if (typeof ref === "function") {
-        ref(el);
-      } else if (ref) {
-        ref.current = el;
+      for (const [index, element] of iconRefs.current.entries()) {
+        const observer = new ResizeObserver(() => {
+          const rect = element.getBoundingClientRect();
+          iconRectsRef.current.set(index, rect);
+        });
+        observer.observe(element);
+        observers.set(index, observer);
       }
-    },
-    [ref]
-  );
 
-  const getIconRef = useCallback((index: number) => {
-    let callback = iconRefCallbacksRef.current.get(index);
-    if (!callback) {
-      callback = (el: HTMLDivElement | null) => {
-        if (el) {
-          iconRefs.current.set(index, el);
-        } else {
-          iconRefs.current.delete(index);
+      return () => {
+        for (const observer of observers.values()) {
+          observer.disconnect();
         }
       };
-      iconRefCallbacksRef.current.set(index, callback);
-    }
-    return callback;
-  }, []);
+    }, []);
 
-  return (
-    <div
-      className="relative grid grid-cols-5 gap-2"
-      onPointerLeave={handlePointerLeave}
-      onPointerMove={handlePointerMove}
-      ref={setCardRef}
-    >
-      {content.items.map((item, index) => {
-        const effect = liftEffects.get(index);
-        const isPressed = pressedIndex === index;
-        const y = isPressed && !isLit ? 1.5 : (effect?.y ?? 0);
-        const shadowIntensity =
-          isPressed && !isLit ? 0 : (effect?.shadowIntensity ?? 0);
-        const shadow = getShadowStyle(shadowIntensity);
+    const handlePointerMove = useCallback(
+      (event: PointerEvent<HTMLDivElement>) => {
+        // Use cached rects instead of querying DOM on every move
+        const iconRects = iconRectsRef.current;
 
-        return (
-          <motion.div
-            // Icons pop onto the card once it has landed.
-            animate={entrance.started ? { scale: 1, opacity: 1 } : undefined}
-            data-keycap-index={index}
-            data-lamp-shadow={
-              isLampOn && !isLit ? Math.max(0, LAMP_LIFT.keycap - y) : undefined
+        // Compute lift effects based on pointer position
+        const effects = computeMagneticLift(
+          event.clientX,
+          event.clientY,
+          iconRects
+        );
+
+        // RAF-throttle state updates to avoid React updates on every event
+        pendingEffectsRef.current = effects;
+        if (rafRef.current === null) {
+          rafRef.current = requestAnimationFrame(() => {
+            const pending = pendingEffectsRef.current;
+            if (pending) {
+              setLiftEffects(pending);
+              pendingEffectsRef.current = null;
             }
-            initial={{ scale: 0, opacity: 0 }}
-            key={item.title}
-            onPointerCancel={clearPressed}
-            onPointerDown={handleTilePointerDown}
-            onPointerLeave={handleTilePointerLeave}
-            onPointerUp={clearPressed}
-            ref={getIconRef(index)}
-            transition={{
-              ...SPRING_PRESETS.quick,
-              delay: iconsDelay + index * 0.03,
-            }}
-          >
+            rafRef.current = null;
+          });
+        }
+      },
+      []
+    );
+
+    const handlePointerLeave = useCallback(() => {
+      // Cancel any pending RAF update
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      pendingEffectsRef.current = null;
+      setLiftEffects(new Map());
+    }, []);
+
+    return (
+      <div
+        className="grid grid-cols-5 gap-2"
+        onPointerLeave={handlePointerLeave}
+        onPointerMove={handlePointerMove}
+        ref={(el) => {
+          cardRef.current = el;
+          if (typeof ref === "function") {
+            ref(el);
+          } else if (ref) {
+            ref.current = el;
+          }
+        }}
+      >
+        {content.items.map((item, index) => {
+          const effect = liftEffects.get(index);
+          const y = effect?.y ?? 0;
+          const shadowIntensity = effect?.shadowIntensity ?? 0;
+          const shadow = getShadowStyle(shadowIntensity);
+
+          return (
             <motion.div
-              animate={{ y }}
-              className="relative isolate"
-              initial={false}
-              style={isLampOn ? undefined : { filter: shadow }}
-              transition={SPRING_PRESETS.quick}
+              animate={hasMounted ? { scale: 1, opacity: 1 } : undefined}
+              initial={{ scale: 0, opacity: 0 }}
+              key={item.title}
+              transition={{
+                ...SPRING_PRESETS.quick,
+                delay: 0.48 + index * 0.02,
+              }}
             >
               {/* biome-ignore lint/correctness/useImageSize: auto sizes */}
-              <img
+              <motion.img
                 alt={item.title}
-                className={tw(
-                  "h-full w-full object-cover transition-opacity duration-300",
-                  isLit && "opacity-0"
-                )}
-                data-keycap=""
+                animate={{ y }}
+                className="h-full w-full object-cover"
+                initial={false}
+                ref={(el) => {
+                  if (el) {
+                    iconRefs.current.set(index, el);
+                  } else {
+                    iconRefs.current.delete(index);
+                  }
+                }}
                 src={item.icon}
+                style={{ filter: shadow }}
+                transition={SPRING_PRESETS.quick}
               />
-              {isLampOn && !isLit ? (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0"
-                  data-lamp-sheen=""
-                  style={{
-                    backgroundImage: LAMP_SHEEN_GRADIENT,
-                    // The icon's own shape, at its width: the box below it
-                    // holds the line's descender gap.
-                    maskImage: `url(${item.icon})`,
-                    maskPosition: "top",
-                    maskRepeat: "no-repeat",
-                    maskSize: "100% auto",
-                  }}
-                />
-              ) : null}
             </motion.div>
-          </motion.div>
-        );
-      })}
-      {isLampOn && content.loadKeycaps ? (
-        <Suspense fallback={null}>
-          <LitKeycaps
-            items={content.items}
-            lifts={liftEffects}
-            loadCaps={content.loadKeycaps}
-            onReady={handleLitReady}
-            popAt={popAt}
-            pressedIndex={pressedIndex}
-          />
-        </Suspense>
-      ) : null}
-    </div>
-  );
-};
+          );
+        })}
+      </div>
+    );
+  }
+);
 
 FunProjectCard.displayName = "FunProjectCard";

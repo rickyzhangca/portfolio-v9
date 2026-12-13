@@ -1,6 +1,4 @@
-import type { Experience } from "@/cards/registry";
-import { ResumeEntry } from "./resume-entry";
-import { ResumeSection } from "./resume-section";
+import type { Experience } from "@/cards/types";
 
 interface ResumeExperienceProps {
   data?: Experience[];
@@ -10,29 +8,38 @@ export const ResumeExperience = ({ data }: ResumeExperienceProps) => {
   const experiences = data || [];
 
   return (
-    <ResumeSection label="Experience">
-      <div className="flex flex-col gap-8">
+    <div className="flex gap-10">
+      <p className="w-32 min-w-32 text-end font-medium text-lg">Experience</p>
+      <div className="flex flex-col gap-7">
         {experiences.map((experience) => (
-          <ResumeEntry
-            dates={experience.caption}
+          <div
+            className="flex items-start gap-3"
             key={`${experience.company}-${experience.title}`}
-            logo={experience.logo}
-            logoAlt={experience.company}
-            subtitle={experience.company}
-            title={experience.title}
           >
-            {experience.description.length > 1 ? (
-              <ul className="marker:text-foreground1/40 list-disc space-y-1.5 pl-5">
+            <img
+              alt={experience.company}
+              className="rounded-md outline outline-foreground1/20"
+              height={28}
+              src={experience.logo}
+              width={28}
+            />
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center gap-2 font-medium text-lg">
+                <p>{experience.title}</p>
+                <p className="text-foreground2">{experience.company}</p>
+              </div>
+              <ul className="list-disc pl-5">
                 {experience.description.map((description) => (
-                  <li key={description}>{description}</li>
+                  <li className="mb-0.5" key={description}>
+                    {description}
+                  </li>
                 ))}
               </ul>
-            ) : (
-              <p className="text-pretty">{experience.description}</p>
-            )}
-          </ResumeEntry>
+              <p className="text-foreground2">{experience.caption}</p>
+            </div>
+          </div>
         ))}
       </div>
-    </ResumeSection>
+    </div>
   );
 };

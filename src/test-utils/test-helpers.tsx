@@ -2,19 +2,16 @@ import { render } from "@testing-library/react";
 import { vi } from "vitest";
 import type {
   CardInstance,
-  CoverBoard,
   CoverCardInstance,
   FunProjectCardInstance,
   ProjectCardInstance,
-  StickyNoteCardInstance,
   SwagCoverCardInstance,
-} from "@/cards/registry";
+} from "@/cards/types";
 import type {
   CanvasFunStackItem,
   CanvasSingleItem,
   CanvasStackItem,
   CanvasSwagStackItem,
-  StackCardInstance,
 } from "@/types/canvas";
 import { MockProvider } from "./mock-provider";
 
@@ -29,15 +26,6 @@ export const createMockCard = (
   content: { title: "Test", description: "Test", image: "" },
 });
 
-/** A plain dark board for company-folder covers in tests. */
-export const TEST_COVER_BOARD: CoverBoard = {
-  accent: "#bbbbbb",
-  background: "#171717",
-  base: "#171717",
-  logoFinish: "print",
-  material: "silicone",
-};
-
 export const createMockCover = (
   id: string,
   width = 100,
@@ -46,19 +34,7 @@ export const createMockCover = (
   id,
   kind: "cover",
   size: { width, height },
-  content: { board: TEST_COVER_BOARD, company: "Test Company", logo: "" },
-});
-
-export const createMockStickyNote = (
-  id: string,
-  width = 100,
-  height = 100,
-  content = "Test sticky note"
-): StickyNoteCardInstance => ({
-  id,
-  kind: "stickynote",
-  size: { width, height },
-  content: { content, color: "yellow" },
+  content: { company: "Test Company", image: "" },
 });
 
 export const createMockStack = (
@@ -67,7 +43,7 @@ export const createMockStack = (
   y = 0,
   zIndex = 1,
   cover?: CoverCardInstance,
-  stack?: StackCardInstance[]
+  stack?: ProjectCardInstance[]
 ): CanvasStackItem => ({
   id,
   kind: "stack",
@@ -79,7 +55,7 @@ export const createMockStack = (
       id: `${id}-cover`,
       kind: "cover",
       size: { width: 100, height: 100 },
-      content: { board: TEST_COVER_BOARD, company: "Test Company", logo: "" },
+      content: { company: "Test Company", image: "" },
     } satisfies CoverCardInstance),
   stack: stack ?? [],
 });
@@ -199,5 +175,6 @@ export const createMockTouchEvent = (
     stopPropagation: vi.fn(),
   }) as unknown as React.TouchEvent;
 
-export const renderWithProviders = (ui: React.ReactNode) =>
-  render(<MockProvider>{ui}</MockProvider>);
+export const renderWithProviders = (ui: React.ReactNode) => {
+  return render(<MockProvider>{ui}</MockProvider>);
+};

@@ -1,19 +1,11 @@
 // Import card types from the card system
 import type {
-  ArticleCardInstance,
   CardInstance,
   CoverCardInstance,
-  FolderCoverCardInstance,
   FunProjectCardInstance,
   ProjectCardInstance,
-  StickyNoteCardInstance,
   SwagCoverCardInstance,
-} from "@/cards/registry";
-
-export type StackCardInstance =
-  | ProjectCardInstance
-  | StickyNoteCardInstance
-  | ArticleCardInstance;
+} from "@/cards/types";
 
 export interface Position {
   x: number;
@@ -21,20 +13,20 @@ export interface Position {
 }
 
 export interface Size {
-  height?: number;
   width?: number;
+  height?: number;
 }
 
 export interface SwagItem {
-  caption?: string;
-  label: string;
   src: string;
+  label: string;
+  caption?: string;
 }
 
 export interface ViewportState {
+  scale: number;
   positionX: number;
   positionY: number;
-  scale: number;
 }
 
 // Canvas item base properties
@@ -46,28 +38,29 @@ export interface CanvasItemBase {
 
 // Single card item (standalone card like resume, contact, doc)
 export interface CanvasSingleItem extends CanvasItemBase {
-  card: CardInstance;
   kind: "single";
+  card: CardInstance;
 }
 
-// A folder containing a typed collection of cards.
+// Stack item (cover + 1+ project cards)
+// Since stacks are projects-only, the cover must be a cover card
+// and the stack must be an array of project cards
 export interface CanvasStackItem extends CanvasItemBase {
-  cover: CoverCardInstance | FolderCoverCardInstance;
   kind: "stack";
-  pageSize?: number;
-  stack: StackCardInstance[];
+  cover: CoverCardInstance;
+  stack: ProjectCardInstance[];
 }
 
 // Fun stack item (fun project card that expands to show 8 items)
 export interface CanvasFunStackItem extends CanvasItemBase {
-  card: FunProjectCardInstance;
   kind: "funstack";
+  card: FunProjectCardInstance;
 }
 
 // Swag stack item (swag cover that expands to show swag items in grid)
 export interface CanvasSwagStackItem extends CanvasItemBase {
-  cover: SwagCoverCardInstance;
   kind: "swagstack";
+  cover: SwagCoverCardInstance;
   swags: SwagItem[];
 }
 
@@ -78,12 +71,12 @@ export type CanvasItem =
   | CanvasSwagStackItem;
 
 export interface CanvasState {
-  expandedStackId: string | null;
-  focusedItemId: string | null; // For Macbook zoom toggle
   items: Map<string, CanvasItem>;
-  maxZIndex: number;
   selectedItemId: string | null;
+  expandedStackId: string | null;
+  maxZIndex: number;
   viewportState: ViewportState;
+  focusedItemId: string | null; // For Macbook zoom toggle
 }
 
 export type CanvasAction =
@@ -105,5 +98,5 @@ export type CanvasAction =
     }
   | { type: "SET_FOCUSED_ITEM"; payload: { id: string | null } };
 
-// Card types are exported from @/cards/registry
+// Card types are exported from @/cards/types
 // Import directly from there to maintain clean dependency direction

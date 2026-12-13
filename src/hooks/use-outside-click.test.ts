@@ -199,7 +199,7 @@ describe("useOutsideClick", () => {
     expect(onClickOutsideMock).toHaveBeenCalledTimes(1);
   });
 
-  it("does not treat pointer cancellation as a click", () => {
+  it("calls onClickOutside on pointercancel event", () => {
     renderHook(() =>
       useOutsideClick({
         isActive: true,
@@ -225,7 +225,7 @@ describe("useOutsideClick", () => {
     });
     document.dispatchEvent(cancelEvent);
 
-    expect(onClickOutsideMock).not.toHaveBeenCalled();
+    expect(onClickOutsideMock).toHaveBeenCalledTimes(1);
   });
 
   it("removes listeners when isActive changes to false", () => {

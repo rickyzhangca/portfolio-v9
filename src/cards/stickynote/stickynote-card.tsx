@@ -1,6 +1,5 @@
 import { memo } from "react";
 import type { StickyNoteCardContent } from "@/cards/registry";
-import { PaperLighting } from "@/components/lighting/lit-paper";
 import { tw } from "@/lib/utils";
 
 interface StickyNoteCardProps {
@@ -8,10 +7,7 @@ interface StickyNoteCardProps {
 }
 
 const StickyNoteCardComponent = ({ content }: StickyNoteCardProps) => {
-  const colorMap: Record<
-    NonNullable<StickyNoteCardContent["color"]>,
-    string
-  > = {
+  const colorMap: Record<NonNullable<StickyNoteCardContent["color"]>, string> = {
     pink: "bg-pink-200",
     blue: "bg-blue-200",
     green: "bg-green-200",
@@ -21,16 +17,10 @@ const StickyNoteCardComponent = ({ content }: StickyNoteCardProps) => {
   const colorClass = colorMap[content.color ?? "yellow"];
 
   return (
-    <div
-      className={tw(
-        "relative isolate h-full w-full rounded-sm p-4 shadow-md",
-        colorClass
-      )}
-    >
-      <p className="font-hand text-sm wrap-break-word whitespace-pre-wrap">
+    <div className={tw("h-full w-full rounded-sm p-4 shadow-md", colorClass)}>
+      <p className="wrap-break-word whitespace-pre-wrap font-hand text-sm">
         {content.content}
       </p>
-      <PaperLighting kind="sticky" radius={4} />
     </div>
   );
 };

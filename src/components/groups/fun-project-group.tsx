@@ -1,6 +1,5 @@
 import { ArrowUpRightIcon } from "@phosphor-icons/react";
 import { motion } from "framer-motion";
-import { useAtomValue } from "jotai";
 import {
   lazy,
   Suspense,
@@ -11,25 +10,16 @@ import {
   useState,
 } from "react";
 import { RenderCard } from "@/cards/render-card";
-import { LAMP_LIFT } from "@/components/lighting/lamp-shadows";
-import { LampSprite } from "@/components/lighting/lamp-sprite";
-import { deskLampAtom } from "@/context/atoms";
-import { useCanvasEnvironment } from "@/context/canvas-layout";
 import { useDraggable } from "@/hooks/use-draggable";
-import { useTogglePress } from "@/hooks/use-toggle-press";
-import {
-  REPULSION_TRANSITION,
-  SPRING_PRESETS,
-  TRANSITIONS,
-} from "@/lib/animation";
-import { FUN_STACK_LAYOUT } from "@/lib/card-layout";
+import { SPRING_PRESETS, TRANSITIONS } from "@/lib/animation";
 import { tw } from "@/lib/utils";
 import type { CanvasFunStackItem, Position } from "@/types/canvas";
 
-const CONTENT_GAP = FUN_STACK_LAYOUT.contentGap;
+const CONTENT_WIDTH = 680;
+const CONTENT_GAP = 24;
 const STAGGER_DELAY = 0.1;
-const VERTICAL_GAP = FUN_STACK_LAYOUT.verticalGap;
-const CONTENT_CARD_HEIGHT = FUN_STACK_LAYOUT.estimatedCardHeight;
+const VERTICAL_GAP = 16;
+const CONTENT_CARD_HEIGHT = 120; // Fallback height estimate before measurement
 const MEASUREMENT_SETTLE_MS = 120;
 const COLD_MEASUREMENT_SETTLE_MS = 280;
 const MEASUREMENT_MAX_WAIT_MS = 1500;
@@ -39,19 +29,6 @@ const MarkdownRenderer = lazy(() =>
     default: module.MarkdownRenderer,
   }))
 );
-
-const ProjectDescription = ({
-  content,
-  index,
-  onReady,
-}: {
-  content: string;
-  index: number;
-  onReady: (index: number) => void;
-}) => {
-  useEffect(() => onReady(index), [index, onReady]);
-  return <MarkdownRenderer content={content} />;
-};
 
 interface FunProjectGroupProps {
   item: CanvasFunStackItem;
@@ -65,7 +42,6 @@ interface FunProjectGroupProps {
   onDragStart?: () => void;
   onDragEnd?: () => void;
   onCardHeightMeasured?: (cardId: string, height: number) => void;
-  onContentLayoutMeasured?: (height: number) => void;
   setRootRef?: (el: HTMLDivElement | null) => void;
 }
 
@@ -81,12 +57,8 @@ export const FunProjectGroup = ({
   onDragStart,
   onDragEnd,
   onCardHeightMeasured,
-  onContentLayoutMeasured,
   setRootRef,
 }: FunProjectGroupProps) => {
-  const { layout } = useCanvasEnvironment();
-  const isLampOn = useAtomValue(deskLampAtom);
-  const contentWidth = layout.funContentWidth;
   const [measuredHeight, setMeasuredHeight] = useState<number | undefined>(
     item.card.size.height
   );
@@ -95,9 +67,6 @@ export const FunProjectGroup = ({
   >({});
   const [isContentLayoutReady, setIsContentLayoutReady] = useState(false);
   const [hasCompletedFirstExpand, setHasCompletedFirstExpand] = useState(false);
-  const [readyDescriptions, setReadyDescriptions] = useState<Set<number>>(
-    () => new Set()
-  );
   const contentCardElementsRef = useRef(new Map<number, HTMLDivElement>());
   const contentCardRefCallbacksRef = useRef(
     new Map<number, (el: HTMLDivElement | null) => void>()
@@ -109,34 +78,35 @@ export const FunProjectGroup = ({
     typeof setTimeout
   > | null>(null);
 
+  const cardPointerDownRef = useRef<{
+    clientX: number;
+    clientY: number;
+  } | null>(null);
   const hasPrewarmedMarkdownRef = useRef(false);
 
-  const cardWithSize = useMemo(
-    () => ({
+  const cardWithSize = useMemo(() => {
+    return {
       ...item.card,
       size: {
         ...item.card.size,
         height: measuredHeight ?? item.card.size.height,
       },
-    }),
-    [item.card, measuredHeight]
-  );
+    };
+  }, [item.card, measuredHeight]);
 
-  const togglePress = useTogglePress(onToggleExpanded);
-  const { isDragging, isDragged, handleMouseDown, currentPosition } =
-    useDraggable({
-      position: item.position,
-      scale,
-      disabled: dragDisabled,
-      onDragStart: () => {
-        onBringToFront();
-        onDragStart?.();
-      },
-      onDragEnd: (finalPosition) => {
-        onPositionUpdate(finalPosition);
-        onDragEnd?.();
-      },
-    });
+  const { isDragging, handleMouseDown, currentPosition } = useDraggable({
+    position: item.position,
+    scale,
+    disabled: dragDisabled,
+    onDragStart: () => {
+      onBringToFront();
+      onDragStart?.();
+    },
+    onDragEnd: (finalPosition) => {
+      onPositionUpdate(finalPosition);
+      onDragEnd?.();
+    },
+  });
 
   const handleCardMeasure = useCallback(
     (height: number) => {
@@ -171,8 +141,7 @@ export const FunProjectGroup = ({
         callback = (el: HTMLDivElement | null) => {
           if (el) {
             contentCardElementsRef.current.set(index, el);
-            // Layout pixels, unaffected by the entrance scale or canvas transform.
-            const initialHeight = el.offsetHeight;
+            const initialHeight = el.getBoundingClientRect().height;
             handleContentCardMeasure(index, initialHeight);
           } else {
             contentCardElementsRef.current.delete(index);
@@ -184,12 +153,6 @@ export const FunProjectGroup = ({
     },
     [handleContentCardMeasure]
   );
-
-  const handleDescriptionReady = useCallback((index: number) => {
-    setReadyDescriptions((previous) =>
-      previous.has(index) ? previous : new Set([...previous, index])
-    );
-  }, []);
 
   const clearMeasurementTimeouts = useCallback(() => {
     if (measurementSettleTimeoutRef.current) {
@@ -204,12 +167,11 @@ export const FunProjectGroup = ({
   }, []);
 
   const prewarmMarkdownRenderer = useCallback(() => {
-    // biome-ignore lint/suspicious/noUnnecessaryConditions: Biome narrows the ref's initial false, but loading flips it
     if (hasPrewarmedMarkdownRef.current) {
       return;
     }
     hasPrewarmedMarkdownRef.current = true;
-    loadMarkdownRenderer();
+    void loadMarkdownRenderer();
   }, []);
 
   useEffect(() => {
@@ -250,7 +212,7 @@ export const FunProjectGroup = ({
           const height =
             entry.borderBoxSize && entry.borderBoxSize.length > 0
               ? entry.borderBoxSize[0].blockSize
-              : element.offsetHeight;
+              : entry.contentRect.height;
           handleContentCardMeasure(index, height);
         }
       });
@@ -263,7 +225,12 @@ export const FunProjectGroup = ({
         observer.disconnect();
       }
     };
-  }, [clearMeasurementTimeouts, isExpanded, handleContentCardMeasure]);
+  }, [
+    clearMeasurementTimeouts,
+    isExpanded,
+    item.card.content.items.length,
+    handleContentCardMeasure,
+  ]);
 
   useEffect(() => {
     if (!isExpanded) {
@@ -277,28 +244,24 @@ export const FunProjectGroup = ({
     }, MEASUREMENT_MAX_WAIT_MS);
 
     return clearMeasurementTimeouts;
-  }, [clearMeasurementTimeouts, isExpanded]);
+  }, [clearMeasurementTimeouts, isExpanded, item.id]);
 
   const contentCardOffsets = useMemo(() => {
     let offsetY = 0;
     return item.card.content.items.map((_, index) => {
       const currentOffset = offsetY;
-      const cardHeight = contentCardHeights[index] ?? CONTENT_CARD_HEIGHT;
-      offsetY += cardHeight + VERTICAL_GAP;
+      const measuredHeight = contentCardHeights[index] ?? CONTENT_CARD_HEIGHT;
+      offsetY += measuredHeight + VERTICAL_GAP;
       return currentOffset;
     });
   }, [item.card.content.items, contentCardHeights]);
 
-  const allContentCardsMeasured = useMemo(
-    () =>
-      item.card.content.items.every(
-        (_, index) =>
-          (contentCardHeights[index] ?? 0) > 0 && readyDescriptions.has(index)
-      ),
-    [item.card.content.items, contentCardHeights, readyDescriptions]
-  );
+  const allContentCardsMeasured = useMemo(() => {
+    return item.card.content.items.every(
+      (_, index) => (contentCardHeights[index] ?? 0) > 0
+    );
+  }, [item.card.content.items, contentCardHeights]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Restart the settling window on every height change, even after all cards have a measurement.
   useEffect(() => {
     if (!isExpanded || isContentLayoutReady || !allContentCardsMeasured) {
       return;
@@ -317,42 +280,12 @@ export const FunProjectGroup = ({
         setHasCompletedFirstExpand(true);
       }
     }, settleDelay);
-    return () => {
-      if (measurementSettleTimeoutRef.current !== null) {
-        clearTimeout(measurementSettleTimeoutRef.current);
-        measurementSettleTimeoutRef.current = null;
-      }
-    };
   }, [
     allContentCardsMeasured,
-    contentCardHeights,
     hasCompletedFirstExpand,
     isContentLayoutReady,
     isExpanded,
-  ]);
-
-  useEffect(() => {
-    if (!(isExpanded && isContentLayoutReady && allContentCardsMeasured)) {
-      return;
-    }
-    const lastIndex = item.card.content.items.length - 1;
-    const height =
-      lastIndex < 0
-        ? 0
-        : contentCardOffsets[lastIndex] + contentCardHeights[lastIndex];
-    const timeout = setTimeout(
-      () => onContentLayoutMeasured?.(height),
-      MEASUREMENT_SETTLE_MS
-    );
-    return () => clearTimeout(timeout);
-  }, [
-    allContentCardsMeasured,
     contentCardHeights,
-    contentCardOffsets,
-    isContentLayoutReady,
-    isExpanded,
-    item.card.content.items.length,
-    onContentLayoutMeasured,
   ]);
 
   return (
@@ -367,18 +300,15 @@ export const FunProjectGroup = ({
         !dragDisabled && "cursor-grab",
         isDragging && "cursor-grabbing"
       )}
-      data-expanded={isExpanded}
       data-fun-stack-id={item.id}
-      data-lamp-dragging={isDragged ? "" : undefined}
-      data-layout-ready={isContentLayoutReady && allContentCardsMeasured}
       onMouseDown={handleMouseDown}
       onTouchStart={handleMouseDown}
       ref={setRootRef}
       style={{ zIndex: item.zIndex }}
       transition={{
         opacity: TRANSITIONS.opacity,
-        x: REPULSION_TRANSITION,
-        y: REPULSION_TRANSITION,
+        x: SPRING_PRESETS.smooth,
+        y: SPRING_PRESETS.smooth,
       }}
     >
       <motion.div
@@ -392,17 +322,47 @@ export const FunProjectGroup = ({
       >
         {/* Main card with icons */}
         <motion.div
-          aria-expanded={isExpanded}
-          aria-label="Toggle fun projects"
           className="absolute top-0 left-0"
-          {...togglePress}
+          onPointerDown={(e) => {
+            const target = e.target as HTMLElement;
+            if (target.closest(".no-drag")) {
+              cardPointerDownRef.current = null;
+              return;
+            }
+
+            if (e.button !== 0) {
+              cardPointerDownRef.current = null;
+              return;
+            }
+
+            cardPointerDownRef.current = {
+              clientX: e.clientX,
+              clientY: e.clientY,
+            };
+          }}
           onPointerEnter={prewarmMarkdownRenderer}
-          role="button"
+          onPointerUp={(e) => {
+            const start = cardPointerDownRef.current;
+            cardPointerDownRef.current = null;
+
+            if (!start) {
+              return;
+            }
+
+            const moved = Math.hypot(
+              e.clientX - start.clientX,
+              e.clientY - start.clientY
+            );
+
+            // Treat as a click only when the pointer didn't move
+            if (moved < 6) {
+              onToggleExpanded();
+            }
+          }}
           style={{
             pointerEvents: "auto",
             zIndex: item.card.content.items.length,
           }}
-          tabIndex={0}
         >
           <RenderCard
             card={cardWithSize}
@@ -413,122 +373,114 @@ export const FunProjectGroup = ({
         </motion.div>
 
         {/* Content cards that fly out to the right */}
-        {isExpanded
-          ? item.card.content.items.map((funItem, index) => {
-              const cardWidth = cardWithSize.size.width ?? 240;
-              const offsetY = contentCardOffsets[index] ?? 0;
-              const offsetX = cardWidth + CONTENT_GAP;
-              const shouldAnimateContent = isExpanded && isContentLayoutReady;
+        {isExpanded &&
+          item.card.content.items.map((funItem, index) => {
+            const cardWidth = cardWithSize.size.width ?? 240;
+            const offsetY = contentCardOffsets[index] ?? 0;
+            const offsetX = cardWidth + CONTENT_GAP;
+            const shouldAnimateContent = isExpanded && isContentLayoutReady;
 
-              return (
-                <motion.div
-                  animate={{
-                    opacity: shouldAnimateContent ? 1 : 0,
-                    scale: shouldAnimateContent ? 1 : 0.8,
-                    x: offsetX,
-                    y: offsetY,
-                  }}
-                  className="absolute top-0 left-0 origin-top-left will-change-transform"
-                  data-fun-content-card-index={index}
-                  // Under the lamp the details lie on the desk like cards.
-                  data-lamp-shadow={isLampOn ? LAMP_LIFT.card : undefined}
-                  initial={false}
-                  key={funItem.title}
-                  style={{
-                    zIndex: item.card.content.items.length - index - 1,
-                    pointerEvents: shouldAnimateContent ? "auto" : "none",
-                    visibility: shouldAnimateContent ? "visible" : "hidden",
-                  }}
-                  transition={
-                    shouldAnimateContent
-                      ? {
+            return (
+              <motion.div
+                animate={{
+                  opacity: shouldAnimateContent ? 1 : 0,
+                  scale: shouldAnimateContent ? 1 : 0.8,
+                  x: offsetX,
+                  y: offsetY,
+                }}
+                className="absolute top-0 left-0 origin-top-left will-change-transform"
+                data-fun-content-card-index={index}
+                initial={false}
+                key={funItem.title}
+                style={{
+                  zIndex: item.card.content.items.length - index - 1,
+                  pointerEvents: shouldAnimateContent ? "auto" : "none",
+                  visibility: shouldAnimateContent ? "visible" : "hidden",
+                }}
+                transition={
+                  shouldAnimateContent
+                    ? {
+                        ...SPRING_PRESETS.snappy,
+                        delay: index * STAGGER_DELAY,
+                        opacity: {
                           ...SPRING_PRESETS.snappy,
-                          delay: index * STAGGER_DELAY,
-                          opacity: {
-                            ...SPRING_PRESETS.snappy,
-                            delay: index * STAGGER_DELAY * 1.2,
-                          },
-                        }
-                      : TRANSITIONS.none
-                  }
+                          delay: index * STAGGER_DELAY * 1.2,
+                        },
+                      }
+                    : TRANSITIONS.none
+                }
+              >
+                <div
+                  className="flex flex-col gap-5 rounded-3xl bg-background2 p-6 outline outline-border"
+                  ref={getContentCardRefCallback(index)}
+                  style={{ width: CONTENT_WIDTH }}
                 >
-                  <LampSprite outline="box" />
-                  <div
-                    className="bg-background2 outline-border flex flex-col gap-5 rounded-3xl p-6 outline"
-                    ref={getContentCardRefCallback(index)}
-                    style={{ width: contentWidth }}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="flex items-center gap-2">
-                        <img
-                          alt={funItem.title}
-                          height={36}
-                          src={funItem.icon}
-                          width={40}
-                        />
-                        <span className="text-xl font-semibold">
-                          {funItem.title}
-                        </span>
-                      </div>
-                      <span
-                        className={tw(
-                          "inline-block rounded-full px-2.5 py-1 text-xs font-medium outline",
-                          funItem.status === "Active" &&
-                            "bg-green-500/10 text-green-700 outline-green-700/30",
-                          funItem.status === "Maintaining" &&
-                            "bg-blue-500/10 text-blue-700 outline-blue-700/30",
-                          funItem.status === "Archived" &&
-                            "bg-gray-500/10 text-gray-700 outline-gray-700/30"
-                        )}
-                      >
-                        {funItem.status}
-                      </span>
-                    </div>
-
-                    {funItem.image ? (
+                  <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2">
                       <img
                         alt={funItem.title}
-                        className="outline-border w-full rounded-md outline"
-                        height={200}
-                        src={funItem.image}
-                        width={380}
+                        height={36}
+                        src={funItem.icon}
+                        width={40}
                       />
-                    ) : null}
-
-                    <div className="prose prose-sm text-foreground1/80 max-w-none">
-                      <Suspense fallback={null}>
-                        <ProjectDescription
-                          content={funItem.description}
-                          index={index}
-                          onReady={handleDescriptionReady}
-                        />
-                      </Suspense>
+                      <span className="font-semibold text-xl">
+                        {funItem.title}
+                      </span>
                     </div>
-
-                    {funItem.link ? (
-                      <a
-                        className="from-background3 to-background4 text-foreground1 outline-border hover:from-background4 relative flex w-full items-center justify-center gap-3 rounded-full bg-linear-to-b px-6 py-3 text-center shadow outline transition hover:shadow-md"
-                        href={funItem.link.url}
-                        rel="noopener noreferrer"
-                        target="_blank"
-                      >
-                        View
-                        {funItem.link.type
-                          ? ` on ${funItem.link.type === "Figma" ? "Figma" : "GitHub"}`
-                          : ""}
-                        {funItem.link.count ? (
-                          <span className="text-foreground2 flex items-center gap-0.5">
-                            <ArrowUpRightIcon />
-                            {funItem.link.count}
-                          </span>
-                        ) : null}
-                      </a>
-                    ) : null}
+                    <span
+                      className={tw(
+                        "inline-block rounded-full px-2.5 py-1 font-medium text-xs outline",
+                        funItem.status === "Active" &&
+                          "bg-green-500/10 text-green-700 outline-green-700/30",
+                        funItem.status === "Maintaining" &&
+                          "bg-blue-500/10 text-blue-700 outline-blue-700/30",
+                        funItem.status === "Archived" &&
+                          "bg-gray-500/10 text-gray-700 outline-gray-700/30"
+                      )}
+                    >
+                      {funItem.status}
+                    </span>
                   </div>
-                </motion.div>
-              );
-            })
-          : null}
+
+                  {funItem.image && (
+                    <img
+                      alt={funItem.title}
+                      className="w-full rounded-md outline outline-border"
+                      height={200}
+                      src={funItem.image}
+                      width={380}
+                    />
+                  )}
+
+                  <div className="prose prose-sm max-w-none text-foreground1/80">
+                    <Suspense fallback={null}>
+                      <MarkdownRenderer content={funItem.description} />
+                    </Suspense>
+                  </div>
+
+                  {funItem.link && (
+                    <a
+                      className="relative flex w-full items-center justify-center gap-3 rounded-full bg-linear-to-b from-background3 to-background4 px-6 py-3 text-center text-foreground1 shadow outline outline-border transition hover:from-background4 hover:shadow-md"
+                      href={funItem.link.url}
+                      rel="noopener noreferrer"
+                      target="_blank"
+                    >
+                      View
+                      {funItem.link.type
+                        ? ` on ${funItem.link.type === "Figma" ? "Figma" : "GitHub"}`
+                        : ""}
+                      {funItem.link.count && (
+                        <span className="flex items-center gap-0.5 text-foreground2">
+                          <ArrowUpRightIcon />
+                          {funItem.link.count}
+                        </span>
+                      )}
+                    </a>
+                  )}
+                </div>
+              </motion.div>
+            );
+          })}
       </motion.div>
     </motion.div>
   );

@@ -1,9 +1,7 @@
 import { memo, useLayoutEffect, useRef } from "react";
 import { AboutCard } from "@/cards/about/about-card";
-import { ArticleCard } from "@/cards/article/article-card";
 import { CoverCard } from "@/cards/cover/cover-card";
 import { EmailCard } from "@/cards/email/email-card";
-import { FolderCoverCard } from "@/cards/folder-cover/folder-cover-card";
 import { FunProjectCard } from "@/cards/fun-project/fun-project-card";
 import { MacbookCard } from "@/cards/macbook/macbook-card";
 import { ProfilePicCard } from "@/cards/profilepic/profilepic-card";
@@ -12,19 +10,14 @@ import type { CardInstance } from "@/cards/registry";
 import { ResumeCard } from "@/cards/resume/resume-card";
 import { SocialsCard } from "@/cards/socials/socials-card";
 import { StickyNoteCard } from "@/cards/stickynote/stickynote-card";
-import { StreetmapCard } from "@/cards/streetmap/streetmap-card";
 import { SwagCoverCard } from "@/cards/swag-cover/swag-cover-card";
-import { TimecarCard } from "@/cards/timecar/timecar-card";
 import { tw } from "@/lib/utils";
 
 interface RenderCardProps {
-  captionDelay?: number;
   card: CardInstance;
   className?: string;
   isExpanded?: boolean;
-  isFlying?: boolean;
   isFocused?: boolean;
-  obscured?: boolean;
   onMeasure?: (height: number) => void;
   priority?: boolean;
 }
@@ -34,13 +27,10 @@ interface RenderCardProps {
  * based on the card kind from the registry.
  */
 const RenderCardComponent = ({
-  captionDelay,
   card,
   className,
   isExpanded = true,
-  isFlying = false,
   isFocused = false,
-  obscured = false,
   onMeasure,
   priority,
 }: RenderCardProps) => {
@@ -51,18 +41,18 @@ const RenderCardComponent = ({
       return;
     }
 
-    const element = ref.current;
     const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        const height =
-          entry.borderBoxSize?.[0]?.blockSize ?? element.offsetHeight;
-        if (height > 0 && height !== card.size.height) {
-          onMeasure(height);
+        if (entry.borderBoxSize) {
+          const height = entry.borderBoxSize[0].blockSize;
+          if (height !== card.size.height) {
+            onMeasure(height);
+          }
         }
       }
     });
 
-    observer.observe(element);
+    observer.observe(ref.current);
 
     return () => {
       observer.disconnect();
@@ -72,19 +62,13 @@ const RenderCardComponent = ({
   // Render the appropriate card component based on kind
   const renderContent = () => {
     switch (card.kind) {
-      case "article":
-        return <ArticleCard content={card.content} />;
-      case "folder-cover":
-        return <FolderCoverCard content={card.content} />;
       case "cover":
         return <CoverCard content={card.content} />;
       case "project":
         return (
           <ProjectCard
-            captionDelay={captionDelay}
             content={card.content}
             isExpanded={isExpanded}
-            isFlying={isFlying}
             priority={priority}
           />
         );
@@ -113,10 +97,6 @@ const RenderCardComponent = ({
         );
       case "swagcover":
         return <SwagCoverCard content={card.content} />;
-      case "streetmap":
-        return <StreetmapCard content={card.content} isFocused={isFocused} />;
-      case "timecar":
-        return <TimecarCard content={card.content} obscured={obscured} />;
       default: {
         // Exhaustiveness check - if we get here, we have a bug
         const _exhaustive: never = card;
@@ -125,13 +105,35 @@ const RenderCardComponent = ({
     }
   };
 
+  useLayoutEffect(() => {
+    if (!(ref.current && onMeasure)) {
+      return;
+    }
+
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.borderBoxSize) {
+          const height = entry.borderBoxSize[0].blockSize;
+          if (height !== card.size.height) {
+            onMeasure(height);
+          }
+        }
+      }
+    });
+
+    observer.observe(ref.current);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [onMeasure, card.size.height]);
   return (
     <div
       className={tw("flex flex-col", className)}
       ref={ref}
       style={{
-        height: card.size.height ?? "auto",
         width: card.size.width ?? "auto",
+        height: card.size.height ?? "auto",
       }}
     >
       {renderContent()}

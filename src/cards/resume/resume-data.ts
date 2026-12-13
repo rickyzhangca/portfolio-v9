@@ -1,101 +1,108 @@
-import githubResumeLogo from "@/assets/resume/github.webp";
-import mintlifyResumeLogo from "@/assets/resume/mintlify.webp";
-import mosaicResumeLogo from "@/assets/resume/mosaic.webp";
 import queensLogo from "@/assets/resume/queens.webp";
-import rbcResumeLogo from "@/assets/resume/rbc.webp";
 import wealthsimpleResumeLogo from "@/assets/resume/wealthsimple.webp";
+import mintlifyResumeLogo from "@/assets/resume/mintlify.webp";
+import rbcResumeLogo from "@/assets/resume/rbc.webp";
+import mosaicResumeLogo from "@/assets/resume/mosaic.webp";
 import type { ResumeData } from "@/cards/registry";
 
 export const resumeData: ResumeData = {
+  header: {
+    name: "Ricky Zhang",
+    website: "https://rickyzhang.me",
+    email: "ricky.zhang@queensu.ca",
+    phone: "+1 647-514-6238",
+  },
   education: {
-    degree: "BCH in Cognitive Science",
-    description:
-      "Courses: Computer Science, Artificial Intelligence, Psychology, Linguistics",
-    institution: "Queen's University",
     logo: queensLogo,
-    years: "2017–2021",
+    degree: "BCH in Cognitive Science",
+    institution: "Queen's University",
+    years: "2017-2021",
+    description:
+      "Learned computer science, artificial intelligence, psychology, linguistics",
   },
   experiences: [
     {
-      caption: "03/2026 – Current",
-      company: "GitHub",
-      description: ["Exploring AI x design system"],
-      logo: githubResumeLogo,
-      title: "Senior Design Engineer, Design System",
-    },
-    {
-      caption: "09/2024 – 03/2026",
       company: "Wealthsimple",
-      description: [
-        "Shipped web dark mode, snackbar, chart segments and animations, rolling ticker",
-        "Shipped mobile redesign, bar charts, new font, gradients, swipeables",
-        "Shipped Android native sheets",
-        "Shipped iOS home screen widgets",
-      ],
       logo: wealthsimpleResumeLogo,
-      title: "Design Engineer, Design System",
+      title: "Design Engineer, Design Systems",
+      caption: "09/2024 - Current",
+      description: [
+        "Led front-end implementation of the web app dark mode, partnering with design and product teams to ship a polished experience",
+        "Introduced the dynamic gradients to the mobile app for delightful experience",
+        "Built new swipeable component used across the app for consistent interactions",
+        "Learned and shipped Android native sheets and new iOS home screen widgets",
+        "Maintaining and expanding the design system across web and mobile",
+      ],
     },
     {
-      caption: "06/2024 – 09/2024",
       company: "Mintlify",
-      description: [
-        "Shipped new search & chat menu and Mintlify widget",
-        "Shipped custom fonts, advanced footer, and Gitlab integration to users",
-        "Shipped redesigned auth flows, onboarding, and support forms",
-      ],
       logo: mintlifyResumeLogo,
       title: "Design Engineer",
+      caption: "06/2024 - 09/2024",
+      description: [
+        "Shipped new search & chat designs and Mintlify widget",
+        "Brought custom fonts, advanced footer, and Gitlab integration to users",
+        "Built the redesigns for auth flows, onboarding, and support forms",
+      ],
     },
     {
-      caption: "02/2023 – 06/2024",
       company: "RBC",
+      logo: rbcResumeLogo,
+      title: "UX Engineer",
+      caption: "02/2023 - 06/2024",
       description: [
         "Owned product design and front-end for 4 AIOps products end-to-end",
         "Defined UI and experience strategy, implemented features to scale 2 ML products to consume complex data and serve multiple times more teams",
         "On the side, built a internal dev tool for data engineers managing PySpark jobs",
       ],
-      logo: rbcResumeLogo,
-      title: "UX Engineer, AIOps",
     },
     {
-      caption:
-        "05/2021 – 02/2023 · Full-time\n10/2020 – 04/2021 · Part-time\n05/2020 – 08/2020 · Intern",
       company: "Mosaic Manufacturing",
-      description: [
-        "Built a scalable and multi-device design system with 64% less components",
-        "Designed and helped building redesigned web app to deliver better UX",
-        "Designed and built the UI for 3 3D printing devices",
-        "Designed B2B solutions with insights from 20 exploratory user researches",
-        "Designed materials for marketing, branding, packaging, fund raising, events",
-      ],
       logo: mosaicResumeLogo,
       title: "Product Designer",
+      caption: "05/2021 - 02/2023",
+      description: [
+        "Architected a scalable and multi-device design system with 64% less components (launched in Dec 2022)",
+        "Led design and helped building an overhaul to the web app to deliver better user experience (launched in Apr 2022)",
+        "Designed the B2B solutions with insights from exploratory user research on over 20 high-value customers",
+        "Built the front-end for two 3D printers (shipped in Jan 2023)",
+        "Designed materials for marketing, branding, packaging, fund raising, events",
+      ],
+    },
+    {
+      company: "Mosaic Manufacturing",
+      logo: mosaicResumeLogo,
+      title: "UI Designer/Developer",
+      caption:
+        "05/2020 - 08/2020 Intern\u00a0\u00a0\u00a0 10/2020 - 04/2021 Part-time",
+      description: [
+        "Designed the interface and experience of Palette 3, a 3D printing hardware, from concepts to hi-fi prototypes (shipped in Sep 2021)",
+        "Crafted the interface and experience from scratch for two 3D printers",
+      ],
     },
   ],
-  header: {
-    email: "ricky.zhang@queensu.ca",
-    name: "Ricky Zhang",
-    phone: "+1 647-514-6238",
-    website: "https://rickyzhang.me",
-  },
   skills: [
     {
       category: "Design",
-      skills: ["Design system", "High-fidelity craft", "Vector tools"],
+      skills: ["Design systems", "High fidelity", "Vector tools"],
     },
     {
       category: "Front-end",
       skills: [
         "React, React Native, TypeScript",
+        "Components composition",
         "Prototyping",
-        "Component composition",
       ],
     },
     {
-      category: "Domain knowledge",
-      skills: ["Fintech", "Dev tools", "3D printing"],
+      category: "Domains",
+      skills: ["Fintech", "Dev tools", "IT and operations"],
     },
   ],
 };
 
-export const RESUME_CARD_SIZE = { height: 360, width: 240 };
+// Card/sheet size constants
+export const RESUME_CARD_SIZE = { width: 240, height: 440 };
+export const RESUME_SHEET_SIZE = {
+  width: 840,
+};

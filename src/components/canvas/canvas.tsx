@@ -1,10 +1,6 @@
-import { XIcon } from "@phosphor-icons/react";
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
-import { useAtomValue } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import {
-  type ComponentType,
-  lazy,
-  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -12,684 +8,1072 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  type ReactZoomPanPinchRef,
-  TransformComponent,
-  TransformWrapper,
-} from "react-zoom-pan-pinch";
+import type { ReactZoomPanPinchRef } from "react-zoom-pan-pinch";
+import { TransformComponent, TransformWrapper } from "react-zoom-pan-pinch";
 import { getInteractionPolicy } from "@/cards/registry";
-import type { DocumentModalsProps } from "@/components/documents/document-modals";
-import {
-  hideLampScene,
-  holdLampShadows,
-  pauseLamp,
-  syncLampTransform,
-  wakeLamp,
-} from "@/components/lighting/desk-lamp";
-import { watchLampScene } from "@/components/lighting/lamp-scene";
-import {
-  deskLampAtom,
-  fanConfigAtom,
-  repulsionConfigAtom,
-} from "@/context/atoms";
-import {
-  CanvasEnvironmentContext,
-  useCanvasEnvironment,
-} from "@/context/canvas-layout";
-import { useCanvasSession } from "@/context/canvas-session";
-import { whenPageIdle } from "@/hooks/page-idle";
-import { useCanvasEntrance } from "@/hooks/use-canvas-entrance";
-import {
-  type ActiveDocument,
-  useCanvasInteractions,
-} from "@/hooks/use-canvas-interactions";
+import { AboutModal } from "@/components/about/about-modal";
+import { ResumeModal } from "@/components/resume/resume-modal";
+import { fanConfigAtom, repulsionConfigAtom } from "@/context/atoms";
 import { useCanvasState } from "@/hooks/use-canvas-state";
-import { useCanvasViewport } from "@/hooks/use-canvas-viewport";
+import { AnalyticsEvents, track } from "@/lib/analytics";
 import {
-  useDefaultDeskLamp,
-  useDeskLampProbe,
-} from "@/hooks/use-default-desk-lamp";
-import { useOpenItemLink } from "@/hooks/use-open-item-link";
-import {
-  useCoarsePointer,
-  useIgnoreSyntheticMouseEvents,
-} from "@/hooks/use-touch-input";
-import {
-  useArePositionsModified,
-  useViewportConfig,
-} from "@/hooks/use-viewport-config";
-import { ENTRANCE_DURATION_MS, getEntranceDelays } from "@/lib/canvas-entrance";
-import { type CanvasLayout, DESKTOP_CANVAS_LAYOUT } from "@/lib/canvas-layout";
-import { getCompactPanBounds, type PanBounds } from "@/lib/pan-bounds";
-import {
-  computeRepulsionOffsets,
-  computeStackCardRepulsion,
-} from "@/lib/repulsion";
-import { tw } from "@/lib/utils";
-import type { CanvasItem, Position, ViewportState } from "@/types/canvas";
+  AUTO_PAN_DURATION_MS,
+  AUTO_PAN_EASING,
+  getAutoPanTarget,
+  getFunStackAutoPanTarget,
+} from "@/lib/auto-pan";
+import { computeRepulsionOffsets } from "@/lib/repulsion";
+import type { CanvasItem, ViewportState } from "@/types/canvas";
 import { CanvasControls } from "./canvas-controls";
 import { CanvasItemRenderer } from "./canvas-item";
 
 interface CanvasProps {
   initialItems: CanvasItem[];
-  layout?: CanvasLayout;
 }
 
 const ZERO_OFFSET = { x: 0, y: 0 } as const;
-/** Subtle dark peripheral lens vignetting only (zero milky frosted-glass tint). */
-const DOF_VIGNETTE_LIT =
-  "radial-gradient(ellipse 70% 70% at 50% 50%, rgba(0, 0, 0, 0) 40%, rgba(10, 14, 24, 0.2) 100%)";
-const DOF_VIGNETTE_DAYLIGHT =
-  "radial-gradient(ellipse 70% 70% at 50% 50%, rgba(0, 0, 0, 0) 44%, rgba(16, 20, 28, 0.1) 100%)";
-const DOF_VIGNETTE_STACK_LIT =
-  "radial-gradient(ellipse 75% 75% at 50% 50%, rgba(0, 0, 0, 0) 48%, rgba(10, 14, 24, 0.1) 100%)";
-const DOF_VIGNETTE_STACK_DAYLIGHT =
-  "radial-gradient(ellipse 75% 75% at 50% 50%, rgba(0, 0, 0, 0) 50%, rgba(16, 20, 28, 0.06) 100%)";
-const DOF_ENTER_EASE = [0.33, 1, 0.68, 1] as const;
 
-// The dimmed room and its shadow loop exist only under the lamp.
-const DeskLampRoom = lazy(() =>
-  import("@/components/lighting/desk-lamp-room").then((module) => ({
-    default: module.DeskLampRoom,
-  }))
-);
-
-type DocumentModalsComponent = ComponentType<DocumentModalsProps>;
-let documentModalsPromise: Promise<DocumentModalsComponent> | undefined;
-let cachedDocumentModals: DocumentModalsComponent | null = null;
-const loadDocumentModals = () => {
-  documentModalsPromise ??= import(
-    "@/components/documents/document-modals"
-  ).then((module) => {
-    cachedDocumentModals = module.DocumentModals;
-    return module.DocumentModals;
-  });
-  return documentModalsPromise;
-};
-
-/** A long press would open the browser's image and text menu over the canvas. */
-const suppressTouchContextMenu = (event: Event) => {
-  if (!(event.target instanceof Element && event.target.closest("a[href]"))) {
-    event.preventDefault();
-  }
-};
-
-export const Canvas = ({
-  initialItems,
-  layout = DESKTOP_CANVAS_LAYOUT,
-}: CanvasProps) => {
-  const isCoarsePointer = useCoarsePointer();
-  const environment = useMemo(
-    () => ({ isCoarsePointer, layout }),
-    [isCoarsePointer, layout]
+export const Canvas = ({ initialItems }: CanvasProps) => {
+  const { state, actions } = useCanvasState(initialItems);
+  const {
+    bringItemToFront,
+    resetItems,
+    setExpandedStack,
+    setFocusedItem,
+    updateCardHeight,
+    updateItemPosition,
+    updateViewport,
+  } = actions;
+  const [isPanningDisabled, setIsPanningDisabled] = useState(false);
+  const [scale, setScale] = useState(1);
+  const [activeResumeItemId, setActiveResumeItemId] = useState<string | null>(
+    null
   );
-  return (
-    <CanvasEnvironmentContext.Provider value={environment}>
-      <CanvasScene initialItems={initialItems} />
-    </CanvasEnvironmentContext.Provider>
+  const isResumeOpen = !!activeResumeItemId;
+  const activeResumeItem = activeResumeItemId
+    ? state.items.get(activeResumeItemId)
+    : null;
+  const [activeAboutItemId, setActiveAboutItemId] = useState<string | null>(
+    null
   );
-};
+  const isAboutOpen = !!activeAboutItemId;
+  const [repulsionConfig] = useAtom(repulsionConfigAtom);
+  const fanConfig = useAtomValue(fanConfigAtom);
 
-const CanvasScene = ({ initialItems }: Pick<CanvasProps, "initialItems">) => {
-  const { isCoarsePointer, layout } = useCanvasEnvironment();
-  const [baselineItems] = useState(initialItems);
-  const { state, actions } = useCanvasState(baselineItems);
-  const [draggingItemId, setDraggingItemId] = useState<string | null>(null);
-  const isDragging = draggingItemId !== null;
-  const [activeDocument, setActiveDocument] = useState<ActiveDocument>(null);
-  const [DocumentModals, setDocumentModals] =
-    useState<DocumentModalsComponent | null>(() => cachedDocumentModals);
-  const session = useCanvasSession();
+  const [viewportDimensions, setViewportDimensions] = useState<{
+    width: number;
+    height: number;
+  }>(() => ({
+    width: window.innerWidth,
+    height: window.innerHeight,
+  }));
 
-  // Prewarm document modals once the first view settles (or immediately if a
-  // modal opens before idle), keeping `@base-ui/react/dialog` out of initial JS.
+  const groupElementsRef = useRef(new Map<string, HTMLDivElement | null>());
+  const transformRef = useRef<ReactZoomPanPinchRef>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const isInteractionLockedRef = useRef(false);
+  const pointerDownRef = useRef<{
+    clientX: number;
+    clientY: number;
+    startedOutsideExpandedGroup: boolean;
+  } | null>(null);
+  const focusPointerDownRef = useRef<{
+    clientX: number;
+    clientY: number;
+    startedOutsideFocusedItem: boolean;
+  } | null>(null);
+  const preAutoPanPositionRef = useRef<{
+    x: number;
+    y: number;
+    scale: number;
+  } | null>(null);
+  const preFocusPanPositionRef = useRef<{
+    x: number;
+    y: number;
+    scale: number;
+  } | null>(null);
+  const viewportStateRef = useRef(state.viewportState);
+  const wheelCommitTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
+  const itemsRef = useRef(state.items);
+  const expandedStackIdRef = useRef(state.expandedStackId);
+  const focusedItemIdRef = useRef(state.focusedItemId);
+
+  const initialItemsRef = useRef(initialItems);
+  initialItemsRef.current = initialItems;
+  itemsRef.current = state.items;
+  expandedStackIdRef.current = state.expandedStackId;
+  focusedItemIdRef.current = state.focusedItemId;
+
+  const syncViewportState = useCallback((viewport: ViewportState) => {
+    viewportStateRef.current = viewport;
+    setScale((prev) => (prev === viewport.scale ? prev : viewport.scale));
+  }, []);
+
+  const commitViewportState = useCallback(() => {
+    updateViewport(viewportStateRef.current);
+  }, [updateViewport]);
+
   useEffect(() => {
-    if (DocumentModals) {
+    syncViewportState(state.viewportState);
+  }, [state.viewportState, syncViewportState]);
+
+  useEffect(() => {
+    isInteractionLockedRef.current = isResumeOpen || isAboutOpen;
+  }, [isResumeOpen, isAboutOpen]);
+
+  // Track viewport dimensions for responsive repulsion calculations
+  useLayoutEffect(() => {
+    const updateDimensions = () => {
+      setViewportDimensions({
+        width: window.innerWidth,
+        height: window.innerHeight,
+      });
+    };
+
+    updateDimensions();
+
+    window.addEventListener("resize", updateDimensions);
+    return () => window.removeEventListener("resize", updateDimensions);
+  }, []);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) {
       return;
     }
-    let cancelled = false;
-    const warm = () => {
-      loadDocumentModals()
-        .then((component) => {
-          if (!cancelled) {
-            setDocumentModals(() => component);
-          }
-        })
-        .catch(() => {
-          // Retried if a modal opens later.
-        });
+
+    const handleWheel = (e: WheelEvent) => {
+      if (isInteractionLockedRef.current) {
+        // Keep the app from triggering browser/page zoom while a modal is open.
+        if (e.ctrlKey || e.metaKey) {
+          e.preventDefault();
+        }
+        return;
+      }
+
+      // Always prevent default to stop browser zoom behavior
+      e.preventDefault();
+
+      const instance = transformRef.current?.instance;
+      if (!instance) {
+        return;
+      }
+
+      const { positionX, positionY, scale } = instance.transformState;
+
+      // Zoom disabled due to framer motion bugs inside scaled container breaking layout animations
+      // See: https://github.com/motiondivision/motion/issues/3356
+      // Only allow two-finger pan (works everywhere, like Figma)
+      const newX = positionX - e.deltaX;
+      const newY = positionY - e.deltaY;
+      transformRef.current?.setTransform(newX, newY, scale, 0);
+      syncViewportState({
+        scale,
+        positionX: newX,
+        positionY: newY,
+      });
+
+      if (wheelCommitTimeoutRef.current) {
+        clearTimeout(wheelCommitTimeoutRef.current);
+      }
+      wheelCommitTimeoutRef.current = setTimeout(() => {
+        commitViewportState();
+      }, 80);
     };
-    if (activeDocument !== null || session.articleOpen) {
-      warm();
-    } else {
-      whenPageIdle()
-        .then(() => {
-          if (!cancelled) {
-            warm();
-          }
-        })
-        .catch(() => undefined);
-    }
+
+    container.addEventListener("wheel", handleWheel, { passive: false });
     return () => {
-      cancelled = true;
+      container.removeEventListener("wheel", handleWheel);
+      if (wheelCommitTimeoutRef.current) {
+        clearTimeout(wheelCommitTimeoutRef.current);
+        wheelCommitTimeoutRef.current = null;
+      }
     };
-  }, [DocumentModals, activeDocument, session.articleOpen]);
-  useIgnoreSyntheticMouseEvents();
-  const fanConfig = useAtomValue(fanConfigAtom);
-  const repulsionConfig = useAtomValue(repulsionConfigAtom);
-  const isLampOn = useAtomValue(deskLampAtom);
-  // Phones show one column and reveal content at its own width, so sideways
-  // drags only reach empty canvas. The focused laptop is wider than the screen.
-  const lockAxisX = layout.compact && state.focusedItemId === null;
-  // The bounds depend on interaction state that is created after the viewport.
-  const panBoundsRef = useRef<() => PanBounds | null>(() => null);
-  const getPanBounds = useCallback(() => panBoundsRef.current(), []);
-  const viewport = useCanvasViewport(
-    state.viewportState,
-    actions.updateViewport,
-    activeDocument !== null || session.articleOpen || !session.canvasVisible,
-    lockAxisX,
-    getPanBounds
+  }, [commitViewportState, syncViewportState]);
+
+  const registerGroupElement = useCallback(
+    (id: string, el: HTMLDivElement | null) => {
+      if (el) {
+        groupElementsRef.current.set(id, el);
+      } else {
+        groupElementsRef.current.delete(id);
+      }
+    },
+    []
   );
-  const [entranceDelays] = useState(() => getEntranceDelays(baselineItems));
-  // Phones have no controls to switch the lamp off, so it starts off there.
-  const lampProbe = useDeskLampProbe(!layout.compact);
-  // Only read while the scene waits; a lamp switched on later casts its
-  // shadows as the room dims.
-  const [haveLampShadowsCast, setLampShadowsCast] = useState(false);
-  const handleLampShadowsCast = useCallback(() => setLampShadowsCast(true), []);
-  const shadowHostRef = useRef<HTMLDivElement | null>(null);
-  // A lamp coming on holds the first view until it has cast its shadows, so
-  // they rise with the cards instead of appearing once they have settled.
-  const isLampComing =
-    lampProbe === "pending" ||
-    ((lampProbe === "found" || isLampOn) && !haveLampShadowsCast);
-  const entrance = useCanvasEntrance(
-    viewport.containerRef,
-    ENTRANCE_DURATION_MS,
-    isLampComing
-  );
-  useDefaultDeskLamp(lampProbe, entrance);
-  useLayoutEffect(() => {
-    hideLampScene(entrance === "waiting");
-    holdLampShadows(entrance === "playing");
-    return () => {
-      hideLampScene(false);
-      holdLampShadows(false);
-    };
-  }, [entrance]);
-  const { onCanvasEntrance } = session;
+
+  // Collapse the expanded group when clicking outside it (but not when panning/dragging).
   useEffect(() => {
-    if (entrance !== "waiting") {
-      onCanvasEntrance?.();
+    const expandedStackId = state.expandedStackId;
+    if (!expandedStackId) {
+      return;
     }
-  }, [entrance, onCanvasEntrance]);
-  const getViewport = useCallback(
-    () => viewport.viewportRef.current,
-    [viewport.viewportRef]
-  );
-  const interaction = useCanvasInteractions({
-    activeDocument,
-    bringItemToFront: actions.bringItemToFront,
-    cancelPendingPan: viewport.cancelPendingPan,
-    fanConfig,
-    getViewport,
-    layout,
-    panTo: viewport.panTo,
-    setActiveDocument,
-    setExpandedStack: actions.setExpandedStack,
-    setFocusedItem: actions.setFocusedItem,
-    state,
-  });
-  useOpenItemLink({
-    activate: interaction.activate,
-    enabled: entrance === "done",
-    getFocusViewport: interaction.getFocusViewport,
-    itemId: session.openItemId,
-    onOpened: session.onItemOpened,
-    panTo: viewport.panTo,
-  });
-  panBoundsRef.current = () =>
-    getCompactPanBounds({
-      expandedStackId: state.expandedStackId,
-      fanConfig,
-      focusedItemId: state.focusedItemId,
-      funContentHeights: interaction.getContentHeights(),
-      getFocusScale: (item) =>
-        getInteractionPolicy(item.card.kind).focusScale ?? 1,
-      items: state.items,
-      layout,
-      stackPages: interaction.stackPages,
-      viewport: {
-        height: window.innerHeight,
-        scale: viewport.viewportRef.current.scale,
-        width: window.innerWidth,
-      },
-    });
-  const { effectiveRepulsionConfig } = useViewportConfig({
-    baseRepulsionConfig: repulsionConfig,
-    viewportDimensions: viewport.dimensions,
-  });
-  const documentSource =
-    activeDocument ?? (session.articleOpen ? session.articleSource : null);
-  const documentItemId = documentSource?.itemId ?? null;
-  const sourceId =
-    documentItemId ?? state.expandedStackId ?? state.focusedItemId;
-  // Preserve unchanged {x, y} offset references across unrelated state.items
-  // updates (e.g. newly mounted folder cards measuring their height) so
-  // React.memo(CanvasItemRenderer) does not re-render every sibling mid-flight.
-  const stableRepulsionRef = useRef(new Map<string, Position>());
-  const repulsion = useMemo(() => {
-    const sourceItem = documentItemId
-      ? state.items.get(documentItemId)
-      : undefined;
-    const config = documentSource ? effectiveRepulsionConfig : repulsionConfig;
-    const stackRepulsion =
-      documentSource && sourceItem?.kind === "stack"
-        ? computeStackCardRepulsion({
-            cardId: documentSource.cardId,
-            columns: layout.stackColumns,
-            config,
-            fanConfig,
-            page: interaction.stackPages[sourceItem.id] ?? 0,
-            stack: sourceItem,
-          })
-        : null;
-    const rawItems = computeRepulsionOffsets(
-      state.items,
-      stackRepulsion?.source ?? sourceId,
-      config
-    );
-    const previous = stableRepulsionRef.current;
-    const items = new Map<string, Position>();
-    for (const [id, next] of rawItems) {
-      const prior = previous.get(id);
-      items.set(
-        id,
-        prior && prior.x === next.x && prior.y === next.y ? prior : next
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.button !== 0) {
+        pointerDownRef.current = null;
+        return;
+      }
+
+      const target = event.target as Element | null;
+      if (!target) {
+        return;
+      }
+
+      if (target.closest("[data-no-collapse]")) {
+        pointerDownRef.current = null;
+        return;
+      }
+
+      const expandedEl = groupElementsRef.current.get(expandedStackId);
+      pointerDownRef.current = {
+        clientX: event.clientX,
+        clientY: event.clientY,
+        startedOutsideExpandedGroup: expandedEl
+          ? !expandedEl.contains(target)
+          : true,
+      };
+    };
+
+    const onPointerUp = (event: PointerEvent) => {
+      const start = pointerDownRef.current;
+      pointerDownRef.current = null;
+
+      if (!start?.startedOutsideExpandedGroup) {
+        return;
+      }
+
+      const moved = Math.hypot(
+        event.clientX - start.clientX,
+        event.clientY - start.clientY
       );
+
+      if (moved < 6) {
+        // Restore to pre-auto-pan position if available
+        const savedPosition = preAutoPanPositionRef.current;
+        if (savedPosition) {
+          requestAnimationFrame(() => {
+            transformRef.current?.setTransform(
+              savedPosition.x,
+              savedPosition.y,
+              savedPosition.scale,
+              AUTO_PAN_DURATION_MS,
+              AUTO_PAN_EASING
+            );
+          });
+          preAutoPanPositionRef.current = null;
+        }
+        setExpandedStack(null);
+        track(AnalyticsEvents.STACK_CLOSE, {
+          stack_type: state.expandedStackId,
+          close_method: "outside_click",
+        });
+      }
+    };
+
+    window.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("pointerup", onPointerUp, true);
+    window.addEventListener("pointercancel", onPointerUp, true);
+
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("pointerup", onPointerUp, true);
+      window.removeEventListener("pointercancel", onPointerUp, true);
+    };
+  }, [setExpandedStack, state.expandedStackId]);
+
+  // Unfocus the focused item when clicking outside it (but not when panning/dragging).
+  useEffect(() => {
+    const focusedItemId = state.focusedItemId;
+    if (!focusedItemId) {
+      return;
     }
-    stableRepulsionRef.current = items;
-    return {
-      cards: stackRepulsion?.offsets,
-      items,
-      stackId: stackRepulsion?.source.itemId,
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.button !== 0) {
+        focusPointerDownRef.current = null;
+        return;
+      }
+
+      const target = event.target as Element | null;
+      if (!target) {
+        return;
+      }
+
+      if (target.closest("[data-no-collapse]")) {
+        focusPointerDownRef.current = null;
+        return;
+      }
+
+      const focusedEl = groupElementsRef.current.get(focusedItemId);
+      focusPointerDownRef.current = {
+        clientX: event.clientX,
+        clientY: event.clientY,
+        startedOutsideFocusedItem: focusedEl
+          ? !focusedEl.contains(target)
+          : true,
+      };
+    };
+
+    const onPointerUp = (event: PointerEvent) => {
+      const start = focusPointerDownRef.current;
+      focusPointerDownRef.current = null;
+
+      if (!start?.startedOutsideFocusedItem) {
+        return;
+      }
+
+      const moved = Math.hypot(
+        event.clientX - start.clientX,
+        event.clientY - start.clientY
+      );
+
+      if (moved < 6) {
+        const savedPosition = preFocusPanPositionRef.current;
+        if (savedPosition) {
+          requestAnimationFrame(() => {
+            transformRef.current?.setTransform(
+              savedPosition.x,
+              savedPosition.y,
+              savedPosition.scale,
+              AUTO_PAN_DURATION_MS,
+              AUTO_PAN_EASING
+            );
+          });
+          preFocusPanPositionRef.current = null;
+        }
+        setFocusedItem(null);
+      }
+    };
+
+    window.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("pointerup", onPointerUp, true);
+    window.addEventListener("pointercancel", onPointerUp, true);
+
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("pointerup", onPointerUp, true);
+      window.removeEventListener("pointercancel", onPointerUp, true);
+    };
+  }, [setFocusedItem, state.focusedItemId]);
+
+  // Handle ESC key to close expanded stacks and focused items
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      // Don't close if interaction is locked (modals are open)
+      if (isInteractionLockedRef.current) {
+        return;
+      }
+
+      if (e.key !== "Escape") {
+        return;
+      }
+
+      // Priority: close expanded stack first, then focused item
+      if (state.expandedStackId) {
+        const savedPosition = preAutoPanPositionRef.current;
+        if (savedPosition) {
+          requestAnimationFrame(() => {
+            transformRef.current?.setTransform(
+              savedPosition.x,
+              savedPosition.y,
+              savedPosition.scale,
+              AUTO_PAN_DURATION_MS,
+              AUTO_PAN_EASING
+            );
+          });
+          preAutoPanPositionRef.current = null;
+        }
+        setExpandedStack(null);
+        track(AnalyticsEvents.KEYBOARD_ESCAPE, { context: "stack" });
+      } else if (state.focusedItemId) {
+        const savedPosition = preFocusPanPositionRef.current;
+        if (savedPosition) {
+          requestAnimationFrame(() => {
+            transformRef.current?.setTransform(
+              savedPosition.x,
+              savedPosition.y,
+              savedPosition.scale,
+              AUTO_PAN_DURATION_MS,
+              AUTO_PAN_EASING
+            );
+          });
+          preFocusPanPositionRef.current = null;
+        }
+        setFocusedItem(null);
+        track(AnalyticsEvents.KEYBOARD_ESCAPE, { context: "macbook" });
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
     };
   }, [
-    state.items,
-    sourceId,
-    documentItemId,
-    documentSource,
-    fanConfig,
-    layout.stackColumns,
-    interaction.stackPages,
-    effectiveRepulsionConfig,
-    repulsionConfig,
+    setExpandedStack,
+    setFocusedItem,
+    state.expandedStackId,
+    state.focusedItemId,
   ]);
-  const arePositionsModified = useArePositionsModified(
-    state.items,
-    baselineItems
+
+  // Calculate viewport-proportional repulsion values for doc modal mode
+  const getResumeRepulsionConfig = useCallback(
+    (viewportWidth: number, viewportHeight: number) => {
+      // Use the larger dimension for consistent behavior across orientations
+      const maxDimension = Math.max(viewportWidth, viewportHeight);
+
+      // Radius: 2.5x max dimension creates large clear zone
+      // Strength: 0.5x max dimension provides strong push distance
+      return {
+        radiusPx: maxDimension * 2.5,
+        strengthPx: maxDimension * 0.5,
+      };
+    },
+    []
   );
+
+  const repulsionOffsets = useMemo(() => {
+    // Stronger repulsion when Resume or About modal is active to clear the screen
+    const activeDocItemId = activeResumeItemId || activeAboutItemId;
+    const repulsionSourceItemId =
+      state.expandedStackId ?? activeDocItemId ?? state.focusedItemId;
+    const effectiveConfig = activeDocItemId
+      ? {
+          radiusPx: Math.max(
+            repulsionConfig.radiusPx,
+            getResumeRepulsionConfig(
+              viewportDimensions.width,
+              viewportDimensions.height
+            ).radiusPx
+          ),
+          strengthPx: Math.max(
+            repulsionConfig.strengthPx,
+            getResumeRepulsionConfig(
+              viewportDimensions.width,
+              viewportDimensions.height
+            ).strengthPx
+          ),
+        }
+      : repulsionConfig;
+
+    return computeRepulsionOffsets(
+      state.items,
+      repulsionSourceItemId,
+      effectiveConfig
+    );
+  }, [
+    state.items,
+    state.expandedStackId,
+    activeResumeItemId,
+    activeAboutItemId,
+    state.focusedItemId,
+    repulsionConfig,
+    viewportDimensions,
+    getResumeRepulsionConfig,
+  ]);
+
   const isViewportReset =
     state.viewportState.scale === 1 &&
     state.viewportState.positionX === 0 &&
     state.viewportState.positionY === 0;
-  const onDragStart = useCallback((id: string) => setDraggingItemId(id), []);
-  const onDragEnd = useCallback(() => setDraggingItemId(null), []);
-  const { cancelPendingPan, transformRef } = viewport;
-  const resetViewport = useCallback(() => {
-    cancelPendingPan();
-    transformRef.current?.resetTransform();
-  }, [cancelPendingPan, transformRef]);
-  const { clearReturnPositions } = interaction;
-  const { resetItems: resetSceneItems } = actions;
-  const resetItems = useCallback(() => {
-    cancelPendingPan();
-    clearReturnPositions();
-    resetSceneItems();
-  }, [cancelPendingPan, clearReturnPositions, resetSceneItems]);
-  const activeItem = documentItemId
-    ? state.items.get(documentItemId)
-    : undefined;
-  // The open street map takes the window, toolbar corner included.
-  const focusedItem =
-    state.focusedItemId === null
-      ? undefined
-      : state.items.get(state.focusedItemId);
-  const isMapUnfolded =
-    focusedItem?.kind === "single" && focusedItem.card.kind === "streetmap";
-  // What last hid the toolbar: it waits for the map to fold out of its
-  // corner, but comes straight back after the time machine.
-  const [toolbarHiddenBy, setToolbarHiddenBy] = useState<
-    "map" | "time-machine" | null
-  >(null);
-  let toolbarHideReason: typeof toolbarHiddenBy = null;
-  if (isMapUnfolded) {
-    toolbarHideReason = "map";
-  } else if (session.timeMachineOpen) {
-    toolbarHideReason = "time-machine";
-  }
-  if (toolbarHideReason !== null && toolbarHideReason !== toolbarHiddenBy) {
-    setToolbarHiddenBy(toolbarHideReason);
-  }
-  const overlays = [state.expandedStackId, state.focusedItemId].filter(
-    (id): id is string => id !== null
-  );
-  const isTimecarObscured =
-    overlays.length > 0 ||
-    activeDocument !== null ||
-    session.articleOpen ||
-    (draggingItemId !== null && draggingItemId !== "timecar-item");
-  const showCloseButton =
-    isCoarsePointer &&
-    !interaction.isLocked &&
-    (state.expandedStackId !== null || state.focusedItemId !== null);
-  const { canvasVisible } = session;
-  const { containerRef } = viewport;
-  const dofBackdropsRef = useRef(new Set<HTMLDivElement>());
-  const positionDofBackdrops = useCallback((vp: ViewportState) => {
-    const currentScale = vp.scale || 1;
-    const translate = `${-vp.positionX / currentScale - 2}px ${-vp.positionY / currentScale - 2}px`;
-    for (const element of dofBackdropsRef.current) {
-      element.style.translate = translate;
+
+  const arePositionsModified = useMemo(() => {
+    const initialMap = new Map(
+      initialItemsRef.current.map((g) => [g.id, g.position])
+    );
+
+    for (const [id, group] of state.items) {
+      const initialPos = initialMap.get(id);
+      if (!initialPos) {
+        return true;
+      }
+      if (
+        group.position.x !== initialPos.x ||
+        group.position.y !== initialPos.y
+      ) {
+        return true;
+      }
     }
+    return false;
+  }, [state.items]);
+
+  const restorePreAutoPan = useCallback(() => {
+    const savedPosition = preAutoPanPositionRef.current;
+    if (!savedPosition) {
+      return;
+    }
+
+    requestAnimationFrame(() => {
+      transformRef.current?.setTransform(
+        savedPosition.x,
+        savedPosition.y,
+        savedPosition.scale,
+        AUTO_PAN_DURATION_MS,
+        AUTO_PAN_EASING
+      );
+    });
+    preAutoPanPositionRef.current = null;
   }, []);
-  const registerDofBackdrop = useCallback(
-    (element: HTMLDivElement | null) => {
-      if (!element) {
+
+  const restorePreFocusPan = useCallback(() => {
+    const savedPosition = preFocusPanPositionRef.current;
+    if (!savedPosition) {
+      return;
+    }
+
+    requestAnimationFrame(() => {
+      transformRef.current?.setTransform(
+        savedPosition.x,
+        savedPosition.y,
+        savedPosition.scale,
+        AUTO_PAN_DURATION_MS,
+        AUTO_PAN_EASING
+      );
+    });
+    preFocusPanPositionRef.current = null;
+  }, []);
+
+  const handleActivateItemById = useCallback(
+    (id: string) => {
+      const item = itemsRef.current.get(id);
+      if (!(item && item.kind === "single")) {
         return;
       }
-      dofBackdropsRef.current.add(element);
-      const vp = viewport.viewportRef.current;
-      const currentScale = vp.scale || 1;
-      element.style.translate = `${-vp.positionX / currentScale - 2}px ${-vp.positionY / currentScale - 2}px`;
-      return () => {
-        dofBackdropsRef.current.delete(element);
+
+      const policy = getInteractionPolicy(item.card.kind);
+
+      if (policy.activate === "open-modal") {
+        bringItemToFront(item.id);
+        if (item.card.kind === "resume") {
+          setActiveResumeItemId(item.id);
+          track(AnalyticsEvents.RESUME_VIEW);
+        } else if (item.card.kind === "about") {
+          setActiveAboutItemId(item.id);
+          track(AnalyticsEvents.ABOUT_VIEW);
+        }
+        return;
+      }
+
+      if (policy.activate !== "toggle-focus") {
+        return;
+      }
+
+      // Toggle macbook focus: scale card + auto-pan to center, then restore on close.
+      if (focusedItemIdRef.current === item.id) {
+        restorePreFocusPan();
+        setFocusedItem(null);
+        track(AnalyticsEvents.MACBOOK_ZOOM, {
+          direction: "out",
+        });
+        return;
+      }
+
+      setFocusedItem(item.id);
+      bringItemToFront(item.id);
+      track(AnalyticsEvents.MACBOOK_ZOOM, {
+        direction: "in",
+      });
+
+      const viewportState = viewportStateRef.current;
+      preFocusPanPositionRef.current = {
+        x: viewportState.positionX,
+        y: viewportState.positionY,
+        scale: viewportState.scale,
       };
+
+      const cardWidth = item.card.size.width ?? 0;
+      const cardHeight = item.card.size.height ?? 360;
+      const centerX = item.position.x + cardWidth / 2;
+      const centerY = item.position.y + cardHeight / 2;
+      const targetX = window.innerWidth / 2 - centerX * viewportState.scale;
+      const targetY = window.innerHeight / 2 - centerY * viewportState.scale;
+
+      requestAnimationFrame(() => {
+        transformRef.current?.setTransform(
+          targetX,
+          targetY,
+          viewportState.scale,
+          AUTO_PAN_DURATION_MS,
+          AUTO_PAN_EASING
+        );
+      });
     },
-    [viewport.viewportRef]
+    [bringItemToFront, restorePreFocusPan, setFocusedItem]
   );
-  const handleTransform = useCallback(
-    (ref: ReactZoomPanPinchRef) => {
-      viewport.onTransformed(ref);
-      positionDofBackdrops(ref.state);
-      syncLampTransform();
+
+  const handleToggleExpandedById = useCallback(
+    (id: string) => {
+      const item = itemsRef.current.get(id);
+      if (!(item && item.kind !== "single")) {
+        return;
+      }
+
+      const isExpanded = expandedStackIdRef.current === item.id;
+      const viewportState = viewportStateRef.current;
+
+      // Stack items can expand/collapse
+      if (item.kind === "stack") {
+        if (isExpanded) {
+          restorePreAutoPan();
+          setExpandedStack(null);
+          return;
+        }
+
+        bringItemToFront(item.id);
+        setExpandedStack(item.id);
+
+        // Check if auto-pan is needed
+        const panTarget = getAutoPanTarget(
+          item,
+          fanConfig,
+          viewportState,
+          window.innerWidth,
+          window.innerHeight
+        );
+
+        if (panTarget) {
+          // Save current position before auto-panning
+          preAutoPanPositionRef.current = {
+            x: viewportState.positionX,
+            y: viewportState.positionY,
+            scale: viewportState.scale,
+          };
+          requestAnimationFrame(() => {
+            transformRef.current?.setTransform(
+              panTarget.x,
+              panTarget.y,
+              panTarget.scale,
+              AUTO_PAN_DURATION_MS,
+              AUTO_PAN_EASING
+            );
+          });
+        }
+        return;
+      }
+
+      // Fun stack items can expand/collapse
+      if (item.kind === "funstack") {
+        if (isExpanded) {
+          restorePreAutoPan();
+          setExpandedStack(null);
+          return;
+        }
+
+        bringItemToFront(item.id);
+        setExpandedStack(item.id);
+
+        // Check if auto-pan is needed
+        const panTarget = getFunStackAutoPanTarget(
+          item,
+          viewportState,
+          window.innerWidth,
+          window.innerHeight
+        );
+
+        if (panTarget) {
+          // Save current position before auto-panning
+          preAutoPanPositionRef.current = {
+            x: viewportState.positionX,
+            y: viewportState.positionY,
+            scale: viewportState.scale,
+          };
+          requestAnimationFrame(() => {
+            transformRef.current?.setTransform(
+              panTarget.x,
+              panTarget.y,
+              panTarget.scale,
+              AUTO_PAN_DURATION_MS,
+              AUTO_PAN_EASING
+            );
+          });
+        }
+        return;
+      }
+
+      // Swag stack items can expand/collapse
+      if (isExpanded) {
+        restorePreAutoPan();
+        setExpandedStack(null);
+        return;
+      }
+
+      bringItemToFront(item.id);
+      setExpandedStack(item.id);
+
+      // Check if auto-pan is needed
+      const coverWidth = item.cover.size.width ?? 240;
+      const gridCols = 6;
+      const swagItemSize = 180;
+      const gridGap = 16;
+      const swagCount = item.swags.length;
+      const rows = Math.ceil(swagCount / gridCols);
+      const totalWidth = coverWidth + 40 + gridCols * (swagItemSize + gridGap);
+      // Height: items + gaps between rows (last row has no trailing gap)
+      const totalHeight = rows * swagItemSize + Math.max(0, rows - 1) * gridGap;
+      const margin = 40;
+
+      // Get current visible viewport in canvas coordinates
+      const viewportMinX = (0 - viewportState.positionX) / viewportState.scale;
+      const viewportMinY = (0 - viewportState.positionY) / viewportState.scale;
+      const viewportMaxX =
+        (window.innerWidth - viewportState.positionX) / viewportState.scale;
+      const viewportMaxY =
+        (window.innerHeight - viewportState.positionY) / viewportState.scale;
+
+      // Content bounds (swag grid starts at same y as cover)
+      const contentMinX = item.position.x;
+      const contentMinY = item.position.y;
+      const contentMaxX = item.position.x + totalWidth;
+      const contentMaxY = item.position.y + totalHeight;
+
+      // Check if content overflows viewport
+      const overflows =
+        contentMinX < viewportMinX ||
+        contentMinY < viewportMinY ||
+        contentMaxX > viewportMaxX ||
+        contentMaxY > viewportMaxY;
+
+      if (!overflows) {
+        return;
+      }
+
+      // Check if content can be centered (fits with margins)
+      const contentWidth = totalWidth * viewportState.scale;
+      const contentHeight = totalHeight * viewportState.scale;
+      const availableWidth = window.innerWidth - margin * 2;
+      const availableHeight = window.innerHeight - margin * 2;
+
+      const canCenterHorizontal = contentWidth <= availableWidth;
+      const canCenterVertical = contentHeight <= availableHeight;
+
+      // Calculate transforms
+      const centerX = item.position.x + totalWidth / 2;
+      const centerY = item.position.y + totalHeight / 2;
+
+      const centeredX = window.innerWidth / 2 - centerX * viewportState.scale;
+      const centeredY = window.innerHeight / 2 - centerY * viewportState.scale;
+
+      const marginX = margin - item.position.x * viewportState.scale;
+      const marginY = margin - item.position.y * viewportState.scale;
+
+      // Use centered for axes that fit, margin for axes that don't
+      // If horizontal space is insufficient, pin to top-left for stable layout
+      const panTarget: {
+        x: number;
+        y: number;
+        scale: number;
+      } = {
+        x: canCenterHorizontal ? centeredX : marginX,
+        y: canCenterHorizontal && canCenterVertical ? centeredY : marginY,
+        scale: viewportState.scale,
+      };
+
+      // Save current position before auto-panning
+      preAutoPanPositionRef.current = {
+        x: viewportState.positionX,
+        y: viewportState.positionY,
+        scale: viewportState.scale,
+      };
+      requestAnimationFrame(() => {
+        transformRef.current?.setTransform(
+          panTarget.x,
+          panTarget.y,
+          panTarget.scale,
+          AUTO_PAN_DURATION_MS,
+          AUTO_PAN_EASING
+        );
+      });
     },
-    [positionDofBackdrops, viewport]
+    [bringItemToFront, fanConfig, restorePreAutoPan, setExpandedStack]
   );
 
-  useLayoutEffect(() => {
-    if (state.focusedItemId || state.expandedStackId) {
-      positionDofBackdrops(viewport.viewportRef.current);
-    }
-  }, [
-    positionDofBackdrops,
-    state.expandedStackId,
-    state.focusedItemId,
-    viewport.viewportRef,
-  ]);
+  const setRootRefCallbacksRef = useRef(
+    new Map<string, (el: HTMLDivElement | null) => void>()
+  );
+  const bringToFrontCallbacksRef = useRef(new Map<string, () => void>());
+  const activateCallbacksRef = useRef(new Map<string, () => void>());
+  const toggleExpandedCallbacksRef = useRef(new Map<string, () => void>());
+  const positionUpdateCallbacksRef = useRef(
+    new Map<string, (position: { x: number; y: number }) => void>()
+  );
+  const cardHeightCallbacksRef = useRef(
+    new Map<string, (cardId: string, height: number) => void>()
+  );
+
+  const getSetRootRefCallback = useCallback(
+    (id: string) => {
+      let callback = setRootRefCallbacksRef.current.get(id);
+      if (!callback) {
+        callback = (el: HTMLDivElement | null) => {
+          registerGroupElement(id, el);
+        };
+        setRootRefCallbacksRef.current.set(id, callback);
+      }
+      return callback;
+    },
+    [registerGroupElement]
+  );
+
+  const getBringToFrontCallback = useCallback(
+    (id: string) => {
+      let callback = bringToFrontCallbacksRef.current.get(id);
+      if (!callback) {
+        callback = () => {
+          bringItemToFront(id);
+        };
+        bringToFrontCallbacksRef.current.set(id, callback);
+      }
+      return callback;
+    },
+    [bringItemToFront]
+  );
+
+  const getActivateCallback = useCallback(
+    (id: string) => {
+      let callback = activateCallbacksRef.current.get(id);
+      if (!callback) {
+        callback = () => {
+          handleActivateItemById(id);
+        };
+        activateCallbacksRef.current.set(id, callback);
+      }
+      return callback;
+    },
+    [handleActivateItemById]
+  );
+
+  const getToggleExpandedCallback = useCallback(
+    (id: string) => {
+      let callback = toggleExpandedCallbacksRef.current.get(id);
+      if (!callback) {
+        callback = () => {
+          handleToggleExpandedById(id);
+        };
+        toggleExpandedCallbacksRef.current.set(id, callback);
+      }
+      return callback;
+    },
+    [handleToggleExpandedById]
+  );
+
+  const getPositionUpdateCallback = useCallback(
+    (id: string) => {
+      let callback = positionUpdateCallbacksRef.current.get(id);
+      if (!callback) {
+        callback = (position) => {
+          updateItemPosition(id, position);
+        };
+        positionUpdateCallbacksRef.current.set(id, callback);
+      }
+      return callback;
+    },
+    [updateItemPosition]
+  );
+
+  const getCardHeightCallback = useCallback(
+    (id: string) => {
+      let callback = cardHeightCallbacksRef.current.get(id);
+      if (!callback) {
+        callback = (cardId, height) => {
+          updateCardHeight(id, cardId, height);
+        };
+        cardHeightCallbacksRef.current.set(id, callback);
+      }
+      return callback;
+    },
+    [updateCardHeight]
+  );
+
+  const handleDragStart = useCallback(() => {
+    setIsPanningDisabled(true);
+  }, []);
+
+  const handleDragEnd = useCallback(() => {
+    setIsPanningDisabled(false);
+  }, []);
 
   useEffect(() => {
-    const root = containerRef.current;
-    if (root && isLampOn) {
-      return watchLampScene(root);
-    }
-  }, [containerRef, isLampOn]);
-
-  const readerOpen = activeDocument !== null || session.articleOpen;
-  useLayoutEffect(() => {
-    if (!canvasVisible) {
-      pauseLamp(true, "canvas");
-      return () => pauseLamp(false, "canvas");
-    }
-    if (!readerOpen) {
-      pauseLamp(false, "canvas");
-      wakeLamp();
-      return () => pauseLamp(false, "canvas");
-    }
-    // Keep the lamp running while cards repel outward and the reader backdrop
-    // fades in, then pause once the opaque white sheet covers the desk.
-    wakeLamp();
-    const timer = window.setTimeout(() => {
-      pauseLamp(true, "canvas");
-    }, 450);
-    return () => {
-      window.clearTimeout(timer);
-      pauseLamp(false, "canvas");
+    const validIds = new Set(state.items.keys());
+    const prune = <T,>(map: Map<string, T>) => {
+      for (const id of map.keys()) {
+        if (!validIds.has(id)) {
+          map.delete(id);
+        }
+      }
     };
-  }, [canvasVisible, readerOpen]);
 
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!(container && isCoarsePointer)) {
-      return;
-    }
-    container.addEventListener("contextmenu", suppressTouchContextMenu);
-    return () =>
-      container.removeEventListener("contextmenu", suppressTouchContextMenu);
-  }, [containerRef, isCoarsePointer]);
-
-  useEffect(() => {
-    if (!canvasVisible) {
-      return;
-    }
-    // Pulling the page down must not refresh or bounce while the canvas pans.
-    const root = document.documentElement;
-    const previous = root.style.overscrollBehavior;
-    root.style.overscrollBehavior = "none";
-    return () => {
-      root.style.overscrollBehavior = previous;
-    };
-  }, [canvasVisible]);
+    prune(setRootRefCallbacksRef.current);
+    prune(bringToFrontCallbacksRef.current);
+    prune(activateCallbacksRef.current);
+    prune(toggleExpandedCallbacksRef.current);
+    prune(positionUpdateCallbacksRef.current);
+    prune(cardHeightCallbacksRef.current);
+  }, [state.items]);
 
   return (
     <LayoutGroup>
-      <div
-        className="relative h-full w-full overflow-clip"
-        data-entrance={entrance === "done" ? undefined : entrance}
-        onPointerDownCapture={interaction.cancelLayoutCorrection}
-        onWheelCapture={interaction.cancelLayoutCorrection}
-        ref={viewport.containerRef}
-      >
-        {/* Unified z = 0 bare-desk shadow plane sits behind all cards. */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-0"
-          ref={shadowHostRef}
-        />
+      <div className="h-screen w-screen overflow-hidden" ref={containerRef}>
         <TransformWrapper
-          centerOnInit={false}
+          centerOnInit={true}
           doubleClick={{ disabled: true, mode: "zoomIn" }}
           initialScale={1}
           limitToBounds={false}
           maxScale={3}
           minScale={0.3}
-          onPanningStop={viewport.onStopped}
-          onTransform={handleTransform}
-          onZoomStop={viewport.onStopped}
+          onPanningStop={(ref: ReactZoomPanPinchRef) => {
+            syncViewportState({
+              scale: ref.state.scale,
+              positionX: ref.state.positionX,
+              positionY: ref.state.positionY,
+            });
+            commitViewportState();
+          }}
+          onTransformed={(ref: ReactZoomPanPinchRef) => {
+            syncViewportState({
+              scale: ref.state.scale,
+              positionX: ref.state.positionX,
+              positionY: ref.state.positionY,
+            });
+          }}
+          onZoomStop={(ref: ReactZoomPanPinchRef) => {
+            syncViewportState({
+              scale: ref.state.scale,
+              positionX: ref.state.positionX,
+              positionY: ref.state.positionY,
+            });
+            commitViewportState();
+          }}
           panning={{
-            disabled: isDragging || interaction.isLocked,
-            // A finger has no empty gutter to grab: swipes must pan from cards too.
-            excluded: isCoarsePointer ? [] : ["no-pan"],
-            lockAxisX,
+            disabled: isPanningDisabled || isResumeOpen,
             velocityDisabled: false,
+            excluded: ["no-pan"],
           }}
           pinch={{ disabled: true }}
-          ref={viewport.transformRef}
+          ref={transformRef}
           wheel={{ disabled: true }}
         >
-          {() => (
+          {({ resetTransform }) => (
             <>
               <TransformComponent
-                contentClass="relative !w-full !h-full"
-                wrapperClass="relative z-10 !w-full !h-full !overflow-clip touch-none [&_img]:[-webkit-touch-callout:none]"
+                contentClass="relative w-full h-full"
+                wrapperClass="!w-screen !h-screen"
               >
-                {Array.from(state.items.values()).map((item, itemIndex) => (
-                  <CanvasItemRenderer
-                    cardRepulsionOffsets={
-                      item.id === repulsion.stackId
-                        ? repulsion.cards
-                        : undefined
-                    }
-                    dimmed={readerOpen && item.id !== documentItemId}
-                    documentOpen={
-                      activeDocument?.itemId === item.id &&
-                      item.kind === "single" &&
-                      activeDocument.cardId === item.card.id
-                    }
-                    dragDisabled={
-                      // On touch a swipe must pan, never lift the card under it.
-                      isCoarsePointer ||
-                      state.expandedStackId !== null ||
-                      interaction.isLocked ||
-                      state.focusedItemId !== null
-                    }
-                    entranceDelay={entranceDelays.get(item.id)}
-                    entranceStarted={entrance !== "waiting"}
-                    isExpanded={state.expandedStackId === item.id}
-                    isFocused={state.focusedItemId === item.id}
-                    item={item}
-                    itemIndex={itemIndex}
-                    key={item.id}
-                    obscured={
-                      item.kind === "single" &&
-                      item.card.kind === "timecar" &&
-                      isTimecarObscured
-                    }
-                    onActivate={interaction.activate}
-                    onBringToFront={actions.bringItemToFront}
-                    onCardHeightMeasured={actions.updateCardHeight}
-                    onContentLayoutMeasured={interaction.measureContentLayout}
-                    onDragEnd={onDragEnd}
-                    onDragStart={onDragStart}
-                    onPageChange={interaction.changePage}
-                    onPositionUpdate={actions.updateItemPosition}
-                    onToggleExpanded={interaction.toggleExpanded}
-                    page={interaction.stackPages[item.id] ?? 0}
-                    repulsionOffset={
-                      repulsion.items.get(item.id) ?? ZERO_OFFSET
-                    }
-                    scale={viewport.scale}
-                    setRootRef={interaction.registerElement}
-                  />
-                ))}
+                {/* Render items */}
+                {Array.from(state.items.values()).map((item, itemIndex) => {
+                  const expandedStackId = state.expandedStackId;
+                  const isExpanded = expandedStackId === item.id;
+                  const isFocused = state.focusedItemId === item.id;
+
+                  // Dimming is now handled by a global overlay
+                  const dragDisabled =
+                    expandedStackId !== null ||
+                    isResumeOpen ||
+                    state.focusedItemId !== null;
+                  const repulsionOffset =
+                    repulsionOffsets.get(item.id) ?? ZERO_OFFSET;
+
+                  return (
+                    <CanvasItemRenderer
+                      dragDisabled={dragDisabled}
+                      isExpanded={isExpanded}
+                      isFocused={isFocused}
+                      item={item}
+                      itemIndex={itemIndex}
+                      key={item.id}
+                      onActivate={getActivateCallback(item.id)}
+                      onBringToFront={getBringToFrontCallback(item.id)}
+                      onCardHeightMeasured={getCardHeightCallback(item.id)}
+                      onDragEnd={handleDragEnd}
+                      onDragStart={handleDragStart}
+                      onPositionUpdate={getPositionUpdateCallback(item.id)}
+                      onToggleExpanded={getToggleExpandedCallback(item.id)}
+                      repulsionOffset={repulsionOffset}
+                      scale={scale}
+                      setRootRef={getSetRootRefCallback(item.id)}
+                    />
+                  );
+                })}
+
                 <AnimatePresence>
-                  {overlays.map((id) => {
-                    const item = state.items.get(id);
-                    if (!item) {
-                      return null;
-                    }
-                    const isFocusOverlay = id === state.focusedItemId;
-                    const blurPx = isFocusOverlay ? 8 : 4.5;
-                    let vignette = DOF_VIGNETTE_STACK_DAYLIGHT;
-                    if (isFocusOverlay) {
-                      vignette = isLampOn
-                        ? DOF_VIGNETTE_LIT
-                        : DOF_VIGNETTE_DAYLIGHT;
-                    } else if (isLampOn) {
-                      vignette = DOF_VIGNETTE_STACK_LIT;
-                    }
-                    // Single viewport-sized optical DOF layer (no mask pass or
-                    // stacked second blur) for both focused items and expanded
-                    // folders, keeping rack-focus smooth on 60/120Hz screens.
-                    return (
-                      <motion.div
-                        animate={{ opacity: 1 }}
-                        className="pointer-events-auto absolute top-0 left-0 cursor-pointer will-change-[backdrop-filter,opacity]"
-                        data-dof-backdrop
-                        exit={{
-                          opacity: 0,
-                          transition: { duration: 0.28, ease: "easeInOut" },
-                        }}
-                        initial={{ opacity: 0 }}
-                        key={`dof-${id}`}
-                        ref={registerDofBackdrop}
-                        style={{
-                          backdropFilter: `blur(${blurPx}px) contrast(1.02) saturate(1.03)`,
-                          background: vignette,
-                          height:
-                            viewport.dimensions.height / (viewport.scale || 1) +
-                            4,
-                          translate: `${-viewport.viewportRef.current.positionX / (viewport.viewportRef.current.scale || 1) - 2}px ${-viewport.viewportRef.current.positionY / (viewport.viewportRef.current.scale || 1) - 2}px`,
-                          width:
-                            viewport.dimensions.width / (viewport.scale || 1) +
-                            4,
-                          zIndex: item.zIndex - 1,
-                        }}
-                        transition={{
-                          delay: 0.016,
-                          duration: 0.36,
-                          ease: DOF_ENTER_EASE,
-                        }}
-                      />
-                    );
-                  })}
+                  {state.expandedStackId &&
+                    (() => {
+                      const expandedGroup = state.items.get(
+                        state.expandedStackId
+                      );
+                      if (!expandedGroup) {
+                        return null;
+                      }
+                      return (
+                        <motion.div
+                          animate={{ opacity: 0.8 }}
+                          className="absolute cursor-pointer bg-background1"
+                          exit={{ opacity: 0 }}
+                          initial={{ opacity: 0 }}
+                          style={{
+                            zIndex: expandedGroup.zIndex - 1,
+                            left: -50_000,
+                            top: -50_000,
+                            width: 50_000 * 2,
+                            height: 50_000 * 2,
+                          }}
+                        />
+                      );
+                    })()}
+                </AnimatePresence>
+
+                <AnimatePresence>
+                  {state.focusedItemId &&
+                    (() => {
+                      const focusedItem = state.items.get(state.focusedItemId);
+                      if (!(focusedItem && focusedItem.kind === "single")) {
+                        return null;
+                      }
+
+                      return (
+                        <motion.div
+                          animate={{ opacity: 0.8 }}
+                          className="absolute cursor-pointer bg-background1"
+                          exit={{ opacity: 0 }}
+                          initial={{ opacity: 0 }}
+                          style={{
+                            zIndex: focusedItem.zIndex - 1,
+                            left: -50_000,
+                            top: -50_000,
+                            width: 50_000 * 2,
+                            height: 50_000 * 2,
+                          }}
+                        />
+                      );
+                    })()}
                 </AnimatePresence>
               </TransformComponent>
-              {isLampOn ? (
-                <Suspense fallback={null}>
-                  <DeskLampRoom
-                    onShadowsCast={handleLampShadowsCast}
-                    shadowHostRef={shadowHostRef}
-                  />
-                </Suspense>
-              ) : null}
-              {/* Phones keep one bounded column: nothing to tune or reset. */}
-              {layout.compact ? null : (
-                <div
-                  className={tw(
-                    "canvas-entrance-chrome transition-opacity duration-300 ease-out",
-                    // Back only once the map has folded out of its corner.
-                    isMapUnfolded && "pointer-events-none opacity-0",
-                    !isMapUnfolded &&
-                      toolbarHiddenBy === "map" &&
-                      "delay-[650ms]",
-                    // Gone at once while the time machine scales the canvas:
-                    // the liquid toolbar's SVG goo filter does not follow
-                    // the transform and smears. It fades back afterwards.
-                    session.timeMachineOpen &&
-                      "invisible opacity-0 transition-none"
-                  )}
-                  inert={isMapUnfolded || session.timeMachineOpen}
-                >
-                  <CanvasControls
-                    isResetDisabled={isViewportReset && !arePositionsModified}
-                    onReset={resetViewport}
-                    onResetPositions={resetItems}
-                  />
-                </div>
-              )}
-              <AnimatePresence>
-                {showCloseButton ? (
-                  <motion.div
-                    animate={{ opacity: 1, y: 0 }}
-                    className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center"
-                    exit={{ opacity: 0, y: 16 }}
-                    initial={{ opacity: 0, y: 16 }}
-                    key="close"
-                  >
-                    <button
-                      className="bg-foreground1/80 active:bg-foreground1 pointer-events-auto flex items-center gap-2 rounded-full px-5 py-3.5 font-medium text-white shadow-lg backdrop-blur"
-                      data-no-collapse
-                      onClick={interaction.closeActive}
-                      type="button"
-                    >
-                      <XIcon size={16} weight="bold" />
-                      Close
-                    </button>
-                  </motion.div>
-                ) : null}
-              </AnimatePresence>
+
+              <CanvasControls
+                isResetDisabled={isViewportReset && !arePositionsModified}
+                onReset={() => resetTransform()}
+                onResetPositions={resetItems}
+              />
             </>
           )}
         </TransformWrapper>
-        {DocumentModals ? (
-          <DocumentModals
-            activeDocument={interaction.activeDocument}
-            activeItem={activeItem}
-            onClose={interaction.closeDocument}
-          />
-        ) : null}
+
+        <ResumeModal
+          data={
+            activeResumeItem?.kind === "single" &&
+            activeResumeItem.card.kind === "resume"
+              ? activeResumeItem.card.content
+              : undefined
+          }
+          isOpen={isResumeOpen}
+          onClose={() => setActiveResumeItemId(null)}
+        />
+        <AboutModal
+          isOpen={isAboutOpen}
+          onClose={() => setActiveAboutItemId(null)}
+        />
       </div>
     </LayoutGroup>
   );

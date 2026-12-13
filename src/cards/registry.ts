@@ -10,7 +10,7 @@ import type { ComponentType, ReactNode } from "react";
 export type ActivationType =
   | "none" // No activation behavior
   | "open-modal" // Opens a modal (resume, about)
-  | "toggle-focus"; // Toggles focused zoom state (macbook, street map)
+  | "toggle-focus"; // Toggles focused zoom state (macbook)
 
 /**
  * How a card responds to drag interactions
@@ -36,94 +36,21 @@ export interface InteractionPolicy {
 // Card Content Types
 // ============================================================================
 
-/** How a logo is applied to a folder's board; the desk lamp lights it. */
-export type CoverLogoFinish =
-  | "deboss"
-  | "foil"
-  | "glass"
-  | "hot-foil"
-  | "print";
-
-/**
- * What a folder is made of, as the desk lamp shows it: its fine relief, how
- * its sheen spreads and what catches the light at its edge.
- */
-export type FolderMaterial =
-  | "cardstock"
-  | "frosted-metal"
-  | "glass"
-  | "kraft"
-  | "leather"
-  | "silicone";
-
-/**
- * A pool of coloured light in a board, as an elliptical radial gradient
- * fading from `color` to transparent. Positions and radii are fractions of
- * the board's size; `color` is a six-digit hex.
- */
-export interface BoardGlow {
-  at: { x: number; y: number };
-  color: string;
-  size: { x: number; y: number };
-}
-
-/** A company folder's board, drawn as layers instead of a baked image. */
-export interface CoverBoard {
-  /** Title colour. */
-  accent: string;
-  /** CSS background of the board. */
-  background: string;
-  /** Solid colour standing in for the board, e.g. its back panel. */
-  base: string;
-  /**
-   * Coloured light pooled in the board, also drawn into `background` (see
-   * getBoardGlowGradients); the desk lamp brightens them as it nears.
-   */
-  glows?: BoardGlow[];
-  logoFinish: CoverLogoFinish;
-  /**
-   * Optical balancing for marks of different weight and padding: a scale of
-   * COVER_LOGO's box, and an offset of it in CSS px.
-   */
-  logoFit?: { scale?: number; x?: number; y?: number };
-  /** Folder material under the lamp. */
-  material: FolderMaterial;
-  /** A printed grid that fades down the board. */
-  pattern?: "grid";
-}
-
 export interface CoverCardContent {
-  board: CoverBoard;
   company: string;
-  /**
-   * `logo` pre-rendered as a bitmap for the desk lamp's relief, for artwork
-   * Safari's canvas draws wrongly: it drops SVG masks when it rasterizes one.
-   */
-  litLogo?: string;
-  /** Square logo artwork, drawn at COVER_LOGO's size. */
-  logo: string;
   title?: string;
-}
-
-export interface ArticleCardContent {
-  slug: string;
-}
-
-export interface FolderCoverCardContent {
-  count: number;
-  image?: string;
-  label: string;
+  image: string;
 }
 
 export interface ProjectCardContent {
+  title: string;
   description?: string;
-  image: string;
   link?: {
     label?: string;
     url: string;
     icon?: ReactNode;
   };
-  title: string;
+  image: string;
 }
 
 export interface EmailCardContent {
@@ -134,125 +61,77 @@ export interface EmailCardContent {
 }
 
 export interface SocialsCardContent {
-  githubUrl: string;
   linkedinUrl: string;
   twitterUrl: string;
 }
 
 export interface StickyNoteCardContent {
-  color?: "yellow" | "pink" | "blue" | "green" | "orange";
   content: string;
+  color?: "yellow" | "pink" | "blue" | "green" | "orange";
 }
 
 export interface ProfilePicCardContent {
-  alt?: string;
   images: string[];
+  alt?: string;
 }
 
 export interface SwagCoverCardContent {
-  color?: "yellow" | "pink" | "blue" | "green" | "orange";
   content: string; // "My Swag Collection"
+  color?: "yellow" | "pink" | "blue" | "green" | "orange";
 }
 
 export interface MacbookSticker {
-  description: string;
-  height: number;
   src: string;
-  width: number;
+  description: string;
   x: number;
   y: number;
+  width: number;
+  height: number;
 }
 
 export interface MacbookCardContent {
   stickers: MacbookSticker[];
 }
 
-/** A fun-project icon as the plastic keycap the desk lamp draws. */
-export interface FunProjectKeycap {
-  /**
-   * The plastic's colour (hex) at the top face's far edge and at the front
-   * wall's foot; a cap of one colour gives the same twice.
-   */
-  body: readonly [far: string, near: string];
-  /** The print on the cap's top: a square image the size of the top face. */
-  glyph: string;
-  /** Speckle moulded into the plastic, from 0 (none) to 1. */
-  grain?: number;
-}
-
 export interface FunProjectItem {
-  description: string;
   icon: string;
-  image?: string;
+  title: string;
+  description: string;
   link?: {
     url: string;
     type?: string;
     count?: number;
   };
   status: "Active" | "Maintaining" | "Archived";
-  title: string;
+  image?: string;
 }
 
 export interface FunProjectCardContent {
   items: FunProjectItem[];
-  /**
-   * Loads the icons' keycaps for the desk lamp, by item title, outside the
-   * first view's JS. Without a cap for every icon, the icons keep their
-   * pictures under the lamp.
-   */
-  loadKeycaps?: () => Promise<Readonly<Record<string, FunProjectKeycap>>>;
-}
-
-/** A toy time machine on the desk; it opens the time machine. */
-export interface TimecarCardContent {
-  /**
-   * Shot from above and tilted towards the screen's bottom, nose left, at 3x
-   * and at 2x.
-   */
-  image: string;
-  image2x: string;
-  /** The lamp's maps at 3x: desk-space normals, and metal, roughness, glass. */
-  normalMap: string;
-  /** 8-tile Cycles directional PRT strip (6 ring + zenith + ambient sky). */
-  prtMap: string;
-  surfaceMap: string;
-}
-
-/** A folded street map whose sheet shows a live tiled map. */
-export interface StreetmapCardContent {
-  /** Where the map first opens on a phone held upright, whose frame is tall. */
-  compactView: { scale: number; x: number; y: number };
-  /** Cover artwork at 3x, and at 2x. */
-  cover: string;
-  cover2x: string;
-  /** Where the map's tiles and tile index are served from, with a trailing slash. */
-  tileBase: string;
-  /** Where the map first opens: world px of its centre, frame px per world px. */
-  view: { scale: number; x: number; y: number };
 }
 
 // Resume types (moved from canvas.ts)
 export interface ResumeHeader {
-  email: string;
   name: string;
-  phone: string;
   website: string;
+  email: string;
+  phone: string;
 }
 
 export interface ResumeEducation {
-  degree: string;
-  description: string;
-  institution: string;
   logo: string;
+  degree: string;
+  institution: string;
   years: string;
+  description: string;
 }
 
 export interface Experience {
-  caption: string;
   company: string;
-  description: string[];
   logo: string;
   title: string;
+  caption: string;
+  description: string[];
 }
 
 export interface SkillCategory {
@@ -261,9 +140,9 @@ export interface SkillCategory {
 }
 
 export interface ResumeData {
+  header: ResumeHeader;
   education: ResumeEducation;
   experiences: Experience[];
-  header: ResumeHeader;
   skills: SkillCategory[];
 }
 
@@ -289,86 +168,64 @@ export interface BaseCardInstance {
  * Card instance for each kind
  */
 export interface CoverCardInstance extends BaseCardInstance {
-  content: CoverCardContent;
   kind: "cover";
-}
-
-export interface ArticleCardInstance extends BaseCardInstance {
-  content: ArticleCardContent;
-  kind: "article";
-}
-
-export interface FolderCoverCardInstance extends BaseCardInstance {
-  content: FolderCoverCardContent;
-  kind: "folder-cover";
+  content: CoverCardContent;
 }
 
 export interface ProjectCardInstance extends BaseCardInstance {
-  content: ProjectCardContent;
   kind: "project";
+  content: ProjectCardContent;
 }
 
 export interface ResumeCardInstance extends BaseCardInstance {
-  content: ResumeData;
   kind: "resume";
+  content: ResumeData;
 }
 
 export interface AboutCardInstance extends BaseCardInstance {
-  content: AboutCardContent;
   kind: "about";
+  content: AboutCardContent;
 }
 
 export interface EmailCardInstance extends BaseCardInstance {
-  content: EmailCardContent;
   kind: "email";
+  content: EmailCardContent;
 }
 
 export interface SocialsCardInstance extends BaseCardInstance {
-  content: SocialsCardContent;
   kind: "socials";
+  content: SocialsCardContent;
 }
 
 export interface StickyNoteCardInstance extends BaseCardInstance {
-  content: StickyNoteCardContent;
   kind: "stickynote";
+  content: StickyNoteCardContent;
 }
 
 export interface ProfilePicCardInstance extends BaseCardInstance {
-  content: ProfilePicCardContent;
   kind: "profilepic";
+  content: ProfilePicCardContent;
 }
 
 export interface MacbookCardInstance extends BaseCardInstance {
-  content: MacbookCardContent;
   kind: "macbook";
+  content: MacbookCardContent;
 }
 
 export interface FunProjectCardInstance extends BaseCardInstance {
-  content: FunProjectCardContent;
   kind: "funproject";
+  content: FunProjectCardContent;
 }
 
 export interface SwagCoverCardInstance extends BaseCardInstance {
-  content: SwagCoverCardContent;
   kind: "swagcover";
-}
-
-export interface StreetmapCardInstance extends BaseCardInstance {
-  content: StreetmapCardContent;
-  kind: "streetmap";
-}
-
-export interface TimecarCardInstance extends BaseCardInstance {
-  content: TimecarCardContent;
-  kind: "timecar";
+  content: SwagCoverCardContent;
 }
 
 /**
  * Union of all card instances
  */
 export type CardInstance =
-  | ArticleCardInstance
-  | FolderCoverCardInstance
   | CoverCardInstance
   | ProjectCardInstance
   | ResumeCardInstance
@@ -379,9 +236,7 @@ export type CardInstance =
   | ProfilePicCardInstance
   | MacbookCardInstance
   | FunProjectCardInstance
-  | SwagCoverCardInstance
-  | StreetmapCardInstance
-  | TimecarCardInstance;
+  | SwagCoverCardInstance;
 
 /**
  * Card kind union type
@@ -400,12 +255,12 @@ export type CardContentByKind<K extends CardKind> = Extract<
  * Card definition - maps kind to component and policy
  */
 export interface CardDefinition<K extends CardKind = CardKind> {
+  /** The card kind identifier */
+  kind: K;
   /** The React component that renders this card */
   component: ComponentType<{ content: CardContentByKind<K> }>;
   /** The interaction policy for this card */
   interactionPolicy: InteractionPolicy;
-  /** The card kind identifier */
-  kind: K;
 }
 
 // ============================================================================
@@ -417,8 +272,8 @@ export interface CardDefinition<K extends CardKind = CardKind> {
  * This avoids circular dependency issues during the migration
  */
 export interface LazyCardDefinition<K extends CardKind = CardKind> {
-  interactionPolicy: InteractionPolicy;
   kind: K;
+  interactionPolicy: InteractionPolicy;
 }
 
 /**
@@ -427,107 +282,83 @@ export interface LazyCardDefinition<K extends CardKind = CardKind> {
  */
 export const CARD_REGISTRY: Readonly<Record<CardKind, LazyCardDefinition>> =
   Object.freeze({
-    about: {
+    cover: {
+      kind: "cover",
+      interactionPolicy: {
+        activate: "none",
+        drag: "full",
+      },
+    },
+    project: {
+      kind: "project",
+      interactionPolicy: {
+        activate: "none",
+        drag: "full",
+      },
+    },
+    resume: {
+      kind: "resume",
       interactionPolicy: {
         activate: "open-modal",
         drag: "full",
       },
+    },
+    about: {
       kind: "about",
-    },
-    article: {
-      interactionPolicy: { activate: "open-modal", drag: "full" },
-      kind: "article",
-    },
-    cover: {
       interactionPolicy: {
-        activate: "none",
+        activate: "open-modal",
         drag: "full",
       },
-      kind: "cover",
     },
     email: {
-      interactionPolicy: {
-        activate: "none",
-        drag: "full",
-      },
       kind: "email",
-    },
-    "folder-cover": {
-      interactionPolicy: { activate: "none", drag: "full" },
-      kind: "folder-cover",
-    },
-    funproject: {
       interactionPolicy: {
         activate: "none",
         drag: "full",
       },
-      kind: "funproject",
+    },
+    socials: {
+      kind: "socials",
+      interactionPolicy: {
+        activate: "none",
+        drag: "full",
+      },
+    },
+    stickynote: {
+      kind: "stickynote",
+      interactionPolicy: {
+        activate: "none",
+        drag: "full",
+      },
+    },
+    profilepic: {
+      kind: "profilepic",
+      interactionPolicy: {
+        activate: "none",
+        drag: "full",
+      },
     },
     macbook: {
+      kind: "macbook",
       interactionPolicy: {
         activate: "toggle-focus",
         drag: "full",
         focusScale: 2,
       },
-      kind: "macbook",
     },
-    profilepic: {
+    funproject: {
+      kind: "funproject",
       interactionPolicy: {
         activate: "none",
         drag: "full",
       },
-      kind: "profilepic",
-    },
-    project: {
-      interactionPolicy: {
-        activate: "none",
-        drag: "full",
-      },
-      kind: "project",
-    },
-    resume: {
-      interactionPolicy: {
-        activate: "open-modal",
-        drag: "full",
-      },
-      kind: "resume",
-    },
-    socials: {
-      interactionPolicy: {
-        activate: "none",
-        drag: "full",
-      },
-      kind: "socials",
-    },
-    stickynote: {
-      interactionPolicy: {
-        activate: "none",
-        drag: "full",
-      },
-      kind: "stickynote",
-    },
-    // The sheet sizes itself to the window as it unfolds.
-    streetmap: {
-      interactionPolicy: {
-        activate: "toggle-focus",
-        drag: "full",
-      },
-      kind: "streetmap",
     },
     swagcover: {
-      interactionPolicy: {
-        activate: "none",
-        drag: "full",
-      },
       kind: "swagcover",
-    },
-    // The card opens the time machine itself, as the controls' clock does.
-    timecar: {
       interactionPolicy: {
         activate: "none",
         drag: "full",
       },
-      kind: "timecar",
     },
   } as const);
 

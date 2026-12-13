@@ -37,12 +37,6 @@ describe("useViewportConfig", () => {
 });
 
 describe("useArePositionsModified", () => {
-  it("treats deletion as a modification", () => {
-    const { result } = renderHook(() =>
-      useArePositionsModified(new Map(), initialItems)
-    );
-    expect(result.current).toBe(true);
-  });
   const initialItems: CanvasItem[] = [
     {
       id: "item-1",
@@ -112,7 +106,7 @@ describe("useArePositionsModified", () => {
             id: "card-2",
             kind: "socials",
             size: {},
-            content: { githubUrl: "", linkedinUrl: "", twitterUrl: "" },
+            content: { linkedinUrl: "", twitterUrl: "" },
           },
         },
       ],

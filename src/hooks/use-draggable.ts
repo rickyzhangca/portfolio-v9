@@ -10,14 +10,6 @@ interface UseDraggableOptions {
   clickThreshold?: number;
 }
 
-type DragInput = { type: "mouse" } | { type: "touch"; identifier: number };
-
-const getTouchById = (touches: TouchList, identifier: number) =>
-  Array.from(touches).find((touch) => touch.identifier === identifier);
-
-const isTouchEvent = (event: MouseEvent | TouchEvent): event is TouchEvent =>
-  "touches" in event;
-
 export const useDraggable = ({
   position,
   scale,
@@ -27,300 +19,128 @@ export const useDraggable = ({
   clickThreshold = 6,
 }: UseDraggableOptions) => {
   const [isDragging, setIsDragging] = useState(false);
-  /** True only once pointer travel crosses `clickThreshold` (not a plain click). */
-  const [isDragged, setIsDragged] = useState(false);
   const [dragOffset, setDragOffset] = useState<Position>({ x: 0, y: 0 });
-  const didDragRef = useRef<boolean>(false);
-  const isDraggingRef = useRef<boolean>(false);
-  const dragStartPosRef = useRef<{ x: number; y: number } | null>(null);
-  const dragInputRef = useRef<DragInput | null>(null);
-  const dragOffsetRef = useRef<Position>({ x: 0, y: 0 });
-  const pendingOffsetRef = useRef<Position | null>(null);
+  const dragStartPos = useRef<{ x: number; y: number } | null>(null);
+  const didDragRef = useRef(false);
+
+  // RAF-throttle drag offset updates
   const rafRef = useRef<number | null>(null);
-  const latestOptionsRef = useRef({
-    position,
-    scale,
-    onDragStart,
-    onDragEnd,
-    disabled,
-    clickThreshold,
-  });
-  latestOptionsRef.current = {
-    position,
-    scale,
-    onDragStart,
-    onDragEnd,
-    disabled,
-    clickThreshold,
-  };
-
-  const finishDrag = useCallback(
-    (suppressClick = false, updateState = true) => {
-      if (!(isDraggingRef.current && dragStartPosRef.current)) {
-        return;
-      }
-
-      isDraggingRef.current = false;
-      const latestOptions = latestOptionsRef.current;
-      const finalOffset = pendingOffsetRef.current ?? dragOffsetRef.current;
-      const finalPosition = {
-        x: latestOptions.position.x + finalOffset.x,
-        y: latestOptions.position.y + finalOffset.y,
-      };
-
-      if (suppressClick) {
-        didDragRef.current = true;
-      }
-
-      if (rafRef.current !== null) {
-        window.cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-      }
-
-      dragStartPosRef.current = null;
-      dragInputRef.current = null;
-      pendingOffsetRef.current = null;
-      dragOffsetRef.current = { x: 0, y: 0 };
-
-      if (updateState) {
-        setIsDragging(false);
-        setIsDragged(false);
-        setDragOffset({ x: 0, y: 0 });
-      }
-
-      latestOptions.onDragEnd?.(finalPosition);
-    },
-    []
-  );
+  const pendingOffsetRef = useRef<Position | null>(null);
 
   const handleMouseDown = useCallback(
-    (event: React.MouseEvent | React.TouchEvent) => {
-      const latestOptions = latestOptionsRef.current;
-      if (latestOptions.disabled || isDraggingRef.current) {
+    (e: React.MouseEvent | React.TouchEvent) => {
+      if (disabled) {
         return;
       }
 
-      const target = event.target as HTMLElement;
+      // Check if the target has the "no-drag" class
+      const target = e.target as HTMLElement;
       if (target.closest(".no-drag")) {
         return;
       }
 
-      let input: DragInput;
-      let clientX: number;
-      let clientY: number;
+      e.stopPropagation();
 
-      if ("touches" in event) {
-        const touch = event.changedTouches[0] ?? event.touches[0];
-        if (!touch) {
-          return;
-        }
-        input = { type: "touch", identifier: touch.identifier };
-        ({ clientX, clientY } = touch);
-      } else {
-        if (event.button !== 0) {
-          return;
-        }
-        input = { type: "mouse" };
-        ({ clientX, clientY } = event);
-      }
-
-      event.stopPropagation();
-      isDraggingRef.current = true;
-      dragInputRef.current = input;
-      dragStartPosRef.current = { x: clientX, y: clientY };
-      didDragRef.current = false;
-      pendingOffsetRef.current = null;
-      dragOffsetRef.current = { x: 0, y: 0 };
+      const clientX = "touches" in e ? e.touches[0].clientX : e.clientX;
+      const clientY = "touches" in e ? e.touches[0].clientY : e.clientY;
 
       setIsDragging(true);
-      setIsDragged(false);
       setDragOffset({ x: 0, y: 0 });
-      latestOptions.onDragStart?.();
+      dragStartPos.current = { x: clientX, y: clientY };
+      didDragRef.current = false;
+      pendingOffsetRef.current = null;
+
+      onDragStart?.();
     },
-    []
+    [disabled, onDragStart]
   );
 
-  const handleMove = useCallback(
-    (event: MouseEvent | TouchEvent) => {
-      const input = dragInputRef.current;
-      const startPosition = dragStartPosRef.current;
-      if (!(isDraggingRef.current && input && startPosition)) {
+  const handleMouseMove = useCallback(
+    (e: MouseEvent | TouchEvent) => {
+      if (!(isDragging && dragStartPos.current)) {
         return;
       }
 
-      const latestOptions = latestOptionsRef.current;
-      if (latestOptions.disabled) {
-        finishDrag(true);
-        return;
-      }
+      const clientX = "touches" in e ? e.touches[0].clientX : e.clientX;
+      const clientY = "touches" in e ? e.touches[0].clientY : e.clientY;
 
-      let clientX: number;
-      let clientY: number;
-      if (input.type === "touch") {
-        if (!isTouchEvent(event)) {
-          return;
-        }
-        const touch = getTouchById(event.touches, input.identifier);
-        if (!touch) {
-          return;
-        }
-        ({ clientX, clientY } = touch);
-      } else {
-        if (isTouchEvent(event)) {
-          return;
-        }
-        ({ clientX, clientY } = event);
-      }
+      const rawDeltaX = clientX - dragStartPos.current.x;
+      const rawDeltaY = clientY - dragStartPos.current.y;
 
-      const rawDeltaX = clientX - startPosition.x;
-      const rawDeltaY = clientY - startPosition.y;
       if (!didDragRef.current) {
-        const crossed =
-          Math.hypot(rawDeltaX, rawDeltaY) >= latestOptions.clickThreshold;
-        didDragRef.current = crossed;
-        if (crossed) {
-          setIsDragged(true);
-        }
+        didDragRef.current = Math.hypot(rawDeltaX, rawDeltaY) >= clickThreshold;
       }
 
-      const offset = {
-        x: rawDeltaX / latestOptions.scale,
-        y: rawDeltaY / latestOptions.scale,
-      };
-      pendingOffsetRef.current = offset;
+      // Calculate the delta movement (scale-compensated)
+      const deltaX = rawDeltaX / scale;
+      const deltaY = rawDeltaY / scale;
 
+      // Store in ref and RAF-throttle state updates
+      pendingOffsetRef.current = { x: deltaX, y: deltaY };
       if (rafRef.current === null) {
-        rafRef.current = window.requestAnimationFrame(() => {
+        rafRef.current = requestAnimationFrame(() => {
+          const pending = pendingOffsetRef.current;
+          if (pending) {
+            setDragOffset(pending);
+          }
           rafRef.current = null;
-          if (!isDraggingRef.current) {
-            return;
-          }
-
-          const pendingOffset = pendingOffsetRef.current;
-          if (pendingOffset) {
-            dragOffsetRef.current = pendingOffset;
-            setDragOffset(pendingOffset);
-          }
         });
       }
     },
-    [finishDrag]
+    [isDragging, scale, clickThreshold]
   );
 
   const handleMouseUp = useCallback(() => {
-    if (dragInputRef.current?.type === "mouse") {
-      finishDrag();
+    // Cancel any pending RAF update
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
     }
-  }, [finishDrag]);
 
-  const handleTouchEnd = useCallback(
-    (event: TouchEvent) => {
-      const input = dragInputRef.current;
-      if (input?.type !== "touch") {
-        return;
-      }
+    if (isDragging && dragStartPos.current) {
+      setIsDragging(false);
 
-      const changedTouches = Array.from(event.changedTouches);
-      const endedActiveTouch = changedTouches.some(
-        (touch) => touch.identifier === input.identifier
-      );
-      if (
-        (changedTouches.length > 0 && !endedActiveTouch) ||
-        (changedTouches.length === 0 && event.touches.length > 0)
-      ) {
-        return;
-      }
+      // Use pending offset if available, otherwise use current dragOffset
+      const finalOffset = pendingOffsetRef.current ?? dragOffset;
 
-      if (getTouchById(event.touches, input.identifier)) {
-        return;
-      }
+      // Calculate final position
+      const finalPosition = {
+        x: position.x + finalOffset.x,
+        y: position.y + finalOffset.y,
+      };
 
-      finishDrag();
-    },
-    [finishDrag]
-  );
+      // Reset offset
+      setDragOffset({ x: 0, y: 0 });
+      dragStartPos.current = null;
+      pendingOffsetRef.current = null;
 
-  const handleTouchCancel = useCallback(
-    (event: TouchEvent) => {
-      const input = dragInputRef.current;
-      if (input?.type !== "touch") {
-        return;
-      }
+      // Only update global state once at the end
+      onDragEnd?.(finalPosition);
+    }
+  }, [isDragging, position, dragOffset, onDragEnd]);
 
-      const changedTouches = Array.from(event.changedTouches);
-      const cancelledActiveTouch = changedTouches.some(
-        (touch) => touch.identifier === input.identifier
-      );
-      if (
-        (changedTouches.length > 0 && !cancelledActiveTouch) ||
-        (changedTouches.length === 0 && event.touches.length > 0)
-      ) {
-        return;
-      }
-
-      finishDrag(true);
-    },
-    [finishDrag]
-  );
-
-  const handleBlur = useCallback(() => {
-    finishDrag(true);
-  }, [finishDrag]);
-
+  // Attach global mouse/touch move and up listeners
   useEffect(() => {
-    if (!isDragging) {
-      return;
-    }
-
-    window.addEventListener("blur", handleBlur);
-    if (dragInputRef.current?.type === "touch") {
-      window.addEventListener("touchmove", handleMove);
-      window.addEventListener("touchend", handleTouchEnd);
-      window.addEventListener("touchcancel", handleTouchCancel);
+    if (isDragging) {
+      window.addEventListener("mousemove", handleMouseMove);
+      window.addEventListener("mouseup", handleMouseUp);
+      window.addEventListener("touchmove", handleMouseMove);
+      window.addEventListener("touchend", handleMouseUp);
 
       return () => {
-        window.removeEventListener("blur", handleBlur);
-        window.removeEventListener("touchmove", handleMove);
-        window.removeEventListener("touchend", handleTouchEnd);
-        window.removeEventListener("touchcancel", handleTouchCancel);
+        window.removeEventListener("mousemove", handleMouseMove);
+        window.removeEventListener("mouseup", handleMouseUp);
+        window.removeEventListener("touchmove", handleMouseMove);
+        window.removeEventListener("touchend", handleMouseUp);
       };
     }
-
-    window.addEventListener("mousemove", handleMove);
-    window.addEventListener("mouseup", handleMouseUp);
-
-    return () => {
-      window.removeEventListener("blur", handleBlur);
-      window.removeEventListener("mousemove", handleMove);
-      window.removeEventListener("mouseup", handleMouseUp);
-    };
-  }, [
-    isDragging,
-    handleMove,
-    handleMouseUp,
-    handleTouchEnd,
-    handleTouchCancel,
-    handleBlur,
-  ]);
-
-  useEffect(() => {
-    if (disabled) {
-      finishDrag(true);
-    }
-  }, [disabled, finishDrag]);
-
-  useEffect(
-    () => () => {
-      finishDrag(true, false);
-    },
-    [finishDrag]
-  );
+  }, [isDragging, handleMouseMove, handleMouseUp]);
 
   return {
     isDragging,
-    isDragged,
     didDragRef,
     handleMouseDown,
+    // Expose current position for Framer Motion animation during resets
     currentPosition: {
       x: position.x + dragOffset.x,
       y: position.y + dragOffset.y,

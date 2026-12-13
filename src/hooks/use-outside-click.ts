@@ -3,12 +3,10 @@ import { useEffect, useRef } from "react";
 interface UseOutsideClickOptions {
   isActive: boolean;
   onClickOutside: () => void;
-  getElement?: () => HTMLElement | null | undefined;
   excludedSelectors?: string[];
   moveThreshold?: number;
 }
 
-const DEFAULT_EXCLUDED_SELECTORS = ["[data-no-collapse]"];
 /**
  * Hook to detect clicks outside an element while filtering out drag gestures.
  * Uses pointer events for consistent cross-device behavior.
@@ -16,16 +14,13 @@ const DEFAULT_EXCLUDED_SELECTORS = ["[data-no-collapse]"];
 export const useOutsideClick = ({
   isActive,
   onClickOutside,
-  getElement,
-  excludedSelectors = DEFAULT_EXCLUDED_SELECTORS,
+  excludedSelectors = ["[data-no-collapse]"],
   moveThreshold = 6,
 }: UseOutsideClickOptions) => {
   const pointerDownRef = useRef<{
     clientX: number;
     clientY: number;
     startedOutside: boolean;
-    pointerId: number;
-    moved: boolean;
   } | null>(null);
 
   useEffect(() => {
@@ -39,8 +34,8 @@ export const useOutsideClick = ({
         return;
       }
 
-      const { target } = event;
-      if (!(target instanceof Element)) {
+      const target = event.target as Element | null;
+      if (!target) {
         return;
       }
 
@@ -56,33 +51,15 @@ export const useOutsideClick = ({
       pointerDownRef.current = {
         clientX: event.clientX,
         clientY: event.clientY,
-        startedOutside: !getElement?.()?.contains(target),
-        pointerId: event.pointerId,
-        moved: false,
+        startedOutside: true,
       };
     };
 
-    const onPointerMove = (event: PointerEvent) => {
-      const start = pointerDownRef.current;
-      if (start?.pointerId === event.pointerId) {
-        start.moved ||=
-          Math.hypot(
-            event.clientX - start.clientX,
-            event.clientY - start.clientY
-          ) >= moveThreshold;
-      }
-    };
-    const onPointerCancel = () => {
-      pointerDownRef.current = null;
-    };
     const onPointerUp = (event: PointerEvent) => {
       const start = pointerDownRef.current;
-      if (start?.pointerId !== event.pointerId) {
-        return;
-      }
       pointerDownRef.current = null;
 
-      if (!start?.startedOutside || start.moved) {
+      if (!start?.startedOutside) {
         return;
       }
 
@@ -97,18 +74,13 @@ export const useOutsideClick = ({
     };
 
     window.addEventListener("pointerdown", onPointerDown, true);
-    window.addEventListener("pointermove", onPointerMove, true);
     window.addEventListener("pointerup", onPointerUp, true);
-    window.addEventListener("pointercancel", onPointerCancel, true);
-    window.addEventListener("blur", onPointerCancel);
+    window.addEventListener("pointercancel", onPointerUp, true);
 
     return () => {
       window.removeEventListener("pointerdown", onPointerDown, true);
-      window.removeEventListener("pointermove", onPointerMove, true);
       window.removeEventListener("pointerup", onPointerUp, true);
-      window.removeEventListener("pointercancel", onPointerCancel, true);
-      window.removeEventListener("blur", onPointerCancel);
-      pointerDownRef.current = null;
+      window.removeEventListener("pointercancel", onPointerUp, true);
     };
-  }, [isActive, onClickOutside, getElement, excludedSelectors, moveThreshold]);
+  }, [isActive, onClickOutside, excludedSelectors, moveThreshold]);
 };

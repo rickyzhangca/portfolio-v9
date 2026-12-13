@@ -1,19 +1,8 @@
-import {
-  FUN_STACK_LAYOUT,
-  getExpandedStackLayout,
-  getRotatedBoundingBox,
-  getStackPage,
-  getSwagPosition,
-} from "@/lib/card-layout";
-import {
-  type CanvasLayout,
-  DESKTOP_CANVAS_LAYOUT,
-  type SwagLayout,
-} from "@/lib/canvas-layout";
-import { DEFAULT_FAN_CONFIG, type FanConfig } from "@/lib/fan";
+import type { CardInstance } from "@/cards/types";
+import { getOffsets, getRotatedBoundingBox } from "@/lib/card-layout";
+import type { FanConfig } from "@/lib/fan";
 import type {
   CanvasFunStackItem,
-  CanvasItem,
   CanvasStackItem,
   CanvasSwagStackItem,
   ViewportState,
@@ -21,27 +10,87 @@ import type {
 
 export const AUTO_PAN_MARGIN = 40;
 export const AUTO_PAN_DURATION_MS = 360;
-export const AUTO_PAN_EASING = "easeOutCubic";
+export const AUTO_PAN_EASING = "easeInOutCubic";
 
-const {
-  contentGap: CONTENT_GAP,
-  estimatedCardHeight: FUN_STACK_CONTENT_CARD_HEIGHT,
-  verticalGap: FUN_STACK_VERTICAL_GAP,
-} = FUN_STACK_LAYOUT;
+// Keep this in sync with `src/components/groups/fun-project-group.tsx`.
+const CONTENT_WIDTH = 680;
+const CONTENT_GAP = 24;
+// Keep these in sync with `src/components/groups/fun-project-group.tsx`.
+const FUN_STACK_CONTENT_CARD_HEIGHT = 120;
+const FUN_STACK_VERTICAL_GAP = 16;
 
-export interface BoundingBox {
-  maxX: number;
-  maxY: number;
+interface BoundingBox {
   minX: number;
   minY: number;
+  maxX: number;
+  maxY: number;
 }
 
 interface VisibleViewport {
-  maxX: number;
-  maxY: number;
   minX: number;
   minY: number;
+  maxX: number;
+  maxY: number;
 }
+
+/**
+ * Calculate the bounding box of expanded stack content.
+ * Uses getOffsets() with expanded=true to get fan positions,
+ * accounts for card rotations, and includes fallback height.
+ */
+const getExpandedBoundingBox = (
+  cover: CardInstance | undefined,
+  stack: CardInstance[],
+  fanConfig: FanConfig
+): BoundingBox => {
+  const offsets = getOffsets(cover, stack, true, fanConfig);
+
+  // Start with cover card bounds
+  let minX = 0;
+  let minY = 0;
+  let maxX = cover?.size.width ?? 0;
+  let maxY = cover?.size.height ?? 360;
+
+  // Calculate bounds for each stack card at its fanned offset
+  for (let i = 0; i < stack.length; i++) {
+    const card = stack[i];
+    if (!card) {
+      continue;
+    }
+
+    const offset = offsets[i];
+    const cardHeight = card.size.height ?? 360;
+    const cardWidth = card.size.width ?? 350;
+
+    // For expanded cards, calculate rotation based on position in row
+    // Row 0: first 3 cards get 0.5, 1.0, 1.5 deg rotation
+    // Row 1: next 3 cards get 0.5, 1.0, 1.5 deg rotation, etc.
+    const colIndex = i % 3;
+    const rotationDeg = (colIndex + 1) * fanConfig.rotateStepDeg;
+
+    const { width: bboxWidth, height: bboxHeight } = getRotatedBoundingBox(
+      cardWidth,
+      cardHeight,
+      rotationDeg
+    );
+
+    // Account for fanArcY offset applied to each card in card-group.tsx
+    // Formula: (colInRow + 1) ** 2 * fanConfig.arcStepPx
+    const fanArcY = (colIndex + 1) ** 2 * fanConfig.arcStepPx;
+
+    const cardMinX = offset.x;
+    const cardMinY = offset.y;
+    const cardMaxX = offset.x + bboxWidth;
+    const cardMaxY = offset.y + fanArcY + bboxHeight;
+
+    minX = Math.min(minX, cardMinX);
+    minY = Math.min(minY, cardMinY);
+    maxX = Math.max(maxX, cardMaxX);
+    maxY = Math.max(maxY, cardMaxY);
+  }
+
+  return { minX, minY, maxX, maxY };
+};
 
 /**
  * Calculate the bounding box of expanded fun stack content.
@@ -50,23 +99,20 @@ interface VisibleViewport {
 const getFunStackExpandedBoundingBox = (
   cardWidth: number,
   cardHeight: number,
-  itemsCount: number,
-  contentWidth: number,
-  measuredContentHeight?: number
+  itemsCount: number
 ): BoundingBox => {
   const listHeight =
-    measuredContentHeight ??
-    (itemsCount > 0
+    itemsCount > 0
       ? itemsCount * FUN_STACK_CONTENT_CARD_HEIGHT +
         (itemsCount - 1) * FUN_STACK_VERTICAL_GAP
-      : 0);
+      : 0;
 
   return {
-    maxX: itemsCount > 0 ? cardWidth + CONTENT_GAP + contentWidth : cardWidth,
-    // Content cards fly out to the right and stack vertically starting at y=0.
-    maxY: Math.max(cardHeight, listHeight),
     minX: 0,
     minY: 0,
+    maxX: cardWidth + CONTENT_GAP + CONTENT_WIDTH,
+    // Content cards fly out to the right and stack vertically starting at y=0.
+    maxY: Math.max(cardHeight, listHeight),
   };
 };
 
@@ -86,7 +132,7 @@ const getVisibleViewport = (
   const maxX = (windowWidth - positionX) / scale;
   const maxY = (windowHeight - positionY) / scale;
 
-  return { maxX, maxY, minX, minY };
+  return { minX, minY, maxX, maxY };
 };
 
 /**
@@ -119,10 +165,12 @@ const calculateMarginTransform = (
   groupPosition: { x: number; y: number },
   currentScale: number,
   margin: number
-): { x: number; y: number } => ({
-  x: margin - groupPosition.x * currentScale,
-  y: margin - groupPosition.y * currentScale,
-});
+): { x: number; y: number } => {
+  return {
+    x: margin - groupPosition.x * currentScale,
+    y: margin - groupPosition.y * currentScale,
+  };
+};
 
 /**
  * Calculate new positionX/Y to center the group content within the viewport.
@@ -173,28 +221,6 @@ const canCenterContent = (
 };
 
 /**
- * Small screens cannot show a cover next to its content, so the camera slides
- * onto the content instead: pinned to the top, centered when narrower than the
- * screen and left-aligned at the margin when wider.
- */
-const getCompactRevealTarget = (
-  origin: { x: number; y: number },
-  content: BoundingBox,
-  scale: number,
-  windowWidth: number,
-  margin: number
-) => ({
-  scale,
-  x:
-    Math.max(
-      margin,
-      (windowWidth - (content.maxX - content.minX) * scale) / 2
-    ) -
-    (origin.x + content.minX) * scale,
-  y: margin - (origin.y + content.minY) * scale,
-});
-
-/**
  * Main function that determines if auto-pan is needed and returns target transform.
  * Returns null if no pan needed, otherwise target transform {x, y, scale}.
  *
@@ -208,27 +234,14 @@ export const getAutoPanTarget = (
   fanConfig: FanConfig,
   viewportState: ViewportState,
   windowWidth: number,
-  windowHeight: number,
-  page = 0,
-  layout: CanvasLayout = DESKTOP_CANVAS_LAYOUT
+  windowHeight: number
 ): { x: number; y: number; scale: number } | null => {
   // Calculate bounding box of expanded content
-  const expandedLayout = getExpandedStackLayout(
+  const expandedBbox = getExpandedBoundingBox(
     stack.cover,
-    getStackPage(stack, page).cards,
-    fanConfig,
-    layout.stackColumns
+    stack.stack,
+    fanConfig
   );
-  const expandedBbox = expandedLayout.bounds;
-  if (layout.compact) {
-    return getCompactRevealTarget(
-      stack.position,
-      expandedLayout.contentBounds,
-      viewportState.scale,
-      windowWidth,
-      layout.autoPanMargin
-    );
-  }
 
   // Get current visible viewport in canvas coordinates
   const visibleViewport = getVisibleViewport(
@@ -268,9 +281,9 @@ export const getAutoPanTarget = (
 
   // Use centered transform for axes that fit, margin transform for axes that don't
   const result = {
-    scale: viewportState.scale,
     x: canCenter.horizontal ? centeredTransform.x : marginTransform.x,
     y: canCenter.vertical ? centeredTransform.y : marginTransform.y,
+    scale: viewportState.scale,
   };
 
   return result;
@@ -284,9 +297,7 @@ export const getFunStackAutoPanTarget = (
   funStack: CanvasFunStackItem,
   viewportState: ViewportState,
   windowWidth: number,
-  windowHeight: number,
-  measuredContentHeight?: number,
-  layout: CanvasLayout = DESKTOP_CANVAS_LAYOUT
+  windowHeight: number
 ): { x: number; y: number; scale: number } | null => {
   const cardWidth = funStack.card.size.width ?? 240;
   const cardHeight = funStack.card.size.height ?? 360;
@@ -295,19 +306,8 @@ export const getFunStackAutoPanTarget = (
   const expandedBbox = getFunStackExpandedBoundingBox(
     cardWidth,
     cardHeight,
-    funStack.card.content.items.length,
-    layout.funContentWidth,
-    measuredContentHeight
+    funStack.card.content.items.length
   );
-  if (layout.compact && funStack.card.content.items.length > 0) {
-    return getCompactRevealTarget(
-      funStack.position,
-      { ...expandedBbox, minX: cardWidth + CONTENT_GAP },
-      viewportState.scale,
-      windowWidth,
-      layout.autoPanMargin
-    );
-  }
 
   // Get current visible viewport in canvas coordinates
   const visibleViewport = getVisibleViewport(
@@ -353,12 +353,12 @@ export const getFunStackAutoPanTarget = (
   // pin the expanded content to the top-left (with margin), even if it could be
   // vertically centered.
   const result = {
-    scale: viewportState.scale,
     x: canCenter.horizontal ? centeredTransform.x : marginTransform.x,
     y:
       canCenter.horizontal && canCenter.vertical
         ? centeredTransform.y
         : marginTransform.y,
+    scale: viewportState.scale,
   };
 
   return result;
@@ -369,41 +369,22 @@ export const getFunStackAutoPanTarget = (
  * Includes the cover + gap + swag grid.
  */
 const getSwagStackExpandedBoundingBox = (
-  stack: CanvasSwagStackItem,
-  fanConfig: FanConfig,
-  swag: SwagLayout
-): { bounds: BoundingBox; contentBounds: BoundingBox } => {
-  const coverWidth = stack.cover.size.width ?? 240;
-  const bounds = {
-    maxX: coverWidth,
-    maxY: stack.cover.size.height ?? 360,
+  coverWidth: number,
+  swagCount: number,
+  gridCols: number,
+  swagItemSize: number,
+  gridGap: number
+): BoundingBox => {
+  const rows = Math.ceil(swagCount / gridCols);
+  const totalWidth = coverWidth + 40 + gridCols * (swagItemSize + gridGap);
+  // Height: items + gaps between rows (last row has no trailing gap)
+  const totalHeight = rows * swagItemSize + Math.max(0, rows - 1) * gridGap;
+
+  return {
     minX: 0,
     minY: 0,
-  };
-  const contentBounds = {
-    maxX: Number.NEGATIVE_INFINITY,
-    maxY: Number.NEGATIVE_INFINITY,
-    minX: Number.POSITIVE_INFINITY,
-    minY: Number.POSITIVE_INFINITY,
-  };
-  for (let index = 0; index < stack.swags.length; index += 1) {
-    const position = getSwagPosition(index, coverWidth, fanConfig, swag);
-    const width = swag.itemSize * swag.expandedScale;
-    const height = swag.imageHeight * swag.expandedScale;
-    const radians = (position.rotate * Math.PI) / 180;
-    const rotated = getRotatedBoundingBox(width, height, position.rotate);
-    const minX = position.x - Math.max(0, height * Math.sin(radians));
-    const minY = position.y + Math.min(0, width * Math.sin(radians));
-    for (const box of [bounds, contentBounds]) {
-      box.minX = Math.min(box.minX, minX);
-      box.minY = Math.min(box.minY, minY);
-      box.maxX = Math.max(box.maxX, minX + rotated.width);
-      box.maxY = Math.max(box.maxY, minY + rotated.height);
-    }
-  }
-  return {
-    bounds,
-    contentBounds: stack.swags.length > 0 ? contentBounds : bounds,
+    maxX: totalWidth,
+    maxY: totalHeight,
   };
 };
 
@@ -416,20 +397,24 @@ export const getSwagStackAutoPanTarget = (
   viewportState: ViewportState,
   windowWidth: number,
   windowHeight: number,
-  fanConfig: FanConfig = DEFAULT_FAN_CONFIG,
-  layout: CanvasLayout = DESKTOP_CANVAS_LAYOUT
-): { x: number; y: number; scale: number } | null => {
-  const { bounds: expandedBbox, contentBounds } =
-    getSwagStackExpandedBoundingBox(swagStack, fanConfig, layout.swag);
-  if (layout.compact) {
-    return getCompactRevealTarget(
-      swagStack.position,
-      contentBounds,
-      viewportState.scale,
-      windowWidth,
-      layout.autoPanMargin
-    );
+  options?: {
+    gridCols?: number;
+    swagItemSize?: number;
+    gridGap?: number;
   }
+): { x: number; y: number; scale: number } | null => {
+  const coverWidth = swagStack.cover.size.width ?? 240;
+  const gridCols = options?.gridCols ?? 6;
+  const swagItemSize = options?.swagItemSize ?? 180;
+  const gridGap = options?.gridGap ?? 16;
+
+  const expandedBbox = getSwagStackExpandedBoundingBox(
+    coverWidth,
+    swagStack.swags.length,
+    gridCols,
+    swagItemSize,
+    gridGap
+  );
 
   // Get current visible viewport in canvas coordinates
   const visibleViewport = getVisibleViewport(
@@ -471,66 +456,13 @@ export const getSwagStackAutoPanTarget = (
   );
 
   const result = {
-    scale: viewportState.scale,
     x: canCenter.horizontal ? centeredTransform.x : marginTransform.x,
     y:
       canCenter.horizontal && canCenter.vertical
         ? centeredTransform.y
         : marginTransform.y,
+    scale: viewportState.scale,
   };
 
   return result;
-};
-
-interface ExpandedContentOptions {
-  fanConfig: FanConfig;
-  /** Measured height of the fun-project description list, once known. */
-  funContentHeight?: number;
-  layout: CanvasLayout;
-  page?: number;
-}
-
-/**
- * Canvas-space box of what an expanded item reveals, without its cover: the
- * region the compact camera is allowed to scroll across.
- */
-export const getExpandedContentBox = (
-  item: CanvasItem,
-  { fanConfig, funContentHeight, layout, page = 0 }: ExpandedContentOptions
-): BoundingBox | null => {
-  const offset = (box: BoundingBox): BoundingBox => ({
-    maxX: item.position.x + box.maxX,
-    maxY: item.position.y + box.maxY,
-    minX: item.position.x + box.minX,
-    minY: item.position.y + box.minY,
-  });
-  switch (item.kind) {
-    case "stack":
-      return offset(
-        getExpandedStackLayout(
-          item.cover,
-          getStackPage(item, page).cards,
-          fanConfig,
-          layout.stackColumns
-        ).contentBounds
-      );
-    case "funstack": {
-      const cardWidth = item.card.size.width ?? 240;
-      const box = getFunStackExpandedBoundingBox(
-        cardWidth,
-        item.card.size.height ?? 360,
-        item.card.content.items.length,
-        layout.funContentWidth,
-        funContentHeight
-      );
-      return offset({ ...box, minX: cardWidth + CONTENT_GAP });
-    }
-    case "swagstack":
-      return offset(
-        getSwagStackExpandedBoundingBox(item, fanConfig, layout.swag)
-          .contentBounds
-      );
-    default:
-      return null;
-  }
 };

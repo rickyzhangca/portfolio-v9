@@ -1,5 +1,4 @@
-import type { SkillCategory } from "@/cards/registry";
-import { ResumeSection } from "./resume-section";
+import type { SkillCategory } from "@/cards/types";
 
 interface ResumeSkillsProps {
   data?: SkillCategory[];
@@ -9,22 +8,22 @@ export const ResumeSkills = ({ data }: ResumeSkillsProps) => {
   const skillCategories = data || [];
 
   return (
-    <ResumeSection label="Skills">
-      {/* One row from 640px: auto columns share the width and wrap long skills instead of the categories. */}
-      <div className="flex flex-col gap-6 sm:grid sm:grid-flow-col sm:gap-x-10">
+    <div className="flex gap-10">
+      <p className="w-32 text-end font-medium text-lg">Skills</p>
+      <div className="flex gap-12">
         {skillCategories.map((category) => (
           <div className="flex flex-col gap-1.5" key={category.category}>
-            <h3 className="text-foreground1/65 text-sm/[20px] font-semibold">
+            <p className="font-medium text-foreground2 text-lg">
               {category.category}
-            </h3>
-            <ul className="flex flex-col">
+            </p>
+            <div className="flex flex-col gap-0.5">
               {category.skills.map((skill) => (
-                <li key={skill}>{skill}</li>
+                <p key={skill}>{skill}</p>
               ))}
-            </ul>
+            </div>
           </div>
         ))}
       </div>
-    </ResumeSection>
+    </div>
   );
 };
